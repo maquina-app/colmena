@@ -4,3 +4,7 @@ en:
       title: "We couldn't find this page"
       body: "The address doesn't exist or is no longer available."
       home: "Back to the start"
+    server_error:
+      title: "Something went wrong on our side"
+      body: "The error was recorded. Try again in a moment."
+      home: "Back to the start"

@@ -10,6 +10,9 @@ service "colmena" do
 
   count 1
 
+  # Falcon's verbose middleware logs every request header, the session cookie included.
+  verbose false
+
   endpoint do
     Async::HTTP::Endpoint.parse("http://[::]:#{ENV.fetch("PORT", "80")}")
       .with(protocol: Async::HTTP::Protocol::HTTP11)
