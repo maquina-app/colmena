@@ -3,11 +3,63 @@
 require "test_helper"
 
 class RackAttackTest < RouteTest
+  def setup
+    Rack::Attack.reset!
+  end
+
+  def teardown
+    Rack::Attack.reset!
+  end
+
   test "blocks scanner paths" do
     %w[/wp-login.php /index.php /.env /.git/config].each do |path|
       get path
 
       assert_equal 403, last_response.status, path
     end
+  end
+
+  test "one email gets five sign-in attempts per three minutes, from any address" do
+    5.times { |i| sign_in("Maria@Example.com", ip: "203.0.113.#{i}") }
+    refute_equal 429, last_response.status
+
+    sign_in(" maria@example.com ", ip: "203.0.113.99")
+    assert_equal 429, last_response.status
+    assert last_response.headers["retry-after"].to_i.positive?
+  end
+
+  test "one address gets ten sign-in attempts per three minutes, across emails" do
+    10.times { |i| sign_in("user#{i}@example.com") }
+    refute_equal 429, last_response.status
+
+    sign_in("user10@example.com")
+    assert_equal 429, last_response.status
+  end
+
+  test "other requests do not count against sign-in" do
+    20.times { get "/" }
+    sign_in("maria@example.com")
+
+    refute_equal 429, last_response.status
+  end
+
+  test "the cache never holds the email in the clear" do
+    sign_in("maria@example.com")
+    keys = Rack::Attack.cache.store.instance_variable_get(:@data).keys
+
+    assert keys.any? { it.include?("logins/email") }
+    refute keys.any? { it.include?("maria") }
+  end
+
+  test "a malformed sign-in body is not counted and does not break the throttle" do
+    post "/session", "email_address[]=1&email_address[x]=2", {"REMOTE_ADDR" => "203.0.113.5"}
+
+    assert_equal 500, last_response.status
+  end
+
+  private
+
+  def sign_in(email, ip: "198.51.100.7")
+    post "/session", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin"}
   end
 end

@@ -2,6 +2,7 @@
 
 require "rack/attack"
 require "active_support/cache"
+require "digest"
 
 # One process owns everything, so an in-memory store is enough.
 Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
@@ -10,6 +11,31 @@ Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
 Rack::Attack.throttle("requests/ip", limit: 300, period: 300) do |request|
   request.ip unless request.path.start_with?("/assets/", "/favicon")
 end
+
+# Sign-in, tighter than the general limit. No login route exists yet: it must be POST /session
+# with an email_address field (the Rails 8 authentication convention), or these two rules must
+# follow it. Per IP stops one client spraying many accounts; per email stops many clients
+# guessing one account. The email is hashed so the cache never holds it in the clear.
+LOGIN_PATH = "/session"
+
+LOGIN_EMAIL = lambda do |request|
+  email = request.POST["email_address"].to_s.strip.downcase
+  Digest::SHA256.hexdigest(email) unless email.empty?
+rescue Rack::BadRequest
+  nil # a malformed body: the app rejects it, and logs it scrubbed
+end
+
+def login_attempt?(request) = request.post? && request.path == LOGIN_PATH
+
+Rack::Attack.throttle("logins/ip", limit: 10, period: 180) do |request|
+  request.ip if login_attempt?(request)
+end
+
+Rack::Attack.throttle("logins/email", limit: 5, period: 180) do |request|
+  LOGIN_EMAIL.call(request) if login_attempt?(request)
+end
+
+Rack::Attack.throttled_response_retry_after_header = true
 
 # Scanners probing for PHP, WordPress and leaked config files.
 SCANNER_PATHS = %r{\.(php|aspx?|jsp|cgi)\z|/wp-(admin|login|content|includes)|/xmlrpc|/\.env|/\.git/}i
