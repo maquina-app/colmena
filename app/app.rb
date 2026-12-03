@@ -16,6 +16,13 @@ class App < Roda
   opts[:root] = Colmena.root.to_s
 
   plugin :sessions, **Colmena::SessionCookie.options
+  # Refuses requests whose Host header is not ours (DNS rebinding, poisoned absolute URLs). Logged,
+  # so a proxy that rewrites Host shows up in the logs instead of as a site that answers only 403.
+  plugin :host_authorization, Colmena.hosts do |r|
+    env.fetch("colmena.log") { Colmena::Log.new }.info("host.refused", host: r.host, path: r.path_info)
+    response.status = 403
+    ""
+  end
   # CSRF without tokens where the browser allows it: browsers send Sec-Fetch-Site, so a
   # state-changing request must say same-origin. A request without the header (an old browser, a
   # client that is not a browser) falls back to the form's per-request token.
@@ -69,6 +76,7 @@ class App < Roda
       "Database unavailable"
     end
 
+    check_host_authorization!
     check_sec_fetch_site!
     check_csrf! unless env["HTTP_SEC_FETCH_SITE"]
     response["cache-control"] = "no-store"

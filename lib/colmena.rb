@@ -19,6 +19,15 @@ module Colmena
 
   def self.valid_session_secret?(env = ENV) = env["COLMENA_SESSION_SECRET"].to_s.bytesize >= MIN_SESSION_SECRET_BYTES
 
+  LOCAL_HOSTS = %w[localhost 127.0.0.1 [::1]].freeze
+
+  # Host names requests may use (COLMENA_HOSTS, comma-separated). Outside production an unset
+  # list means the local loopback names; in production it must be set.
+  def self.hosts(env = ENV)
+    hosts = env["COLMENA_HOSTS"].to_s.split(",").map { it.strip.downcase }.reject(&:empty?)
+    (hosts.empty? && !production?(env)) ? LOCAL_HOSTS : hosts
+  end
+
   # Refuses to boot on an unsupported Ruby or without the instance secrets.
   def self.check_boot!(ruby_version: RUBY_VERSION, env: ENV)
     unless supported_ruby?(ruby_version)
@@ -31,6 +40,10 @@ module Colmena
 
     unless valid_session_secret?(env)
       raise BootError, "COLMENA_SESSION_SECRET must be at least 64 bytes. Run bin/setup in development."
+    end
+
+    if hosts(env).empty?
+      raise BootError, "COLMENA_HOSTS must list the host names this instance answers on (comma-separated)."
     end
   end
 end

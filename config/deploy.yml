@@ -24,6 +24,7 @@ registry:
 env:
   clear:
     COLMENA_DB: /colmena/storage/colmena.sqlite3
+    COLMENA_HOSTS: colmena.example.com
   secret:
     - COLMENA_KEY
     - COLMENA_SESSION_SECRET
