@@ -16,7 +16,7 @@ Colmena runs without Rails by decision (see the Technical Guide).
 - **Templates:** Herb through Tilt (`.html.erb`), HTML escaping on, Herb's `SecurityValidator` fatal at boot
 - **Database:** SQLite in WAL mode through standalone ActiveRecord 8.1
 - **Auth:** not in this skeleton yet. The plan is a small module: bcrypt passwords, database sessions, TOTP
-- **JavaScript:** Turbo 8 and Stimulus, vendored ES modules loaded through a native import map. No Node, no bundler
+- **JavaScript:** Turbo 8 and Stimulus, vendored ES modules pinned in `config/importmap.rb` and served with fingerprinted, immutable URLs. No Node, no bundler
 - **CSS:** Tailwind CSS 4 via the standalone CLI (`tailwindcss-ruby`), with the brand tokens from the Brand Guide. Components will be ERB partials with a shadcn-style API, ported from maquina_components
 - **Background work:** none yet. The runs table will be the queue (dispatcher and cron scheduler in-process); no Solid Queue, no Redis
 - **Tests:** Minitest and Rack::Test, offline, against an in-memory SQLite database
@@ -61,14 +61,16 @@ The layout follows the Technical Guide, not a Rails app.
     app/views/                .html.erb rendered by Herb; components/ holds the shared partials
     app/helpers/              helpers mixed into the render scope
     app/policies/             the one policy table
-    lib/colmena/              boot checks, .env loading, the Herb template class, health check
-    lib/tasks/                db:* and assets:* rake tasks
+    lib/colmena/              boot checks, .env loading, the Herb template class, health check, import maps
+    lib/tasks/                db:*, assets:* and importmap:* rake tasks
     config/boot.rb            load path, .env, database and i18n (enough for rake)
-    config/environment.rb     full boot: checks, database connection, view compilation
+    config/environment.rb     full boot: checks, database connection, view compilation, import map
+    config/importmap.rb       JavaScript pins
     config/database.rb        ActiveRecord connection, SQLite pragmas, schema helpers
     config/locales/{es,en}/   translations; Spanish is the default
     assets/stylesheets/       Tailwind source with the brand tokens
-    assets/javascripts/       vendored Turbo and Stimulus, application.js, controllers/
+    assets/javascripts/       application.js and controllers/ (app code)
+    vendor/javascript/        Turbo, Stimulus, stimulus-loading and pinned packages (third-party code)
     public/                   static files; public/assets/ is built and gitignored
 
 ### Herb under Roda
@@ -77,7 +79,20 @@ Tilt 2.10 maps `.html.erb` to `Tilt::HerbTemplate`, which ships with escaping of
 
 ### JavaScript
 
-The layout declares an import map: `@hotwired/turbo`, `stimulus` and `controllers/` point at files in `assets/javascripts/`, served at `/assets/js/`. Register each Stimulus controller explicitly in `assets/javascripts/controllers/index.js`.
+Every module is declared in `config/importmap.rb` with the importmap-rails DSL (`lib/colmena/importmap.rb` is a native port; no Rails):
+
+    pin "application"                                  # assets/javascripts/application.js
+    pin "@hotwired/turbo", to: "turbo.min.js"          # vendor/javascript/turbo.min.js
+    pin_all_from "assets/javascripts/controllers", under: "controllers"
+
+A `to:` path is looked up in `assets/javascripts/` (app code), then `vendor/javascript/` (third-party code); the same path in both, or a missing file, stops the server at boot. The layout renders the map with `<%== javascript_importmap_tags %>`. Each file is served at `/assets/js/<path>-<8-hex SHA-256>.js` with `cache-control: public, max-age=31536000, immutable`, and `data-turbo-track="reload"` makes Turbo reload the page when a deploy changes a digest. In development the map is rebuilt on every request, so new files and pins show up without a restart. `bin/rake importmap:json` prints the map.
+
+Add a third-party package without Node (jspm.io resolves it; the file is committed, so the app never fetches JS at runtime):
+
+    bin/rake "importmap:pin[canvas-confetti]"        # or name@version
+    bin/rake "importmap:unpin[canvas-confetti]"
+
+Stimulus controllers register themselves: `assets/javascripts/controllers/foo_bar_controller.js` becomes `foo-bar`, and `controllers/admin/user_controller.js` becomes `admin--user`. Import Stimulus from `"stimulus"`; `"@hotwired/stimulus"` points to the same file for packages that need it.
 
 ### Locale
 

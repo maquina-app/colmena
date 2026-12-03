@@ -2,6 +2,7 @@
 
 require "roda"
 require_relative "../lib/colmena/herb_template"
+require_relative "../lib/colmena/importmap"
 require_relative "helpers/application_helper"
 
 class App < Roda
@@ -20,7 +21,7 @@ class App < Roda
   plugin :json
   plugin :halt
   plugin :public
-  plugin :multi_public, js: Colmena.root.join("assets/javascripts").to_s, images: Colmena.root.join("assets/images").to_s
+  plugin :multi_public, images: Colmena.root.join("assets/images").to_s
   plugin :not_found do
     I18n.with_locale(preferred_locale) { view "errors/not_found" }
   end
@@ -32,9 +33,11 @@ class App < Roda
     precompile_templates "#{VIEWS_PATH}/**/*.html.erb"
   end
 
+  IMMUTABLE = "public, max-age=31536000, immutable"
+
   route do |r|
     r.public
-    r.on("assets/js") { r.multi_public(:js) }
+    r.on("assets/js") { r.get { serve_javascript(r) } }
     r.on("assets/images") { r.multi_public(:images) }
 
     r.get "up" do
@@ -52,6 +55,19 @@ class App < Roda
       r.root { view "home/show" }
       r.hash_branches
     end
+  end
+
+  private
+
+  # Digested URLs are cached forever; undigested ones revalidate. Anything not in the index is a 404.
+  def serve_javascript(r)
+    path, digested = Colmena::Importmap.current.lookup(r.remaining_path)
+    return unless path
+
+    status, headers, body = Rack::Files.new(nil).serving(r, path)
+    headers["content-type"] = "text/javascript"
+    headers["cache-control"] = digested ? IMMUTABLE : "no-cache"
+    r.halt [status, headers, body]
   end
 end
 
