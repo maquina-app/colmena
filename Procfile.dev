@@ -1,0 +1,2 @@
+web: bundle exec falcon serve --bind http://localhost:4015 --count 1
+css: bundle exec rake assets:watch

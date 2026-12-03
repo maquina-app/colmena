@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - name: Lint Ruby with StandardRB
+        run: bundle exec standardrb
+
+      - name: Set up Node for herb lint
+        uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+
+      - name: Lint templates with herb
+        run: bundle exec herb lint app/views
+
+  test:
+    runs-on: ubuntu-latest
+    # Ruby 4.0 only for now. Add "4.1" once setup-ruby provides it (Technical Guide: CI on 4.0 and 4.1).
+    strategy:
+      matrix:
+        ruby: [".ruby-version"]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+
+      - name: Run tests
+        run: bundle exec rake test
+
+      - name: Build assets
+        run: bundle exec rake assets:build

@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+# Builds the stylesheet, watches it, and serves the app with Falcon on the dev port.
+set -e
+cd "$(dirname "$0")/.."
+
+PORT="${PORT:-4015}"
+
+bundle exec rake assets:build
+bundle exec rake assets:watch &
+trap 'kill 0' INT TERM EXIT
+
+bundle exec falcon serve --bind "http://localhost:$PORT" --count 1

@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# IRB with the app loaded.
+require_relative "../config/environment"
+require "irb"
+
+IRB.start

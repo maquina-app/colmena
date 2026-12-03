@@ -1,0 +1,12 @@
+/.git/
+/.github/
+/.kamal/
+/.env*
+/.bundle
+/storage/*
+!/storage/.keep
+/log/*
+/tmp/*
+/public/assets
+/test/
+/.scaffold-work/

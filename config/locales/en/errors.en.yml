@@ -1,0 +1,6 @@
+en:
+  errors:
+    not_found:
+      title: "We couldn't find this page"
+      body: "The address doesn't exist or is no longer available."
+      home: "Back to the start"

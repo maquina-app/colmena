@@ -1,0 +1,8 @@
+en:
+  app:
+    name: "Colmena"
+    tagline: "Your team's agents, at home."
+  home:
+    title: "Colmena is running"
+    status_title: "No agents in the hive yet"
+    status_body: "This instance is answering and its database is ready. Agents, runs and triggers arrive in the next changes."

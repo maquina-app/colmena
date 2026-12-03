@@ -1,0 +1,138 @@
+/* Colmena brand tokens, from BRAND_GUIDE.md (draft 3). Built with the Tailwind standalone CLI. */
+@import "tailwindcss";
+
+@source "../../app/views";
+@source "../javascripts";
+
+/* No @font-face: text uses the system font stacks below (see Typography). */
+
+@theme {
+  --color-anil-50: #F2F4F8;  --color-anil-100: #E3E8F0; --color-anil-200: #C8D1E0;
+  --color-anil-300: #A9B6CC; --color-anil-400: #7E8FAF; --color-anil-500: #5F7398;
+  --color-anil-600: #4A5F82; --color-anil-700: #3C4D6A; --color-anil-800: #313F56;
+  --color-anil-900: #283346; --color-anil-950: #191F2B;
+
+  --color-jade-50: #EEF6F3; --color-jade-100: #D6EBE4; --color-jade-400: #8EC1B2;
+  --color-jade-500: #5E9A8B; --color-jade-600: #3D7266; --color-jade-700: #2F5A50;
+
+  --color-miel-100: #F8EFD3; --color-miel-300: #EDD69A; --color-miel-400: #E2C46E;
+
+  --color-rosa-50: #F6EEF4; --color-rosa-100: #EBD9E6; --color-rosa-400: #CF9CC2;
+  --color-rosa-500: #A6629A; --color-rosa-600: #8A4C7D; --color-rosa-700: #6F3D65;
+
+  --color-chile-50: #F8ECEE; --color-chile-400: #E39AA5; --color-chile-600: #A8434F; --color-chile-700: #87363F;
+
+  --color-piedra-50: #F4F5F6;  --color-piedra-100: #ECEEF0; --color-piedra-200: #DDE0E4;
+  --color-piedra-300: #C5CAD1; --color-piedra-400: #9AA1AB; --color-piedra-500: #737B87;
+  --color-piedra-600: #5E6672; --color-piedra-700: #444B55; --color-piedra-800: #2A2F36;
+  --color-piedra-900: #22272E; --color-piedra-950: #121417;
+
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+:root {
+  --background: var(--color-piedra-50);
+  --foreground: var(--color-piedra-900);
+  --card: #FFFFFF;
+  --muted: var(--color-piedra-100);
+  --muted-foreground: var(--color-piedra-600);
+  --border: var(--color-piedra-200);
+  --input: var(--color-piedra-300);
+  --ring: var(--color-anil-300);
+  --primary: var(--color-anil-600);
+  --primary-hover: var(--color-anil-700);
+  --primary-foreground: #FFFFFF;
+  --link: var(--color-anil-600);
+  --success: var(--color-jade-600);
+  --success-foreground: #FFFFFF;
+  --warning: var(--color-miel-400);
+  --warning-foreground: var(--color-piedra-900);
+  --destructive: var(--color-chile-600);
+  --destructive-foreground: #FFFFFF;
+  --attention: var(--color-rosa-600);
+  --attention-foreground: #FFFFFF;
+  --attention-soft: var(--color-rosa-50);
+  --accent: var(--color-miel-400);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: var(--color-piedra-950);
+    --foreground: #E7E9EC;
+    --card: #1B1F24;
+    --muted: var(--color-piedra-800);
+    --muted-foreground: var(--color-piedra-400);
+    --border: var(--color-piedra-800);
+    --input: var(--color-piedra-700);
+    --ring: var(--color-anil-400);
+    --primary: var(--color-anil-500);
+    --primary-hover: var(--color-anil-400);
+    --link: var(--color-anil-300);
+    --success: var(--color-jade-400);
+    --success-foreground: var(--color-piedra-950);
+    --destructive: var(--color-chile-400);
+    --destructive-foreground: var(--color-piedra-950);
+    --attention: var(--color-rosa-400);
+    --attention-foreground: var(--color-piedra-950);
+    --attention-soft: #2A1E28;
+  }
+}
+/* An explicit data-theme="dark" on <html> pins dark mode whatever the system says. */
+:root[data-theme="dark"] {
+  --background: var(--color-piedra-950);
+  --foreground: #E7E9EC;
+  --card: #1B1F24;
+  --muted: var(--color-piedra-800);
+  --muted-foreground: var(--color-piedra-400);
+  --border: var(--color-piedra-800);
+  --input: var(--color-piedra-700);
+  --ring: var(--color-anil-400);
+  --primary: var(--color-anil-500);
+  --primary-hover: var(--color-anil-400);
+  --link: var(--color-anil-300);
+  --success: var(--color-jade-400);
+  --success-foreground: var(--color-piedra-950);
+  --destructive: var(--color-chile-400);
+  --destructive-foreground: var(--color-piedra-950);
+  --attention: var(--color-rosa-400);
+  --attention-foreground: var(--color-piedra-950);
+  --attention-soft: #2A1E28;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--link);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-attention: var(--attention);
+  --color-attention-foreground: var(--attention-foreground);
+  --color-attention-soft: var(--attention-soft);
+  --color-accent: var(--accent);
+}
+
+@layer base {
+  body { @apply bg-background text-foreground font-sans antialiased; font-size: 0.9375rem; line-height: 1.55; }
+  h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
+  h2 { font-size: 1.3125rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+  code, kbd, samp, pre { @apply font-mono; }
+}

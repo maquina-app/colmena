@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="<%= I18n.locale %>">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= t("app.name") %></title>
+    <meta name="turbo-refresh-method" content="morph">
+    <meta name="turbo-refresh-scroll" content="preserve">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/assets/application.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "@hotwired/turbo": "/assets/js/turbo.min.js",
+          "stimulus": "/assets/js/stimulus.min.js",
+          "controllers": "/assets/js/controllers/index.js",
+          "controllers/": "/assets/js/controllers/"
+        }
+      }
+    </script>
+    <script type="module" src="/assets/js/application.js"></script>
+  </head>
+  <body class="min-h-screen">
+    <%== yield %>
+  </body>
+</html>

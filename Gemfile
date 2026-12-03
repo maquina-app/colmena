@@ -1,0 +1,33 @@
+source "https://rubygems.org"
+
+ruby ">= 4.0", "< 4.2"
+
+# Server and web
+gem "falcon", "~> 0.57"
+gem "roda", "~> 3.110"
+gem "tilt", "~> 2.10"
+gem "herb", "~> 0.11"
+gem "rack-attack", "~> 6.7"
+
+# Data
+gem "activerecord", "~> 8.1.0"
+gem "activesupport", "~> 8.1.0"
+gem "sqlite3", ">= 2.1"
+
+# I18n and tasks
+gem "i18n", "~> 1.14"
+gem "rake", "~> 13.2"
+
+group :development, :test do
+  gem "standard", ">= 1.35.1", require: false
+end
+
+group :development do
+  gem "tailwindcss-ruby", "~> 4.1", require: false
+  gem "kamal", "~> 2.7", require: false
+end
+
+group :test do
+  gem "minitest", "~> 5.25"
+  gem "rack-test", "~> 2.2"
+end

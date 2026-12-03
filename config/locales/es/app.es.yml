@@ -1,0 +1,8 @@
+es:
+  app:
+    name: "Colmena"
+    tagline: "Los agentes de tu equipo, en casa."
+  home:
+    title: "Colmena está en marcha"
+    status_title: "Aún no hay agentes en la colmena"
+    status_body: "Esta instancia responde y su base de datos está lista. Agentes, ejecuciones y disparadores llegan en los siguientes cambios."

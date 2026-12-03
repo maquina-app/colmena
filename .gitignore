@@ -1,0 +1,22 @@
+# Development secrets written by bin/setup
+/.env
+/.env.*
+
+# Bundler
+/.bundle
+
+# SQLite databases and uploaded bundles
+/storage/*
+!/storage/.keep
+
+# Logs and temp files
+/log/*
+!/log/.keep
+/tmp/*
+!/tmp/.keep
+
+# Built assets
+/public/assets
+
+# Kamal
+/.kamal/secrets.*

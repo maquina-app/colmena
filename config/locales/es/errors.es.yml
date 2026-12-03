@@ -1,0 +1,6 @@
+es:
+  errors:
+    not_found:
+      title: "No encontramos esta página"
+      body: "La dirección no existe o ya no está disponible."
+      home: "Volver al inicio"

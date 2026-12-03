@@ -1,0 +1,39 @@
+# Kamal 2. Placeholders: replace the image, host, proxy host and registry user.
+# The Hot Cell accessories (nexo-tools, intake) from the Technical Guide are added
+# once hotcell/ and their images exist.
+service: colmena
+image: your-org/colmena
+
+servers:
+  web:
+    hosts:
+      - 203.0.113.10
+
+proxy:
+  ssl: true
+  host: colmena.example.com
+  app_port: 80
+  healthcheck:
+    path: /up
+
+registry:
+  username: your-user
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+env:
+  clear:
+    COLMENA_DB: /colmena/storage/colmena.sqlite3
+  secret:
+    - COLMENA_KEY
+    - COLMENA_SESSION_SECRET
+
+volumes:
+  - colmena_storage:/colmena/storage
+
+builder:
+  arch: amd64
+
+aliases:
+  console: app exec --interactive --reuse "bin/console"
+  logs: app logs -f
