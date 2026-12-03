@@ -1,0 +1,71 @@
+# Colmena
+
+Self-hosted app where a small team uploads packaged Nexo agents (`.nexo`), binds their own keys and MCP servers, and runs them by hand, on a schedule or from a webhook, deciding held calls in the Inbox. **There is no Rails.** One Falcon process (`--count 1`, one Async reactor) runs Roda routes and Herb-rendered ERB; ActiveRecord is standalone on SQLite (WAL), and the runs table is the queue (no Solid Queue, no Redis). Package code and `nexo_ai`/`ruby_llm` run **only** in worker processes, never reachable from `app/` or `lib/`. Ruby `>= 4.0, < 4.2`.
+
+**Match the ceremony to the change.** A one-line doc edit or a revert goes straight to main: no branch, no PR, no full gate. Push back on any instruction that asks for more machinery than the job needs.
+
+**Never guess a dependency's API.** Read the installed gem (`mise exec -- bundle exec gem contents <gem>`) and record what you verified.
+
+## Toolchain: every Ruby command goes through `mise exec --`
+
+A bare command (binstubs included) falls back to the system Ruby and fails with `bundler <version> not found`, which looks like a broken Gemfile. Run `bundle install`, never bare `bundle`.
+
+| Command | Use |
+| --- | --- |
+| `mise exec -- bin/setup` | Fresh checkout or worktree: gems, `.env` with random `COLMENA_KEY`/`COLMENA_SESSION_SECRET` (only if missing), DB, CSS. Without it boot raises `COLMENA_KEY must be 64 hex characters`. |
+| `mise exec -- bin/dev` | App on <http://localhost:4015> (`PORT=` overrides): Tailwind watch + Falcon. |
+| `mise exec -- bin/rake test TEST=<file>` | One test while iterating; never the gate. |
+| `mise exec -- bin/ci` | The gate (`config/ci.rb`): StandardRB, Herb lint, bundler-audit, Minitest. GitHub Actions runs it on push/PR (Ruby 4.0 only). |
+| `mise exec -- bin/standardrb --fix` | Autofix. StandardRB only; never add a `.rubocop.yml`. |
+
+CSS builds to `public/assets/application.css` via `rake assets:build`/`assets:watch` (tailwindcss-ruby); grep it to confirm a class shipped. In a worktree, confirm your own log's listening line: another checkout may hold the port.
+
+## Deploy (Kamal)
+
+`COLMENA_KEY` and `COLMENA_SESSION_SECRET` come from `.kamal/secrets`, never the image or DB; backups never include `COLMENA_KEY`. Kamal builds from a git clone, so prove a Dockerfile change with `git archive HEAD | docker build -t colmena:check -`.
+
+## Skills: invoke with the Skill tool against changed code
+
+They are skills, not agent types: as a `subagent_type` they fail with "Agent type not found". To run one in a subagent, spawn `general-purpose` and tell it to call the Skill tool first.
+
+| Change touches… | Skill | Colmena caveat |
+| --- | --- | --- |
+| Ruby in `app/`, `lib/` | `rails-simplifier:simplify` | Apply rich-model/no-service-object/naming advice; ignore controller, Action View and Active Job assumptions. |
+| View, partial, component | `maquina-ui-standards:ui` | API only; no maquina_components gem, partials live in `app/views/components/`. |
+| Stimulus controller / `data-*` | `better-stimulus:better-stimulus` | — |
+| Turbo Drive, Streams over SSE, morphing | `hotwire-patterns:hotwire-patterns` | No `turbo-rails`: streams are hand-rendered `<turbo-stream>` tags from the same partials. |
+| Browser verification | `rails-hotwire-driver:rails-hotwire-driver` | Log-tracing assumes Rails `request_id=` lines; Colmena doesn't log them yet. Browser half works. |
+
+## UI
+
+- Visual reference: the Colmena design system (<https://claude.ai/artifact/NrKM9rEQUNU21nTgd6YrYJ>). Where it disagrees with the code, the code wins.
+- Rows and hairlines, not cards. Status = dot + word. Rosa only where a person is needed. One primary (ink) button per screen. No badges, pills, stat tiles or colored left borders.
+- Every screen ships in light and dark and in es and en. Semantic utilities only; palette steps live in `application.css`.
+- **Herb's `SecurityValidator` is fatal at boot**: ERB in an attribute name or an unquoted value is a boot error. Quote every attribute value.
+- **Tailwind compiles only class names written out in full**: never interpolate one from an ERB variable.
+- Every layout renders `<html lang="<%= I18n.locale %>">`: Turbo drops `lang` when the incoming page has none.
+- **I18n and `Time.zone` are fiber-local** (`isolation_level = :fiber`). Set them only inside the per-request `I18n.with_locale { Time.use_zone { … } }` wrapper, or locale leaks across requests on the reactor.
+
+## Tests: seams, not mocks
+
+Minitest + Rack::Test, offline. No mocks of our own objects, no `Object#stub`, no `OpenStruct`: inject collaborators via kwargs with defaults, `Struct.new(...)` doubles where a seam is needed; fake only at a process boundary. Render each page in es and en; missing keys raise. No browser tests in the suite, so a green suite is not evidence a screen works.
+
+## Project memory: Recuerd0 workspace 103
+
+Workspace **103** (*Colmena*) carries decisions, discoveries and gotchas across sessions; Nexo behaviour lives in workspace **62** (search it, don't copy it). Delegate all Recuerd0 work to a `general-purpose` subagent told to call the `recuerd0:remember` skill first; never call the CLI or MCP from the main context.
+
+- **Before starting a task**, search ws 103 for memories on that area and extend what they decided rather than contradict it. To answer "how does X work?", search before reading code.
+- **Before closing a task**, list what it taught: decisions, discoveries, gotchas, preferences. For each, search ws 103 first: version the memory that owns the area if one exists, create one only if none does.
+- Fetch by id, never guess content from a title. `memory list` returns the head id and `search` the base id: normalize through `memory show` before `version create` or `delete`.
+
+## Recording gotchas
+
+Record non-obvious, likely-to-recur repo behaviour the moment you hit it, without being asked, including the working invocation and error text of a failed command. Repo wiring goes here, in its section, in two sentences max; architectural decisions go to Recuerd0. Fix or delete a line that proves wrong.
+
+## Definition of done
+
+1. `mise exec -- bin/ci` passes. Fix at the source: no `standard:disable`, no Herb lint exclusions, no bundler-audit ignore without a dated reason in `config/bundler-audit.yml`.
+2. Audit changed code with every matching skill above; apply blockers and improvements; re-run `bin/ci`.
+3. A UI change is verified in the running app: screenshots in light and dark and in es and en, plus phone width for lists. An SSE update is verified by watching the frame arrive, not by reloading.
+4. Save the session's learnings to Recuerd0 ws 103: search first, then version the owning memory or create a new one. Repo wiring rules go in this file.
+5. Clean commits, one per concern, **without any AI attribution**. Branch if on main → push → PR → merge commit → delete the branch.
