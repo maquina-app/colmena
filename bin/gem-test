@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Run a sibling gem's suite on one Ruby line: bin/gem-test 4.1 gems/colmena-runtime
+set -euo pipefail
+ruby_line="$1"; dir="$2"
+cd "$dir"
+mise exec "ruby@${ruby_line}" -- bundle install --quiet
+mise exec "ruby@${ruby_line}" -- bundle exec rake test

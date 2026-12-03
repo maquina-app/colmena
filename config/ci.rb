@@ -5,6 +5,7 @@
 CI.run do
   step "Style: Ruby", "bin/standardrb"
   step "Style: Templates", "bundle", "exec", "herb", "lint", "app/views"
+  step "Architecture: Archspec", "bin/archspec", "check"
   step "Security: Gem audit", "bin/bundler-audit", "check", "--update"
   step "Tests: Minitest", "bin/rake", "test"
 end
