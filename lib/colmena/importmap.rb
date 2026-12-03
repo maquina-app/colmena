@@ -82,12 +82,16 @@ module Colmena
       def preload_urls = @pins.values.select(&:preload).map { it.asset.url }.uniq
 
       def tags(entry = "application")
+        importmap, entry_import = inline_scripts(entry)
         [
-          %(<script type="importmap" data-turbo-track="reload">#{to_json}</script>),
+          %(<script type="importmap" data-turbo-track="reload">#{importmap}</script>),
           *preload_urls.map { %(<link rel="modulepreload" href="#{ERB::Util.html_escape(it)}">) },
-          %(<script type="module">import #{JSON.generate(entry, script_safe: true)}</script>)
+          %(<script type="module">#{entry_import}</script>)
         ].join("\n")
       end
+
+      # The bodies of the two inline scripts #tags writes: the Content-Security-Policy allows them by hash.
+      def inline_scripts(entry = "application") = [to_json, "import #{JSON.generate(entry, script_safe: true)}"]
 
       def freeze
         @assets.freeze
