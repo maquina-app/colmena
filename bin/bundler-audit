@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+ENV["BUNDLE_GEMFILE"] ||= File.expand_path("../Gemfile", __dir__)
+
+require "rubygems"
+require "bundler/setup"
+require "bundler/audit/cli"
+
+ARGV.concat %w[--config config/bundler-audit.yml] if ARGV.empty? || ARGV.include?("check")
+Bundler::Audit::CLI.start

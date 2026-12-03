@@ -1,0 +1,8 @@
+# Configuration for bin/bundler-audit (run by bin/ci as "Security: Gem audit").
+#
+# To ignore an advisory, add its ID with a reason and a date on the same line,
+# so it can be revisited later. For example:
+#
+#   ignore:
+#     - CVE-2024-12345 # no fix released yet; only affects X, which we don't use (2026-12-03)
+ignore: []
