@@ -38,12 +38,15 @@ There's no sign-in yet. The home page and `/up` are the only routes.
 
 Common tasks:
 
+    bin/ci                                          # everything CI runs: lint, gem audit, tests (needs network + Node)
     bundle exec rake test                           # the suite
     bundle exec standardrb                          # Ruby lint
     bundle exec herb lint app/views                 # template lint (runs @herb-tools/linter through npx)
     bin/rake 'db:new_migration[create_users]'       # new migration in db/migrate
     bin/rake db:migrate                             # migrate and dump db/schema.rb
     bin/console                                     # IRB with the app loaded
+
+The checks `bin/ci` runs, locally and on GitHub Actions, are listed in `config/ci.rb`.
 
 ## Project layout
 
