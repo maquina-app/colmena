@@ -6,6 +6,7 @@ require_relative "../lib/colmena/herb_template"
 require_relative "../lib/colmena/importmap"
 require_relative "../lib/colmena/doctor"
 require_relative "../lib/colmena/log"
+require_relative "../lib/colmena/session_cookie"
 require_relative "helpers/application_helper"
 require_relative "helpers/navigation_helper"
 
@@ -14,7 +15,7 @@ class App < Roda
 
   opts[:root] = Colmena.root.to_s
 
-  plugin :sessions, secret: ENV.fetch("COLMENA_SESSION_SECRET", nil), key: "_colmena"
+  plugin :sessions, **Colmena::SessionCookie.options
   plugin :route_csrf
   plugin :render,
     engine: "html.erb",
