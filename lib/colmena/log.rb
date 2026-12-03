@@ -19,8 +19,13 @@ module Colmena
       /(?<![\w.])\+?\d[\d -]{8,}\d\b/ => "[NUMBER]"
     }.freeze
 
-    def initialize(io = $stdout)
+    def initialize(io = self.class.default_io)
       @io = io
+    end
+
+    # stdout, or the file COLMENA_LOG names (the test suite points it at /dev/null). Opened once.
+    def self.default_io(env = ENV)
+      @default_io ||= env["COLMENA_LOG"] ? File.open(env["COLMENA_LOG"], "a") : $stdout
     end
 
     def info(event, **fields) = write("info", event, fields)

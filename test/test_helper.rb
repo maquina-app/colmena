@@ -5,6 +5,7 @@ ENV["COLMENA_DB"] = ":memory:"
 ENV["COLMENA_KEY"] ||= "0" * 64
 ENV["COLMENA_SESSION_SECRET"] ||= "test-session-secret-" * 4
 ENV["COLMENA_HOSTS"] ||= "example.org" # Rack::Test's default host
+ENV["COLMENA_LOG"] ||= File::NULL # tests that read the log pass their own IO
 
 require_relative "../config/environment"
 require "minitest/autorun"
