@@ -5,7 +5,7 @@
 # It loads config/boot, not config/environment, so a missing secret is reported instead of raised.
 
 unless ARGV == ["doctor"]
-  warn "Usage: bin/colmena doctor"
+  $stderr.puts "Usage: bin/colmena doctor"
   exit 64
 end
 
@@ -17,7 +17,7 @@ I18n.locale = ENV["LANG"].to_s.start_with?("en") ? :en : :es
 begin
   Colmena::Database.connect!
 rescue => error
-  warn "#{error.class}: #{error.message}"
+  $stderr.puts "#{error.class}: #{error.message}"
 end
 
 LABELS = {ok: "ok  ", fail: "FAIL", todo: "todo"}.freeze
