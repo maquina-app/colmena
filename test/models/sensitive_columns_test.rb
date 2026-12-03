@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+Dir[Colmena.root.join("app/models/**/*.rb")].each { |file| require file }
+
+# Every column whose name looks like personal data or a secret must be declared with `encrypts`
+# on the model that owns its table. A column that is sensitive-sounding but safe goes in
+# EXEMPT with the reason.
+class SensitiveColumnsTest < ColmenaTest
+  SENSITIVE = /email|phone|name|address|birth|curp|rfc|token|secret|key|password|credential|payload|transcript|prompt|body|input|output/i
+  INTERNAL_TABLES = %w[schema_migrations ar_internal_metadata].freeze
+
+  # "table.column" => "why it is safe in plaintext"
+  EXEMPT = {}.freeze
+
+  test "sensitive columns are encrypted" do
+    unencrypted = sensitive_columns.reject do |table, column|
+      EXEMPT.key?("#{table}.#{column}") || encrypted?(table, column)
+    end
+
+    assert_empty unencrypted.map { |table, column| "#{table}.#{column}" },
+      "Declare these with `encrypts` on their model, or add them to EXEMPT with a reason"
+  end
+
+  private
+
+  def sensitive_columns
+    connection = ActiveRecord::Base.lease_connection
+
+    (connection.tables - INTERNAL_TABLES).flat_map do |table|
+      connection.columns(table).map(&:name).grep(SENSITIVE).map { |column| [table, column] }
+    end
+  end
+
+  def encrypted?(table, column)
+    ActiveRecord::Base.descendants.any? do |model|
+      !model.abstract_class? && model.table_name == table && model.encrypted_attributes&.include?(column.to_sym)
+    end
+  end
+end

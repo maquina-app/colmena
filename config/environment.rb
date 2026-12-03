@@ -8,6 +8,9 @@ require_relative "boot"
 
 Colmena.check_boot!
 
+require_relative "../lib/colmena/encryption"
+Colmena::Encryption.configure!
+
 require_relative "rack_attack"
 require_relative "../lib/colmena/health"
 require_relative "../app/app"
