@@ -1,0 +1,3 @@
+<%# Locals: variant (queued running waiting done failed cancelled off), label. %>
+<% raise ArgumentError, "unknown status variant: #{variant.inspect}" unless %w[queued running waiting done failed cancelled off].include?(variant) %>
+<span data-component="status" data-variant="<%= variant %>"><%= label %></span>

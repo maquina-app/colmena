@@ -1,0 +1,12 @@
+<%# Locals: id, title, body (captured), footer (captured, optional).
+    Open it with <button command="show-modal" commandfor="<id>">; the footer closes it with command="close". %>
+<dialog data-component="dialog" id="<%= id %>" aria-labelledby="<%= id %>-title">
+  <div data-dialog-part="body">
+    <h2 id="<%= id %>-title"><%= title %></h2>
+    <%== body %>
+  </div>
+  <div data-dialog-part="footer">
+    <button type="button" data-component="button" data-variant="outline" command="close" commandfor="<%= id %>"><%= t("components.dialog.close") %></button>
+    <%== locals[:footer] %>
+  </div>
+</dialog>

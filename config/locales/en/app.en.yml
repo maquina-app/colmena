@@ -6,3 +6,17 @@ en:
     title: "Colmena is running"
     status_title: "No agents in the hive yet"
     status_body: "This instance is answering and its database is ready. Agents, runs and triggers arrive in the next changes."
+  components:
+    dialog:
+      close: "Close"
+  layout:
+    doctor: "Doctor"
+    theme: "Switch theme"
+    menu: "Menu"
+    nav:
+      label: "Main"
+  date:
+    abbr_month_names: [~, "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  time:
+    formats:
+      short: "%b %-d, %Y, %-H:%M"

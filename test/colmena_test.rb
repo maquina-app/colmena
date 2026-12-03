@@ -15,6 +15,13 @@ class BootTest < ColmenaTest
     end
   end
 
+  test "refuses Ruby outside the range" do
+    error = assert_raises(Colmena::BootError) { Colmena.check_boot!(ruby_version: "3.4.1") }
+
+    assert_includes error.message, ">= 4.0, < 4.2"
+    assert_includes error.message, "3.4.1"
+  end
+
   test "boots with valid secrets" do
     assert_nil Colmena.check_boot!
   end

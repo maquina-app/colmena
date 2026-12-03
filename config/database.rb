@@ -15,19 +15,25 @@ module Colmena
 
     def self.path = ENV.fetch("COLMENA_DB") { Colmena.root.join("storage/colmena.sqlite3").to_s }
 
-    def self.memory? = path == ":memory:"
+    def self.memory?(path = self.path) = path == ":memory:"
 
+    # What connect! hands to establish_connection, so a second pool (tests, Doctor) gets the same pragmas.
     # Pragmas go through the adapter so every pooled connection gets them, not only the first.
-    def self.connect!
-      FileUtils.mkdir_p(File.dirname(path)) unless memory?
-
-      ActiveRecord::Base.establish_connection(
+    # timeout installs the adapter's busy handler, which sleeps (yielding the fiber) between retries.
+    def self.config(path = self.path)
+      {
         adapter: "sqlite3",
         database: path,
         pool: 16,
         timeout: 5_000,
-        pragmas: {journal_mode: (memory? ? "memory" : "wal"), synchronous: "normal", foreign_keys: true}
-      )
+        pragmas: {journal_mode: (memory?(path) ? "memory" : "wal"), synchronous: "normal", foreign_keys: true}
+      }
+    end
+
+    def self.connect!
+      FileUtils.mkdir_p(File.dirname(path)) unless memory?
+
+      ActiveRecord::Base.establish_connection(config)
     end
 
     def self.migration_context = ActiveRecord::MigrationContext.new(MIGRATIONS_PATH)

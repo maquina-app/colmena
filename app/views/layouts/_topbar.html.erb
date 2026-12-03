@@ -1,0 +1,38 @@
+<% doctor = Colmena::Doctor.page_enabled? %>
+<header data-layout-part="topbar">
+  <a data-layout-part="brand" href="/">
+    <svg data-layout-part="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M30 6a22 22 0 0 0 0 44Z" class="fill-brand" />
+      <path d="M34 14v44a22 22 0 0 0 0-44Z" class="fill-brand-soft" />
+    </svg>
+    <span><%= t("app.name") %></span>
+  </a>
+  <% if navigation_items.any? %>
+    <nav data-layout-part="nav" aria-label="<%= t("layout.nav.label") %>">
+      <% navigation_items.each do |item| %>
+        <a href="<%= item[:path] %>" aria-current="<%= current_path?(item[:path]) ? "page" : "false" %>"><%= t("layout.nav.#{item[:key]}") %></a>
+      <% end %>
+    </nav>
+  <% end %>
+  <div data-layout-part="end">
+    <% if doctor %>
+      <div data-layout-part="desktop-only">
+        <%== render("components/button", locals: {label: t("layout.doctor"), variant: "ghost", size: "sm", href: "/doctor", current: request.path.start_with?("/doctor")}) %>
+      </div>
+    <% end %>
+    <%== render("components/button", locals: {label: nil, variant: "ghost", size: "icon", icon: %w[moon sun], controller: "theme", action: "theme#toggle", aria_label: t("layout.theme")}) %>
+    <% if doctor || navigation_items.any? %>
+      <div data-layout-part="mobile-only">
+        <%== render("components/button", locals: {label: nil, variant: "ghost", size: "icon", icon: "menu", aria_label: t("layout.menu"), popovertarget: "mobile-nav"}) %>
+      </div>
+    <% end %>
+  </div>
+</header>
+<nav id="mobile-nav" data-layout-part="mobile-nav" popover="auto" aria-label="<%= t("layout.nav.label") %>">
+  <% navigation_items.each do |item| %>
+    <a href="<%= item[:path] %>"><%= t("layout.nav.#{item[:key]}") %></a>
+  <% end %>
+  <% if doctor %>
+    <a href="/doctor"><%= t("layout.doctor") %></a>
+  <% end %>
+</nav>

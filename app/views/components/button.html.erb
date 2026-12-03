@@ -1,0 +1,20 @@
+<%# Locals: label, variant (primary|outline|destructive|ghost|link, default outline), size (sm|lg|icon),
+    href (renders <a>), type (default "button"), icon (name or names, in order), action, controller,
+    aria_label, current (aria-current="page"), popovertarget. Optional locals come from `locals`. %>
+<%
+  label = locals[:label]
+  variant = locals.fetch(:variant, "outline")
+  size = locals[:size]
+  href = locals[:href]
+  action = locals[:action]
+  controller = locals[:controller]
+  aria_label = locals[:aria_label]
+  current = locals[:current]
+  raise ArgumentError, "unknown button variant: #{variant.inspect}" unless %w[primary outline destructive ghost link].include?(variant)
+  raise ArgumentError, "unknown button size: #{size.inspect}" unless size.nil? || %w[sm lg icon].include?(size)
+%>
+<% if href %>
+<a href="<%= href %>" data-component="button" data-variant="<%= variant %>"<% if size %> data-size="<%= size %>"<% end %><% if action %> data-action="<%= action %>"<% end %><% if controller %> data-controller="<%= controller %>"<% end %><% if aria_label %> aria-label="<%= aria_label %>"<% end %><% if current %> aria-current="page"<% end %>><% Array(locals[:icon]).each do |name| %><%== icon_for(name) %><% end %><%= label %></a>
+<% else %>
+<button type="<%= locals.fetch(:type, "button") %>" data-component="button" data-variant="<%= variant %>"<% if size %> data-size="<%= size %>"<% end %><% if action %> data-action="<%= action %>"<% end %><% if controller %> data-controller="<%= controller %>"<% end %><% if aria_label %> aria-label="<%= aria_label %>"<% end %><% if current %> aria-current="page"<% end %><% if locals[:popovertarget] %> popovertarget="<%= locals[:popovertarget] %>"<% end %>><% Array(locals[:icon]).each do |name| %><%== icon_for(name) %><% end %><%= label %></button>
+<% end %>

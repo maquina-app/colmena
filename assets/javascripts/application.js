@@ -9,4 +9,10 @@ const application = Application.start()
 // foo_bar_controller.js → "foo-bar", admin/user_controller.js → "admin--user".
 eagerLoadControllersFrom("controllers", application)
 
+// Turbo snapshots the page before leaving it: let controllers put back server-rendered state
+// (e.g. relative-time's absolute text) so a cached preview isn't stale.
+document.addEventListener("turbo:before-cache", () => {
+  application.controllers.forEach((controller) => controller.teardown?.())
+})
+
 window.Stimulus = application

@@ -6,3 +6,17 @@ es:
     title: "Colmena está en marcha"
     status_title: "Aún no hay agentes en la colmena"
     status_body: "Esta instancia responde y su base de datos está lista. Agentes, ejecuciones y disparadores llegan en los siguientes cambios."
+  components:
+    dialog:
+      close: "Cerrar"
+  layout:
+    doctor: "Diagnóstico"
+    theme: "Cambiar tema"
+    menu: "Menú"
+    nav:
+      label: "Principal"
+  date:
+    abbr_month_names: [~, "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+  time:
+    formats:
+      short: "%-d %b %Y, %-H:%M"
