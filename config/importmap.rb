@@ -1,0 +1,6 @@
+pin "application"
+pin "@hotwired/turbo", to: "turbo.min.js"
+pin "stimulus", to: "stimulus.min.js"
+pin "@hotwired/stimulus", to: "stimulus.min.js"
+pin "stimulus-loading"
+pin_all_from "assets/javascripts/controllers", under: "controllers"
