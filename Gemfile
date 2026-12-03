@@ -21,6 +21,7 @@ gem "rake", "~> 13.2"
 group :development, :test do
   gem "standard", ">= 1.35.1", require: false
   gem "bundler-audit", "~> 0.9", require: false
+  gem "archspec", "~> 1.3", require: false
 end
 
 group :development do
