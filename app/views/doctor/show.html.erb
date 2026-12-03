@@ -1,0 +1,17 @@
+<div data-layout-part="narrow">
+  <div data-page-part="head">
+    <div>
+      <h1><%= t("doctor.title") %></h1>
+      <p data-page-part="lede"><%= t("doctor.lede") %> <code>bin/colmena doctor</code>.</p>
+    </div>
+    <div data-page-part="actions">
+      <%== render("components/button", locals: {label: t("doctor.check_again"), variant: "outline", href: "/doctor"}) %>
+    </div>
+  </div>
+  <% steps = capture_erb do %>
+    <% checks.each do |check| %>
+      <%== render("components/trace/step", locals: {state: check.state.to_s, text: check.text, sub: check.detail}) %>
+    <% end %>
+  <% end %>
+  <%== render("components/trace", locals: {body: steps}) %>
+</div>

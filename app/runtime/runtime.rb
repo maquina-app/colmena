@@ -1,0 +1,26 @@
+# frozen_string_literal: true
+
+require "async"
+require "logger"
+require_relative "../../lib/colmena/log"
+
+# Long-lived background tasks (dispatcher, cron scheduler, worker supervisors) that
+# share the server's reactor. Each entry responds to `run(task)`.
+module Runtime
+  TASKS = [].freeze
+
+  # Starts each entry as a child of `parent`. A failing entry is logged and does not
+  # stop the others; when the parent stops (SIGTERM), each child logs that it stopped.
+  def self.start(parent: Async::Task.current, tasks: TASKS, logger: Logger.new($stdout))
+    tasks.map do |entry|
+      parent.async do |task|
+        entry.run(task)
+      rescue Async::Stop
+        logger.info("runtime: stopped #{entry}")
+        raise
+      rescue => error
+        logger.error("runtime: #{entry} failed: #{Colmena::Log.scrub(error.message)}")
+      end
+    end
+  end
+end

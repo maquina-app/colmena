@@ -15,13 +15,13 @@ A bare command (binstubs included) falls back to the system Ruby and fails with 
 | `mise exec -- bin/setup` | Fresh checkout or worktree: gems, `.env` with random `COLMENA_KEY`/`COLMENA_SESSION_SECRET` (only if missing), DB, CSS. Without it boot raises `COLMENA_KEY must be 64 hex characters`. |
 | `mise exec -- bin/dev` | App on <http://localhost:4015> (`PORT=` overrides): Tailwind watch + Falcon. |
 | `mise exec -- bin/rake test TEST=<file>` | One test while iterating; never the gate. |
-| `mise exec -- bin/ci` | The gate (`config/ci.rb`): StandardRB, Herb lint, Archspec, bundler-audit, Minitest. GitHub Actions runs it on push/PR (Ruby 4.0 only). |
+| `mise exec -- bin/ci` | The gate (`config/ci.rb`): StandardRB, Herb lint, Archspec, bundler-audit, Minitest, then `gh signoff` when green and run locally. Install with `gh extension install basecamp/gh-signoff`. GitHub Actions runs it on push/PR (Ruby 4.0 only). |
 | `mise exec -- bin/archspec check` | Architecture rules in `Archspec.rb`. A directory with no `component` is unchecked: declare one before adding code there. |
 | `bin/gem-exec <dir> <cmd…>` | Run a command in a sibling gem's own bundle. |
 | `bin/gem-test <4.0\|4.1> <dir>` | A sibling gem's suite on one Ruby line. |
 | `mise exec -- bin/standardrb --fix` | Autofix. StandardRB only; never add a `.rubocop.yml`. |
 
-CSS builds to `public/assets/application.css` via `rake assets:build`/`assets:watch` (tailwindcss-ruby); grep it to confirm a class shipped. In a worktree, confirm your own log's listening line: another checkout may hold the port.
+`CI=1 mise exec -- bin/ci` runs the gate without posting the `gh signoff` status (use it in agents and worktrees that must not publish). CSS builds to `public/assets/application.css` via `rake assets:build`/`assets:watch` (tailwindcss-ruby); grep it to confirm a class shipped. In a worktree, confirm your own log's listening line: another checkout may hold the port.
 
 ## Deploy (Kamal)
 

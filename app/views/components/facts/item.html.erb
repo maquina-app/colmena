@@ -1,0 +1,3 @@
+<%# Locals: term, and value (text) or body (captured). %>
+<dt><%= term %></dt>
+<dd><% if locals.key?(:body) %><%== locals[:body] %><% else %><%= locals[:value] %><% end %></dd>

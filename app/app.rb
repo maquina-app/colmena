@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "roda"
+require "active_support/time"
 require_relative "../lib/colmena/herb_template"
 require_relative "../lib/colmena/importmap"
+require_relative "../lib/colmena/doctor"
 require_relative "../lib/colmena/log"
 require_relative "helpers/application_helper"
+require_relative "helpers/navigation_helper"
 
 class App < Roda
   VIEWS_PATH = Colmena.root.join("app/views").to_s
@@ -18,11 +21,15 @@ class App < Roda
     views: VIEWS_PATH,
     layout: "layouts/application"
   plugin :precompile_templates
+  plugin :capture_erb, returns: :buffer
+  plugin :flash
   plugin :hash_branches
   plugin :json
   plugin :halt
   plugin :public
-  plugin :multi_public, images: Colmena.root.join("assets/images").to_s
+  plugin :multi_public,
+    images: Colmena.root.join("assets/images").to_s,
+    icons: Colmena.root.join("assets/icons").to_s
   plugin :not_found do
     I18n.with_locale(preferred_locale) { view "errors/not_found" }
   end
@@ -34,6 +41,7 @@ class App < Roda
   end
 
   include ApplicationHelper
+  include NavigationHelper
 
   # Compiles every view at boot so a template that fails Herb's SecurityValidator stops the server.
   def self.precompile_views!
@@ -46,6 +54,7 @@ class App < Roda
     r.public
     r.on("assets/js") { r.get { serve_javascript(r) } }
     r.on("assets/images") { r.multi_public(:images) }
+    r.on("assets/icons") { r.multi_public(:icons) }
 
     r.get "up" do
       response["cache-control"] = "no-store"
@@ -59,8 +68,10 @@ class App < Roda
     response["cache-control"] = "no-store"
 
     I18n.with_locale(preferred_locale) do
-      r.root { view "home/show" }
-      r.hash_branches
+      Time.use_zone(default_time_zone) do
+        r.root { view "home/show" }
+        r.hash_branches
+      end
     end
   end
 

@@ -3,6 +3,7 @@
 
 # Production entrypoint: `falcon host falcon.rb`. One process, one reactor (count 1):
 # the web app, and later the dispatcher, cron scheduler and worker supervisors, share it.
+# Runtime tasks start from config.ru, which Falcon parses inside the worker's reactor task.
 require "falcon/environment/rack"
 
 service "colmena" do

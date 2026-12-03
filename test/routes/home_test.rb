@@ -7,10 +7,10 @@ class HomeTest < RouteTest
     get "/"
 
     assert_equal 200, last_response.status
-    assert_includes last_response.body, %(<html lang="es">)
+    assert_includes last_response.body, %(<html lang="es" )
     assert_includes last_response.body, "Los agentes de tu equipo, en casa."
     assert_equal "no-store", last_response.headers["cache-control"]
-    assert_includes last_response.body, "<main", "layout must output the view unescaped"
+    assert_includes last_response.body, %(<div data-component="empty">), "layout must output the view unescaped"
   end
 
   test "renders the generated import map tags" do
@@ -26,14 +26,14 @@ class HomeTest < RouteTest
   test "renders in English when the browser prefers it" do
     get "/", {}, {"HTTP_ACCEPT_LANGUAGE" => "en-US,en;q=0.9,es;q=0.5"}
 
-    assert_includes last_response.body, %(<html lang="en">)
+    assert_includes last_response.body, %(<html lang="en" )
     assert_includes last_response.body, "Your team&#39;s agents, at home."
   end
 
   test "falls back to Spanish for an unsupported language" do
     get "/", {}, {"HTTP_ACCEPT_LANGUAGE" => "fr-FR"}
 
-    assert_includes last_response.body, %(<html lang="es">)
+    assert_includes last_response.body, %(<html lang="es" )
   end
 
   test "unknown paths render the not found page" do

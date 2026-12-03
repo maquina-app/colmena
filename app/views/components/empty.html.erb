@@ -1,0 +1,10 @@
+<%# Locals: title, body (text, optional), action (captured, optional). %>
+<div data-component="empty">
+  <strong data-empty-part="title"><%= title %></strong>
+  <% if locals[:body] %>
+    <p data-empty-part="body"><%= locals[:body] %></p>
+  <% end %>
+  <% if locals[:action] %>
+    <div data-empty-part="action"><%== locals[:action] %></div>
+  <% end %>
+</div>

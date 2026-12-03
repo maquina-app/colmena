@@ -1,10 +1,12 @@
-/* Colmena brand tokens, from BRAND_GUIDE.md (draft 3). Built with the Tailwind standalone CLI. */
+/* Colmena "desk" tokens and component styles, ported from the mocks (mocks/assets/colmena.css).
+   Components are keyed on data-component / data-variant / data-size and data-<component>-part.
+   Built with the Tailwind standalone CLI. */
 @import "tailwindcss";
 
 @source "../../app/views";
 @source "../javascripts";
 
-/* No @font-face: text uses the system font stacks below (see Typography). */
+/* No @font-face: text uses the system font stacks below. */
 
 @theme {
   --color-anil-50: #F2F4F8;  --color-anil-100: #E3E8F0; --color-anil-200: #C8D1E0;
@@ -32,107 +34,278 @@
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-md: 8px;
+
+  --container-page: 1200px;
+  --container-narrow: 840px;
 }
 
+/* Light: the default, and what data-theme="light" forces. Hex values have no palette step. */
 :root {
-  --background: var(--color-piedra-50);
-  --foreground: var(--color-piedra-900);
-  --card: #FFFFFF;
-  --muted: var(--color-piedra-100);
+  --background: #FFFFFF;
+  --muted: #F6F7F8;
+  --foreground: #1B1F24;
   --muted-foreground: var(--color-piedra-600);
-  --border: var(--color-piedra-200);
-  --input: var(--color-piedra-300);
-  --ring: var(--color-anil-300);
-  --primary: var(--color-anil-600);
-  --primary-hover: var(--color-anil-700);
+  --border: #E4E6EA;
+  --input: #8A919C;
+  --ring: var(--color-anil-600);
+  --primary: #1B1F24;
   --primary-foreground: #FFFFFF;
-  --link: var(--color-anil-600);
+  --brand: var(--color-anil-600);
+  --brand-soft: var(--color-anil-300);
   --success: var(--color-jade-600);
-  --success-foreground: #FFFFFF;
-  --warning: var(--color-miel-400);
-  --warning-foreground: var(--color-piedra-900);
+  --running: #B08A1E;
+  --running-text: #8A6B12;
   --destructive: var(--color-chile-600);
-  --destructive-foreground: #FFFFFF;
   --attention: var(--color-rosa-600);
-  --attention-foreground: #FFFFFF;
   --attention-soft: var(--color-rosa-50);
-  --accent: var(--color-miel-400);
+  --shadow: 0 8px 28px rgb(16 18 22 / .14);
+  color-scheme: light;
+}
+
+/* Dark, in order of precedence: data-theme="dark" forces it; data-theme="system" follows the OS.
+   The two blocks must stay identical. */
+:root[data-theme="dark"] {
+  --background: #0E1012;
+  --muted: #16191C;
+  --foreground: #E7E9EC;
+  --muted-foreground: var(--color-piedra-400);
+  --border: #24282D;
+  --input: var(--color-piedra-600);
+  --ring: var(--color-anil-300);
+  --primary: #E7E9EC;
+  --primary-foreground: #0E1012;
+  --brand: var(--color-anil-300);
+  --brand-soft: var(--color-anil-600);
+  --success: var(--color-jade-400);
+  --running: var(--color-miel-400);
+  --running-text: var(--color-miel-400);
+  --destructive: var(--color-chile-400);
+  --attention: var(--color-rosa-400);
+  --attention-soft: #2A1E28;
+  --shadow: 0 8px 28px rgb(0 0 0 / .5);
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --background: var(--color-piedra-950);
+  :root[data-theme="system"] {
+    --background: #0E1012;
+    --muted: #16191C;
     --foreground: #E7E9EC;
-    --card: #1B1F24;
-    --muted: var(--color-piedra-800);
     --muted-foreground: var(--color-piedra-400);
-    --border: var(--color-piedra-800);
-    --input: var(--color-piedra-700);
-    --ring: var(--color-anil-400);
-    --primary: var(--color-anil-500);
-    --primary-hover: var(--color-anil-400);
-    --link: var(--color-anil-300);
+    --border: #24282D;
+    --input: var(--color-piedra-600);
+    --ring: var(--color-anil-300);
+    --primary: #E7E9EC;
+    --primary-foreground: #0E1012;
+    --brand: var(--color-anil-300);
+    --brand-soft: var(--color-anil-600);
     --success: var(--color-jade-400);
-    --success-foreground: var(--color-piedra-950);
+    --running: var(--color-miel-400);
+    --running-text: var(--color-miel-400);
     --destructive: var(--color-chile-400);
-    --destructive-foreground: var(--color-piedra-950);
     --attention: var(--color-rosa-400);
-    --attention-foreground: var(--color-piedra-950);
     --attention-soft: #2A1E28;
+    --shadow: 0 8px 28px rgb(0 0 0 / .5);
+    color-scheme: dark;
   }
-}
-/* An explicit data-theme="dark" on <html> pins dark mode whatever the system says. */
-:root[data-theme="dark"] {
-  --background: var(--color-piedra-950);
-  --foreground: #E7E9EC;
-  --card: #1B1F24;
-  --muted: var(--color-piedra-800);
-  --muted-foreground: var(--color-piedra-400);
-  --border: var(--color-piedra-800);
-  --input: var(--color-piedra-700);
-  --ring: var(--color-anil-400);
-  --primary: var(--color-anil-500);
-  --primary-hover: var(--color-anil-400);
-  --link: var(--color-anil-300);
-  --success: var(--color-jade-400);
-  --success-foreground: var(--color-piedra-950);
-  --destructive: var(--color-chile-400);
-  --destructive-foreground: var(--color-piedra-950);
-  --attention: var(--color-rosa-400);
-  --attention-foreground: var(--color-piedra-950);
-  --attention-soft: #2A1E28;
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
   --color-muted: var(--muted);
+  --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
-  --color-link: var(--link);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
   --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
+  --color-running: var(--running);
+  --color-running-text: var(--running-text);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-attention: var(--attention);
-  --color-attention-foreground: var(--attention-foreground);
   --color-attention-soft: var(--attention-soft);
-  --color-accent: var(--accent);
 }
 
 @layer base {
-  body { @apply bg-background text-foreground font-sans antialiased; font-size: 0.9375rem; line-height: 1.55; }
-  h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
-  h2 { font-size: 1.3125rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
-  code, kbd, samp, pre { @apply font-mono; }
+  body { @apply bg-background text-foreground font-sans antialiased; font-size: 14px; line-height: 21px; }
+  h1 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+  h2 { font-size: 15px; line-height: 22px; font-weight: 600; }
+  a { color: var(--brand); }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  code, kbd, samp, pre { @apply font-mono; font-size: 13px; }
 }
+
+@layer components {
+  /* ---------- Icon ---------- */
+  [data-component="icon"] { width: 16px; height: 16px; flex: none; }
+
+  /* ---------- Button ---------- */
+  [data-component="button"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--radius-sm); font: inherit; font-weight: 500; border: 1px solid transparent; cursor: pointer; white-space: nowrap; text-decoration: none; background: var(--background); color: var(--foreground); }
+  [data-component="button"]:hover { text-decoration: none; }
+  [data-component="button"][data-variant="primary"] { background: var(--primary); color: var(--primary-foreground); }
+  [data-component="button"][data-variant="primary"]:hover { opacity: .88; }
+  [data-component="button"][data-variant="outline"] { border-color: var(--input); }
+  [data-component="button"][data-variant="outline"]:hover { background: var(--muted); }
+  [data-component="button"][data-variant="destructive"] { border-color: var(--input); color: var(--destructive); }
+  [data-component="button"][data-variant="destructive"]:hover { background: var(--muted); }
+  [data-component="button"][data-variant="ghost"] { background: transparent; color: var(--muted-foreground); }
+  [data-component="button"][data-variant="ghost"]:hover,
+  [data-component="button"][data-variant="ghost"][aria-current="page"] { background: var(--muted); color: var(--foreground); }
+  [data-component="button"][data-variant="link"] { background: transparent; color: var(--brand); padding: 0; height: auto; }
+  [data-component="button"][data-variant="link"]:hover { text-decoration: underline; text-underline-offset: 3px; }
+  [data-component="button"][data-size="sm"] { height: 30px; padding: 0 10px; font-size: 13px; }
+  [data-component="button"][data-size="lg"] { height: 40px; padding: 0 16px; }
+  [data-component="button"][data-size="icon"] { width: 32px; height: 32px; padding: 0; }
+  [data-component="button"]:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Theme toggle: both icons are rendered; the effective theme picks one. */
+  [data-controller~="theme"] [data-component="icon"][data-icon="sun"] { display: none; }
+  :root[data-theme="dark"] [data-controller~="theme"] [data-component="icon"][data-icon="moon"] { display: none; }
+  :root[data-theme="dark"] [data-controller~="theme"] [data-component="icon"][data-icon="sun"] { display: inline; }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] [data-controller~="theme"] [data-component="icon"][data-icon="moon"] { display: none; }
+    :root[data-theme="system"] [data-controller~="theme"] [data-component="icon"][data-icon="sun"] { display: inline; }
+  }
+
+  /* ---------- Kbd ---------- */
+  [data-component="kbd"] { font-family: var(--font-mono); font-size: 11px; line-height: 16px; font-weight: 500; padding: 0 5px; border: 1px solid var(--input); border-radius: 4px; color: inherit; opacity: .8; }
+
+  /* ---------- Status: 8px dot + word ---------- */
+  [data-component="status"] { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  [data-component="status"]::before { content: ""; width: 8px; height: 8px; border-radius: 9999px; background: currentColor; flex: none; }
+  [data-component="status"][data-variant="waiting"] { color: var(--attention); }
+  [data-component="status"][data-variant="running"] { color: var(--running-text); }
+  [data-component="status"][data-variant="running"]::before { background: var(--running); animation: colmena-pulse 1.6s ease-in-out infinite; }
+  [data-component="status"][data-variant="done"] { color: var(--success); }
+  [data-component="status"][data-variant="failed"] { color: var(--destructive); }
+  [data-component="status"][data-variant="queued"],
+  [data-component="status"][data-variant="cancelled"],
+  [data-component="status"][data-variant="off"] { color: var(--muted-foreground); }
+  [data-component="status"][data-variant="queued"]::before,
+  [data-component="status"][data-variant="off"]::before { background: transparent; border: 1.5px solid currentColor; }
+
+  /* ---------- Row list ---------- */
+  [data-row-list-part="scroll"] { overflow-x: auto; }
+  [data-component="row_list"] { width: 100%; border-collapse: collapse; }
+  [data-component="row_list"] th { text-align: left; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); padding: 8px 24px 8px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  [data-component="row_list"] td { padding: 14px 24px 14px 0; border-bottom: 1px solid var(--border); vertical-align: baseline; }
+  [data-component="row_list"] th:last-child,
+  [data-component="row_list"] td:last-child { padding-right: 0; }
+  [data-component="row_list"] tbody tr:hover td { background: var(--muted); }
+  [data-row-list-part="end"] { text-align: right; }
+  [data-row-list-part="title"] { font-weight: 500; color: var(--foreground); }
+  [data-row-list-part="sub"] { display: block; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+
+  /* ---------- Facts: definition list with hairlines ---------- */
+  [data-component="facts"] { display: grid; grid-template-columns: 140px minmax(0, 1fr); border-top: 1px solid var(--border); }
+  [data-component="facts"] dt,
+  [data-component="facts"] dd { padding: 11px 0; border-bottom: 1px solid var(--border); }
+  [data-component="facts"] dt { color: var(--muted-foreground); padding-right: 16px; }
+
+  /* ---------- Tabs (text) ---------- */
+  [data-component="tabs"] { display: flex; gap: 24px; border-bottom: 1px solid var(--border); margin-bottom: 24px; overflow-x: auto; }
+  [data-component="tabs"] a { padding: 10px 0; color: var(--muted-foreground); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
+  [data-component="tabs"] a:hover { text-decoration: none; color: var(--foreground); }
+  [data-component="tabs"] a[aria-current="page"] { color: var(--foreground); font-weight: 500; border-bottom-color: var(--brand); }
+
+  /* ---------- Field and controls ---------- */
+  [data-component="field"] { display: flex; flex-direction: column; gap: 6px; }
+  [data-component="field"] + [data-component="field"] { margin-top: 18px; }
+  [data-component="field"] > label { font-weight: 500; }
+  [data-field-part="hint"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-field-part="error"] { font-size: 13px; line-height: 18px; color: var(--destructive); }
+  [data-component="input"],
+  [data-component="select"],
+  [data-component="textarea"] { font: inherit; color: var(--foreground); background: var(--background); border: 1px solid var(--input); border-radius: var(--radius-sm); height: 36px; padding: 0 10px; width: 100%; }
+  [data-component="textarea"] { height: auto; padding: 8px 10px; resize: vertical; }
+  [data-component="input"][aria-invalid="true"],
+  [data-component="select"][aria-invalid="true"],
+  [data-component="textarea"][aria-invalid="true"] { border-color: var(--destructive); }
+
+  /* ---------- Trace: run steps, checks ---------- */
+  [data-component="trace"] { list-style: none; margin: 0; padding: 0; }
+  [data-trace-part="step"] { display: grid; grid-template-columns: 64px 16px minmax(0, 1fr); column-gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  [data-component="trace"][data-variant="untimed"] [data-trace-part="step"] { grid-template-columns: 16px minmax(0, 1fr); }
+  [data-trace-part="time"] { font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  [data-trace-part="dot"] { width: 8px; height: 8px; border-radius: 9999px; margin-top: 7px; background: var(--input); }
+  [data-trace-part="step"][data-state="ok"] [data-trace-part="dot"] { background: var(--success); }
+  [data-trace-part="step"][data-state="wait"] [data-trace-part="dot"] { background: var(--attention); }
+  [data-trace-part="step"][data-state="fail"] [data-trace-part="dot"] { background: var(--destructive); }
+  [data-trace-part="step"][data-state="run"] [data-trace-part="dot"] { background: var(--running); animation: colmena-pulse 1.6s ease-in-out infinite; }
+  [data-trace-part="step"][data-state="todo"] [data-trace-part="dot"] { background: transparent; border: 1.5px solid var(--input); }
+  [data-trace-part="text"] { display: flex; flex-direction: column; gap: 2px; }
+  [data-trace-part="sub"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-trace-part="step"][data-state="wait"] [data-trace-part="text"] > span:first-child { color: var(--attention); font-weight: 500; }
+
+  /* ---------- Empty ---------- */
+  [data-component="empty"] { padding: 64px 24px; text-align: center; color: var(--muted-foreground); }
+  [data-empty-part="title"] { display: block; color: var(--foreground); font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  [data-empty-part="body"] { max-width: 44ch; margin: 0 auto 16px; }
+
+  /* ---------- Dialog (native <dialog>; preflight zeroes its margin, so re-center it) ---------- */
+  [data-component="dialog"] { margin: auto; padding: 0; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-md); width: calc(100% - 40px); max-width: 460px; box-shadow: var(--shadow); }
+  [data-component="dialog"]::backdrop { background: rgb(10 12 14 / .45); }
+  [data-dialog-part="body"] { padding: 20px 20px 4px; }
+  [data-dialog-part="body"] p { color: var(--muted-foreground); margin-top: 6px; }
+  [data-dialog-part="footer"] { padding: 16px 20px; display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* ---------- Toast (flash): fades out after 2.4s ---------- */
+  [data-component="toast"] { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--primary); color: var(--primary-foreground); padding: 10px 16px; border-radius: var(--radius-md); font-size: 14px; box-shadow: var(--shadow); z-index: 50; animation: colmena-toast-out .3s ease-in 2.4s forwards; }
+
+  /* ---------- Top bar ---------- */
+  [data-layout-part="topbar"] { height: 56px; display: flex; align-items: stretch; gap: 32px; padding: 0 24px; border-bottom: 1px solid var(--border); background: var(--background); position: sticky; top: 0; z-index: 10; }
+  [data-layout-part="brand"] { display: flex; align-items: center; gap: 10px; color: var(--foreground); font-weight: 600; white-space: nowrap; }
+  [data-layout-part="brand"]:hover { text-decoration: none; }
+  [data-layout-part="brand"] svg { width: 20px; height: 20px; flex: none; }
+  [data-layout-part="nav"] { display: flex; align-items: stretch; gap: 24px; }
+  [data-layout-part="nav"] a { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  [data-layout-part="nav"] a:hover { color: var(--foreground); text-decoration: none; }
+  [data-layout-part="nav"] a[aria-current="page"] { color: var(--foreground); font-weight: 500; border-bottom-color: var(--brand); }
+  [data-layout-part="end"] { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+
+  /* Mobile nav: a popover sheet under the top bar. */
+  #mobile-nav[popover],
+  [data-layout-part="mobile-nav"] { position: fixed; inset: 56px 0 auto 0; margin: 0; width: 100%; max-width: none; border: 0; border-bottom: 1px solid var(--border); background: var(--background); color: var(--foreground); padding: 8px 16px; box-shadow: var(--shadow); }
+  #mobile-nav:popover-open,
+  [data-layout-part="mobile-nav"]:popover-open { display: flex; flex-direction: column; }
+  #mobile-nav a,
+  [data-layout-part="mobile-nav"] a { padding: 8px 0; color: var(--foreground); }
+
+  /* ---------- Page ---------- */
+  [data-layout-part="page"] { max-width: var(--container-page); margin: 0 auto; padding: 40px 32px 72px; }
+  [data-layout-part="narrow"] { max-width: var(--container-narrow); margin-inline: auto; }
+  [data-page-part="head"] { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  [data-page-part="lede"] { margin-top: 6px; color: var(--muted-foreground); max-width: 62ch; }
+  [data-page-part="actions"] { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* Visibility by width: after the button rules so they win at equal specificity. */
+  [data-layout-part="mobile-only"] { display: none; }
+
+  /* ---------- Under 820px ---------- */
+  @media (max-width: 820px) {
+    [data-layout-part="topbar"] { gap: 16px; padding: 0 16px; }
+    [data-layout-part="nav"] { display: none; }
+    [data-layout-part="desktop-only"] { display: none; }
+    [data-layout-part="mobile-only"] { display: inline-flex; }
+    [data-layout-part="page"] { padding: 24px 16px 56px; }
+    [data-component="facts"] { grid-template-columns: 1fr; }
+    [data-component="facts"] dt { border-bottom: 0; padding-bottom: 0; }
+    body { overflow-x: hidden; }
+  }
+
+  /* ---------- Reduced motion: no pulse, and the toast stays put ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    [data-component="status"][data-variant="running"]::before,
+    [data-trace-part="step"][data-state="run"] [data-trace-part="dot"],
+    [data-component="toast"] { animation: none; }
+  }
+}
+
+@keyframes colmena-pulse { 50% { opacity: .35; } }
+@keyframes colmena-toast-out { to { opacity: 0; visibility: hidden; } }

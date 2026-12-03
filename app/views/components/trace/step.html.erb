@@ -1,0 +1,14 @@
+<%# Locals: state (ok wait fail run todo), text, sub (optional), time (optional; pass it on every step of a timed trace). %>
+<% raise ArgumentError, "unknown trace step state: #{state.inspect}" unless %w[ok wait fail run todo].include?(state) %>
+<li data-trace-part="step" data-state="<%= state %>">
+  <% if locals[:time] %>
+    <span data-trace-part="time"><%= locals[:time] %></span>
+  <% end %>
+  <span data-trace-part="dot"></span>
+  <span data-trace-part="text">
+    <span><%= text %></span>
+    <% if locals[:sub] %>
+      <span data-trace-part="sub"><%= locals[:sub] %></span>
+    <% end %>
+  </span>
+</li>

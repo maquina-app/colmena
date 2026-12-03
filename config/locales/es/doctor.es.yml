@@ -1,0 +1,26 @@
+es:
+  doctor:
+    title: "Diagnóstico"
+    lede: "Si esta instancia puede ejecutar agentes de forma segura. Las mismas revisiones corren con"
+    check_again: "Revisar de nuevo"
+    checks:
+      runtime:
+        ok: "Ruby %{ruby}, Falcon %{falcon}, SQLite %{sqlite} (%{journal_mode})"
+        fail: "Ruby %{ruby} no es compatible: Colmena necesita %{requirement}"
+        todo: "Versiones de Ruby, Falcon y SQLite sin revisar"
+      key:
+        ok: "COLMENA_KEY tiene 64 caracteres hexadecimales"
+        fail: "COLMENA_KEY debe tener 64 caracteres hexadecimales. En desarrollo, corre bin/setup."
+        todo: "COLMENA_KEY sin revisar"
+      session_secret:
+        ok: "COLMENA_SESSION_SECRET tiene al menos 64 bytes"
+        fail: "COLMENA_SESSION_SECRET debe tener al menos 64 bytes. En desarrollo, corre bin/setup."
+        todo: "COLMENA_SESSION_SECRET sin revisar"
+      database:
+        ok: "Base de datos en WAL, con llaves foráneas y espera de 5 s"
+        fail: "La base de datos no tiene la configuración esperada"
+        todo: "Base de datos sin revisar"
+      views:
+        ok: "%{count} vistas pasan la validación de seguridad de Herb"
+        fail: "Una vista no pasa la validación de seguridad de Herb"
+        todo: "Vistas sin revisar"

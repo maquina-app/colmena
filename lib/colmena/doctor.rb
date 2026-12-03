@@ -1,0 +1,97 @@
+# frozen_string_literal: true
+
+require "active_record"
+require "i18n"
+require "sqlite3"
+require_relative "herb_template"
+
+module Colmena
+  # Whether this instance can run agents safely. Backs /doctor and `bin/colmena doctor`.
+  # Secrets are only ever checked for shape: their values never reach params, text or logs.
+  class Doctor
+    # state is :ok, :fail or :todo. detail is the failure's specifics, shown under the text.
+    Check = Data.define(:key, :state, :params) do
+      def text = I18n.t("doctor.checks.#{key}.#{state}", **params)
+
+      def detail = params[:detail]
+
+      def failed? = state == :fail
+    end
+
+    EXPECTED_PRAGMAS = {journal_mode: "wal", foreign_keys: 1, synchronous: 1}.freeze
+    MIN_BUSY_TIMEOUT = 5_000
+
+    # Off in production until the page sits behind owner/maintainer.
+    def self.page_enabled?(env: ENV) = !Colmena.production?(env)
+
+    def self.current_pool
+      ActiveRecord::Base.connection_pool
+    rescue ActiveRecord::ConnectionNotEstablished
+      nil
+    end
+
+    def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")])
+      @env = env
+      @connection_pool = connection_pool
+      @views = views
+    end
+
+    def checks = [runtime, key, session_secret, database, views]
+
+    private
+
+    def runtime
+      params = {
+        ruby: RUBY_VERSION,
+        requirement: RUBY_REQUIREMENT.to_s,
+        falcon: Gem.loaded_specs["falcon"]&.version.to_s,
+        sqlite: SQLite3::SQLITE_VERSION,
+        journal_mode: pragmas.fetch(:journal_mode, "?").to_s.upcase
+      }
+      check(:runtime, Colmena.supported_ruby?, params)
+    end
+
+    def key = check(:key, Colmena.valid_key?(@env))
+
+    def session_secret = check(:session_secret, Colmena.valid_session_secret?(@env))
+
+    def database
+      found = pragmas
+      return check(:database, false, detail: @database_error) if @database_error
+
+      mismatches = EXPECTED_PRAGMAS.filter_map { |name, value| "#{name}=#{found[name]}" unless found[name] == value }
+      mismatches << "busy_timeout=#{found[:busy_timeout]}" if found[:busy_timeout] < MIN_BUSY_TIMEOUT
+      check(:database, mismatches.empty?, detail: mismatches.join(", "))
+    end
+
+    def views
+      @views.each do |path|
+        Colmena::HerbTemplate.new(path)
+      rescue => error
+        relative = Pathname(path).relative_path_from(Colmena.root)
+        return check(:views, false, detail: "#{relative}: #{error.message.lines.first&.strip}")
+      end
+      check(:views, true, count: @views.size)
+    end
+
+    def check(key, ok, params = {})
+      params = ok ? params.except(:detail) : params
+      Check.new(key:, state: ok ? :ok : :fail, params:)
+    end
+
+    # The adapter answers busy waits with a Ruby busy handler set from the config's timeout,
+    # so PRAGMA busy_timeout reads 0: the configured timeout is what bounds a wait.
+    def pragmas
+      @pragmas ||= begin
+        raise ActiveRecord::ConnectionNotEstablished unless @connection_pool
+
+        @connection_pool.with_connection do |connection|
+          EXPECTED_PRAGMAS.keys.to_h { |name| [name, connection.select_value("PRAGMA #{name}")] }
+        end.merge(busy_timeout: @connection_pool.db_config.configuration_hash[:timeout].to_i)
+      rescue => error
+        @database_error = error.class.name
+        {}
+      end
+    end
+  end
+end

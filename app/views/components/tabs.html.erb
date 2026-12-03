@@ -1,0 +1,10 @@
+<%# Locals: items ([{label:, href:, current:}]). %>
+<nav data-component="tabs">
+  <% items.each do |item| %>
+    <% if item[:current] %>
+      <a href="<%= item[:href] %>" aria-current="page"><%= item[:label] %></a>
+    <% else %>
+      <a href="<%= item[:href] %>"><%= item[:label] %></a>
+    <% end %>
+  <% end %>
+</nav>

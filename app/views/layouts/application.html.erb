@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="<%= I18n.locale %>">
+<html lang="<%= I18n.locale %>" data-theme="<%= theme_preference %>">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +12,15 @@
     <link rel="stylesheet" href="/assets/application.css">
     <%== javascript_importmap_tags %>
   </head>
-  <body class="min-h-screen">
-    <%== yield %>
+  <body class="min-h-screen bg-background text-foreground">
+    <%== render("layouts/_topbar") %>
+    <div data-layout-part="flash">
+      <% if flash["notice"] %>
+        <p data-component="toast" role="status"><%= flash["notice"] %></p>
+      <% end %>
+    </div>
+    <div data-layout-part="page">
+      <%== yield %>
+    </div>
   </body>
 </html>

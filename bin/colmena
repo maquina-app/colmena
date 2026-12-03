@@ -1,0 +1,31 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Operator commands. `bin/colmena doctor` prints the instance's checks and exits 1 when one fails.
+# It loads config/boot, not config/environment, so a missing secret is reported instead of raised.
+
+unless ARGV == ["doctor"]
+  warn "Usage: bin/colmena doctor"
+  exit 64
+end
+
+require_relative "../config/boot"
+require_relative "../lib/colmena/doctor"
+
+I18n.locale = ENV["LANG"].to_s.start_with?("en") ? :en : :es
+
+begin
+  Colmena::Database.connect!
+rescue => error
+  warn "#{error.class}: #{error.message}"
+end
+
+LABELS = {ok: "ok  ", fail: "FAIL", todo: "todo"}.freeze
+
+checks = Colmena::Doctor.new.checks
+checks.each do |check|
+  puts "#{LABELS.fetch(check.state)} #{check.text}"
+  puts "     #{check.detail}" if check.detail
+end
+
+exit(checks.any?(&:failed?) ? 1 : 0)

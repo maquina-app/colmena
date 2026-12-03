@@ -1,0 +1,13 @@
+<%# Locals: label, id (the control's id; `for:` can't be a Tilt local, it is a Ruby keyword),
+    body (captured control, e.g. <input data-component="input">), hint and error (text, optional).
+    The control should point aria-describedby at "<id>-hint" / "<id>-error". %>
+<div data-component="field">
+  <label for="<%= id %>"><%= label %></label>
+  <%== body %>
+  <% if locals[:hint] %>
+    <p data-field-part="hint" id="<%= id %>-hint"><%= locals[:hint] %></p>
+  <% end %>
+  <% if locals[:error] %>
+    <p data-field-part="error" id="<%= id %>-error"><%= locals[:error] %></p>
+  <% end %>
+</div>

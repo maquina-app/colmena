@@ -46,7 +46,7 @@ Common tasks:
     bin/rake db:migrate                             # migrate and dump db/schema.rb
     bin/console                                     # IRB with the app loaded
 
-The checks `bin/ci` runs, locally and on GitHub Actions, are listed in `config/ci.rb`.
+The checks `bin/ci` runs, locally and on GitHub Actions, are listed in `config/ci.rb`. Run locally and green, it ends by signing off the commit with [gh-signoff](https://github.com/basecamp/gh-signoff); install it with `gh extension install basecamp/gh-signoff`.
 
 ## Project layout
 

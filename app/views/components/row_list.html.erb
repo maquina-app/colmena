@@ -1,0 +1,19 @@
+<%# Locals: columns ([{label:, end: bool}]), body (captured rows from components/row_list/row). %>
+<div data-row-list-part="scroll">
+  <table data-component="row_list">
+    <thead>
+      <tr>
+        <% columns.each do |column| %>
+          <% if column[:end] %>
+            <th scope="col" data-row-list-part="end"><%= column[:label] %></th>
+          <% else %>
+            <th scope="col"><%= column[:label] %></th>
+          <% end %>
+        <% end %>
+      </tr>
+    </thead>
+    <tbody>
+      <%== body %>
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,26 @@
+en:
+  doctor:
+    title: "Doctor"
+    lede: "Whether this instance can run agents safely. The same checks run with"
+    check_again: "Check again"
+    checks:
+      runtime:
+        ok: "Ruby %{ruby}, Falcon %{falcon}, SQLite %{sqlite} (%{journal_mode})"
+        fail: "Ruby %{ruby} isn't supported: Colmena needs %{requirement}"
+        todo: "Ruby, Falcon and SQLite versions not checked"
+      key:
+        ok: "COLMENA_KEY is 64 hex characters"
+        fail: "COLMENA_KEY must be 64 hex characters. In development, run bin/setup."
+        todo: "COLMENA_KEY not checked"
+      session_secret:
+        ok: "COLMENA_SESSION_SECRET is at least 64 bytes"
+        fail: "COLMENA_SESSION_SECRET must be at least 64 bytes. In development, run bin/setup."
+        todo: "COLMENA_SESSION_SECRET not checked"
+      database:
+        ok: "Database in WAL, with foreign keys and a 5 s busy timeout"
+        fail: "The database isn't configured as expected"
+        todo: "Database not checked"
+      views:
+        ok: "%{count} views pass Herb's security validator"
+        fail: "A view fails Herb's security validator"
+        todo: "Views not checked"
