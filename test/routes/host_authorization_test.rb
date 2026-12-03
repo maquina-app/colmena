@@ -36,7 +36,7 @@ class HostAuthorizationTest < RouteTest
     get "http://10.0.0.7/up"
     assert_equal 200, last_response.status
 
-    get "http://10.0.0.7/assets/application.css"
+    get "http://10.0.0.7/assets/images/logo.svg" # committed: public/assets/ is built, not in git
     assert_equal 200, last_response.status
   end
 end
