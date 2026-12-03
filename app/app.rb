@@ -3,6 +3,7 @@
 require "roda"
 require_relative "../lib/colmena/herb_template"
 require_relative "../lib/colmena/importmap"
+require_relative "../lib/colmena/log"
 require_relative "helpers/application_helper"
 
 class App < Roda
@@ -24,6 +25,12 @@ class App < Roda
   plugin :multi_public, images: Colmena.root.join("assets/images").to_s
   plugin :not_found do
     I18n.with_locale(preferred_locale) { view "errors/not_found" }
+  end
+  # Logged through the filtered log, never the raw message: it may quote user data.
+  plugin :error_handler do |error|
+    env.fetch("colmena.log") { Colmena::Log.new }.exception("request.failed", error, path: request.path_info)
+    response["cache-control"] = "no-store"
+    I18n.with_locale(preferred_locale) { view "errors/server_error" }
   end
 
   include ApplicationHelper

@@ -4,3 +4,7 @@ es:
       title: "No encontramos esta página"
       body: "La dirección no existe o ya no está disponible."
       home: "Volver al inicio"
+    server_error:
+      title: "Algo falló de nuestro lado"
+      body: "El error quedó registrado. Intenta de nuevo en un momento."
+      home: "Volver al inicio"
