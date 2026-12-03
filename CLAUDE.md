@@ -57,7 +57,7 @@ Minitest + Rack::Test, offline. No mocks of our own objects, no `Object#stub`, n
 
 Workspace **103** (*Colmena*) carries decisions, discoveries and gotchas across sessions; Nexo behaviour lives in workspace **62** (search it, don't copy it). Delegate all Recuerd0 work to a `general-purpose` subagent told to call the `recuerd0:remember` skill first; never call the CLI or MCP from the main context.
 
-- **Before starting a task**, search ws 103 for memories on that area and extend what they decided rather than contradict it. To answer "how does X work?", search before reading code.
+- **Before starting a task**, search ws 103 for memories on that area and extend what they decided rather than contradict it. Before building workers, `.nexo` uploads, MCP binding, webhooks, sign-in, the Inbox, the runs table or the first deploy, fetch memory 4567 (pending security work) and do its item in the same change; the rules it enforces are in 4561. To answer "how does X work?", search before reading code.
 - **Before closing a task**, list what it taught: decisions, discoveries, gotchas, preferences. For each, search ws 103 first: version the memory that owns the area if one exists, create one only if none does.
 - Fetch by id, never guess content from a title. `memory list` returns the head id and `search` the base id: normalize through `memory show` before `version create` or `delete`.
 
