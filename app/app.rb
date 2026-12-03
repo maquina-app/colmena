@@ -6,6 +6,7 @@ require_relative "../lib/colmena/herb_template"
 require_relative "../lib/colmena/importmap"
 require_relative "../lib/colmena/doctor"
 require_relative "../lib/colmena/log"
+require_relative "../lib/colmena/session_cookie"
 require_relative "helpers/application_helper"
 require_relative "helpers/navigation_helper"
 
@@ -14,8 +15,12 @@ class App < Roda
 
   opts[:root] = Colmena.root.to_s
 
-  plugin :sessions, secret: ENV.fetch("COLMENA_SESSION_SECRET", nil), key: "_colmena"
-  plugin :route_csrf
+  plugin :sessions, **Colmena::SessionCookie.options
+  # CSRF without tokens where the browser allows it: browsers send Sec-Fetch-Site, so a
+  # state-changing request must say same-origin. A request without the header (an old browser, a
+  # client that is not a browser) falls back to the form's per-request token.
+  plugin :sec_fetch_site_csrf, allow_missing: true, csrf_failure: :empty_403
+  plugin :route_csrf, csrf_failure: :empty_403
   plugin :render,
     engine: "html.erb",
     views: VIEWS_PATH,
@@ -64,7 +69,8 @@ class App < Roda
       "Database unavailable"
     end
 
-    check_csrf!
+    check_sec_fetch_site!
+    check_csrf! unless env["HTTP_SEC_FETCH_SITE"]
     response["cache-control"] = "no-store"
 
     I18n.with_locale(preferred_locale) do

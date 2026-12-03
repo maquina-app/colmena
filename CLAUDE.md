@@ -21,7 +21,7 @@ A bare command (binstubs included) falls back to the system Ruby and fails with 
 | `bin/gem-test <4.0\|4.1> <dir>` | A sibling gem's suite on one Ruby line. |
 | `mise exec -- bin/standardrb --fix` | Autofix. StandardRB only; never add a `.rubocop.yml`. |
 
-`CI=1 mise exec -- bin/ci` runs the gate without posting the `gh signoff` status (use it in agents and worktrees that must not publish). CSS builds to `public/assets/application.css` via `rake assets:build`/`assets:watch` (tailwindcss-ruby); grep it to confirm a class shipped. In a worktree, confirm your own log's listening line: another checkout may hold the port.
+This machine's shell exports `RUBYOPT=-W0`, which makes `Kernel#warn` print nothing: operator-facing output goes through `$stderr.puts`. `CI=1 mise exec -- bin/ci` runs the gate without posting the `gh signoff` status (use it in agents and worktrees that must not publish). CSS builds to `public/assets/application.css` via `rake assets:build`/`assets:watch` (tailwindcss-ruby); grep it to confirm a class shipped. In a worktree, confirm your own log's listening line: another checkout may hold the port.
 
 ## Deploy (Kamal)
 
