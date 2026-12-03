@@ -1,0 +1,28 @@
+# Weekly version updates. Security fixes arrive as soon as an advisory lands (repo setting), and
+# bin/ci's bundler-audit still fails the gate on a known advisory. Minor and patch bumps are
+# grouped into one PR per ecosystem; majors come one by one so each can be read on its own.
+#
+# Not covered: the Ruby base image in the Dockerfile moves together with .ruby-version, and the
+# vendored Turbo/Stimulus builds in vendor/javascript are updated by hand.
+version: 2
+updates:
+  - package-ecosystem: bundler
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Mexico_City
+    open-pull-requests-limit: 5
+    groups:
+      gems:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Mexico_City
+    groups:
+      actions:
+        update-types: [minor, patch]
