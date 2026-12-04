@@ -4,7 +4,10 @@ require "test_helper"
 
 class PublicAddressTest < ColmenaTest
   test "refuses private, loopback, link-local and mapped addresses" do
-    %w[127.0.0.1 10.0.0.5 169.254.169.254 ::ffff:192.168.1.1 100.64.0.1 ::1 fe80::1 fd00::1 0.0.0.0].each do |address|
+    %w[
+      127.0.0.1 10.0.0.5 169.254.169.254 ::ffff:192.168.1.1 100.64.0.1 ::1 fe80::1 fd00::1 0.0.0.0
+      ::7f00:1 64:ff9b::7f00:1 2002:7f00:1:: 224.0.0.1 255.255.255.255 198.18.0.1 ff02::1
+    ].each do |address|
       assert_equal :private_address, check(address), address
     end
   end
