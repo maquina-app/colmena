@@ -87,7 +87,9 @@ class UserTest < ColmenaTest
     operator.register_failed_code!
 
     assert operator.second_factor_locked?
-    assert_equal 1, AuditEvent.where(action: "sign_in.locked", subject: operator).count
+    locked = AuditEvent.find_by!(action: "sign_in.locked", subject: operator)
+    assert_equal({"count" => 10, "minutes" => 15}, locked.data)
+    assert_equal "Paso del código de #{operator.name} bloqueado 15 minutos tras 10 códigos incorrectos", locked.sentence
     assert_equal 2, AuditEvent.where(action: "sign_in.failures", subject: operator).count
     travel 16.minutes
     refute operator.reload.second_factor_locked?
@@ -101,6 +103,7 @@ class UserTest < ColmenaTest
     end
 
     assert_equal [15, 30, 60, 120, 240, 480, 960, 1440, 1440], lengths
+    assert_equal lengths, AuditEvent.where(action: "sign_in.locked", subject: operator).order(:id).map { it.data["minutes"] }
   end
 
   test "thresholds follow the stored count, not this instance's" do

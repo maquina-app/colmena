@@ -222,9 +222,10 @@ class User < ActiveRecord::Base
     count = count_up!(:second_factor_failures)
     return unless (count % SECOND_FACTOR_LOCK_AFTER).zero?
 
+    lock = second_factor_lock_for(count / SECOND_FACTOR_LOCK_AFTER)
     transaction do
-      update_column(:second_factor_locked_until, second_factor_lock_for(count / SECOND_FACTOR_LOCK_AFTER).from_now)
-      AuditEvent.record!(actor: nil, action: "sign_in.locked", subject: self, data: {count:})
+      update_column(:second_factor_locked_until, lock.from_now)
+      AuditEvent.record!(actor: nil, action: "sign_in.locked", subject: self, data: {count:, minutes: lock.in_minutes.to_i})
     end
   end
 
