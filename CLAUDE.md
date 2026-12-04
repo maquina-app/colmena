@@ -38,7 +38,7 @@ They are skills, not agent types: as a `subagent_type` they fail with "Agent typ
 | Stimulus controller / `data-*` | `better-stimulus:better-stimulus` | — |
 | Turbo Drive, Streams over SSE, morphing | `hotwire-patterns:hotwire-patterns` | No `turbo-rails`: streams are hand-rendered `<turbo-stream>` tags from the same partials. |
 | Browser verification | `rails-hotwire-driver:rails-hotwire-driver` | Log-tracing assumes Rails `request_id=` lines; Colmena doesn't log them yet. Browser half works. |
-| Sign-in, sessions, tokens, routes, `config.ru`, Rack::Attack, migrations, logging | `audit-roda-security` | Project rules: Recuerd0 4561, pending triggers 4567 (fetch via the subagent). Install: `equipr install roda-security-auditor/roda-security-auditor -a claude-code`. |
+| Sign-in, sessions, tokens, routes, `config.ru`, Rack::Attack, migrations, logging | `audit-roda-security` | Project rules: Recuerd0 4561, pending triggers 4567 (fetch via the subagent). Install: `equipr add "https://github.com/mariochavez/skills#plugins/roda-security-auditor"`, then `equipr install roda-security-auditor/roda-security-auditor -a claude-code` (without the `add`: `source "roda-security-auditor" not found`). |
 
 ## UI
 
