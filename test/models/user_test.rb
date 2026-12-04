@@ -56,23 +56,92 @@ class UserTest < ColmenaTest
 
   test "enabling two-factor returns ten recovery codes that work once" do
     user = User.create!(name: "Nina", email_address: "nina@example.com", role: "viewer", password: PASSWORD)
-    codes = user.enable_two_factor!(ROTP::TOTP.new(user.totp_secret!).now)
+    secret = ROTP::Base32.random
+    assert_nil user.enable_two_factor!("000000", secret:)
+    codes = user.enable_two_factor!(ROTP::TOTP.new(secret).now, secret:)
 
     assert_equal 10, codes.size
     assert(codes.all? { it.match?(RecoveryCode::FORMAT) })
     assert user.totp_enabled?
+    assert_equal secret, user.reload.totp_secret
     assert user.use_recovery_code!(codes.first.upcase)
     refute user.use_recovery_code!(codes.first)
     assert_equal({"remaining" => 9}, AuditEvent.last.data)
   end
 
-  test "the fifth failed sign-in records one event without an actor" do
+  test "every fifth failed sign-in records an event without an actor" do
     operator = users(:operator)
 
-    assert_difference -> { AuditEvent.where(action: "sign_in.failures").count }, 1 do
-      6.times { operator.register_failed_sign_in! }
+    assert_difference -> { AuditEvent.where(action: "sign_in.failures").count }, 2 do
+      11.times { operator.register_failed_sign_in! }
     end
     assert_nil AuditEvent.last.actor
+    assert_equal({"count" => 10}, AuditEvent.last.data)
+  end
+
+  test "the tenth wrong code locks the code step for fifteen minutes" do
+    operator = users(:operator)
+
+    9.times { operator.register_failed_code! }
+    refute operator.second_factor_locked?
+    operator.register_failed_code!
+
+    assert operator.second_factor_locked?
+    assert_equal 1, AuditEvent.where(action: "sign_in.locked", subject: operator).count
+    assert_equal 2, AuditEvent.where(action: "sign_in.failures", subject: operator).count
+    travel 16.minutes
+    refute operator.reload.second_factor_locked?
+  end
+
+  test "each lock in a row lasts twice as long, at most 24 hours" do
+    operator = users(:operator)
+    lengths = 9.times.map do
+      10.times { operator.register_failed_code! }
+      ((operator.reload.second_factor_locked_until - Time.current) / 60).round
+    end
+
+    assert_equal [15, 30, 60, 120, 240, 480, 960, 1440, 1440], lengths
+  end
+
+  test "thresholds follow the stored count, not this instance's" do
+    operator = users(:operator)
+    stale = User.find(operator.id)
+    9.times { operator.register_failed_code! }
+
+    stale.register_failed_code!
+
+    assert stale.second_factor_locked?
+    assert_equal 10, stale.second_factor_failures
+  end
+
+  test "of two browsers confirming enrollment, only the first keeps its secret" do
+    user = User.create!(name: "Nina", email_address: "nina@example.com", role: "viewer", password: PASSWORD)
+    other = User.find(user.id)
+    first, second = ROTP::Base32.random, ROTP::Base32.random
+
+    assert user.enable_two_factor!(ROTP::TOTP.new(first).now, secret: first)
+    assert_nil other.enable_two_factor!(ROTP::TOTP.new(second).now, secret: second)
+    assert_equal first, user.reload.totp_secret
+    raw = ActiveRecord::Base.lease_connection.select_value("SELECT totp_secret FROM users WHERE id = #{user.id}")
+    refute_includes raw, first, "stored encrypted"
+  end
+
+  test "wrong passwords never lock the code step" do
+    operator = users(:operator)
+
+    20.times { operator.register_failed_sign_in! }
+
+    refute operator.second_factor_locked?
+  end
+
+  test "a verified session clears the counters and the lock" do
+    operator = users(:operator)
+    10.times { operator.register_failed_code! }
+
+    operator.reset_failed_sign_ins!
+
+    refute operator.reload.second_factor_locked?
+    assert_equal [0, 0], [operator.failed_sign_in_attempts, operator.second_factor_failures]
   end
 
   test "claiming the instance needs the setup token" do

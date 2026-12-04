@@ -41,9 +41,11 @@ module AuthHelper
   end
 
   # Replaces whatever session the cookie had with a new row for user, with a fresh token.
+  # clear_session (not session.clear) also restarts the cookie's clock, so its max_seconds counts
+  # from this sign-in rather than from the first cookie this browser got.
   def start_session!(user, verified:)
     pending_session&.delete
-    session.clear
+    clear_session
     @pending_session, session["token"] = Session.start!(user:, ip: request.ip, user_agent: request.user_agent, verified:)
     @pending_session
   end
@@ -51,7 +53,7 @@ module AuthHelper
   # Deletes the cookie's session row and empties the cookie.
   def end_session!
     pending_session&.delete
-    session.clear
+    clear_session
     @pending_session = nil
   end
 

@@ -16,8 +16,13 @@ class User < ActiveRecord::Base
   OWNER_IDLE_LIMIT = 24.hours
   MEMBER_IDLE_LIMIT = 14.days
   FAILED_SIGN_INS_ALERT = 5
+  SECOND_FACTOR_LOCK_AFTER = 10
+  SECOND_FACTOR_LOCK = 15.minutes
+  SECOND_FACTOR_MAX_LOCK = 24.hours
   TOTP_INTERVAL = 30
   TOTP_DRIFT = 30 # seconds: one step either side
+
+  include Counted
 
   has_secure_password
   encrypts :email_address, deterministic: true, downcase: true
@@ -90,6 +95,9 @@ class User < ActiveRecord::Base
 
   def totp_enabled? = totp_enabled_at.present?
 
+  # Set by register_failed_code!: while true, the code step refuses even a right code.
+  def second_factor_locked? = second_factor_locked_until&.future? || false
+
   # The name, or "Exintegrante" / "Former member" once removed.
   def display_name = name.presence || I18n.t("team.former_member")
 
@@ -147,23 +155,18 @@ class User < ActiveRecord::Base
     end
   end
 
-  # The base32 TOTP secret, generated and saved on first use so reloading enrollment shows the same one.
-  def totp_secret!
-    update!(totp_secret: ROTP::Base32.random) if totp_secret.blank?
-    totp_secret
-  end
-
-  def totp_provisioning_uri
-    ROTP::TOTP.new(totp_secret!, issuer: "Colmena (#{Setting.current&.team_name})").provisioning_uri(email_address)
+  # The otpauth:// URI for a secret being enrolled (Session#enrollment_secret!), shown as a QR.
+  def totp_provisioning_uri(secret)
+    ROTP::TOTP.new(secret, issuer: "Colmena (#{Setting.current&.team_name})").provisioning_uri(email_address)
   end
 
   # True for a 6-digit code within one step of now whose step is newer than the last one used.
   # The step is claimed with a conditional UPDATE, so a code can't be replayed.
-  def verify_totp(code, at: Time.current)
-    return false if totp_secret.blank? || !code.to_s.strip.match?(/\A\d{6}\z/)
+  def verify_totp(code, secret: totp_secret, at: Time.current)
+    return false if secret.blank? || !code.to_s.strip.match?(/\A\d{6}\z/)
 
     after = totp_last_used_step && totp_last_used_step * TOTP_INTERVAL
-    timestamp = ROTP::TOTP.new(totp_secret, interval: TOTP_INTERVAL)
+    timestamp = ROTP::TOTP.new(secret, interval: TOTP_INTERVAL)
       .verify(code.to_s.strip, drift_behind: TOTP_DRIFT, drift_ahead: TOTP_DRIFT, after:, at:)
     return false unless timestamp
 
@@ -174,13 +177,18 @@ class User < ActiveRecord::Base
     claimed == 1
   end
 
-  # POST /two_factor: with a valid code, turns TOTP on, records two_factor.enabled and returns the
-  # 10 plaintext recovery codes (shown once). Nil for a wrong code or when already enabled.
-  def enable_two_factor!(code)
-    return if totp_enabled? || !verify_totp(code)
+  # POST /two_factor: with a valid code for secret (the session's, never shared with another
+  # browser), keeps that secret, turns TOTP on, records two_factor.enabled and returns the 10
+  # plaintext recovery codes (shown once). Nil for a wrong code or when already enabled.
+  def enable_two_factor!(code, secret:)
+    return if totp_enabled? || !verify_totp(code, secret:)
 
     transaction do
-      update!(totp_enabled_at: Time.current)
+      # Claimed in one UPDATE: of two browsers confirming at once, only one keeps its secret. The
+      # secret is saved through the model afterwards, because update_all would skip encryption.
+      next unless self.class.where(id:, totp_enabled_at: nil).update_all(totp_enabled_at: Time.current) == 1
+
+      reload.update!(totp_secret: secret)
       AuditEvent.record!(actor: self, action: "two_factor.enabled", subject: self)
       RecoveryCode.generate_for!(self)
     end
@@ -189,24 +197,44 @@ class User < ActiveRecord::Base
   # Uses an unused recovery code and records two_factor.recovery_code_used with the count left.
   def use_recovery_code!(code)
     transaction do
-      redeemed = RecoveryCode.redeem(self, code)
-      if redeemed
-        AuditEvent.record!(actor: self, action: "two_factor.recovery_code_used", subject: self,
-          data: {remaining: recovery_codes.unused.count})
-      end
-      redeemed.present?
+      next false unless RecoveryCode.redeem(self, code)
+
+      AuditEvent.record!(actor: self, action: "two_factor.recovery_code_used", subject: self,
+        data: {remaining: recovery_codes.unused.count})
+      true
     end
   end
 
-  # A wrong password or code. The 5th in a row records one sign_in.failures (no actor).
+  # A wrong password or code. Every 5th in a row records sign_in.failures (no actor) with the count.
   def register_failed_sign_in!
-    increment!(:failed_sign_in_attempts)
-    return unless failed_sign_in_attempts == FAILED_SIGN_INS_ALERT
+    count = count_up!(:failed_sign_in_attempts)
+    return unless (count % FAILED_SIGN_INS_ALERT).zero?
 
-    AuditEvent.record!(actor: nil, action: "sign_in.failures", subject: self, data: {count: FAILED_SIGN_INS_ALERT})
+    AuditEvent.record!(actor: nil, action: "sign_in.failures", subject: self, data: {count:})
   end
 
+  # A wrong code or recovery code (the password was right). Every 10th in a row locks the code
+  # step, for 15 minutes the first time and twice as long each time after (at most 24 hours), and
+  # records sign_in.locked. Wrong passwords never count here, so knowing an email address is not
+  # enough to lock its owner out.
+  def register_failed_code!
+    register_failed_sign_in!
+    count = count_up!(:second_factor_failures)
+    return unless (count % SECOND_FACTOR_LOCK_AFTER).zero?
+
+    transaction do
+      update_column(:second_factor_locked_until, second_factor_lock_for(count / SECOND_FACTOR_LOCK_AFTER).from_now)
+      AuditEvent.record!(actor: nil, action: "sign_in.locked", subject: self, data: {count:})
+    end
+  end
+
+  # A verified session: the counters start over and any lock ends.
   def reset_failed_sign_ins!
-    update_column(:failed_sign_in_attempts, 0) unless failed_sign_in_attempts.zero?
+    update_columns(failed_sign_in_attempts: 0, second_factor_failures: 0, second_factor_locked_until: nil)
   end
+
+  private
+
+  # 15 minutes for the first lock in a row, doubling each time after, at most 24 hours.
+  def second_factor_lock_for(nth) = [SECOND_FACTOR_LOCK * 2**(nth - 1), SECOND_FACTOR_MAX_LOCK].min
 end

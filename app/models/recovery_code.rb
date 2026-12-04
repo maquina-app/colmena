@@ -30,10 +30,10 @@ class RecoveryCode < ActiveRecord::Base
     "#{code[0, 5]}-#{code[5..]}" if code.size == 10
   end
 
-  # Marks the user's matching unused code as used. The used record, or nil.
+  # Marks the user's matching unused code as used. True only for the request whose conditional
+  # UPDATE claimed it, so two requests racing with one code can't both get in.
   def self.redeem(user, code)
-    code = normalize(code) or return
-    record = unused.find_by(user:, code_digest: TokenDigestible.digest(code))
-    record&.tap { it.update!(used_at: Time.current) }
+    code = normalize(code) or return false
+    unused.where(user:, code_digest: TokenDigestible.digest(code)).update_all(used_at: Time.current) == 1
   end
 end

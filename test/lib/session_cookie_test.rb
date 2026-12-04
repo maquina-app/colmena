@@ -54,6 +54,18 @@ class SessionCookieTest < ColmenaTest
     assert_equal EMAIL, last_response.body
   end
 
+  # Roda's default would drop it after 7 idle days, before a member's 14-day session ends.
+  test "the cookie survives two idle weeks and ends after 30 days" do
+    get "https://colmena.test/write"
+    travel 13.days
+    get "https://colmena.test/read"
+    assert_equal EMAIL, last_response.body
+
+    travel 18.days
+    get "https://colmena.test/read"
+    assert_equal "", last_response.body
+  end
+
   test "outside production the cookie works over plain http" do
     options = Colmena::SessionCookie.options("RACK_ENV" => "development", "COLMENA_SESSION_SECRET" => SECRET)
 

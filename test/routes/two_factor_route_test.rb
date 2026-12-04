@@ -21,11 +21,27 @@ class TwoFactorRouteTest < RouteTest
     assert_match %r{<figure data-auth-part="qr"[^>]*>\s*<svg }, last_response.body
     refute_includes last_response.body, "<?xml"
     assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
-    secret = @user.reload.totp_secret
+    secret = Session.sole.totp_secret
     assert_includes last_response.body, %(value="#{secret}")
+    assert_nil @user.reload.totp_secret, "the user keeps a secret only once it is confirmed"
 
     get "/two_factor/new"
-    assert_equal secret, @user.reload.totp_secret
+    assert_includes last_response.body, %(value="#{secret}")
+  end
+
+  test "each browser enrolling gets its own secret, and the confirmed one is kept" do
+    get "/two_factor/new"
+    first = Session.sole
+    other = Rack::Test::Session.new(Rack::MockSession.new(app))
+    other.post "/session", {"email_address" => @user.email_address, "password" => PASSWORD}, BROWSER
+    other.get "/two_factor/new"
+    second = Session.where.not(id: first.id).sole
+
+    refute_equal first.totp_secret, second.totp_secret
+    refute_includes other.last_response.body, first.totp_secret
+
+    post "/two_factor", {"code" => ROTP::TOTP.new(first.totp_secret).now}, BROWSER
+    assert_equal first.totp_secret, @user.reload.totp_secret
   end
 
   test "confirming creates ten recovery codes and verifies the session" do
@@ -34,7 +50,7 @@ class TwoFactorRouteTest < RouteTest
     assert_equal 422, last_response.status
     assert_includes last_response.body, "Ese código no es válido. Revisa la hora de tu teléfono."
 
-    post "/two_factor", {"code" => ROTP::TOTP.new(@user.reload.totp_secret).now}, BROWSER
+    post "/two_factor", {"code" => ROTP::TOTP.new(Session.sole.totp_secret).now}, BROWSER
 
     assert_equal 303, last_response.status
     assert_equal "/two_factor/recovery_codes", URI(last_response.location).path

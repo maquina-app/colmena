@@ -14,6 +14,9 @@ module Colmena
       /[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/ => "[EMAIL]",
       /\b[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d\b/i => "[CURP]",
       /\b[A-Z&Ñ]{3,4}\d{6}[A-Z\d]{3}\b/i => "[RFC]",
+      # Colmena's own tokens (col_ses_, col_inv_, col_pat_, cst_ setup) at any length: an
+      # invitation link puts one in the request path.
+      /\b(?:col_[a-z]+|cst)_\w+/ => "[TOKEN]",
       /\b(?:sk|pk|rk|xox[abp]|gh[pousr]|glpat)[-_][\w-]{10,}/ => "[SECRET]",
       /\b[\w-]{32,}\b/ => "[SECRET]",
       /(?<![\w.])\+?\d[\d -]{8,}\d\b/ => "[NUMBER]"
