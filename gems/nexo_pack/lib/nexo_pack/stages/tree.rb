@@ -4,7 +4,6 @@ module NexoPack
   module Stages
     # S0: what the package tree may contain, before anything is parsed.
     module Tree
-      PATH_BYTES = %r{\A[A-Za-z0-9._/-]+\z}n
       SECRET_NAMES = [/\A\.env\z/, /\A\.env\..+/, /\.pem\z/, /\.key\z/, /\Aid_rsa/].freeze
 
       module_function
@@ -29,7 +28,7 @@ module NexoPack
         bytes = relative.b
         reason =
           if bytes.bytesize > Limits::MAX_PATH_BYTES then "is longer than #{Limits::MAX_PATH_BYTES} bytes"
-          elsif !bytes.match?(PATH_BYTES) then "has characters outside A-Z a-z 0-9 . _ / -"
+          elsif !bytes.match?(Limits::PATH_BYTES) then "has characters outside A-Z a-z 0-9 . _ / -"
           elsif bytes.split("/").include?("..") then "has a .. segment"
           end
         finding("path", path, "#{path} #{reason}", reason:) if reason

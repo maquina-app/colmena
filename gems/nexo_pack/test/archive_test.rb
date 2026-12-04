@@ -44,6 +44,35 @@ class ArchiveTest < Minitest::Test
     end
   end
 
+  def test_refuses_a_size_that_is_not_plain_octal
+    entry = tar([["a.txt", "", "0"]])
+    entry[124, 12] = "-0001000\0".ljust(12, "\0")
+    entry[148, 8] = format("%06o\0 ", (entry[0, 148] + " " * 8 + entry[156, 356]).sum(0))
+
+    assert_equal "The package has a corrupt tar header", unpack_refused(entry).finding.message
+  end
+
+  def test_refuses_control_characters_and_prints_them_escaped
+    refused = unpack_refused(tar([["evil\e[2J\n.rb", "", "0"]]))
+
+    assert_equal "path", refused.finding.category
+    assert_equal "evil\\e[2J\\n.rb", refused.finding.path
+    refute_match(/[[:cntrl:]]/, refused.finding.message)
+  end
+
+  def test_refuses_a_package_without_its_end_blocks
+    assert_equal "The package is truncated", unpack_refused(tar([["a.rb", "puts 1\n", "0"]]).delete_suffix("\0" * 1024)).finding.message
+  end
+
+  def test_an_unexpected_error_names_its_class_never_a_server_path
+    Dir.mktmpdir do |into|
+      error = assert_raises(NexoPack::Archive::Refused) { NexoPack::Archive.unpack(write_nexo(tar([["x", "", "0"], ["x", "", "5"]])), into:) }
+
+      assert_equal "The package is not a valid .nexo (Errno::EEXIST)", error.message
+      refute_includes error.message, into
+    end
+  end
+
   private
 
   def unpack_refused(tar_bytes)
