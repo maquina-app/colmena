@@ -38,6 +38,15 @@ class KeyRotationTest < ColmenaTest
     refute AuditEvent.exists?(action: "key.rotated")
   end
 
+  test "rotates every model that declares encrypts" do
+    declaring = Dir[File.expand_path("../../app/models/*.rb", __dir__)]
+      .select { File.read(it).match?(/^\s*encrypts /) }
+      .map { File.basename(it, ".rb").camelize.constantize }
+
+    assert_equal declaring.sort_by(&:name), KeyRotation.models
+    assert_includes KeyRotation.models, Secret
+  end
+
   test "rotation clears the key backup confirmation" do
     Setting.current.confirm_key_backup!(by: users(:owner))
     Colmena::Encryption.configure!(NEW, previous_key: OLD)

@@ -3,7 +3,9 @@
 # bin/colmena rotate-key: re-encrypts every encrypted attribute under COLMENA_KEY while
 # COLMENA_PREVIOUS_KEY still decrypts the old rows. One transaction: any failure rolls back all.
 module KeyRotation
-  def self.models = [User, Session, Invitation, ApiToken, Secret]
+  # Every model that declares `encrypts` (app/app.rb loads them all), so one added later is
+  # rotated too instead of becoming unreadable once COLMENA_PREVIOUS_KEY is removed.
+  def self.models = ActiveRecord::Base.descendants.select { it.encrypted_attributes.present? }.sort_by(&:name)
 
   # The number of rows re-encrypted. Clears the key-backup confirmation (the new key has not
   # been backed up yet) and records key.rotated.
