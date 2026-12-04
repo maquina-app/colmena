@@ -95,7 +95,8 @@ class User < ActiveRecord::Base
 
   def totp_enabled? = totp_enabled_at.present?
 
-  # Set by register_failed_code!: while true, the code step refuses even a right code.
+  # Set by register_failed_code!: while true, the code step refuses app codes, even a right one;
+  # a recovery code still works and ends the lock.
   def second_factor_locked? = second_factor_locked_until&.future? || false
 
   # The name, or "Exintegrante" / "Former member" once removed.

@@ -43,8 +43,10 @@ App.hash_branch(:public, "session") do |r|
     end
 
     r.post do
+      # A lock refuses app codes only: a recovery code (50 random bits) can't be guessed, so it
+      # always lets the real person back in, and its success ends the lock.
       recovery = r.params.key?("recovery_code")
-      if user.second_factor_locked?
+      if !recovery && user.second_factor_locked?
         response.status = 422
         next view("session/totp", locals: {recovery:, error: t("session.totp.locked")}, layout: "layouts/auth")
       end
