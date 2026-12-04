@@ -42,6 +42,7 @@ module NexoPack
 
     def post(content, filename)
       boundary = "nexo-pack-#{SecureRandom.hex(12)}"
+      filename = filename.gsub(/[^A-Za-z0-9._+-]/, "_") # a quote or line break would break the multipart part
       request = Net::HTTP::Post.new(@uri)
       request["Authorization"] = "Bearer #{@token}"
       request["Accept"] = "application/json"

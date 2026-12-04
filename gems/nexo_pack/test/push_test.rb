@@ -50,4 +50,18 @@ class PushTest < Minitest::Test
       assert_equal [1, "push failed: Errno::ECONNREFUSED\n"], nexo_pack("push", file, "--to", "http://localhost:4015", env: {"COLMENA_TOKEN" => TOKEN}).values_at(0, 2)
     end
   end
+
+  def test_the_filename_cannot_break_the_multipart_body
+    stub = stub_request(:post, "https://colmena.example.com/api/packages")
+      .with { |request| request.body.include?(%(filename="a__b_.nexo")) }
+      .to_return(status: 201, body: {url: "u"}.to_json)
+
+    with_fixture("good_package") do |dir|
+      nexo_pack("pack", dir)
+      file = File.join(dir, %(a"\rb\n.nexo))
+      FileUtils.mv(File.join(dir, "support-triage-1.5.0.nexo"), file)
+      assert_equal 0, nexo_pack("push", file, "--to", "https://colmena.example.com", env: {"COLMENA_TOKEN" => TOKEN}).first
+    end
+    assert_requested stub
+  end
 end
