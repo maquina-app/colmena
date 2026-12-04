@@ -95,15 +95,19 @@ class McpServer < ActiveRecord::Base
   end
 
   # PUT /mcp_servers/:id/stdio_approval: approves the command only if it is still the one the
-  # owner saw (digest). False when it changed in the meantime.
+  # owner saw (digest). One conditional UPDATE on that command, so an edit landing between the
+  # check and the write can't be approved. False when it changed in the meantime.
   def approve_stdio!(by:, digest:)
     return false unless stdio? && ActiveSupport::SecurityUtils.secure_compare(digest.to_s, command_digest)
 
-    transaction do
-      update!(approved_stdio_at: Time.current, approved_stdio_by: by)
-      AuditEvent.record!(actor: by, action: "mcp_server.stdio_approved", subject: self)
+    now = Time.current
+    approved = transaction do
+      claimed = self.class.where(id:, command:).update_all(approved_stdio_at: now, approved_stdio_by_id: by.id, updated_at: now) == 1
+      AuditEvent.record!(actor: by, action: "mcp_server.stdio_approved", subject: self) if claimed
+      claimed
     end
-    true
+    reload if approved
+    approved
   end
 
   # DELETE /mcp_servers/:id: the server and its secret.

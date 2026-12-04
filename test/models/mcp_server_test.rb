@@ -21,6 +21,12 @@ class McpServerTest < ColmenaTest
 
     refute server.approve_stdio!(by: users(:owner), digest: Digest::SHA256.hexdigest("something else"))
     refute server.reload.stdio_approved?
+
+    seen = server.command_digest
+    McpServer.where(id: server.id).update_all(command: "npx -y changed-meanwhile")
+    refute server.approve_stdio!(by: users(:owner), digest: seen), "an edit after the page loaded"
+    refute server.reload.stdio_approved?
+    refute AuditEvent.exists?(action: "mcp_server.stdio_approved")
   end
 
   test "remote servers need a public https URL" do

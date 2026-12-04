@@ -66,6 +66,10 @@ class ConnectionsRouteTest < RouteTest
     put "/mcp_servers/#{server.id}/stdio_approval", {"command_digest" => server.command_digest}, SAME_ORIGIN
     assert last_response.redirect?
     assert server.reload.stdio_approved?
+
+    remote = mcp_servers(:github)
+    put "/mcp_servers/#{remote.id}/stdio_approval", {"command_digest" => remote.command_digest}, SAME_ORIGIN
+    assert_equal 404, last_response.status
   end
 
   test "provider test failure shows 422" do

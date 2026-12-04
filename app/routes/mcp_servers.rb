@@ -28,6 +28,7 @@ App.hash_branch("mcp_servers") do |r|
     # PUT /mcp_servers/:id/stdio_approval with command_digest (owner).
     r.put "stdio_approval" do
       authorize! :approve_stdio
+      next unless server.stdio?
       unless server.approve_stdio!(by: current_user, digest: r.params["command_digest"])
         flash.now["notice"] = t("connections.notices.command_changed")
         next connections_mcp_page(open: "stdio-#{server.id}-dialog", status: 422)
