@@ -117,6 +117,11 @@ class ConnectionsRouteTest < RouteTest
     post "/mcp_servers", {"name" => "inside", "transport" => "http", "url" => "https://127.0.0.1/mcp"}, SAME_ORIGIN
     assert_equal 422, last_response.status
     assert_includes last_response.body, "Esta dirección apunta dentro de tu red"
+
+    sign_in_as users(:viewer)
+    post "/mcp_servers", {"name" => "denied", "transport" => "http", "url" => "https://93.184.215.14/mcp"}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+    refute McpServer.exists?(name: "denied")
   end
 
   test "owner confirms the key backup" do
@@ -128,5 +133,11 @@ class ConnectionsRouteTest < RouteTest
     assert AuditEvent.exists?(action: "settings.key_backup_confirmed")
     follow_redirect!
     assert_includes last_response.body, "Respaldo confirmado por Ana Owner"
+
+    Setting.current.update_columns(key_backup_confirmed_at: nil, key_backup_confirmed_by_id: nil)
+    sign_in_as users(:maintainer)
+    put "/settings/key_backup", {}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+    refute Setting.current.key_backup_confirmed?
   end
 end
