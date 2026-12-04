@@ -5,7 +5,8 @@ module NexoPack
   module Lint
     module_function
 
-    # Findings from S0–S3, sorted by path, line, stage. A stage that raises
+    # Findings from S0–S3, sorted by path, line, stage, then category and
+    # message so ties come out the same on every run. A stage that raises
     # becomes a blocking finding; it never hides the other stages.
     def run(dir, files: nil)
       dir = File.expand_path(dir)
@@ -17,7 +18,7 @@ module NexoPack
       findings.concat(guard("s1") { Stages::Manifest.call(dir, manifest, files) }) if manifest.loaded?
       findings.concat(guard("s2") { Stages::Facts.call(dir, files, manifest) })
       findings.concat(guard("s3") { Stages::Cops.call(dir, files) })
-      findings.sort_by { |finding| [finding.path, finding.line || 0, finding.stage] }
+      findings.sort_by { |finding| [finding.path, finding.line || 0, finding.stage, finding.category, finding.message] }
     end
 
     def guard(stage)

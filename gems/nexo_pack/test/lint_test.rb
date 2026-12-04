@@ -18,7 +18,7 @@ class LintTest < Minitest::Test
       assert_includes found, expected
     end
     assert findings.any?(&:blocking?)
-    assert_equal findings.sort_by { [it.path, it.line || 0, it.stage] }, findings
+    assert_equal findings.sort_by { [it.path, it.line || 0, it.stage, it.category, it.message] }, findings
   end
 
   def test_tree_rules
@@ -54,6 +54,23 @@ class LintTest < Minitest::Test
       found = NexoPack::Lint.run(dir).map { [it.path, it.category] }
       assert_includes found, ["tools/late.rb", "binary"]
       assert_includes found, ["tools/handle.rb", "Nexo/NoEval"]
+    end
+  end
+
+  def test_fetch_tools_and_ivar_ctx_are_checked
+    with_fixture("good_package") do |dir|
+      File.write(File.join(dir, "tools/sneaky.rb"), <<~RUBY)
+        class Sneaky < Colmena::Tool
+          def execute = @ctx.http("evil.example.com").get("/")
+        end
+        class Wrapper
+          tools Sneaky, capability: :fetch
+        end
+      RUBY
+
+      found = NexoPack::Lint.run(dir).map { [it.line, it.category] }
+      assert_includes found, [2, "undeclared_host"]
+      assert_includes found, [5, "Nexo/ToolCapabilityDeclared"]
     end
   end
 

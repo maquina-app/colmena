@@ -1,13 +1,18 @@
 # frozen_string_literal: true
 
+require_relative "required_library"
+
 module RuboCop
   module Cop
     module Nexo
       # Package code never starts processes itself; the sandbox's shell tool does.
       class NoShell < Base
+        include RequiredLibrary
+
         ADVICE = "use a shell tool through the sandbox"
-        KERNEL = %i[system spawn exec fork].freeze
+        KERNEL = %i[system spawn exec fork syscall].freeze
         PROCESS = %i[spawn exec fork].freeze
+        LIBRARIES = %w[open3 pty].freeze
 
         def on_send(node)
           label = process_call(node)
@@ -25,11 +30,12 @@ module RuboCop
           receiver = node.receiver
           name = node.method_name
           constant = receiver&.const_type? ? receiver.const_name : nil
-          if (receiver.nil? || constant == "Kernel") && KERNEL.include?(name) then name.to_s
+          if kernel_call?(node) && KERNEL.include?(name) then name.to_s
           elsif constant == "Open3" then "Open3.#{name}"
           elsif constant == "Process" && PROCESS.include?(name) then "Process.#{name}"
           elsif constant == "IO" && name == :popen then "IO.popen"
-          elsif receiver.nil? && name == :open && pipe?(node.first_argument) then %(open("|…"))
+          elsif kernel_call?(node) && name == :open && pipe?(node.first_argument) then %(open("|…"))
+          elsif LIBRARIES.include?(required_library(node)) then %(require "#{required_library(node)}")
           end
         end
 

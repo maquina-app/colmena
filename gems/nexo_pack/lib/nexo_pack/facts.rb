@@ -100,10 +100,13 @@ module NexoPack
         @facts["tools"] << {"names" => names, "capability" => (capability if capability.is_a?(String)), "path" => @path, "line" => node.location.start_line}
       end
 
-      # `ctx.http("host")`: the receiver is `ctx`, a method call or a local.
+      # `ctx.http("host")`: the receiver is `ctx` (a method call or a local) or `@ctx`.
       def record_http(node)
         receiver = node.receiver
-        ctx = (receiver.is_a?(Prism::CallNode) || receiver.is_a?(Prism::LocalVariableReadNode)) && receiver.name == :ctx
+        ctx = case receiver
+        when Prism::CallNode, Prism::LocalVariableReadNode then receiver.name == :ctx
+        when Prism::InstanceVariableReadNode then receiver.name == :@ctx
+        end
         return unless ctx
 
         argument = node.arguments&.arguments&.first

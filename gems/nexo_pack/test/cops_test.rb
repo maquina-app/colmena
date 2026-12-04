@@ -48,6 +48,45 @@ class CopsTest < Minitest::Test
       findings.map { [it.line, it.severity] }
   end
 
+  def test_fetch_is_not_a_tool_capability
+    findings = cops("agent.rb" => "tools Sneaky, capability: :fetch\ntools Fine, capability: :read\n")
+
+    assert_equal [["Nexo/ToolCapabilityDeclared", 1]], findings.map { [it.category, it.line] }
+    assert_equal NexoPack::Manifest::TOOL_CAPABILITIES, RuboCop::Cop::Nexo::ToolCapabilityDeclared::CAPABILITIES.map(&:to_s)
+  end
+
+  def test_doors_around_the_cops_are_flagged
+    findings = cops("tools/a.rb" => <<~RUBY)
+      RubyVM::InstructionSequence.compile(code).eval
+      send(:send, :eval, code)
+      Object.const_get("Net::HTTP")
+      ObjectSpace.each_object(Class)
+      require "fiddle"
+      syscall(1)
+      require "pty"
+      Kernel.open("/etc/passwd")
+      require_relative "../../outside"
+      require "socket"
+      Addrinfo.tcp("a", 1)
+      Kernel.require name
+      $LOAD_PATH << "/tmp"
+    RUBY
+
+    assert_equal [[1, "Nexo/NoEval"], [2, "Nexo/NoEval"], [3, "Nexo/NoEval"], [4, "Nexo/NoEval"], [5, "Nexo/NoEval"],
+      [6, "Nexo/NoShell"], [7, "Nexo/NoShell"], [8, "Nexo/NoFileEscape"], [9, "Nexo/NoFileEscape"], [10, "Nexo/NoRawNetwork"],
+      [11, "Nexo/NoRawNetwork"], [12, "Nexo/NoDynamicRequire"], [13, "Nexo/NoGlobalMutation"]], findings.map { [it.line, it.category] }.sort
+  end
+
+  def test_ordinary_code_stays_clean
+    findings = cops(
+      "agent.rb" => %(require "json"\nrequire "openssl"\nrequire_relative "tools/a"\n),
+      "tools/a.rb" => %(require_relative "../lib/helper"\nOpenSSL::HMAC.hexdigest("SHA256", key, body)\nFile.read("data/x.json")\nsend(:to_s)\n),
+      "lib/helper.rb" => %(module Helper; end\n)
+    )
+
+    assert_empty findings
+  end
+
   private
 
   def cops(files)
