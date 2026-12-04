@@ -56,11 +56,14 @@ class UserTest < ColmenaTest
 
   test "enabling two-factor returns ten recovery codes that work once" do
     user = User.create!(name: "Nina", email_address: "nina@example.com", role: "viewer", password: PASSWORD)
-    codes = user.enable_two_factor!(ROTP::TOTP.new(user.totp_secret!).now)
+    secret = ROTP::Base32.random
+    assert_nil user.enable_two_factor!("000000", secret:)
+    codes = user.enable_two_factor!(ROTP::TOTP.new(secret).now, secret:)
 
     assert_equal 10, codes.size
     assert(codes.all? { it.match?(RecoveryCode::FORMAT) })
     assert user.totp_enabled?
+    assert_equal secret, user.reload.totp_secret
     assert user.use_recovery_code!(codes.first.upcase)
     refute user.use_recovery_code!(codes.first)
     assert_equal({"remaining" => 9}, AuditEvent.last.data)

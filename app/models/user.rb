@@ -152,23 +152,18 @@ class User < ActiveRecord::Base
     end
   end
 
-  # The base32 TOTP secret, generated and saved on first use so reloading enrollment shows the same one.
-  def totp_secret!
-    update!(totp_secret: ROTP::Base32.random) if totp_secret.blank?
-    totp_secret
-  end
-
-  def totp_provisioning_uri
-    ROTP::TOTP.new(totp_secret!, issuer: "Colmena (#{Setting.current&.team_name})").provisioning_uri(email_address)
+  # The otpauth:// URI for a secret being enrolled (Session#enrollment_secret!), shown as a QR.
+  def totp_provisioning_uri(secret)
+    ROTP::TOTP.new(secret, issuer: "Colmena (#{Setting.current&.team_name})").provisioning_uri(email_address)
   end
 
   # True for a 6-digit code within one step of now whose step is newer than the last one used.
   # The step is claimed with a conditional UPDATE, so a code can't be replayed.
-  def verify_totp(code, at: Time.current)
-    return false if totp_secret.blank? || !code.to_s.strip.match?(/\A\d{6}\z/)
+  def verify_totp(code, secret: totp_secret, at: Time.current)
+    return false if secret.blank? || !code.to_s.strip.match?(/\A\d{6}\z/)
 
     after = totp_last_used_step && totp_last_used_step * TOTP_INTERVAL
-    timestamp = ROTP::TOTP.new(totp_secret, interval: TOTP_INTERVAL)
+    timestamp = ROTP::TOTP.new(secret, interval: TOTP_INTERVAL)
       .verify(code.to_s.strip, drift_behind: TOTP_DRIFT, drift_ahead: TOTP_DRIFT, after:, at:)
     return false unless timestamp
 
@@ -179,13 +174,14 @@ class User < ActiveRecord::Base
     claimed == 1
   end
 
-  # POST /two_factor: with a valid code, turns TOTP on, records two_factor.enabled and returns the
-  # 10 plaintext recovery codes (shown once). Nil for a wrong code or when already enabled.
-  def enable_two_factor!(code)
-    return if totp_enabled? || !verify_totp(code)
+  # POST /two_factor: with a valid code for secret (the session's, never shared with another
+  # browser), keeps that secret, turns TOTP on, records two_factor.enabled and returns the 10
+  # plaintext recovery codes (shown once). Nil for a wrong code or when already enabled.
+  def enable_two_factor!(code, secret:)
+    return if totp_enabled? || !verify_totp(code, secret:)
 
     transaction do
-      update!(totp_enabled_at: Time.current)
+      update!(totp_secret: secret, totp_enabled_at: Time.current)
       AuditEvent.record!(actor: self, action: "two_factor.enabled", subject: self)
       RecoveryCode.generate_for!(self)
     end

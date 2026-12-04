@@ -20,12 +20,14 @@ App.hash_branch(:public, "two_factor") do |r|
   user = pending.user
   r.redirect "/session/totp" if user.totp_enabled?
 
+  secret = pending.enrollment_secret!
+
   # Black on white in every theme so phones can scan it; the XML prolog has no place inside HTML.
   enrollment = lambda do |error: nil|
-    qr = RQRCode::QRCode.new(user.totp_provisioning_uri)
+    qr = RQRCode::QRCode.new(user.totp_provisioning_uri(secret))
       .as_svg(use_path: true, viewbox: true, standalone: true, color: "000", fill: "fff")
       .sub(/\A<\?xml[^>]*\?>/, "")
-    view "two_factor/new", locals: {qr:, secret: user.totp_secret, error:}, layout: "layouts/auth",
+    view "two_factor/new", locals: {qr:, secret:, error:}, layout: "layouts/auth",
       layout_opts: {locals: {no_cache: true}}
   end
 
@@ -37,7 +39,7 @@ App.hash_branch(:public, "two_factor") do |r|
       next enrollment.call(error: t("session.totp.locked"))
     end
 
-    codes = user.enable_two_factor!(r.params["code"])
+    codes = user.enable_two_factor!(r.params["code"], secret:)
     if codes
       user.reset_failed_sign_ins!
       start_session!(user, verified: true)

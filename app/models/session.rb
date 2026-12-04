@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "rotp"
+
 # A signed-in browser. The cookie holds only the plaintext token; the row holds its digest.
 # Unverified sessions (password ok, code pending) live 10 minutes; verified ones expire after the
 # user's idle limit. Expired rows are deleted when looked up.
@@ -16,6 +18,7 @@ class Session < ActiveRecord::Base
 
   encrypts :ip
   encrypts :user_agent
+  encrypts :totp_secret
 
   # Creates a row and returns [session, plaintext token]; the token goes in the cookie only.
   def self.start!(user:, ip:, user_agent:, verified:)
@@ -42,6 +45,13 @@ class Session < ActiveRecord::Base
     return true if user.deactivated?
 
     verified? ? last_seen_at <= now - user.session_idle_limit : created_at <= now - UNVERIFIED_LIFETIME
+  end
+
+  # The TOTP secret this browser is enrolling, generated on first use and kept on this row, so a
+  # reload shows the same QR while anyone else holding the password gets a different one.
+  def enrollment_secret!
+    update!(totp_secret: ROTP::Base32.random) if totp_secret.blank?
+    totp_secret
   end
 
   # At most once a minute, so most requests write nothing.

@@ -55,11 +55,13 @@ class TeamFlowTest < RouteTest
 
   private
 
-  # GET the enrolment page (which generates the secret), then confirm with the current code.
+  # GET the enrolment page (which generates this browser's secret), then confirm with the code
+  # for the key it shows.
   def enrol(user)
     get "/two_factor/new"
     assert_equal 200, last_response.status
-    post "/two_factor", {"code" => ROTP::TOTP.new(user.reload.totp_secret).now}, SAME_ORIGIN
+    secret = last_response.body[/value="([A-Z2-7]{32})"/, 1]
+    post "/two_factor", {"code" => ROTP::TOTP.new(secret).now}, SAME_ORIGIN
     assert_equal "/two_factor/recovery_codes", URI(last_response.location).path
     assert user.reload.totp_enabled_at
   end
