@@ -36,6 +36,17 @@ class McpServerTest < ColmenaTest
     assert add.call("http://mcp.example.com/mcp").errors.of_kind?(:url, :invalid)
     assert add.call("https://u:p@mcp.example.com/mcp").errors.of_kind?(:url, :invalid)
     assert add.call("https://internal.example.com", FakeResolver.new(["10.0.0.5"])).errors.of_kind?(:url, :private_address)
+
+    # Another request saves the same name while this one resolves the address (the reactor yields).
+    racing = Struct.new(:maintainer) do
+      def getaddrinfo(*)
+        McpServer.insert!({name: "raced", transport: "http", url: "https://other.example", auth_kind: "none", created_by_id: maintainer.id})
+        [Addrinfo.ip("93.184.215.14")]
+      end
+    end
+    raced = McpServer.add({"name" => "raced", "transport" => "http", "url" => "https://mcp.example.com"}, by: users(:maintainer), resolver: racing.new(users(:maintainer)))
+    refute raced.persisted?
+    assert raced.errors.of_kind?(:name, :taken)
   end
 
   test "stdio needs a command and no URL; bearer stores its token as an mcp secret" do

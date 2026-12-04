@@ -54,6 +54,9 @@ class ProviderConfig < ActiveRecord::Base
       AuditEvent.record!(actor: by, action: "provider.added", subject: config)
     end
     config
+  rescue ActiveRecord::RecordNotUnique # the same label saved while the test call ran
+    config.errors.add(:label, :taken)
+    config
   end
 
   def display_name = PROVIDERS.dig(provider, :name)

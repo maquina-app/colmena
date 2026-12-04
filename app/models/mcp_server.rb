@@ -56,6 +56,9 @@ class McpServer < ActiveRecord::Base
       AuditEvent.record!(actor: by, action: "mcp_server.added", subject: server)
     end
     server
+  rescue ActiveRecord::RecordNotUnique # the same name saved while the address resolved
+    server.errors.add(:name, :taken)
+    server
   end
 
   def stdio? = transport == "stdio"

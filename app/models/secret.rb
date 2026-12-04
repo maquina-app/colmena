@@ -34,6 +34,9 @@ class Secret < ActiveRecord::Base
       AuditEvent.record!(actor: by, action: "secret.created", subject: secret) if secret.save
     end
     secret
+  rescue ActiveRecord::RecordNotUnique # the same name saved by a concurrent request
+    secret.errors.add(:name, :taken)
+    secret
   end
 
   # A provider key or MCP token, saved with its owner (no audit event of its own).
