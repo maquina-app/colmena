@@ -17,7 +17,7 @@ en:
       lost_phone: "Lost your phone?"
       use_recovery: "Use a recovery code"
       invalid: "That code isn't valid. Check your phone's clock."
-      locked: "Too many wrong codes. Wait 15 minutes and try again."
+      locked: "Too many wrong codes. Try again later, or use a recovery code."
     recovery:
       title: "Use a recovery code"
       lede: "Enter one of the codes you saved when you turned on your authenticator app. Each one works once."
@@ -38,6 +38,7 @@ en:
       copied: "Copied"
       submit: "Turn on"
       invalid: "That code isn't valid. Check your phone's clock."
+      locked: "Too many wrong codes. Try again later."
     recovery_codes:
       title: "Save your recovery codes"
       lede: "If you lose your phone, each code lets you in once. Keep them somewhere safe: they won't be shown again."

@@ -51,7 +51,7 @@ class AuditEvent < ActiveRecord::Base
   def sentence
     values = data.to_h.stringify_keys
     I18n.t("team.audit.actions.#{action}", actor: actor&.display_name || I18n.t("team.former_member"),
-      subject: subject_label, count: values["count"], **values.slice("role", "from", "to").to_h { |key, role| [key.to_sym, I18n.t("team.roles.#{role}")] })
+      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), **values.slice("role", "from", "to").to_h { |key, role| [key.to_sym, I18n.t("team.roles.#{role}")] })
   end
 
   # The muted second line: codes left, or the settings that changed. Nil for the rest.

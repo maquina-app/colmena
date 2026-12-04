@@ -99,7 +99,7 @@ class SessionRouteTest < RouteTest
     post "/session/totp", {"code" => current_code}, BROWSER
 
     assert_equal 422, last_response.status
-    assert_includes last_response.body, "Demasiados códigos incorrectos. Espera 15 minutos y vuelve a intentar."
+    assert_includes last_response.body, "Demasiados códigos incorrectos. Intenta de nuevo más tarde o usa un código de recuperación."
     refute Session.sole.verified?
     assert_equal 0, Session.sole.second_factor_attempts, "a refused attempt is not a failure"
 
@@ -107,6 +107,18 @@ class SessionRouteTest < RouteTest
     password_step
     post "/session/totp", {"code" => current_code}, BROWSER
     assert_equal "/", URI(last_response.location).path
+    refute @user.reload.second_factor_locked?
+  end
+
+  test "a recovery code still signs in during a lock, and ends it" do
+    code = RecoveryCode.generate_for!(@user).first
+    @user.update_columns(second_factor_failures: 10, second_factor_locked_until: 1.hour.from_now)
+
+    password_step
+    post "/session/totp", {"recovery_code" => code}, BROWSER
+
+    assert_equal "/", URI(last_response.location).path
+    assert Session.sole.verified?
     refute @user.reload.second_factor_locked?
   end
 

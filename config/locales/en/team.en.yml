@@ -77,7 +77,7 @@ en:
           completed: "%{actor} set up this instance"
         sign_in:
           failures: "%{count} failed sign-in attempts for %{subject}"
-          locked: "%{subject}'s code step locked for 15 minutes after %{count} wrong codes"
+          locked: "%{subject}'s code step locked for %{minutes} minutes after %{count} wrong codes"
         two_factor:
           enabled: "%{actor} turned on two-step sign-in"
           recovery_code_used: "%{actor} used a recovery code"

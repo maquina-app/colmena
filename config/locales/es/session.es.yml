@@ -17,7 +17,7 @@ es:
       lost_phone: "¿Perdiste tu teléfono?"
       use_recovery: "Usa un código de recuperación"
       invalid: "Ese código no es válido. Revisa la hora de tu teléfono."
-      locked: "Demasiados códigos incorrectos. Espera 15 minutos y vuelve a intentar."
+      locked: "Demasiados códigos incorrectos. Intenta de nuevo más tarde o usa un código de recuperación."
     recovery:
       title: "Usa un código de recuperación"
       lede: "Escribe uno de los códigos que guardaste al activar tu app de autenticación. Cada uno sirve una sola vez."
@@ -38,6 +38,7 @@ es:
       copied: "Copiada"
       submit: "Activar"
       invalid: "Ese código no es válido. Revisa la hora de tu teléfono."
+      locked: "Demasiados códigos incorrectos. Intenta de nuevo más tarde."
     recovery_codes:
       title: "Guarda tus códigos de recuperación"
       lede: "Si pierdes tu teléfono, cada código te deja entrar una vez. Guárdalos en un lugar seguro: no se volverán a mostrar."

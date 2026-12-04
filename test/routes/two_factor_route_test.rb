@@ -67,6 +67,18 @@ class TwoFactorRouteTest < RouteTest
     assert_equal "/", URI(last_response.location).path, "the codes are shown once"
   end
 
+  test "a lock refuses enrollment without pointing to recovery codes it doesn't have yet" do
+    @user.update_columns(second_factor_locked_until: 1.hour.from_now)
+    get "/two_factor/new"
+
+    post "/two_factor", {"code" => ROTP::TOTP.new(Session.sole.totp_secret).now}, BROWSER
+
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "Demasiados códigos incorrectos. Intenta de nuevo más tarde."
+    refute_includes last_response.body, "código de recuperación"
+    refute @user.reload.totp_enabled?
+  end
+
   # Until the code is confirmed the person is signed out, so the page follows the browser.
   test "renders in es and en" do
     {"es" => "Configura tu app de autenticación", "en" => "Set up your authenticator app"}.each do |locale, title|
