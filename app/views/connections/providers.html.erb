@@ -1,0 +1,98 @@
+<%# Locals: providers, failed (the record with errors after a 422, or nil), open (dialog id). %>
+<% owner = can?(:manage_providers) %>
+<% error = ->(record, attribute) { record&.errors&.[](attribute)&.first } %>
+<% added = failed if failed&.new_record? %>
+<%== render("connections/_head", locals: {current: "providers"}) %>
+
+<% add_button = capture_erb do %>
+  <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="provider-dialog"><%= t("connections.providers.add") %></button>
+<% end %>
+
+<% if providers.any? %>
+  <% rows = capture_erb do %>
+    <% providers.each do |config| %>
+      <% secret = config.secret %>
+      <% cells = capture_erb do %>
+        <td>
+          <span data-row-list-part="title"><%= config.label %></span>
+          <span data-row-list-part="sub" data-mono="true"><%= config.effective_base_url %></span>
+        </td>
+        <% if secret %>
+          <td data-mono="true"><%= secret.masked %></td>
+        <% else %>
+          <td data-muted="true"><%= t("connections.providers.no_key") %></td>
+        <% end %>
+        <%== render("connections/_saved_by", locals: {user: secret&.saved_by || config.created_by, at: secret&.set_at || config.created_at, last_used_at: secret&.last_used_at}) %>
+        <td data-row-list-part="end">
+          <% if owner %>
+            <div data-team-part="actions">
+              <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="provider-<%= config.id %>-edit"><%= t("connections.edit") %></button>
+              <% if secret %>
+                <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="provider-<%= config.id %>-key"><%= t("connections.providers.replace_key") %></button>
+              <% end %>
+              <%== render("connections/_delete", locals: {path: "/providers/#{config.id}"}) %>
+            </div>
+          <% end %>
+        </td>
+      <% end %>
+      <%== render("components/row_list/row", locals: {body: cells}) %>
+    <% end %>
+  <% end %>
+  <% columns = %w[provider key saved_by last_used].map { {label: t("connections.columns.#{it}")} } + [{label: "", end: true}] %>
+  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <% if owner %>
+    <div data-team-part="more"><%== add_button %></div>
+  <% end %>
+<% else %>
+  <%== render("components/empty", locals: {title: t("connections.providers.empty_title"), body: t("connections.providers.empty_body"), action: owner ? add_button : nil}) %>
+<% end %>
+
+<% if owner %>
+  <% body = capture_erb do %>
+    <form id="provider-form" method="post" action="/providers" data-team-part="dialog-form">
+      <%== csrf_tag("/providers") %>
+      <%== render("connections/_select", locals: {id: "provider-provider", name: "provider", label: t("connections.fields.provider"), options: ProviderConfig::PROVIDERS.map { |key, spec| [key, spec[:name]] }, selected: added&.provider, error: error.(added, :provider)}) %>
+      <%== render("connections/_field", locals: {id: "provider-label", name: "label", label: t("connections.fields.label"), value: added&.label, maxlength: 80, hint: t("connections.providers.label_hint"), error: error.(added, :label)}) %>
+      <%== render("connections/_field", locals: {id: "provider-api-key", name: "api_key", label: t("connections.fields.api_key"), type: "password", mono: true, error: error.(added, :api_key)}) %>
+      <%== render("connections/_field", locals: {id: "provider-base-url", name: "base_url", label: t("connections.fields.base_url"), type: "url", mono: true, value: added&.base_url, placeholder: "https://api.openai.com/v1", hint: t("connections.optional"), error: error.(added, :base_url)}) %>
+      <%== render("connections/_field", locals: {id: "provider-default-model", name: "default_model", label: t("connections.fields.default_model"), mono: true, value: added&.default_model, maxlength: 200, hint: t("connections.optional"), error: error.(added, :default_model)}) %>
+    </form>
+  <% end %>
+  <% footer = capture_erb do %>
+    <button type="submit" form="provider-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
+  <% end %>
+  <%== render("components/dialog", locals: {id: "provider-dialog", title: t("connections.providers.add"), body:, footer:, open: open == "provider-dialog"}) %>
+
+  <% providers.each do |config| %>
+    <% shown = (failed&.persisted? && failed.id == config.id) ? failed : config %>
+    <% path = "/providers/#{config.id}" %>
+    <% body = capture_erb do %>
+      <form id="provider-<%= config.id %>-edit-form" method="post" action="<%= path %>" data-team-part="dialog-form">
+        <%== csrf_tag(path, "PATCH") %>
+        <input type="hidden" name="_method" value="patch">
+        <%== render("connections/_field", locals: {id: "provider-#{config.id}-base-url", name: "base_url", label: t("connections.fields.base_url"), type: "url", mono: true, value: shown.base_url, placeholder: config.effective_base_url, hint: t("connections.optional"), error: error.(shown, :base_url)}) %>
+        <% if config.secret %>
+          <%== render("connections/_field", locals: {id: "provider-#{config.id}-edit-api-key", name: "api_key", label: t("connections.fields.api_key"), type: "password", mono: true, hint: t("connections.providers.edit_key_hint"), error: error.(shown, :api_key)}) %>
+        <% end %>
+        <%== render("connections/_field", locals: {id: "provider-#{config.id}-default-model", name: "default_model", label: t("connections.fields.default_model"), mono: true, value: shown.default_model, maxlength: 200, hint: t("connections.optional"), error: error.(shown, :default_model)}) %>
+      </form>
+    <% end %>
+    <% footer = capture_erb do %>
+      <button type="submit" form="provider-<%= config.id %>-edit-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
+    <% end %>
+    <%== render("components/dialog", locals: {id: "provider-#{config.id}-edit", title: t("connections.providers.edit_title", name: config.label), body:, footer:, open: open == "provider-#{config.id}-edit"}) %>
+
+    <% next unless config.secret %>
+    <% body = capture_erb do %>
+      <form id="provider-<%= config.id %>-key-form" method="post" action="<%= path %>/key" data-team-part="dialog-form">
+        <%== csrf_tag("#{path}/key", "PUT") %>
+        <input type="hidden" name="_method" value="put">
+        <%== render("connections/_field", locals: {id: "provider-#{config.id}-api-key", name: "api_key", label: t("connections.fields.api_key"), type: "password", mono: true, required: true, error: error.(shown, :api_key) || error.(shown, :base_url)}) %>
+      </form>
+    <% end %>
+    <% footer = capture_erb do %>
+      <button type="submit" form="provider-<%= config.id %>-key-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
+    <% end %>
+    <%== render("components/dialog", locals: {id: "provider-#{config.id}-key", title: t("connections.providers.replace_key_title", name: config.label), body:, footer:, open: open == "provider-#{config.id}-key"}) %>
+  <% end %>
+<% end %>

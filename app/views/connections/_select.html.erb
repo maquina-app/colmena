@@ -1,0 +1,9 @@
+<%# One labelled select. Locals: id, name, label, options ([[value, label]]), selected, error. %>
+<% control = capture_erb do %>
+  <select data-component="select" id="<%= id %>" name="<%= name %>"<% if locals[:error] %> aria-invalid="true" aria-describedby="<%= id %>-error"<% end %>>
+    <% options.each do |value, text| %>
+      <option value="<%= value %>"<% if value == locals[:selected] %> selected<% end %>><%= text %></option>
+    <% end %>
+  </select>
+<% end %>
+<%== render("components/field", locals: {label:, id:, body: control, error: locals[:error]}) %>

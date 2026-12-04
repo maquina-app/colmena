@@ -18,7 +18,13 @@ class SensitiveColumnsTest < ColmenaTest
     "invitations.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
     "api_tokens.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
     "api_tokens.token_hint" => "12-character public prefix of a 32-character random token",
-    "settings.team_name" => "organization name, shown on the public sign-in page"
+    "settings.team_name" => "organization name, shown on the public sign-in page",
+    "secrets.name" => "identifier the team chooses, not personal data",
+    "mcp_servers.name" => "identifier the team chooses, not personal data",
+    "provider_configs.secret_id" => "foreign key, not a value",
+    "mcp_servers.secret_id" => "foreign key, not a value",
+    "settings.key_backup_confirmed_at" => "a timestamp",
+    "settings.key_backup_confirmed_by_id" => "a user id"
   }.freeze
 
   test "sensitive columns are encrypted" do

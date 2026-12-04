@@ -17,6 +17,12 @@ module Colmena
 
   def self.valid_key?(env = ENV) = env["COLMENA_KEY"].to_s.match?(KEY_FORMAT)
 
+  # COLMENA_PREVIOUS_KEY is optional; when set it must be a key and not the current one.
+  def self.valid_previous_key?(env = ENV)
+    previous = env["COLMENA_PREVIOUS_KEY"].to_s
+    previous.empty? || (previous.match?(KEY_FORMAT) && previous != env["COLMENA_KEY"])
+  end
+
   def self.valid_session_secret?(env = ENV) = env["COLMENA_SESSION_SECRET"].to_s.bytesize >= MIN_SESSION_SECRET_BYTES
 
   LOCAL_HOSTS = %w[localhost 127.0.0.1 [::1]].freeze
@@ -36,6 +42,10 @@ module Colmena
 
     unless valid_key?(env)
       raise BootError, "COLMENA_KEY must be 64 hex characters. Run bin/setup in development."
+    end
+
+    unless valid_previous_key?(env)
+      raise BootError, "COLMENA_PREVIOUS_KEY must be 64 hex characters and differ from COLMENA_KEY."
     end
 
     unless valid_session_secret?(env)

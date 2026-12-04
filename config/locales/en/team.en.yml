@@ -94,6 +94,22 @@ en:
           revoked: "%{actor} revoked the token %{subject}"
         settings:
           updated: "%{actor} changed the instance settings"
+          key_backup_confirmed: "%{actor} confirmed a copy of COLMENA_KEY is saved"
+        secret:
+          created: "%{actor} saved the secret %{subject}"
+          replaced: "%{actor} replaced the secret %{subject}"
+          deleted: "%{actor} deleted the secret %{subject}"
+        provider:
+          added: "%{actor} added the provider %{subject}"
+          updated: "%{actor} changed the provider %{subject}"
+          removed: "%{actor} removed the provider %{subject}"
+        mcp_server:
+          added: "%{actor} added the MCP server %{subject}"
+          updated: "%{actor} changed the MCP server %{subject}"
+          removed: "%{actor} removed the MCP server %{subject}"
+          stdio_approved: "%{actor} allowed the local command of %{subject}"
+        key:
+          rotated: "COLMENA_KEY was rotated: %{count} rows re-encrypted"
     instance:
       fields:
         team_name: "Team name"
@@ -107,6 +123,10 @@ en:
         always: "Always"
       key_note: "The encryption key, COLMENA_KEY, lives in the server environment and never in the database."
       save: "Save settings"
+      key_backup:
+        title: "Key backup"
+        confirm: "I've saved a copy of COLMENA_KEY"
+        confirmed: "Backup confirmed by %{name}, %{date}"
     notices:
       invitation_created: "Invitation created for %{email}."
       invitation_revoked: "Invitation for %{email} revoked."
@@ -115,6 +135,7 @@ en:
       token_created: "Token %{name} created."
       token_revoked: "Token %{name} revoked."
       settings_saved: "Settings saved."
+      key_backup_confirmed: "Key backup confirmed."
   invitations:
     show:
       title: "Join %{team}"

@@ -1,0 +1,39 @@
+# frozen_string_literal: true
+
+# "Conexiones": one URL per tab (owner, maintainer). Maintainers read the providers tab.
+App.hash_branch("connections") do |r|
+  authorize! :manage_connections
+
+  # GET /connections: model providers.
+  r.get(true) { connections_providers_page }
+
+  # GET /connections/mcp: MCP servers.
+  r.get("mcp") { connections_mcp_page }
+
+  # GET /connections/secrets: package secrets.
+  r.get("secrets") { connections_secrets_page }
+end
+
+# The tab pages, also re-rendered with 422 by the routes that post to them: `failed` is the
+# record carrying errors and `open` the id of the dialog to render open.
+class App
+  private
+
+  def connections_providers_page(failed: nil, open: nil, status: 200)
+    response.status = status
+    providers = ProviderConfig.includes(:created_by, secret: :saved_by).order(:created_at).limit(ProviderConfig::PER_PAGE)
+    view "connections/providers", locals: {providers:, failed:, open:}
+  end
+
+  def connections_mcp_page(failed: nil, open: nil, status: 200)
+    response.status = status
+    servers = McpServer.includes(:created_by, :secret).order(:created_at).limit(McpServer::PER_PAGE)
+    view "connections/mcp", locals: {servers:, failed:, open:}
+  end
+
+  def connections_secrets_page(failed: nil, open: nil, status: 200)
+    response.status = status
+    secrets = Secret.package.includes(:saved_by).order(:name).limit(Secret::PER_PAGE)
+    view "connections/secrets", locals: {secrets:, failed:, open:}
+  end
+end

@@ -1,5 +1,5 @@
 <%# Locals: id, title, body (captured), footer (captured, optional), open (optional: rendered open,
-    e.g. to show a form's errors after a 422).
+    e.g. to show a form's errors after a 422), close_label (optional, default "Close").
     Open it with <button command="show-modal" commandfor="<id>">; the footer closes it with command="close". %>
 <dialog data-component="dialog" id="<%= id %>" aria-labelledby="<%= id %>-title"<% if locals[:open] %> open<% end %>>
   <div data-dialog-part="body">
@@ -7,7 +7,7 @@
     <%== body %>
   </div>
   <div data-dialog-part="footer">
-    <button type="button" data-component="button" data-variant="outline" command="close" commandfor="<%= id %>"><%= t("components.dialog.close") %></button>
+    <button type="button" data-component="button" data-variant="outline" command="close" commandfor="<%= id %>"><%= locals.fetch(:close_label) { t("components.dialog.close") } %></button>
     <%== locals[:footer] %>
   </div>
 </dialog>

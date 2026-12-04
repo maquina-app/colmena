@@ -13,6 +13,7 @@ require "rack/test"
 require "active_support/testing/time_helpers"
 require "active_support/testing/assertions"
 require "active_record/fixtures"
+Dir[File.expand_path("support/*.rb", __dir__)].each { |file| require file }
 
 BCrypt::Engine.cost = BCrypt::Engine::MIN_COST
 
@@ -37,6 +38,9 @@ class ColmenaTest < Minitest::Test
   PASSWORD = "a-long-password!"
   PENDING_INVITATION_TOKEN = "col_inv_PendingInvitationTokenAb"
   CI_PUSH_TOKEN = "col_pat_CiPushTokenForMaintainer"
+  SLACK_SECRET = "xoxb-slack-bot-value-9f2a"
+  OPENAI_KEY = "sk-openai-fixture-key-7c2e"
+  GITHUB_TOKEN = "ghp-fixture-token-value-x9Lq"
 
   if FIXTURES.directory?
     names = FIXTURES.glob("**/*.yml").map { |file| file.relative_path_from(FIXTURES).sub_ext("").to_s }
@@ -44,7 +48,7 @@ class ColmenaTest < Minitest::Test
   end
 
   # users(:owner), invitations(:pending), api_tokens(:ci_push)
-  {users: User, invitations: Invitation, api_tokens: ApiToken}.each do |name, model|
+  {users: User, invitations: Invitation, api_tokens: ApiToken, secrets: Secret, provider_configs: ProviderConfig, mcp_servers: McpServer}.each do |name, model|
     define_method(name) { |label| model.find(ActiveRecord::FixtureSet.identify(label)) }
   end
 

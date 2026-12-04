@@ -68,6 +68,9 @@ Workspace **103** (*Colmena*) carries decisions, discoveries and gotchas across 
 
 Record non-obvious, likely-to-recur repo behaviour the moment you hit it, without being asked, including the working invocation and error text of a failed command. Repo wiring goes here, in its section, in two sentences max; architectural decisions go to Recuerd0. Fix or delete a line that proves wrong.
 
+- Archspec's `naming.forbidden` rejects any model method matching `/\A(get|set)_/`, including generated association writers: `belongs_to :set_by` fails `bin/archspec check` with "must not define #set_by=". Name the association differently and keep the column via `foreign_key: :set_by_id` (see `Secret#saved_by`).
+- Deterministic `encrypts` columns keep writing under the *oldest* key while `COLMENA_PREVIOUS_KEY` is set unless declared `deterministic: {fixed: false}` (AR 8.1 `serialize_with_oldest?`), so `bin/colmena rotate-key` would silently leave them on the old key.
+
 ## Definition of done
 
 1. `mise exec -- bin/ci` passes. Fix at the source: no `standard:disable`, no Herb lint exclusions, no bundler-audit ignore without a dated reason in `config/bundler-audit.yml`. For an Archspec violation, invert the dependency: no `todo`, no suppressions, no loosened rule.

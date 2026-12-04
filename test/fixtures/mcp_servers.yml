@@ -1,0 +1,14 @@
+github:
+  name: "github"
+  transport: "http"
+  url: "https://mcp.github.example/mcp"
+  auth_kind: "bearer"
+  secret: github_token
+  created_by: maintainer
+
+files:
+  name: "files"
+  transport: "stdio"
+  command: "npx -y @modelcontextprotocol/server-filesystem /srv/data"
+  auth_kind: "none"
+  created_by: maintainer

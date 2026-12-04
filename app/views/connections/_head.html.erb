@@ -1,0 +1,15 @@
+<%# The "Conexiones" head and its tabs, one URL each. Locals: current (providers|mcp|secrets). %>
+<%
+  items = [
+    ["providers", "/connections"],
+    ["mcp", "/connections/mcp"],
+    ["secrets", "/connections/secrets"]
+  ].map { |key, href| {label: t("connections.tabs.#{key}"), href:, current: key == current} }
+%>
+<div data-page-part="head">
+  <div>
+    <h1><%= t("connections.title") %></h1>
+    <p data-page-part="lede"><%= t("connections.lede") %></p>
+  </div>
+</div>
+<%== render("components/tabs", locals: {items:}) %>

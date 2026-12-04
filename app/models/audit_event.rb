@@ -18,8 +18,23 @@ class AuditEvent < ActiveRecord::Base
     api_token.created
     api_token.revoked
     settings.updated
+    settings.key_backup_confirmed
+    secret.created
+    secret.replaced
+    secret.deleted
+    provider.added
+    provider.updated
+    provider.removed
+    mcp_server.added
+    mcp_server.updated
+    mcp_server.removed
+    mcp_server.stdio_approved
+    key.rotated
   ].freeze
-  FAILURES = %w[sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated].freeze
+  FAILURES = %w[
+    sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
+    secret.deleted provider.removed mcp_server.removed
+  ].freeze
   PER_PAGE = 50
 
   belongs_to :actor, class_name: "User", optional: true
@@ -60,6 +75,7 @@ class AuditEvent < ActiveRecord::Base
     case action
     when "two_factor.recovery_code_used" then I18n.t("team.audit.remaining", count: values["remaining"])
     when "settings.updated" then Array(values["changed"]).map { I18n.t("team.instance.fields.#{it}") }.join(", ").presence
+    when "provider.updated", "mcp_server.updated" then Array(values["changed"]).map { I18n.t("connections.fields.#{it}") }.join(", ").presence
     end
   end
 
@@ -69,7 +85,9 @@ class AuditEvent < ActiveRecord::Base
     case subject
     when User then subject.display_name
     when Invitation then subject.email_address
-    when ApiToken then subject.name
+    when ApiToken, Secret, McpServer then subject.name
+    when ProviderConfig then subject.label
+    else data.to_h.stringify_keys.values_at("name", "label").compact.first
     end
   end
 end

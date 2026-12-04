@@ -32,6 +32,18 @@ class Setting < ActiveRecord::Base
     true
   end
 
+  belongs_to :key_backup_confirmed_by, class_name: "User", optional: true
+
+  def key_backup_confirmed? = key_backup_confirmed_at.present?
+
+  # PUT /settings/key_backup: the owner says they keep a copy of COLMENA_KEY (Doctor stops asking).
+  def confirm_key_backup!(by:)
+    transaction do
+      update!(key_backup_confirmed_at: Time.current, key_backup_confirmed_by: by)
+      AuditEvent.record!(actor: by, action: "settings.key_backup_confirmed", subject: self)
+    end
+  end
+
   private
 
   def public_url_is_http

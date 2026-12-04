@@ -24,3 +24,11 @@ en:
         ok: "%{count} views pass Herb's security validator"
         fail: "A view fails Herb's security validator"
         todo: "Views not checked"
+      key_backup:
+        ok: "A copy of COLMENA_KEY is saved outside the server"
+        fail: "Couldn't read the key backup confirmation"
+        todo: "Save a copy of COLMENA_KEY and confirm it in Team, Instance"
+      previous_key:
+        ok: "COLMENA_PREVIOUS_KEY is set"
+        fail: "COLMENA_PREVIOUS_KEY must be 64 hex characters and differ from COLMENA_KEY"
+        todo: "Run bin/colmena rotate-key, then remove COLMENA_PREVIOUS_KEY"

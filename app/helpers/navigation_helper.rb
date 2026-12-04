@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 module NavigationHelper
-  # Top bar entries, {key:, path:}; the label is t("layout.nav.<key>"). Feature specs add theirs.
-  ITEMS = [].freeze
+  # Top bar entries, {key:, path:, permission:}; the label is t("layout.nav.<key>"). Feature specs add theirs.
+  ITEMS = [
+    {key: "connections", path: "/connections", permission: :manage_connections}
+  ].freeze
 
-  def navigation_items = ITEMS
+  # The entries the signed-in person may open.
+  def navigation_items = ITEMS.select { can?(it[:permission]) }
 
   def current_path?(path) = request.path.start_with?(path)
 end

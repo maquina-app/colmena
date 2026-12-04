@@ -23,8 +23,8 @@ class DoctorTest < ColmenaTest
   test "reports each check" do
     checks = doctor.checks
 
-    assert_equal %i[runtime key session_secret database views], checks.map(&:key)
-    assert_equal [:ok] * 5, checks.map(&:state)
+    assert_equal %i[runtime key session_secret database views key_backup], checks.map(&:key)
+    assert_equal [:ok] * 5 + [:todo], checks.map(&:state)
     assert_match RUNTIME_TEXT, I18n.with_locale(:en) { checks.first.text }
   end
 
@@ -61,10 +61,33 @@ class DoctorTest < ColmenaTest
   test "a view that fails Herb's validator fails the views check" do
     path = File.join(@dir, "bad.html.erb")
     File.write(path, %(<div <%= "onclick=x" %>></div>))
-    views = doctor(views: [path]).checks.last
+    views = doctor(views: [path]).checks.find { |check| check.key == :views }
 
     assert_equal :fail, views.state
     assert_includes views.detail, "bad.html.erb"
+  end
+
+  test "key_backup is a to-do until the owner confirms it" do
+    @pool.with_connection do |connection|
+      connection.execute("CREATE TABLE settings (id INTEGER PRIMARY KEY, key_backup_confirmed_at DATETIME)")
+      connection.execute("INSERT INTO settings (id) VALUES (1)")
+    end
+    assert_equal :todo, key_backup_state
+
+    @pool.with_connection { it.execute("UPDATE settings SET key_backup_confirmed_at = '2026-12-01 10:00:00'") }
+    assert_equal :ok, key_backup_state
+    assert_equal :todo, doctor(connection_pool: nil).checks.find { |check| check.key == :key_backup }.state
+  end
+
+  test "previous_key is listed only while COLMENA_PREVIOUS_KEY is set" do
+    refute_includes doctor.checks.map(&:key), :previous_key
+
+    rotating = doctor(env: ENV_OK.merge("COLMENA_PREVIOUS_KEY" => "cd" * 32)).checks.find { |check| check.key == :previous_key }
+    assert_equal :todo, rotating.state
+    assert_equal "Run bin/colmena rotate-key, then remove COLMENA_PREVIOUS_KEY", I18n.with_locale(:en) { rotating.text }
+
+    malformed = doctor(env: ENV_OK.merge("COLMENA_PREVIOUS_KEY" => KEY)).checks.find { |check| check.key == :previous_key }
+    assert_equal :fail, malformed.state
   end
 
   test "page is served in every environment, behind the diagnose policy" do
@@ -72,6 +95,8 @@ class DoctorTest < ColmenaTest
   end
 
   private
+
+  def key_backup_state = doctor.checks.find { |check| check.key == :key_backup }.state
 
   def doctor(env: ENV_OK, connection_pool: @pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")])
     Colmena::Doctor.new(env:, connection_pool:, views:)

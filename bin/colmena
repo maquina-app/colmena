@@ -1,12 +1,34 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Operator commands. `bin/colmena doctor` prints the instance's checks and exits 1 when one fails.
-# It loads config/boot, not config/environment, so a missing secret is reported instead of raised.
+# Operator commands.
+# `bin/colmena doctor` prints the instance's checks and exits 1 when one fails. It loads
+# config/boot, not config/environment, so a missing secret is reported instead of raised.
+# `bin/colmena rotate-key` re-encrypts every row under COLMENA_KEY while COLMENA_PREVIOUS_KEY
+# still reads the old ones; it prints only counts and, on failure, the exception class.
 
-unless ARGV == ["doctor"]
-  $stderr.puts "Usage: bin/colmena doctor"
+COMMANDS = [["doctor"], ["rotate-key"]].freeze
+
+unless COMMANDS.include?(ARGV)
+  $stderr.puts "Usage: bin/colmena doctor | bin/colmena rotate-key"
   exit 64
+end
+
+if ARGV == ["rotate-key"]
+  if ENV["COLMENA_PREVIOUS_KEY"].to_s.empty?
+    $stderr.puts "Set COLMENA_PREVIOUS_KEY to the old key and deploy first."
+    exit 64
+  end
+
+  require_relative "../config/environment"
+  begin
+    count = KeyRotation.run!
+  rescue => error
+    $stderr.puts "Rotation failed (#{error.class}); nothing was changed."
+    exit 1
+  end
+  puts "Re-encrypted #{count} rows. Remove COLMENA_PREVIOUS_KEY and redeploy."
+  exit 0
 end
 
 require_relative "../config/boot"

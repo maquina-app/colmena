@@ -25,7 +25,8 @@ class User < ActiveRecord::Base
   include Counted
 
   has_secure_password
-  encrypts :email_address, deterministic: true, downcase: true
+  # fixed: false writes under the current key during a rotation (AR keeps the oldest scheme otherwise).
+  encrypts :email_address, deterministic: {fixed: false}, downcase: true
   encrypts :name
   encrypts :totp_secret
 

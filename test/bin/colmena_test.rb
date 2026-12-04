@@ -12,6 +12,7 @@ class ColmenaCliTest < ColmenaTest
 
     assert_equal 0, status.exitstatus, output
     assert_equal 5, output.lines.grep(/\Aok   /).size, output
+    assert_equal 1, output.lines.grep(/\Atodo /).size, output
   end
 
   test "doctor exits 1 and says FAIL with a short key" do
@@ -26,6 +27,13 @@ class ColmenaCliTest < ColmenaTest
 
     assert_equal 64, status.exitstatus
     assert_includes output, "Usage: bin/colmena doctor"
+  end
+
+  test "rotate-key without COLMENA_PREVIOUS_KEY exits 64" do
+    output, status = colmena("rotate-key", "COLMENA_PREVIOUS_KEY" => "")
+
+    assert_equal 64, status.exitstatus
+    assert_includes output, "Set COLMENA_PREVIOUS_KEY to the old key and deploy first."
   end
 
   private
