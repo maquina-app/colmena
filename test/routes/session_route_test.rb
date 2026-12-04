@@ -110,6 +110,18 @@ class SessionRouteTest < RouteTest
     refute @user.reload.second_factor_locked?
   end
 
+  # The cookie's 30 days count from sign-in, not from the first cookie this browser got.
+  test "an old browser cookie does not cut a new session short" do
+    get "/session/new"
+    travel 29.days
+    password_step
+    post "/session/totp", {"code" => current_code}, BROWSER
+    travel 2.days
+
+    get "/"
+    assert_equal 200, last_response.status
+  end
+
   test "sign out ends this session and sign out everywhere ends them all" do
     other = Session.start!(user: users(:viewer), ip: nil, user_agent: nil, verified: true).first
     Session.start!(user: @user, ip: nil, user_agent: nil, verified: true)
