@@ -1,0 +1,62 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class McpServerTest < ColmenaTest
+  PUBLIC = FakeResolver.new(["93.184.215.14"])
+
+  test "editing command clears stdio approval" do
+    server = mcp_servers(:files)
+    assert server.approve_stdio!(by: users(:owner), digest: server.command_digest)
+    assert server.reload.stdio_approved?
+
+    assert server.update_by({"command" => "npx -y other-server"}, by: users(:maintainer))
+    server.reload
+    assert_nil server.approved_stdio_at
+    assert_nil server.approved_stdio_by
+  end
+
+  test "a stale digest approves nothing" do
+    server = mcp_servers(:files)
+
+    refute server.approve_stdio!(by: users(:owner), digest: Digest::SHA256.hexdigest("something else"))
+    refute server.reload.stdio_approved?
+  end
+
+  test "remote servers need a public https URL" do
+    add = ->(url, resolver = PUBLIC) { McpServer.add({"name" => "remote", "transport" => "http", "url" => url}, by: users(:maintainer), resolver:) }
+
+    assert add.call("https://mcp.example.com/mcp").persisted?
+    assert add.call("http://mcp.example.com/mcp").errors.of_kind?(:url, :invalid)
+    assert add.call("https://u:p@mcp.example.com/mcp").errors.of_kind?(:url, :invalid)
+    assert add.call("https://internal.example.com", FakeResolver.new(["10.0.0.5"])).errors.of_kind?(:url, :private_address)
+  end
+
+  test "stdio needs a command and no URL; bearer stores its token as an mcp secret" do
+    stdio = McpServer.add({"name" => "local", "transport" => "stdio", "url" => "https://x.example"}, by: users(:maintainer))
+    assert stdio.errors.of_kind?(:command, :blank)
+    assert stdio.errors.of_kind?(:url, :present)
+
+    missing = McpServer.add({"name" => "tok", "transport" => "sse", "url" => "https://mcp.example.com", "auth_kind" => "bearer"}, by: users(:maintainer), resolver: PUBLIC)
+    assert missing.errors.of_kind?(:token, :blank)
+
+    server = McpServer.add({"name" => "tok", "transport" => "sse", "url" => "https://mcp.example.com", "auth_kind" => "bearer", "token" => "tok-value-abcdefgh"}, by: users(:maintainer), resolver: PUBLIC)
+    assert_equal ["mcp", "mcp-#{server.id}", "tok-value-abcdefgh"], [server.secret.scope, server.secret.name, server.secret.value]
+    assert_equal %w[done ready], server.status
+  end
+
+  test "oauth is stored and shown not connected" do
+    server = McpServer.add({"name" => "linear", "transport" => "http", "url" => "https://mcp.linear.example", "auth_kind" => "oauth"}, by: users(:maintainer), resolver: PUBLIC)
+
+    assert server.persisted?
+    assert_equal %w[off not_connected], server.status
+  end
+
+  test "remove destroys the server and its secret" do
+    server = mcp_servers(:github)
+    server.remove!(by: users(:maintainer))
+
+    assert_nil Secret.find_by(id: server.secret_id)
+    assert_includes I18n.with_locale(:en) { AuditEvent.find_by(action: "mcp_server.removed").sentence }, "github"
+  end
+end

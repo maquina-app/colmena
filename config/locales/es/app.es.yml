@@ -16,6 +16,7 @@ es:
     auth:
       in_colmena: "en Colmena"
     nav:
+      connections: "Conexiones"
       label: "Principal"
   date:
     abbr_month_names: [~, "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]

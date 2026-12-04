@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_000009) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000013) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -53,6 +53,38 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000009) do
     t.index ["token_digest"], name: "index_invitations_on_token_digest", unique: true
   end
 
+  create_table "mcp_servers", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "transport", null: false
+    t.string "url"
+    t.text "command"
+    t.string "auth_kind", default: "none", null: false
+    t.integer "secret_id"
+    t.integer "created_by_id", null: false
+    t.datetime "approved_stdio_at"
+    t.integer "approved_stdio_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approved_stdio_by_id"], name: "index_mcp_servers_on_approved_stdio_by_id"
+    t.index ["created_by_id"], name: "index_mcp_servers_on_created_by_id"
+    t.index ["name"], name: "index_mcp_servers_on_name", unique: true
+    t.index ["secret_id"], name: "index_mcp_servers_on_secret_id"
+  end
+
+  create_table "provider_configs", force: :cascade do |t|
+    t.string "provider", null: false
+    t.string "label", null: false
+    t.string "base_url"
+    t.string "default_model"
+    t.integer "secret_id"
+    t.integer "created_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_provider_configs_on_created_by_id"
+    t.index ["label"], name: "index_provider_configs_on_label", unique: true
+    t.index ["secret_id"], name: "index_provider_configs_on_secret_id"
+  end
+
   create_table "recovery_codes", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "code_digest", null: false
@@ -60,6 +92,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000009) do
     t.datetime "created_at", null: false
     t.index ["code_digest"], name: "index_recovery_codes_on_code_digest", unique: true
     t.index ["user_id"], name: "index_recovery_codes_on_user_id"
+  end
+
+  create_table "secrets", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "scope", null: false
+    t.text "value", null: false
+    t.string "last_four"
+    t.integer "set_by_id", null: false
+    t.datetime "set_at", null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["scope", "name"], name: "index_secrets_on_scope_and_name", unique: true
+    t.index ["set_by_id"], name: "index_secrets_on_set_by_id"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -84,6 +130,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000009) do
     t.integer "run_retention_days"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "key_backup_confirmed_at"
+    t.integer "key_backup_confirmed_by_id"
+    t.index ["key_backup_confirmed_by_id"], name: "index_settings_on_key_backup_confirmed_by_id"
     t.check_constraint "id = 1", name: "settings_single_row"
   end
 
@@ -112,6 +161,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000009) do
   add_foreign_key "audit_events", "users", column: "actor_id"
   add_foreign_key "invitations", "users", column: "accepted_user_id"
   add_foreign_key "invitations", "users", column: "invited_by_id"
+  add_foreign_key "mcp_servers", "secrets"
+  add_foreign_key "mcp_servers", "users", column: "approved_stdio_by_id"
+  add_foreign_key "mcp_servers", "users", column: "created_by_id"
+  add_foreign_key "provider_configs", "secrets"
+  add_foreign_key "provider_configs", "users", column: "created_by_id"
   add_foreign_key "recovery_codes", "users"
+  add_foreign_key "secrets", "users", column: "set_by_id"
   add_foreign_key "sessions", "users"
+  add_foreign_key "settings", "users", column: "key_backup_confirmed_by_id"
 end

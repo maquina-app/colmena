@@ -46,3 +46,17 @@
     <%== render("components/button", locals: {label: t("team.instance.save"), variant: "primary", type: "submit"}) %>
   </div>
 </form>
+
+<%# A sibling of the settings form: the owner says they keep a copy of COLMENA_KEY. %>
+<section data-team-part="key-backup" aria-labelledby="key-backup-title">
+  <h2 id="key-backup-title"><%= t("team.instance.key_backup.title") %></h2>
+  <% if setting.key_backup_confirmed? %>
+    <p data-team-part="note"><%== icon_for("key-round") %><span><%= t("team.instance.key_backup.confirmed", name: setting.key_backup_confirmed_by&.display_name || t("team.former_member"), date: format_time(setting.key_backup_confirmed_at)) %></span></p>
+  <% else %>
+    <form method="post" action="/settings/key_backup" data-team-part="foot">
+      <%== csrf_tag("/settings/key_backup", "PUT") %>
+      <input type="hidden" name="_method" value="put">
+      <%== render("components/button", locals: {label: t("team.instance.key_backup.confirm"), variant: "outline", type: "submit"}) %>
+    </form>
+  <% end %>
+</section>

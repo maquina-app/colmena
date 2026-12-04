@@ -24,3 +24,11 @@ es:
         ok: "%{count} vistas pasan la validación de seguridad de Herb"
         fail: "Una vista no pasa la validación de seguridad de Herb"
         todo: "Vistas sin revisar"
+      key_backup:
+        ok: "Hay una copia de COLMENA_KEY fuera del servidor"
+        fail: "No pudimos leer la confirmación del respaldo de la llave"
+        todo: "Guarda una copia de COLMENA_KEY y confírmalo en Equipo, Instancia"
+      previous_key:
+        ok: "COLMENA_PREVIOUS_KEY está definida"
+        fail: "COLMENA_PREVIOUS_KEY debe tener 64 caracteres hexadecimales y ser distinta de COLMENA_KEY"
+        todo: "Corre bin/colmena rotate-key y luego quita COLMENA_PREVIOUS_KEY"

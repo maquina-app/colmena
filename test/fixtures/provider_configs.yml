@@ -1,0 +1,5 @@
+openai:
+  provider: "openai"
+  label: "OpenAI"
+  secret: openai_key
+  created_by: owner

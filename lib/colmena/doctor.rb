@@ -36,7 +36,7 @@ module Colmena
       @views = views
     end
 
-    def checks = [runtime, key, session_secret, database, views]
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key].compact
 
     private
 
@@ -72,6 +72,23 @@ module Colmena
         return check(:views, false, detail: "#{relative}: #{error.message.lines.first&.strip}")
       end
       check(:views, true, count: @views.size)
+    end
+
+    # Read with raw SQL: lib can't use models. Unconfirmed, or unreadable, is a to-do.
+    def key_backup
+      confirmed = @connection_pool&.with_connection do |connection|
+        connection.select_value("SELECT key_backup_confirmed_at FROM settings WHERE id = 1")
+      end
+      Check.new(key: :key_backup, state: confirmed ? :ok : :todo, params: {})
+    rescue
+      Check.new(key: :key_backup, state: :todo, params: {})
+    end
+
+    # Listed only during a key rotation.
+    def previous_key
+      return if @env["COLMENA_PREVIOUS_KEY"].to_s.empty?
+
+      Check.new(key: :previous_key, state: Colmena.valid_previous_key?(@env) ? :todo : :fail, params: {})
     end
 
     def check(key, ok, params = {})

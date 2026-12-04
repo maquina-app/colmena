@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+require "socket"
+
+# A real HTTP server on 127.0.0.1:<random port>, in a thread, for outbound calls in tests: it
+# answers each request with the next scripted status (the last one repeats) and records the
+# request line and headers.
+class FakeHttp
+  Request = Struct.new(:line, :headers)
+
+  attr_reader :requests
+
+  def initialize(*statuses)
+    @statuses = statuses.empty? ? [200] : statuses
+    @requests = []
+    @server = TCPServer.new("127.0.0.1", 0)
+    @thread = Thread.new { loop { answer(@server.accept) } }
+  end
+
+  def url = "http://127.0.0.1:#{@server.addr[1]}"
+
+  def close
+    @thread.kill
+    @server.close
+  end
+
+  private
+
+  def answer(client)
+    line = client.gets.to_s.strip
+    headers = {}
+    while (header = client.gets) && header != "\r\n"
+      name, value = header.split(":", 2)
+      headers[name.downcase] = value.to_s.strip
+    end
+    @requests << Request.new(line, headers)
+    status = (@statuses.size > 1) ? @statuses.shift : @statuses.first
+    client.write("HTTP/1.1 #{status} Scripted\r\ncontent-type: application/json\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}")
+  ensure
+    client&.close
+  end
+end
+
+# A name resolver double for Colmena::PublicAddress: every host resolves to `addresses`.
+FakeResolver = Struct.new(:addresses) do
+  def getaddrinfo(*) = addresses.map { Addrinfo.ip(it) }
+end

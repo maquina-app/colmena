@@ -1,0 +1,118 @@
+<%# Locals: servers, failed (the record with errors after a 422, or nil), open (dialog id). %>
+<% owner = can?(:approve_stdio) %>
+<% error = ->(record, attribute) { record&.errors&.[](attribute)&.first } %>
+<% added = failed if failed&.new_record? %>
+<%== render("connections/_head", locals: {current: "mcp"}) %>
+
+<% add_button = capture_erb do %>
+  <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="mcp-dialog"><%= t("connections.mcp.add") %></button>
+<% end %>
+
+<% if servers.any? %>
+  <% rows = capture_erb do %>
+    <% servers.each do |server| %>
+      <% variant, status_key = server.status %>
+      <% cells = capture_erb do %>
+        <td>
+          <span data-row-list-part="title"><%= server.name %></span>
+          <span data-row-list-part="sub" data-mono="true"><%= server.stdio? ? server.command : server.url %></span>
+        </td>
+        <% if server.stdio? %>
+          <td data-muted="true"><%= t("connections.mcp.access.stdio") %></td>
+        <% elsif server.auth_kind == "bearer" %>
+          <td><%= t("connections.mcp.access.bearer") %> <span data-mono="true"><%= server.secret&.masked %></span></td>
+        <% else %>
+          <td data-muted="true"><%= t("connections.mcp.access.#{server.auth_kind}") %></td>
+        <% end %>
+        <td><%== render("components/status", locals: {variant:, label: t("connections.mcp.status.#{status_key}")}) %></td>
+        <td data-row-list-part="end">
+          <div data-team-part="actions">
+            <% if owner && server.stdio? && !server.stdio_approved? %>
+              <button type="button" data-component="button" data-variant="outline" data-size="sm" command="show-modal" commandfor="stdio-<%= server.id %>-dialog"><%= t("connections.mcp.review_command") %></button>
+            <% end %>
+            <% if server.auth_kind == "bearer" && !server.stdio? %>
+              <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="mcp-<%= server.id %>-token"><%= t("connections.mcp.replace_token") %></button>
+            <% end %>
+            <% if server.auth_kind == "oauth" && !server.stdio? %>
+              <button type="button" data-component="button" data-variant="ghost" data-size="sm" disabled><%= t("connections.mcp.connect") %></button>
+            <% end %>
+            <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="mcp-<%= server.id %>-edit"><%= t("connections.edit") %></button>
+            <%== render("connections/_delete", locals: {path: "/mcp_servers/#{server.id}"}) %>
+          </div>
+        </td>
+      <% end %>
+      <%== render("components/row_list/row", locals: {body: cells}) %>
+    <% end %>
+  <% end %>
+  <% columns = %w[server access status].map { {label: t("connections.columns.#{it}")} } + [{label: "", end: true}] %>
+  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <div data-team-part="more"><%== add_button %></div>
+<% else %>
+  <%== render("components/empty", locals: {title: t("connections.mcp.empty_title"), body: t("connections.mcp.empty_body"), action: add_button}) %>
+<% end %>
+
+<% body = capture_erb do %>
+  <form id="mcp-form" method="post" action="/mcp_servers" data-team-part="dialog-form">
+    <%== csrf_tag("/mcp_servers") %>
+    <%== render("connections/_field", locals: {id: "mcp-name", name: "name", label: t("connections.fields.name"), mono: true, required: true, value: added&.name, pattern: "[a-z0-9][a-z0-9-]*", maxlength: 63, placeholder: "github", error: error.(added, :name)}) %>
+    <%== render("connections/_select", locals: {id: "mcp-transport", name: "transport", label: t("connections.fields.transport"), options: McpServer::TRANSPORTS.map { [it, t("connections.mcp.transports.#{it}")] }, selected: added&.transport, error: error.(added, :transport)}) %>
+    <%== render("connections/_field", locals: {id: "mcp-url", name: "url", label: t("connections.fields.url"), type: "url", mono: true, value: added&.url, placeholder: "https://mcp.example.com/mcp", hint: t("connections.mcp.url_hint"), error: error.(added, :url)}) %>
+    <%== render("connections/_field", locals: {id: "mcp-command", name: "command", label: t("connections.fields.command"), mono: true, value: added&.command, maxlength: McpServer::MAX_COMMAND, hint: t("connections.mcp.command_hint"), error: error.(added, :command)}) %>
+    <%== render("connections/_select", locals: {id: "mcp-auth-kind", name: "auth_kind", label: t("connections.fields.auth_kind"), options: McpServer::AUTH_KINDS.map { [it, t("connections.mcp.access.#{it}")] }, selected: added&.auth_kind, error: error.(added, :auth_kind)}) %>
+    <%== render("connections/_field", locals: {id: "mcp-token", name: "token", label: t("connections.fields.token"), type: "password", mono: true, hint: t("connections.mcp.token_hint"), error: error.(added, :token)}) %>
+  </form>
+<% end %>
+<% footer = capture_erb do %>
+  <button type="submit" form="mcp-form" data-component="button" data-variant="primary"><%= t("connections.mcp.save") %></button>
+<% end %>
+<%== render("components/dialog", locals: {id: "mcp-dialog", title: t("connections.mcp.add"), body:, footer:, open: open == "mcp-dialog"}) %>
+
+<% servers.each do |server| %>
+  <% shown = (failed&.persisted? && failed.id == server.id) ? failed : server %>
+  <% path = "/mcp_servers/#{server.id}" %>
+  <% body = capture_erb do %>
+    <form id="mcp-<%= server.id %>-edit-form" method="post" action="<%= path %>" data-team-part="dialog-form">
+      <%== csrf_tag(path, "PATCH") %>
+      <input type="hidden" name="_method" value="patch">
+      <% if server.stdio? %>
+        <%== render("connections/_field", locals: {id: "mcp-#{server.id}-command", name: "command", label: t("connections.fields.command"), mono: true, required: true, value: shown.command, maxlength: McpServer::MAX_COMMAND, hint: t("connections.mcp.command_edit_hint"), error: error.(shown, :command)}) %>
+      <% else %>
+        <%== render("connections/_field", locals: {id: "mcp-#{server.id}-url", name: "url", label: t("connections.fields.url"), type: "url", mono: true, required: true, value: shown.url, error: error.(shown, :url)}) %>
+      <% end %>
+    </form>
+  <% end %>
+  <% footer = capture_erb do %>
+    <button type="submit" form="mcp-<%= server.id %>-edit-form" data-component="button" data-variant="primary"><%= t("connections.mcp.save") %></button>
+  <% end %>
+  <%== render("components/dialog", locals: {id: "mcp-#{server.id}-edit", title: t("connections.mcp.edit_title", name: server.name), body:, footer:, open: open == "mcp-#{server.id}-edit"}) %>
+
+  <% if server.auth_kind == "bearer" && server.secret %>
+    <% body = capture_erb do %>
+      <form id="mcp-<%= server.id %>-token-form" method="post" action="<%= path %>/token" data-team-part="dialog-form">
+        <%== csrf_tag("#{path}/token", "PUT") %>
+        <input type="hidden" name="_method" value="put">
+        <%== render("connections/_field", locals: {id: "mcp-#{server.id}-token", name: "token", label: t("connections.fields.token"), type: "password", mono: true, required: true, error: error.(shown, :token)}) %>
+      </form>
+    <% end %>
+    <% footer = capture_erb do %>
+      <button type="submit" form="mcp-<%= server.id %>-token-form" data-component="button" data-variant="primary"><%= t("connections.mcp.replace_token") %></button>
+    <% end %>
+    <%== render("components/dialog", locals: {id: "mcp-#{server.id}-token", title: t("connections.mcp.replace_token_title", name: server.name), body:, footer:, open: open == "mcp-#{server.id}-token"}) %>
+  <% end %>
+
+  <% if owner && server.stdio? && !server.stdio_approved? %>
+    <% body = capture_erb do %>
+      <p><%= t("connections.stdio.body", name: server.created_by.display_name) %></p>
+      <pre data-connections-part="command"><code><%= server.command %></code></pre>
+      <form id="stdio-<%= server.id %>-form" method="post" action="<%= path %>/stdio_approval">
+        <%== csrf_tag("#{path}/stdio_approval", "PUT") %>
+        <input type="hidden" name="_method" value="put">
+        <input type="hidden" name="command_digest" value="<%= server.command_digest %>">
+      </form>
+    <% end %>
+    <% footer = capture_erb do %>
+      <button type="submit" form="stdio-<%= server.id %>-form" data-component="button" data-variant="primary"><%= t("connections.stdio.allow") %></button>
+    <% end %>
+    <%== render("components/dialog", locals: {id: "stdio-#{server.id}-dialog", title: t("connections.stdio.title"), body:, footer:, close_label: t("connections.stdio.deny"), open: open == "stdio-#{server.id}-dialog"}) %>
+  <% end %>
+<% end %>

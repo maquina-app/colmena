@@ -393,6 +393,10 @@
   [data-account-part="sign-out"] button:hover { background: var(--muted); }
   [data-layout-part="mobile-nav"] [data-account-part="sign-out"] button { padding: 8px 0; }
 
+  /* Connections. */
+  [data-team-part="key-backup"] { max-width: 640px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+  [data-connections-part="command"] { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); white-space: pre-wrap; word-break: break-all; }
+
   /* Invitation acceptance (auth layout). */
   [data-invitation-part="label"] { font-weight: 500; }
 

@@ -60,6 +60,21 @@ class EncryptionTest < ColmenaTest
     refute_includes probe.inspect, "secret note"
   end
 
+  test "previous key decrypts old ciphertext" do
+    old_key, new_key = "a" * 64, "b" * 64
+    Colmena::Encryption.configure!(old_key, previous_key: nil)
+    probe = Probe.create!(email: "maria@example.com", note: "written under A")
+
+    Colmena::Encryption.configure!(new_key, previous_key: nil)
+    assert_raises(ActiveRecord::Encryption::Errors::Decryption) { Probe.find(probe.id).note }
+
+    Colmena::Encryption.configure!(new_key, previous_key: old_key)
+    assert_equal "written under A", Probe.find(probe.id).note
+    assert_equal probe.id, Probe.find_by(email: "maria@example.com")&.id
+  ensure
+    Colmena::Encryption.configure!(ENV.fetch("COLMENA_KEY"), previous_key: nil)
+  end
+
   private
 
   def connection = ActiveRecord::Base.lease_connection

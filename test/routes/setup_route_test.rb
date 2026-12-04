@@ -9,7 +9,7 @@ class SetupRouteTest < RouteTest
 
   # A fresh instance: no users, no settings. Children first, because of the foreign keys.
   def setup
-    [AuditEvent, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
+    [AuditEvent, ProviderConfig, McpServer, Secret, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
     @token_was = ENV["COLMENA_SETUP_TOKEN"]
     ENV["COLMENA_SETUP_TOKEN"] = TOKEN
   end

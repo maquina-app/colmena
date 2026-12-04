@@ -7,6 +7,7 @@ module Policy
     manage_instance: %w[owner],
     manage_providers: %w[owner],
     approve_stdio: %w[owner],
+    manage_connections: %w[owner maintainer],
     manage_api_tokens: %w[owner maintainer],
     manage_packages: %w[owner maintainer],
     manage_triggers: %w[owner maintainer],

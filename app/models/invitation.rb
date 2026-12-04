@@ -8,7 +8,8 @@ class Invitation < ActiveRecord::Base
   PREFIX = "col_inv"
   LIFETIME = 72.hours
 
-  encrypts :email_address, deterministic: true, downcase: true
+  # fixed: false writes under the current key during a rotation (AR keeps the oldest scheme otherwise).
+  encrypts :email_address, deterministic: {fixed: false}, downcase: true
 
   belongs_to :invited_by, class_name: "User"
   belongs_to :accepted_user, class_name: "User", optional: true

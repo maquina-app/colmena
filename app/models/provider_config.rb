@@ -1,0 +1,137 @@
+# frozen_string_literal: true
+
+require "net/http"
+
+# A model provider the team pays for. Saved only after a test request to the provider answers
+# 2xx; the key lives in a provider-scope Secret. The test call runs outside any transaction,
+# never reads the response body into memory and never logs the exception message.
+class ProviderConfig < ActiveRecord::Base
+  PROVIDERS = {
+    "openai" => {name: "OpenAI", base_url: "https://api.openai.com/v1", path: "/models", auth: :bearer, key_required: true},
+    "anthropic" => {name: "Anthropic", base_url: "https://api.anthropic.com/v1", path: "/models", auth: :anthropic, key_required: true},
+    "gemini" => {name: "Gemini", base_url: "https://generativelanguage.googleapis.com/v1beta", path: "/models", auth: :google, key_required: true},
+    "ollama" => {name: "Ollama", base_url: "http://localhost:11434", path: "/api/tags", auth: :bearer, key_required: false},
+    "openai_compatible" => {name: "OpenAI-compatible", base_url: nil, path: "/models", auth: :bearer, key_required: false}
+  }.freeze
+  EDITABLE = %w[base_url default_model].freeze
+  OPEN_TIMEOUT = 5
+  READ_TIMEOUT = 10
+  NETWORK_ERRORS = [SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError, Timeout::Error, Net::HTTPBadResponse, Net::ProtocolError].freeze
+  PER_PAGE = 50
+
+  belongs_to :secret, optional: true
+  belongs_to :created_by, class_name: "User"
+
+  # The key typed into the form; stored only in the Secret.
+  attr_accessor :api_key
+
+  normalizes :label, :base_url, :default_model, with: -> { it.strip.presence }
+
+  validates :provider, inclusion: {in: PROVIDERS.keys}
+  validates :label, presence: true, uniqueness: true, length: {maximum: 80}
+  validates :base_url, length: {maximum: 2048}
+  validates :default_model, length: {maximum: 200}
+  validates :base_url, presence: true, if: -> { provider == "openai_compatible" }
+  validate :base_url_is_http, if: -> { base_url.present? }
+
+  # POST /providers: tests the key, then saves the config and its secret and records
+  # provider.added. Returns the config, unsaved with errors when invalid or refused.
+  def self.add(attributes, by:)
+    attributes = attributes.to_h.stringify_keys
+    provider = attributes["provider"].to_s
+    config = new(provider:, label: attributes["label"].to_s.strip.presence || PROVIDERS.dig(provider, :name),
+      base_url: attributes["base_url"].to_s, default_model: attributes["default_model"].to_s, created_by: by)
+    config.api_key = attributes["api_key"].to_s.strip.presence
+    config.validate
+    config.errors.add(:api_key, :blank) if config.key_required? && config.api_key.nil?
+    return config unless config.errors.empty? && config.answers?(config.api_key)
+
+    transaction do
+      config.save!
+      config.update!(secret: Secret.store_for!(config, scope: "provider", value: config.api_key, by:)) if config.api_key
+      AuditEvent.record!(actor: by, action: "provider.added", subject: config)
+    end
+    config
+  end
+
+  def display_name = PROVIDERS.dig(provider, :name)
+
+  def key_required? = PROVIDERS.dig(provider, :key_required) || false
+
+  def effective_base_url = base_url || PROVIDERS.dig(provider, :base_url)
+
+  # PUT /providers/:id/key: tests the new key, then replaces it (secret.replaced). False with errors.
+  def replace_key!(new_key, by:)
+    new_key = new_key.to_s.strip
+    return errors.add(:api_key, :blank) && false if new_key.empty? || secret.nil?
+    return false unless answers?(new_key)
+
+    secret.replace!(new_key, by:) || (errors.add(:api_key, :invalid) && false)
+  end
+
+  # PATCH /providers/:id: base URL and default model, tested with the stored key
+  # (provider.updated with the changed key names). False with errors.
+  def update_by(attributes, by:)
+    assign_attributes(attributes.to_h.stringify_keys.slice(*EDITABLE))
+    changed_keys = changed & EDITABLE
+    return false unless valid? && answers?(secret&.value)
+
+    transaction do
+      save!
+      AuditEvent.record!(actor: by, action: "provider.updated", subject: self, data: {changed: changed_keys})
+    end
+    true
+  end
+
+  # DELETE /providers/:id: the config and its secret.
+  def remove!(by:)
+    transaction do
+      destroy!
+      secret&.destroy!
+      AuditEvent.record!(actor: by, action: "provider.removed", subject: self, data: {label:})
+    end
+  end
+
+  # Whether the provider answers the test request with 2xx for key; adds the error otherwise.
+  def answers?(key)
+    uri = URI.parse("#{effective_base_url.to_s.chomp("/")}#{PROVIDERS.dig(provider, :path)}")
+    status = test_request(uri, key)
+    return true if status.between?(200, 299)
+
+    if [401, 403].include?(status)
+      errors.add(:api_key, :provider_refused)
+    else
+      errors.add(:base_url, :provider_status, status:)
+    end
+    false
+  rescue *NETWORK_ERRORS, URI::InvalidURIError
+    errors.add(:base_url, :unreachable, host: uri&.host || effective_base_url)
+    false
+  end
+
+  private
+
+  def test_request(uri, key)
+    request = Net::HTTP::Get.new(uri)
+    auth_headers(key).each { |name, value| request[name] = value }
+
+    Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|
+      http.request(request) { |response| response.read_body { nil } }.code.to_i
+    end
+  end
+
+  def auth_headers(key)
+    case PROVIDERS.dig(provider, :auth)
+    when :anthropic then {"x-api-key" => key.to_s, "anthropic-version" => "2023-06-01"}
+    when :google then {"x-goog-api-key" => key.to_s}
+    else key ? {"authorization" => "Bearer #{key}"} : {}
+    end
+  end
+
+  def base_url_is_http
+    uri = URI.parse(base_url)
+    errors.add(:base_url, :invalid) unless uri.is_a?(URI::HTTP) && uri.host.present? && uri.userinfo.nil?
+  rescue URI::InvalidURIError
+    errors.add(:base_url, :invalid)
+  end
+end

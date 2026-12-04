@@ -16,7 +16,7 @@ class DoctorRouteTest < RouteTest
       assert_includes last_response.body, "<h1>#{title}</h1>"
       assert_includes last_response.body, "<code>bin/colmena doctor</code>"
       assert_includes last_response.body, %(data-component="trace")
-      assert_equal 5, last_response.body.scan(%(data-trace-part="dot")).size
+      assert_equal 6, last_response.body.scan(%(data-trace-part="dot")).size
     end
   end
 

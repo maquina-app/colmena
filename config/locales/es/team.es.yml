@@ -94,6 +94,22 @@ es:
           revoked: "%{actor} revocó el token %{subject}"
         settings:
           updated: "%{actor} cambió los ajustes de la instancia"
+          key_backup_confirmed: "%{actor} confirmó que guardó una copia de COLMENA_KEY"
+        secret:
+          created: "%{actor} guardó el secreto %{subject}"
+          replaced: "%{actor} reemplazó el secreto %{subject}"
+          deleted: "%{actor} eliminó el secreto %{subject}"
+        provider:
+          added: "%{actor} agregó el proveedor %{subject}"
+          updated: "%{actor} cambió el proveedor %{subject}"
+          removed: "%{actor} eliminó el proveedor %{subject}"
+        mcp_server:
+          added: "%{actor} agregó el servidor MCP %{subject}"
+          updated: "%{actor} cambió el servidor MCP %{subject}"
+          removed: "%{actor} eliminó el servidor MCP %{subject}"
+          stdio_approved: "%{actor} permitió el comando local de %{subject}"
+        key:
+          rotated: "Se rotó COLMENA_KEY: %{count} filas cifradas de nuevo"
     instance:
       fields:
         team_name: "Nombre del equipo"
@@ -107,6 +123,10 @@ es:
         always: "Siempre"
       key_note: "La llave de cifrado, COLMENA_KEY, vive en el entorno del servidor y nunca en la base de datos."
       save: "Guardar ajustes"
+      key_backup:
+        title: "Respaldo de la llave"
+        confirm: "Ya guardé una copia de COLMENA_KEY"
+        confirmed: "Respaldo confirmado por %{name}, %{date}"
     notices:
       invitation_created: "Invitación creada para %{email}."
       invitation_revoked: "Invitación para %{email} revocada."
@@ -115,6 +135,7 @@ es:
       token_created: "Token %{name} creado."
       token_revoked: "Token %{name} revocado."
       settings_saved: "Ajustes guardados."
+      key_backup_confirmed: "Respaldo de la llave confirmado."
   invitations:
     show:
       title: "Únete a %{team}"
