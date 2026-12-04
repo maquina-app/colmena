@@ -24,6 +24,25 @@ class SessionTest < ColmenaTest
     assert_nil Session.find_by_token(token)
   end
 
+  test "a verified session ends 30 days after sign-in, however active" do
+    _, token = Session.start!(user: users(:viewer), ip: nil, user_agent: nil, verified: true)
+
+    29.times do
+      travel 1.day
+      Session.find_by_token(token).touch_last_seen!
+    end
+    travel 1.day + 1.minute
+    assert_nil Session.find_by_token(token)
+  end
+
+  test "the cookie's lifetime is the session's and its idle limit is left to the row" do
+    options = Colmena::SessionCookie.options
+
+    assert_equal Session::MAX_LIFETIME.to_i, options[:max_seconds]
+    assert options.key?(:max_idle_seconds)
+    assert_nil options[:max_idle_seconds]
+  end
+
   test "an unverified session lasts ten minutes" do
     _, token = Session.start!(user: users(:viewer), ip: nil, user_agent: nil, verified: false)
 

@@ -4,12 +4,13 @@ require "rotp"
 
 # A signed-in browser. The cookie holds only the plaintext token; the row holds its digest.
 # Unverified sessions (password ok, code pending) live 10 minutes; verified ones expire after the
-# user's idle limit. Expired rows are deleted when looked up.
+# user's idle limit and, however active, 30 days after sign-in. Expired rows are deleted when looked up.
 class Session < ActiveRecord::Base
   include TokenDigestible
 
   PREFIX = "col_ses"
   UNVERIFIED_LIFETIME = 10.minutes
+  MAX_LIFETIME = 30.days
   TOUCH_INTERVAL = 60.seconds
   MAX_SECOND_FACTOR_ATTEMPTS = 5
   USER_AGENT_LIMIT = 512
@@ -44,7 +45,9 @@ class Session < ActiveRecord::Base
   def expired?(now = Time.current)
     return true if user.deactivated?
 
-    verified? ? last_seen_at <= now - user.session_idle_limit : created_at <= now - UNVERIFIED_LIFETIME
+    return created_at <= now - UNVERIFIED_LIFETIME unless verified?
+
+    last_seen_at <= now - user.session_idle_limit || created_at <= now - MAX_LIFETIME
   end
 
   # The TOTP secret this browser is enrolling, generated on first use and kept on this row, so a

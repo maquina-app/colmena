@@ -11,8 +11,13 @@ module Colmena
   #
   # In production the cookie is __Host- prefixed, so the browser only accepts it Secure, host-only
   # and on path /. Development and tests run on plain http, where a Secure cookie is not sent back.
+  #
+  # Lifetimes: the cookie lives at most MAX_SECONDS (Session::MAX_LIFETIME, which a test keeps
+  # equal) and has no idle limit of its own, because the Session row's per-role idle limit decides.
+  # Roda's defaults (30 days, 7 idle) would otherwise sign members out a week before theirs.
   module SessionCookie
     SALT = "colmena.session_cookie"
+    MAX_SECONDS = 30 * 86_400
 
     def self.options(env = ENV)
       production = Colmena.production?(env)
@@ -20,7 +25,9 @@ module Colmena
       {
         secret: secret(env.fetch("COLMENA_SESSION_SECRET")),
         key: production ? "__Host-colmena" : "_colmena",
-        cookie_options: {secure: production, httponly: true, same_site: :lax, path: "/"}
+        cookie_options: {secure: production, httponly: true, same_site: :lax, path: "/"},
+        max_seconds: MAX_SECONDS,
+        max_idle_seconds: nil
       }
     end
 
