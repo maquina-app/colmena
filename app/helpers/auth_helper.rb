@@ -1,0 +1,94 @@
+# frozen_string_literal: true
+
+# Who is asking. The cookie carries only session["token"]; the Session row decides the rest.
+# A verified session signs the user in; an unverified one (password ok, code pending) only
+# reaches /session/totp, /two_factor/* and DELETE /session through pending_session.
+module AuthHelper
+  SIGN_IN_PATH = "/session/new"
+  BEARER = /\ABearer (\S+)\z/
+
+  # The cookie's session row, verified or not, or nil. Looked up once per request.
+  def pending_session
+    return @pending_session if defined?(@pending_session)
+
+    @pending_session = Session.find_by_token(session["token"])
+  end
+
+  # The cookie's session when it is verified.
+  def current_session
+    pending_session if pending_session&.verified?
+  end
+
+  def current_user = current_session&.user
+
+  def signed_in? = !current_user.nil?
+
+  def can?(action, subject = nil) = Policy.can?(current_user, action, subject)
+
+  # Halts with 403 and the forbidden page unless current_user may do action.
+  def authorize!(action, subject = nil)
+    return if can?(action, subject)
+
+    response.status = 403
+    request.halt view("errors/forbidden")
+  end
+
+  # Signed-out requests go to the sign-in page. Marks the session seen (at most once a minute).
+  def require_user!
+    request.redirect(SIGN_IN_PATH) unless signed_in?
+
+    current_session.touch_last_seen!
+  end
+
+  # Replaces whatever session the cookie had with a new row for user, with a fresh token.
+  def start_session!(user, verified:)
+    pending_session&.delete
+    session.clear
+    @pending_session, session["token"] = Session.start!(user:, ip: request.ip, user_agent: request.user_agent, verified:)
+    @pending_session
+  end
+
+  # Deletes the cookie's session row and empties the cookie.
+  def end_session!
+    pending_session&.delete
+    session.clear
+    @pending_session = nil
+  end
+
+  # A wrong code on an unverified session. The 5th ends it and sends the person back to the
+  # password step; otherwise returns so the route re-renders the form with 422.
+  def fail_second_factor!(pending)
+    return unless pending.register_failed_code!.destroyed?
+
+    end_session!
+    flash["notice"] = t("session.too_many_attempts")
+    request.redirect SIGN_IN_PATH
+  end
+
+  # The first team tab this user may open: People, API tokens or the audit log.
+  def team_path_for(user)
+    if user.owner? then "/team"
+    elsif user.maintainer? then "/team/tokens"
+    else "/team/audit"
+    end
+  end
+
+  # The base for links shown to be copied (invitations, webhooks).
+  def secret_base_url = Setting.current&.public_url.presence || request.base_url
+
+  # "Colmena" until setup names the team.
+  def team_name = Setting.current&.team_name || t("app.name")
+
+  # The API token from Authorization: Bearer, or a 401 JSON halt. The session cookie never counts.
+  def authenticate_api!
+    token = request.env["HTTP_AUTHORIZATION"].to_s[BEARER, 1]
+    @api_token = ApiToken.authenticate(token)
+    return @api_token if @api_token
+
+    request.halt [401, {"content-type" => "application/json", "www-authenticate" => "Bearer", "cache-control" => "no-store"},
+      [%({"error":"unauthorized"})]]
+  end
+
+  # The user the API token acts as (after authenticate_api!).
+  def api_user = @api_token&.user
+end

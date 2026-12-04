@@ -11,13 +11,14 @@ module ApplicationHelper
   # The import map, modulepreload links and the entry-point import, for the layout's <head>.
   def javascript_importmap_tags(entry = "application") = Colmena::Importmap.current.tags(entry)
 
-  # Locale for this request: (later) the signed-in user's, else Accept-Language, else Spanish.
+  # Locale for this request: the signed-in user's, else Accept-Language, else the instance's
+  # default language, else Spanish. Also used by the error pages, so a database failure here
+  # falls back to the browser's language.
   def preferred_locale
-    accepted_languages.find { |locale| I18n.available_locales.include?(locale) } || I18n.default_locale
+    current_user&.locale&.to_sym || browser_locale || Setting.current&.default_locale&.to_sym || I18n.default_locale
+  rescue ActiveRecord::ActiveRecordError
+    browser_locale || I18n.default_locale
   end
-
-  # The instance's display zone until users carry their own.
-  def default_time_zone = "America/Mexico_City"
 
   # "light", "dark" or "system" from the colmena_theme cookie; anything else is "system".
   def theme_preference
@@ -39,6 +40,8 @@ module ApplicationHelper
   end
 
   private
+
+  def browser_locale = accepted_languages.find { |locale| I18n.available_locales.include?(locale) }
 
   # "en-US,en;q=0.9,es;q=0.5" → [:en, :en, :es], in the browser's order.
   def accepted_languages

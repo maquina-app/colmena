@@ -48,9 +48,7 @@ class LogTest < ColmenaTest
   end
 end
 
-class RequestLogTest < ColmenaTest
-  include Rack::Test::Methods
-
+class RequestLogTest < RouteTest
   def setup
     @io = StringIO.new
   end
@@ -64,6 +62,9 @@ class RequestLogTest < ColmenaTest
   end
 
   test "a request logs its path without the query string" do
+    sign_in_as users(:owner)
+    @io.truncate(0)
+    @io.rewind
     get "/", {email: LogTest::EMAIL, token: LogTest::API_KEY}
 
     assert_match %r{\Aat=info event=request method=GET path=/ status=200 duration_ms=\d+\n\z}, @io.string

@@ -1,0 +1,63 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class TwoFactorRouteTest < RouteTest
+  # status_303 answers 303 only on HTTP/1.1 and later; Rack::Test sends no protocol.
+  BROWSER = SAME_ORIGIN.merge("SERVER_PROTOCOL" => "HTTP/1.1").freeze
+
+  def setup
+    @user = users(:viewer)
+    @user.update_columns(totp_secret: nil, totp_enabled_at: nil)
+    post "/session", {"email_address" => @user.email_address, "password" => PASSWORD}, BROWSER
+  end
+
+  test "enrollment shows the qr and keeps the secret" do
+    assert_equal "/two_factor/new", URI(last_response.location).path
+
+    get "/two_factor/new"
+
+    assert_equal 200, last_response.status
+    assert_match %r{<figure data-auth-part="qr"[^>]*>\s*<svg }, last_response.body
+    refute_includes last_response.body, "<?xml"
+    assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
+    secret = @user.reload.totp_secret
+    assert_includes last_response.body, %(value="#{secret}")
+
+    get "/two_factor/new"
+    assert_equal secret, @user.reload.totp_secret
+  end
+
+  test "confirming creates ten recovery codes and verifies the session" do
+    get "/two_factor/new"
+    post "/two_factor", {"code" => "000000"}, BROWSER
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "Ese código no es válido. Revisa la hora de tu teléfono."
+
+    post "/two_factor", {"code" => ROTP::TOTP.new(@user.reload.totp_secret).now}, BROWSER
+
+    assert_equal 303, last_response.status
+    assert_equal "/two_factor/recovery_codes", URI(last_response.location).path
+    assert @user.reload.totp_enabled?
+    assert_equal 10, @user.recovery_codes.count
+    assert Session.sole.verified?
+
+    follow_redirect!
+    assert_equal 200, last_response.status
+    assert_equal 10, last_response.body.scan(%r{<li>[a-z2-7]{5}-[a-z2-7]{5}</li>}).size
+    assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
+
+    get "/two_factor/recovery_codes"
+    assert_equal "/", URI(last_response.location).path, "the codes are shown once"
+  end
+
+  # Until the code is confirmed the person is signed out, so the page follows the browser.
+  test "renders in es and en" do
+    {"es" => "Configura tu app de autenticación", "en" => "Set up your authenticator app"}.each do |locale, title|
+      get "/two_factor/new", {}, {"HTTP_ACCEPT_LANGUAGE" => locale}
+
+      assert_includes last_response.body, %(<html lang="#{locale}")
+      assert_includes last_response.body, title
+    end
+  end
+end

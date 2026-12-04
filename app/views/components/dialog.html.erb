@@ -1,6 +1,7 @@
-<%# Locals: id, title, body (captured), footer (captured, optional).
+<%# Locals: id, title, body (captured), footer (captured, optional), open (optional: rendered open,
+    e.g. to show a form's errors after a 422).
     Open it with <button command="show-modal" commandfor="<id>">; the footer closes it with command="close". %>
-<dialog data-component="dialog" id="<%= id %>" aria-labelledby="<%= id %>-title">
+<dialog data-component="dialog" id="<%= id %>" aria-labelledby="<%= id %>-title"<% if locals[:open] %> open<% end %>>
   <div data-dialog-part="body">
     <h2 id="<%= id %>-title"><%= title %></h2>
     <%== body %>

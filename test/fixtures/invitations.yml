@@ -1,0 +1,7 @@
+# Link token: ColmenaTest::PENDING_INVITATION_TOKEN.
+pending:
+  email_address: "pia@example.com"
+  role: operator
+  token_digest: <%= TokenDigestible.digest("col_inv_PendingInvitationTokenAb") %>
+  invited_by: owner
+  expires_at: <%= 48.hours.from_now.utc.to_fs(:db) %>

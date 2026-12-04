@@ -13,6 +13,8 @@ en:
     doctor: "Doctor"
     theme: "Switch theme"
     menu: "Menu"
+    auth:
+      in_colmena: "on Colmena"
     nav:
       label: "Main"
   date:

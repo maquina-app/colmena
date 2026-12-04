@@ -1,0 +1,48 @@
+<%# Locals: setting (the row; errors after a 422). %>
+<%== render("team/_head", locals: {current: "instance"}) %>
+
+<% errors = setting.errors %>
+<form method="post" action="/settings" data-team-part="instance">
+  <%== csrf_tag("/settings", "PATCH") %>
+  <input type="hidden" name="_method" value="patch">
+  <div data-team-part="grid">
+    <% error = errors[:team_name].first %>
+    <% control = capture_erb do %>
+      <input data-component="input" id="setting-team-name" name="team_name" type="text" required maxlength="80" autocomplete="organization" value="<%= setting.team_name %>"<% if error %> aria-invalid="true" aria-describedby="setting-team-name-error"<% end %>>
+    <% end %>
+    <%== render("components/field", locals: {label: t("team.instance.fields.team_name"), id: "setting-team-name", body: control, error:}) %>
+
+    <% error = errors[:public_url].first %>
+    <% control = capture_erb do %>
+      <input data-component="input" data-mono="true" id="setting-public-url" name="public_url" type="url" maxlength="2048" autocomplete="url" spellcheck="false" placeholder="https://colmena.example.com" value="<%= setting.public_url %>" aria-describedby="<%= error ? "setting-public-url-hint setting-public-url-error" : "setting-public-url-hint" %>"<% if error %> aria-invalid="true"<% end %>>
+    <% end %>
+    <%== render("components/field", locals: {label: t("team.instance.fields.public_url"), id: "setting-public-url", body: control, hint: t("team.instance.public_url_hint"), error:}) %>
+
+    <% error = errors[:default_locale].first %>
+    <% control = capture_erb do %>
+      <select data-component="select" required id="setting-default-locale" name="default_locale"<% if error %> aria-invalid="true" aria-describedby="setting-default-locale-error"<% end %>>
+        <% Setting::LOCALES.each do |locale| %>
+          <option value="<%= locale %>"<% if locale == setting.default_locale %> selected<% end %>><%= t("team.locales.#{locale}") %></option>
+        <% end %>
+      </select>
+    <% end %>
+    <%== render("components/field", locals: {label: t("team.instance.fields.default_locale"), id: "setting-default-locale", body: control, error:}) %>
+
+    <% error = errors[:run_retention_days].first %>
+    <% control = capture_erb do %>
+      <select data-component="select" id="setting-retention" name="run_retention_days"<% if error %> aria-invalid="true" aria-describedby="setting-retention-error"<% end %>>
+        <% Setting::RETENTION_DAYS.each do |days| %>
+          <option value="<%= days %>"<% if days == setting.run_retention_days %> selected<% end %>><%= t("team.instance.retention.days_#{days}") %></option>
+        <% end %>
+        <option value=""<% if setting.run_retention_days.nil? %> selected<% end %>><%= t("team.instance.retention.always") %></option>
+      </select>
+    <% end %>
+    <%== render("components/field", locals: {label: t("team.instance.fields.run_retention_days"), id: "setting-retention", body: control, error:}) %>
+  </div>
+
+  <p data-team-part="note"><%== icon_for("key-round") %><span><%= t("team.instance.key_note") %></span></p>
+
+  <div data-team-part="foot">
+    <%== render("components/button", locals: {label: t("team.instance.save"), variant: "primary", type: "submit"}) %>
+  </div>
+</form>

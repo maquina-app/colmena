@@ -1,0 +1,20 @@
+<%# Locals: events (one page, newest first), more (an older page exists), page. %>
+<%== render("team/_head", locals: {current: "audit"}) %>
+
+<% if events.any? %>
+  <% steps = capture_erb do %>
+    <% events.each do |event| %>
+      <%== render("components/trace/step", locals: {state: event.state.to_s, text: event.sentence, sub: event.detail, at: event.created_at}) %>
+    <% end %>
+  <% end %>
+  <div data-team-part="audit">
+    <%== render("components/trace", locals: {body: steps, timed: true}) %>
+  </div>
+  <% if more %>
+    <div data-team-part="more">
+      <%== render("components/button", locals: {label: t("team.audit.older"), variant: "outline", href: "/team/audit?page=#{page + 1}"}) %>
+    </div>
+  <% end %>
+<% else %>
+  <%== render("components/empty", locals: {title: t("team.audit.empty_title"), body: t("team.audit.empty_body")}) %>
+<% end %>

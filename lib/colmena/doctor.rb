@@ -21,8 +21,8 @@ module Colmena
     EXPECTED_PRAGMAS = {journal_mode: "wal", foreign_keys: 1, synchronous: 1}.freeze
     MIN_BUSY_TIMEOUT = 5_000
 
-    # Off in production until the page sits behind owner/maintainer.
-    def self.page_enabled?(env: ENV) = !Colmena.production?(env)
+    # Served in every environment: the route sits behind authorize! :diagnose (owner, maintainer).
+    def self.page_enabled? = true
 
     def self.current_pool
       ActiveRecord::Base.connection_pool

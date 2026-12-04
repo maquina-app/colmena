@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+# Who changed what. Only the actions below can be written; data holds ids, roles, counts and
+# setting key names, never personal data or secrets.
+class AuditEvent < ActiveRecord::Base
+  ACTIONS = %w[
+    setup.completed
+    sign_in.failures
+    two_factor.enabled
+    two_factor.recovery_code_used
+    invitation.created
+    invitation.revoked
+    invitation.accepted
+    user.role_changed
+    user.exported
+    user.deactivated
+    api_token.created
+    api_token.revoked
+    settings.updated
+  ].freeze
+  FAILURES = %w[sign_in.failures invitation.revoked api_token.revoked user.deactivated].freeze
+  PER_PAGE = 50
+
+  belongs_to :actor, class_name: "User", optional: true
+  belongs_to :subject, polymorphic: true, optional: true
+
+  validates :action, inclusion: {in: ACTIONS}
+
+  # Events this person did or that were done to them (their data export).
+  scope :involving, ->(user) { where(actor: user).or(where(subject: user)) }
+
+  def self.record!(actor:, action:, subject:, data: {})
+    raise ArgumentError, "unknown audit action: #{action.inspect}" unless ACTIONS.include?(action)
+
+    create!(actor:, action:, subject:, data:)
+  end
+
+  # One page of events, newest first, and whether an older page exists: [events, more?].
+  def self.recent(page: 1, per: PER_PAGE)
+    page = [page.to_i, 1].max
+    rows = order(created_at: :desc, id: :desc).offset((page - 1) * per).limit(per + 1).includes(:actor, :subject).to_a
+    [rows.first(per), rows.size > per]
+  end
+
+  # :fail for failures, revocations and removals, :ok for everything else (trace step state).
+  def state = FAILURES.include?(action) ? :fail : :ok
+
+  # "Ana Owner invited pia@example.com as Operator": i18n plus the live records, so a removed
+  # person reads "Former member" and their old address never comes back.
+  def sentence
+    values = data.to_h.stringify_keys
+    I18n.t("team.audit.actions.#{action}", actor: actor&.display_name || I18n.t("team.former_member"),
+      subject: subject_label, count: values["count"], **values.slice("role", "from", "to").to_h { |key, role| [key.to_sym, I18n.t("team.roles.#{role}")] })
+  end
+
+  # The muted second line: codes left, or the settings that changed. Nil for the rest.
+  def detail
+    values = data.to_h.stringify_keys
+    case action
+    when "two_factor.recovery_code_used" then I18n.t("team.audit.remaining", count: values["remaining"])
+    when "settings.updated" then Array(values["changed"]).map { I18n.t("team.instance.fields.#{it}") }.join(", ").presence
+    end
+  end
+
+  private
+
+  def subject_label
+    case subject
+    when User then subject.display_name
+    when Invitation then subject.email_address
+    when ApiToken then subject.name
+    end
+  end
+end

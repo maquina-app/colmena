@@ -8,6 +8,7 @@ class SecurityHeadersTest < RouteTest
     cross-origin-opener-policy cross-origin-resource-policy permissions-policy].freeze
 
   test "every inline script on the page is allowed by hash, and nothing else inline is" do
+    sign_in_as users(:owner)
     get "/"
     inline = last_response.body.scan(%r{<script[^>]*>(.+?)</script>}m).flatten
     script_src = last_response.headers["content-security-policy"][/script-src ([^;]+)/, 1].split
@@ -30,6 +31,7 @@ class SecurityHeadersTest < RouteTest
   end
 
   test "responses built outside Roda's response object get the headers too" do
+    sign_in_as users(:owner)
     get "/"
     script = last_response.body[%r{"(/assets/js/application-\h{8}\.js)"}, 1]
     responses = {"asset" => -> { get script }, "csrf 403" => -> { post "/" }, "not found" => -> { get "/nowhere" }}

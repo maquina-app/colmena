@@ -13,6 +13,8 @@ es:
     doctor: "Diagnóstico"
     theme: "Cambiar tema"
     menu: "Menú"
+    auth:
+      in_colmena: "en Colmena"
     nav:
       label: "Principal"
   date:

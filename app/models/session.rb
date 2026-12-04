@@ -1,0 +1,63 @@
+# frozen_string_literal: true
+
+# A signed-in browser. The cookie holds only the plaintext token; the row holds its digest.
+# Unverified sessions (password ok, code pending) live 10 minutes; verified ones expire after the
+# user's idle limit. Expired rows are deleted when looked up.
+class Session < ActiveRecord::Base
+  include TokenDigestible
+
+  PREFIX = "col_ses"
+  UNVERIFIED_LIFETIME = 10.minutes
+  TOUCH_INTERVAL = 60.seconds
+  MAX_SECOND_FACTOR_ATTEMPTS = 5
+  USER_AGENT_LIMIT = 512
+
+  belongs_to :user
+
+  encrypts :ip
+  encrypts :user_agent
+
+  # Creates a row and returns [session, plaintext token]; the token goes in the cookie only.
+  def self.start!(user:, ip:, user_agent:, verified:)
+    token = TokenDigestible.generate(PREFIX)
+    now = Time.current
+    session = create!(user:, token_digest: TokenDigestible.digest(token), ip:, user_agent: user_agent.to_s[0, USER_AGENT_LIMIT].presence,
+      verified_at: (now if verified), last_seen_at: now)
+    user.update_column(:last_seen_at, now) if verified
+    [session, token]
+  end
+
+  # The live session for a cookie token, or nil. Expired sessions and those of removed users are deleted.
+  def self.find_by_token(token)
+    session = super or return
+    return session unless session.expired?
+
+    session.delete
+    nil
+  end
+
+  def verified? = verified_at.present?
+
+  def expired?(now = Time.current)
+    return true if user.deactivated?
+
+    verified? ? last_seen_at <= now - user.session_idle_limit : created_at <= now - UNVERIFIED_LIFETIME
+  end
+
+  # At most once a minute, so most requests write nothing.
+  def touch_last_seen!(now = Time.current)
+    return if last_seen_at > now - TOUCH_INTERVAL
+
+    update_column(:last_seen_at, now)
+    user.update_column(:last_seen_at, now)
+  end
+
+  # A wrong code on this session: counts against it and the user. The 5th deletes the session
+  # (check destroyed? afterwards) so the password has to be typed again.
+  def register_failed_code!
+    increment!(:second_factor_attempts)
+    user.register_failed_sign_in!
+    delete if second_factor_attempts >= MAX_SECOND_FACTOR_ATTEMPTS
+    self
+  end
+end

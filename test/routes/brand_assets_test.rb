@@ -29,6 +29,7 @@ class BrandAssetsTest < RouteTest
   end
 
   test "the layout links the icon set" do
+    sign_in_as users(:owner)
     get "/"
 
     assert_includes last_response.body, %(<link rel="icon" href="/favicon.ico" sizes="32x32">)

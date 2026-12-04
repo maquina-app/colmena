@@ -1,0 +1,42 @@
+# Every fixture user signs in with password "a-long-password!" (ColmenaTest::PASSWORD) and the
+# TOTP secret below (enrolled). totp_last_used_step stays nil so sign_in_as's code is not a replay.
+<% password_digest = BCrypt::Password.create("a-long-password!", cost: BCrypt::Engine::MIN_COST) %>
+owner:
+  name: "Ana Owner"
+  email_address: "ana@example.com"
+  role: owner
+  locale: es
+  time_zone: "America/Mexico_City"
+  password_digest: <%= password_digest %>
+  totp_secret: "YTSJRZK5WNKZTMJJD326W2PA6Z6AXG3D"
+  totp_enabled_at: <%= 30.days.ago.utc.to_fs(:db) %>
+
+maintainer:
+  name: "Mario Maintainer"
+  email_address: "mario@example.com"
+  role: maintainer
+  locale: es
+  time_zone: "America/Mexico_City"
+  password_digest: <%= password_digest %>
+  totp_secret: "7NVE77ZIZA3NSQI53PLQ43GCSV6UXE7M"
+  totp_enabled_at: <%= 30.days.ago.utc.to_fs(:db) %>
+
+operator:
+  name: "Olga Operator"
+  email_address: "olga@example.com"
+  role: operator
+  locale: es
+  time_zone: "America/Mexico_City"
+  password_digest: <%= password_digest %>
+  totp_secret: "UX7VR5PQA7K2S7MQ7DNGWKAPPY4MOANR"
+  totp_enabled_at: <%= 30.days.ago.utc.to_fs(:db) %>
+
+viewer:
+  name: "Victor Viewer"
+  email_address: "victor@example.com"
+  role: viewer
+  locale: en
+  time_zone: "Europe/Madrid"
+  password_digest: <%= password_digest %>
+  totp_secret: "IYXQ2BIESDVPXD7ETTJ4S3RN7P6RIKBK"
+  totp_enabled_at: <%= 30.days.ago.utc.to_fs(:db) %>

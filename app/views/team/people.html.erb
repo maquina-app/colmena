@@ -1,0 +1,125 @@
+<%# Locals: users (active), invitations (pending), invitation (the invite form's record; errors after a 422),
+    link (the new invitation's URL, shown once, or nil). %>
+<% invite_button = capture_erb do %>
+  <button type="button" data-component="button" data-variant="primary" command="show-modal" commandfor="invite-dialog"><%= t("team.people.invite") %></button>
+<% end %>
+<%== render("team/_head", locals: {current: "people", action: invite_button}) %>
+
+<% if link %>
+  <%== render("components/secret", locals: {title: t("team.people.secret_title"), value: link, label: t("team.people.secret_label")}) %>
+<% end %>
+
+<div data-team-part="split">
+  <div>
+    <% rows = capture_erb do %>
+      <% users.each do |user| %>
+        <% cells = capture_erb do %>
+          <td>
+            <span data-row-list-part="title"><%= user.display_name %></span>
+            <span data-row-list-part="sub"><%= user.email_address %></span>
+          </td>
+          <td>
+            <% if user.owner? %>
+              <%= t("team.roles.owner") %>
+            <% else %>
+              <form method="post" action="/users/<%= user.id %>" data-controller="auto-submit">
+                <%== csrf_tag("/users/#{user.id}", "PATCH") %>
+                <input type="hidden" name="_method" value="patch">
+                <select data-component="select" data-team-part="role" name="role" aria-label="<%= t("team.people.role_of", name: user.display_name) %>" data-action="auto-submit#submit">
+                  <% User::INVITABLE_ROLES.each do |role| %>
+                    <option value="<%= role %>"<% if role == user.role %> selected<% end %>><%= t("team.roles.#{role}") %></option>
+                  <% end %>
+                </select>
+              </form>
+            <% end %>
+          </td>
+          <td data-muted="true">
+            <% if user.last_seen_at %>
+              <time datetime="<%= user.last_seen_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(user.last_seen_at) %></time>
+            <% else %>
+              <%= t("team.never") %>
+            <% end %>
+          </td>
+          <td data-row-list-part="end">
+            <% unless user.owner? %>
+              <span data-team-part="actions">
+                <%== render("components/button", locals: {label: t("team.people.export"), variant: "ghost", size: "sm", href: "/users/#{user.id}/export"}) %>
+                <button type="button" data-component="button" data-variant="destructive" data-size="sm" command="show-modal" commandfor="remove-user-<%= user.id %>"><%= t("team.people.remove") %></button>
+              </span>
+            <% end %>
+          </td>
+        <% end %>
+        <%== render("components/row_list/row", locals: {body: cells}) %>
+      <% end %>
+      <% invitations.each do |pending| %>
+        <% cells = capture_erb do %>
+          <td>
+            <span data-row-list-part="title" data-muted="true"><%= pending.email_address %></span>
+            <span data-row-list-part="sub"><%= t("team.people.invitation_expires", count: pending.expires_in_days) %></span>
+          </td>
+          <td data-muted="true"><%= t("team.roles.#{pending.role}") %></td>
+          <td></td>
+          <td data-row-list-part="end">
+            <form method="post" action="/invitations/<%= pending.id %>">
+              <%== csrf_tag("/invitations/#{pending.id}", "DELETE") %>
+              <input type="hidden" name="_method" value="delete">
+              <%== render("components/button", locals: {label: t("team.people.revoke_invitation"), variant: "ghost", size: "sm", type: "submit"}) %>
+            </form>
+          </td>
+        <% end %>
+        <%== render("components/row_list/row", locals: {body: cells}) %>
+      <% end %>
+    <% end %>
+    <% columns = [{label: t("team.people.columns.person")}, {label: t("team.people.columns.role")}, {label: t("team.people.columns.last_seen")}, {label: "", end: true}] %>
+    <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  </div>
+
+  <aside data-team-part="aside">
+    <h2><%= t("team.people.roles_title") %></h2>
+    <% facts = capture_erb do %>
+      <% User::ROLES.each do |role| %>
+        <%== render("components/facts/item", locals: {term: t("team.roles.#{role}"), value: t("team.role_descriptions.#{role}")}) %>
+      <% end %>
+    <% end %>
+    <%== render("components/facts", locals: {body: facts}) %>
+  </aside>
+</div>
+
+<% users.select { it.removable_by?(current_user) }.each do |user| %>
+  <% body = capture_erb do %>
+    <p><%= t("team.people.remove_body") %></p>
+    <form id="remove-user-<%= user.id %>-form" method="post" action="/users/<%= user.id %>">
+      <%== csrf_tag("/users/#{user.id}", "DELETE") %>
+      <input type="hidden" name="_method" value="delete">
+    </form>
+  <% end %>
+  <% footer = capture_erb do %>
+    <button type="submit" form="remove-user-<%= user.id %>-form" data-component="button" data-variant="destructive"><%= t("team.people.remove") %></button>
+  <% end %>
+  <%== render("components/dialog", locals: {id: "remove-user-#{user.id}", title: t("team.people.remove_title", name: user.display_name), body:, footer:}) %>
+<% end %>
+
+<% email_error = invitation.errors[:email_address].first %>
+<% role_error = invitation.errors[:role].first %>
+<% invite_body = capture_erb do %>
+  <form id="invite-form" method="post" action="/invitations" data-team-part="dialog-form">
+    <%== csrf_tag("/invitations") %>
+    <% email_input = capture_erb do %>
+      <input data-component="input" id="invite-email" name="email_address" type="email" required maxlength="254" autocomplete="off" value="<%= invitation.email_address %>"<% if email_error %> aria-invalid="true" aria-describedby="invite-email-error"<% end %>>
+    <% end %>
+    <%== render("components/field", locals: {label: t("team.people.invite_dialog.email"), id: "invite-email", body: email_input, error: email_error}) %>
+    <% role_select = capture_erb do %>
+      <select data-component="select" id="invite-role" name="role"<% if role_error %> aria-invalid="true" aria-describedby="invite-role-error"<% end %>>
+        <% User::INVITABLE_ROLES.each do |role| %>
+          <option value="<%= role %>"<% if role == invitation.role %> selected<% end %>><%= t("team.roles.#{role}") %></option>
+        <% end %>
+      </select>
+    <% end %>
+    <%== render("components/field", locals: {label: t("team.people.invite_dialog.role"), id: "invite-role", body: role_select, error: role_error}) %>
+    <p><%= t("team.people.invite_dialog.note") %></p>
+  </form>
+<% end %>
+<% invite_footer = capture_erb do %>
+  <button type="submit" form="invite-form" data-component="button" data-variant="primary"><%= t("team.people.invite_dialog.submit") %></button>
+<% end %>
+<%== render("components/dialog", locals: {id: "invite-dialog", title: t("team.people.invite"), body: invite_body, footer: invite_footer, open: invitation.errors.any?}) %>

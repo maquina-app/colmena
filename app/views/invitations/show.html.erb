@@ -1,0 +1,54 @@
+<%# Accepting an invitation (auth layout). Locals: invitation, token (from the URL), user (the
+    new account; errors after a 422). %>
+<% errors = user.errors %>
+<h1><%= t("invitations.show.title", team: team_name) %></h1>
+<p data-auth-part="lede"><%= t("invitations.show.lede", role: t("team.roles.#{invitation.role}").downcase) %></p>
+
+<form method="post" action="/invitations/<%= token %>" data-auth-part="form">
+  <%== csrf_tag("/invitations/#{token}") %>
+  <div data-component="field">
+    <span data-invitation-part="label"><%= t("invitations.show.email") %></span>
+    <span><%= invitation.email_address %></span>
+    <% if errors[:email_address].any? %>
+      <p data-field-part="error"><%= errors[:email_address].first %></p>
+    <% end %>
+  </div>
+
+  <% error = errors[:name].first %>
+  <% control = capture_erb do %>
+    <input data-component="input" id="invitation-name" name="name" type="text" required maxlength="80" autocomplete="name" value="<%= user.name %>"<% if error %> aria-invalid="true" aria-describedby="invitation-name-error"<% end %>>
+  <% end %>
+  <%== render("components/field", locals: {label: t("invitations.show.name"), id: "invitation-name", body: control, error:}) %>
+
+  <% error = errors[:password].first %>
+  <% control = capture_erb do %>
+    <input data-component="input" id="invitation-password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="<%= error ? "invitation-password-hint invitation-password-error" : "invitation-password-hint" %>"<% if error %> aria-invalid="true"<% end %>>
+  <% end %>
+  <%== render("components/field", locals: {label: t("invitations.show.password"), id: "invitation-password", body: control, hint: t("invitations.show.password_hint"), error:}) %>
+
+  <div data-auth-part="grid">
+    <% error = errors[:locale].first %>
+    <% control = capture_erb do %>
+      <select data-component="select" required id="invitation-locale" name="locale"<% if error %> aria-invalid="true" aria-describedby="invitation-locale-error"<% end %>>
+        <% User::LOCALES.each do |locale| %>
+          <option value="<%= locale %>"<% if locale == user.locale %> selected<% end %>><%= t("team.locales.#{locale}") %></option>
+        <% end %>
+      </select>
+    <% end %>
+    <%== render("components/field", locals: {label: t("invitations.show.locale"), id: "invitation-locale", body: control, error:}) %>
+
+    <% error = errors[:time_zone].first %>
+    <% control = capture_erb do %>
+      <select data-component="select" required id="invitation-time-zone" name="time_zone"<% if error %> aria-invalid="true" aria-describedby="invitation-time-zone-error"<% end %>>
+        <% User::TIME_ZONES.each do |zone| %>
+          <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= zone %></option>
+        <% end %>
+      </select>
+    <% end %>
+    <%== render("components/field", locals: {label: t("invitations.show.time_zone"), id: "invitation-time-zone", body: control, error:}) %>
+  </div>
+
+  <div data-auth-part="submit">
+    <%== render("components/button", locals: {label: t("invitations.show.submit"), variant: "primary", size: "lg", type: "submit"}) %>
+  </div>
+</form>

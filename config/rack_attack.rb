@@ -35,6 +35,25 @@ Rack::Attack.throttle("logins/email", limit: 5, period: 180) do |request|
   LOGIN_EMAIL.call(request) if login_attempt?(request)
 end
 
+# Second factor: 5 codes per minute per IP, at sign-in and at enrollment.
+TOTP_PATHS = %w[/session/totp /two_factor].freeze
+
+Rack::Attack.throttle("totp/ip", limit: 5, period: 60) do |request|
+  request.ip if request.post? && TOTP_PATHS.include?(request.path)
+end
+
+# Claiming the instance: 10 setup-token guesses per hour per IP.
+Rack::Attack.throttle("setup/ip", limit: 10, period: 3600) do |request|
+  request.ip if request.post? && request.path == "/setup"
+end
+
+# Invitation links: 10 opens or acceptances per hour per IP.
+INVITATION_PATH = %r{\A/invitations/col_inv_}
+
+Rack::Attack.throttle("invitations/ip", limit: 10, period: 3600) do |request|
+  request.ip if (request.get? || request.post?) && request.path.match?(INVITATION_PATH)
+end
+
 Rack::Attack.throttled_response_retry_after_header = true
 
 # Scanners probing for PHP, WordPress and leaked config files.

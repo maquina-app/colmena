@@ -1,0 +1,44 @@
+<%# Signed-out pages: setup, sign-in, two-factor enrollment, invitation acceptance.
+    Locals: brand_only (true on setup: "Colmena" alone), wide (true on setup: the 460px column),
+    no_cache (true on pages that show a secret once: Turbo must not keep them in its cache). %>
+<% brand_only = locals[:brand_only] %>
+<!DOCTYPE html>
+<html lang="<%= I18n.locale %>" data-theme="<%= theme_preference %>">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= t("app.name") %></title>
+    <meta name="turbo-refresh-method" content="morph">
+    <meta name="turbo-refresh-scroll" content="preserve">
+    <% if locals[:no_cache] %>
+      <meta name="turbo-cache-control" content="no-cache">
+    <% end %>
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="stylesheet" href="/assets/application.css">
+    <%== javascript_importmap_tags %>
+  </head>
+  <body class="min-h-screen bg-background text-foreground">
+    <div data-layout-part="flash">
+      <% if flash["notice"] %>
+        <p data-component="toast" role="status"><%= flash["notice"] %></p>
+      <% end %>
+    </div>
+    <main data-layout-part="auth" data-width="<%= locals[:wide] ? "wide" : "narrow" %>">
+      <p data-layout-part="auth-brand">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M30 6a22 22 0 0 0 0 44Z" class="fill-brand" />
+          <path d="M34 14v44a22 22 0 0 0 0-44Z" class="fill-brand-soft" />
+        </svg>
+        <% if brand_only %>
+          <span><%= t("app.name") %></span>
+        <% else %>
+          <span><%= team_name %></span>
+          <span data-muted="true"><%= t("layout.auth.in_colmena") %></span>
+        <% end %>
+      </p>
+      <%== yield %>
+    </main>
+  </body>
+</html>

@@ -7,8 +7,12 @@ require_relative "../lib/colmena/importmap"
 require_relative "../lib/colmena/doctor"
 require_relative "../lib/colmena/log"
 require_relative "../lib/colmena/session_cookie"
+require_relative "models/concerns/token_digestible"
+Dir[File.expand_path("models/*.rb", __dir__)].sort.each { |file| require file }
+require_relative "policies/policy"
 require_relative "helpers/application_helper"
 require_relative "helpers/navigation_helper"
+require_relative "helpers/auth_helper"
 
 class App < Roda
   VIEWS_PATH = Colmena.root.join("app/views").to_s
@@ -36,6 +40,8 @@ class App < Roda
   plugin :capture_erb, returns: :buffer
   plugin :flash
   plugin :hash_branches
+  plugin :all_verbs
+  plugin :status_303
   plugin :json
   plugin :halt
   plugin :public
@@ -54,6 +60,7 @@ class App < Roda
 
   include ApplicationHelper
   include NavigationHelper
+  include AuthHelper
 
   # Compiles every view at boot so a template that fails Herb's SecurityValidator stops the server.
   def self.precompile_views!
@@ -77,13 +84,32 @@ class App < Roda
     end
 
     check_host_authorization!
+
+    # Bearer tokens only, before the CSRF checks and the cookie: /api never reads the session.
+    r.on "api" do
+      response["cache-control"] = "no-store"
+      authenticate_api!
+      r.hash_branches(:api)
+    end
+
     check_sec_fetch_site!
     check_csrf! unless env["HTTP_SEC_FETCH_SITE"]
     response["cache-control"] = "no-store"
 
-    I18n.with_locale(preferred_locale) do
-      Time.use_zone(default_time_zone) do
-        r.root { view "home/show" }
+    # Until the first account exists, the instance is only its setup page.
+    r.redirect("/setup", 302) unless r.path_info == "/setup" || User.exists?
+
+    # Setup, sign-in, two-factor enrollment and invitation links: no verified session needed.
+    I18n.with_locale(preferred_locale) { r.hash_branches(:public) }
+
+    require_user!
+
+    I18n.with_locale(current_user.locale) do
+      Time.use_zone(current_user.time_zone) do
+        r.root do
+          authorize! :read
+          view "home/show"
+        end
         r.hash_branches
       end
     end

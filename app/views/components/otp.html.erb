@@ -1,0 +1,14 @@
+<%# Six single-digit boxes that fill a hidden `code` input (otp controller) and submit the form when
+    full. Locals: error (text, optional: marks the boxes invalid and sits under them). %>
+<% error = locals[:error] %>
+<div data-component="otp" data-controller="otp">
+  <input type="hidden" name="code" value="" data-otp-target="code">
+  <div data-otp-part="boxes" role="group" aria-label="<%= t("otp.label") %>"<% if error %> aria-describedby="code-error"<% end %>>
+    <% 6.times do |index| %>
+      <input data-component="input" data-otp-target="digit" data-action="input->otp#input keydown->otp#keydown paste->otp#paste" id="<%= index.zero? ? "code" : "code-#{index + 1}" %>" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="<%= t("otp.digit", position: index + 1) %>"<% if index.zero? %> autofocus<% end %><% if error %> aria-invalid="true"<% end %>>
+    <% end %>
+  </div>
+  <% if error %>
+    <p data-field-part="error" id="code-error"><%= error %></p>
+  <% end %>
+</div>

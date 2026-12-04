@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+# The instance's settings: one row (id 1, enforced by a CHECK), created by User.claim_instance!.
+class Setting < ActiveRecord::Base
+  LOCALES = %w[es en].freeze
+  RETENTION_DAYS = [90, 365].freeze
+  EDITABLE = %w[team_name public_url default_locale run_retention_days].freeze
+
+  validates :team_name, presence: true, length: {maximum: 80}
+  validates :default_locale, inclusion: {in: LOCALES}
+  validates :public_url, length: {maximum: 2048}
+  validates :run_retention_days, inclusion: {in: RETENTION_DAYS}, allow_nil: true
+  validate :public_url_is_http, if: -> { public_url.present? }
+
+  before_validation { self.id = 1 if new_record? }
+  before_validation { self.public_url = public_url.to_s.strip.presence }
+
+  # The row, or nil before setup.
+  def self.current = find_by(id: 1)
+
+  # PATCH /settings: saves the editable attributes and records settings.updated with the changed
+  # key names. False with errors when invalid.
+  def update_by(attributes, by:)
+    assign_attributes(attributes.to_h.slice(*EDITABLE))
+    changed_keys = changed & EDITABLE
+    return false unless valid?
+
+    transaction do
+      save!
+      AuditEvent.record!(actor: by, action: "settings.updated", subject: self, data: {changed: changed_keys})
+    end
+    true
+  end
+
+  private
+
+  def public_url_is_http
+    uri = URI.parse(public_url)
+    errors.add(:public_url, :invalid) unless uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    errors.add(:public_url, :invalid)
+  end
+end

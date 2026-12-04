@@ -1,0 +1,27 @@
+# frozen_string_literal: true
+
+# Who may do what, by role. Routes call authorize!(action, subject); views call can?.
+module Policy
+  RULES = {
+    manage_team: %w[owner],
+    manage_instance: %w[owner],
+    manage_providers: %w[owner],
+    approve_stdio: %w[owner],
+    manage_api_tokens: %w[owner maintainer],
+    manage_packages: %w[owner maintainer],
+    manage_triggers: %w[owner maintainer],
+    diagnose: %w[owner maintainer],
+    decide: %w[owner maintainer operator],
+    run: %w[owner maintainer operator],
+    read: %w[owner maintainer operator viewer]
+  }.freeze
+
+  # False for nobody or a removed user. A maintainer manages only their own API tokens.
+  def self.can?(user, action, subject = nil)
+    return false if user.nil? || user.deactivated?
+    return false unless RULES.fetch(action).include?(user.role)
+    return subject.user_id == user.id if action == :manage_api_tokens && subject.is_a?(ApiToken) && !user.owner?
+
+    true
+  end
+end

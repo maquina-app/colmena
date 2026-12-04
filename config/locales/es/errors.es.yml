@@ -8,3 +8,24 @@ es:
       title: "Algo falló de nuestro lado"
       body: "El error quedó registrado. Intenta de nuevo en un momento."
       home: "Volver al inicio"
+    forbidden:
+      title: "No tienes acceso a esta página"
+      body: "Tu rol no permite abrirla. Si la necesitas, pídele acceso a quien administra Colmena en tu equipo."
+      home: "Volver al inicio"
+    team:
+      role_locked: "No se puede cambiar el rol de la persona propietaria."
+      not_removable: "No puedes quitar a la persona propietaria ni a ti."
+    # Validation messages (ActiveModel looks them up as errors.messages.<type>).
+    messages:
+      blank: "No puede quedar vacío."
+      required: "No puede quedar vacío."
+      invalid: "No es válido."
+      inclusion: "No es una opción válida."
+      taken: "Ya está en uso."
+      too_long: "Usa como máximo %{count} caracteres."
+      too_short: "Usa al menos %{count} caracteres."
+      password_too_long: "Es demasiado larga: usa como máximo 72 bytes."
+      confirmation: "No coincide."
+      setup_token_mismatch: "El token no coincide con el del log del servidor."
+      already_on_team: "Esa persona ya está en el equipo."
+      already_invited: "Ya hay una invitación pendiente para ese correo."

@@ -4,8 +4,12 @@ require "test_helper"
 
 class DoctorRouteTest < RouteTest
   test "doctor page in es and en" do
+    maintainer = users(:maintainer)
+    sign_in_as maintainer
+
     {"es" => "Diagnóstico", "en" => "Doctor"}.each do |locale, title|
-      get "/doctor", {}, {"HTTP_ACCEPT_LANGUAGE" => locale}
+      maintainer.update_column(:locale, locale)
+      get "/doctor"
 
       assert_equal 200, last_response.status
       assert_includes last_response.body, %(<html lang="#{locale}")
@@ -16,14 +20,28 @@ class DoctorRouteTest < RouteTest
     end
   end
 
-  test "404 in production" do
+  test "an operator gets 403" do
+    sign_in_as users(:operator)
+    get "/doctor"
+
+    assert_equal 403, last_response.status
+    assert_includes last_response.body, "No tienes acceso a esta página"
+  end
+
+  test "a maintainer gets 200, in production too" do
     previous = ENV["RACK_ENV"]
     ENV["RACK_ENV"] = "production"
-    get "/doctor", {}, {"HTTP_ACCEPT_LANGUAGE" => "en"}
+    sign_in_as users(:maintainer)
+    get "/doctor"
 
-    assert_equal 404, last_response.status
-    assert_includes last_response.body, "We couldn&#39;t find this page"
+    assert_equal 200, last_response.status
   ensure
     ENV["RACK_ENV"] = previous
+  end
+
+  test "signed out goes to sign in" do
+    get "/doctor"
+
+    assert_equal "/session/new", URI(last_response.location).path
   end
 end

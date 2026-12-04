@@ -1,0 +1,6 @@
+# Plaintext: ColmenaTest::CI_PUSH_TOKEN.
+ci_push:
+  user: maintainer
+  name: "CI push"
+  token_digest: <%= TokenDigestible.digest("col_pat_CiPushTokenForMaintainer") %>
+  token_hint: "col_pat_CiPu"

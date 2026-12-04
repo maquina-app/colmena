@@ -1,0 +1,212 @@
+# frozen_string_literal: true
+
+require "bcrypt"
+require "rotp"
+require "active_support/security_utils"
+
+# A team member. Signs in with a password plus TOTP; removal (deactivate!) keeps the row so the
+# audit history stays intact, but erases the personal data.
+class User < ActiveRecord::Base
+  ROLES = %w[owner maintainer operator viewer].freeze
+  INVITABLE_ROLES = (ROLES - %w[owner]).freeze
+  LOCALES = %w[es en].freeze
+  TIME_ZONES = ActiveSupport::TimeZone.all.map { it.tzinfo.name }.uniq.freeze
+  DEFAULT_TIME_ZONE = "America/Mexico_City"
+  EMAIL_FORMAT = URI::MailTo::EMAIL_REGEXP
+  OWNER_IDLE_LIMIT = 24.hours
+  MEMBER_IDLE_LIMIT = 14.days
+  FAILED_SIGN_INS_ALERT = 5
+  TOTP_INTERVAL = 30
+  TOTP_DRIFT = 30 # seconds: one step either side
+
+  has_secure_password
+  encrypts :email_address, deterministic: true, downcase: true
+  encrypts :name
+  encrypts :totp_secret
+
+  enum :role, ROLES.index_by(&:itself), validate: true
+
+  has_many :sessions, dependent: :delete_all
+  has_many :recovery_codes, dependent: :delete_all
+  has_many :api_tokens
+  has_many :accepted_invitations, class_name: "Invitation", foreign_key: :accepted_user_id
+
+  scope :active, -> { where(deactivated_at: nil) }
+
+  # The setup token as typed on /setup (never stored), so the form can show its error.
+  attr_accessor :setup_token
+
+  # A removed user keeps no name, and its rewritten email may repeat.
+  validates :name, presence: true, length: {maximum: 80}, unless: :deactivated?
+  validates :email_address, presence: true, length: {maximum: 254}, format: {with: EMAIL_FORMAT, allow_blank: true},
+    uniqueness: {conditions: -> { active }}, unless: :deactivated?
+  validates :password, length: {minimum: 12}, allow_nil: true
+  validates :locale, inclusion: {in: LOCALES}
+  validates :time_zone, inclusion: {in: TIME_ZONES}
+
+  normalizes :email_address, with: -> { it.strip }
+  normalizes :name, with: -> { it.strip }
+
+  # Raised by deactivate! for the owner or for oneself; check removable_by? first.
+  class NotRemovable < StandardError; end
+
+  # Raised by change_role! for the owner or to make someone owner; check role_assignable? first.
+  class RoleLocked < StandardError; end
+
+  # Raised by claim_instance! when a user already exists; the route answers 404 before that.
+  class AlreadyClaimed < StandardError; end
+
+  # First run: creates the settings row and the owner in one transaction, and records
+  # setup.completed. Returns the user: persisted on success, otherwise unsaved with errors
+  # (:setup_token for a wrong setup token, :team_name for the team name).
+  def self.claim_instance!(token:, team_name:, name:, email_address:, password:, locale:, time_zone:)
+    setting = Setting.new(team_name:, default_locale: locale)
+    user = new(role: "owner", name:, email_address:, password:, locale:, time_zone: time_zone.presence || DEFAULT_TIME_ZONE,
+      setup_token: token)
+
+    user.validate
+    setting.errors.where(:team_name).each { user.errors.import(it) } unless setting.valid?
+    user.errors.add(:setup_token, :setup_token_mismatch) unless setup_token?(token)
+    return user if user.errors.any?
+
+    transaction do
+      raise AlreadyClaimed if exists?
+
+      setting.save!
+      user.save!
+      AuditEvent.record!(actor: user, action: "setup.completed", subject: user)
+    end
+    user
+  end
+
+  def self.setup_token?(token, expected: ENV["COLMENA_SETUP_TOKEN"])
+    expected.present? && token.present? && ActiveSupport::SecurityUtils.secure_compare(token.to_s, expected)
+  end
+
+  # "local@domain" -> "local+deactivated@domain"
+  def self.redacted_email(email) = email.to_s.sub("@", "+deactivated@")
+
+  def deactivated? = deactivated_at.present?
+
+  def totp_enabled? = totp_enabled_at.present?
+
+  # The name, or "Exintegrante" / "Former member" once removed.
+  def display_name = name.presence || I18n.t("team.former_member")
+
+  def session_idle_limit = owner? ? OWNER_IDLE_LIMIT : MEMBER_IDLE_LIMIT
+
+  def removable_by?(user) = !owner? && !deactivated? && user != self
+
+  # "AO" for "Ana Owner": the avatar's initials.
+  def initials = display_name.split.map { it[0] }.first(2).join.upcase
+
+  # The owner's role never changes, and nobody becomes owner.
+  def role_assignable?(new_role) = !owner? && !deactivated? && INVITABLE_ROLES.include?(new_role.to_s)
+
+  # PATCH /users/:id. Records user.role_changed with the old and new role.
+  def change_role!(new_role, by:)
+    raise RoleLocked unless role_assignable?(new_role)
+    return if role == new_role.to_s
+
+    transaction do
+      from = role
+      update!(role: new_role)
+      AuditEvent.record!(actor: by, action: "user.role_changed", subject: self, data: {from:, to: role})
+    end
+  end
+
+  # GET /users/:id/export: this person's data as a hash for JSON, never a digest or secret.
+  # Records user.exported.
+  def export!(by:)
+    data = {
+      user: slice(:id, :name, :email_address, :role, :locale, :time_zone, :created_at, :last_seen_at, :deactivated_at),
+      sessions: sessions.map { it.slice(:ip, :user_agent, :created_at, :last_seen_at) },
+      api_tokens: api_tokens.map { it.slice(:name, :token_hint, :created_at, :last_used_at, :revoked_at) },
+      audit_events: AuditEvent.involving(self).order(:created_at, :id).map { it.slice(:action, :created_at, :subject_type, :subject_id, :data) }
+    }
+    AuditEvent.record!(actor: by, action: "user.exported", subject: self)
+    data
+  end
+
+  # DELETE /users/:id. Erases personal data, ends sessions, revokes tokens; the row stays.
+  def deactivate!(by:)
+    raise NotRemovable unless removable_by?(by)
+
+    transaction do
+      now = Time.current
+      sessions.delete_all
+      recovery_codes.delete_all
+      api_tokens.where(revoked_at: nil).update_all(revoked_at: now, updated_at: now)
+      accepted_invitations.each do |invitation|
+        invitation.email_address = self.class.redacted_email(invitation.email_address)
+        invitation.save!(validate: false)
+      end
+      update!(name: nil, email_address: self.class.redacted_email(email_address), password: SecureRandom.alphanumeric(64),
+        totp_secret: nil, totp_enabled_at: nil, totp_last_used_step: nil, deactivated_at: now)
+      AuditEvent.record!(actor: by, action: "user.deactivated", subject: self)
+    end
+  end
+
+  # The base32 TOTP secret, generated and saved on first use so reloading enrollment shows the same one.
+  def totp_secret!
+    update!(totp_secret: ROTP::Base32.random) if totp_secret.blank?
+    totp_secret
+  end
+
+  def totp_provisioning_uri
+    ROTP::TOTP.new(totp_secret!, issuer: "Colmena (#{Setting.current&.team_name})").provisioning_uri(email_address)
+  end
+
+  # True for a 6-digit code within one step of now whose step is newer than the last one used.
+  # The step is claimed with a conditional UPDATE, so a code can't be replayed.
+  def verify_totp(code, at: Time.current)
+    return false if totp_secret.blank? || !code.to_s.strip.match?(/\A\d{6}\z/)
+
+    after = totp_last_used_step && totp_last_used_step * TOTP_INTERVAL
+    timestamp = ROTP::TOTP.new(totp_secret, interval: TOTP_INTERVAL)
+      .verify(code.to_s.strip, drift_behind: TOTP_DRIFT, drift_ahead: TOTP_DRIFT, after:, at:)
+    return false unless timestamp
+
+    step = timestamp / TOTP_INTERVAL
+    claimed = self.class.where(id:).where("totp_last_used_step IS NULL OR totp_last_used_step < ?", step)
+      .update_all(totp_last_used_step: step)
+    self.totp_last_used_step = step if claimed == 1
+    claimed == 1
+  end
+
+  # POST /two_factor: with a valid code, turns TOTP on, records two_factor.enabled and returns the
+  # 10 plaintext recovery codes (shown once). Nil for a wrong code or when already enabled.
+  def enable_two_factor!(code)
+    return if totp_enabled? || !verify_totp(code)
+
+    transaction do
+      update!(totp_enabled_at: Time.current)
+      AuditEvent.record!(actor: self, action: "two_factor.enabled", subject: self)
+      RecoveryCode.generate_for!(self)
+    end
+  end
+
+  # Uses an unused recovery code and records two_factor.recovery_code_used with the count left.
+  def use_recovery_code!(code)
+    transaction do
+      redeemed = RecoveryCode.redeem(self, code)
+      if redeemed
+        AuditEvent.record!(actor: self, action: "two_factor.recovery_code_used", subject: self,
+          data: {remaining: recovery_codes.unused.count})
+      end
+      redeemed.present?
+    end
+  end
+
+  # A wrong password or code. The 5th in a row records one sign_in.failures (no actor).
+  def register_failed_sign_in!
+    increment!(:failed_sign_in_attempts)
+    return unless failed_sign_in_attempts == FAILED_SIGN_INS_ALERT
+
+    AuditEvent.record!(actor: nil, action: "sign_in.failures", subject: self, data: {count: FAILED_SIGN_INS_ALERT})
+  end
+
+  def reset_failed_sign_ins!
+    update_column(:failed_sign_in_attempts, 0) unless failed_sign_in_attempts.zero?
+  end
+end

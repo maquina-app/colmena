@@ -8,3 +8,24 @@ en:
       title: "Something went wrong on our side"
       body: "The error was recorded. Try again in a moment."
       home: "Back to the start"
+    forbidden:
+      title: "You don't have access to this page"
+      body: "Your role doesn't allow it. If you need it, ask whoever runs Colmena on your team."
+      home: "Back to the start"
+    team:
+      role_locked: "The owner's role can't be changed."
+      not_removable: "You can't remove the owner or yourself."
+    # Validation messages (ActiveModel looks them up as errors.messages.<type>).
+    messages:
+      blank: "Can't be empty."
+      required: "Can't be empty."
+      invalid: "Isn't valid."
+      inclusion: "Isn't one of the options."
+      taken: "Is already in use."
+      too_long: "Use at most %{count} characters."
+      too_short: "Use at least %{count} characters."
+      password_too_long: "Is too long: use at most 72 bytes."
+      confirmation: "Doesn't match."
+      setup_token_mismatch: "The token doesn't match the one in the server log."
+      already_on_team: "That person is already on the team."
+      already_invited: "There's already a pending invitation for that email."
