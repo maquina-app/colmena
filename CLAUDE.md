@@ -8,7 +8,7 @@ Self-hosted app where a small team uploads packaged Nexo agents (`.nexo`), binds
 
 ## Toolchain: every Ruby command goes through `mise exec --`
 
-A bare command (binstubs included) falls back to the system Ruby and fails with `bundler <version> not found`, which looks like a broken Gemfile. Run `bundle install`, never bare `bundle`.
+A bare command (binstubs included) falls back to the system Ruby and fails with `bundler <version> not found`, which looks like a broken Gemfile. Run `bundle install`, never bare `bundle`. After pulling a `Gemfile.lock` change, run `mise exec -- bundle install` first: every `bundle exec` otherwise fails with `Could not find <gem>-<version> in locally installed gems (Bundler::GemNotFound)`.
 
 | Command | Use |
 | --- | --- |
