@@ -1,0 +1,10 @@
+name: bad-package
+version: 0.1.0
+description: Everything Colmena refuses.
+runtime:
+  ruby: ">= 3.4, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb
+capabilities:
+  read: [lookup]
+  fetch: [api.example.com]

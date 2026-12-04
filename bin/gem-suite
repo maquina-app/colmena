@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run a sibling gem's suite in its own bundle, without mise (bin/ci on GitHub
+# Actions has no mise): bin/gem-suite gems/nexo_pack
+set -euo pipefail
+cd "$1"
+export BUNDLE_GEMFILE="$PWD/Gemfile"
+bundle install --quiet
+bundle exec rake test

@@ -2,3 +2,4 @@ ruby_version: 4.0
 ignore:
   - "vendor/**/*"
   - "db/schema.rb"
+  - "gems/nexo_pack/test/fixtures/bad_package/**/*"

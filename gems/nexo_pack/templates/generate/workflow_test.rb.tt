@@ -1,0 +1,10 @@
+require_relative "../test_helper"
+require_relative "../../workflows/<%= name %>"
+
+class <%= class_name %>Test < Minitest::Test
+  def test_run_finishes
+    run = <%= class_name %>.run(text: "hello")
+
+    assert_equal "done", run.status
+  end
+end

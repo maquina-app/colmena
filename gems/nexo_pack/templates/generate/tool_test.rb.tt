@@ -1,0 +1,8 @@
+require_relative "../test_helper"
+require_relative "../../tools/<%= name %>"
+
+class <%= class_name %>Test < Minitest::Test
+  def test_execute_answers
+    assert_equal "<%= name %> received hello", <%= class_name %>.new.execute(query: "hello")
+  end
+end

@@ -69,6 +69,8 @@ Workspace **103** (*Colmena*) carries decisions, discoveries and gotchas across 
 Record non-obvious, likely-to-recur repo behaviour the moment you hit it, without being asked, including the working invocation and error text of a failed command. Repo wiring goes here, in its section, in two sentences max; architectural decisions go to Recuerd0. Fix or delete a line that proves wrong.
 
 - Archspec's `naming.forbidden` rejects any model method matching `/\A(get|set)_/`, including generated association writers: `belongs_to :set_by` fails `bin/archspec check` with "must not define #set_by=". Name the association differently and keep the column via `foreign_key: :set_by_id` (see `Secret#saved_by`).
+- `mise exec -- bin/setup --skip-server` on a machine whose gem cache lags the lock can rewrite `Gemfile.lock` (drops `CHECKSUMS` hashes and platforms, downgrades sqlite3/tailwindcss-ruby). Check `git diff Gemfile.lock` after setup; `git checkout Gemfile.lock && mise exec -- bundle install` restores it.
+- A sibling gem under `gems/` needs `BUNDLE_GEMFILE="$PWD/Gemfile"` (or `cd` there first) or `bundle exec` resolves the app's bundle. `bin/gem-suite <dir>` is the mise-free runner `bin/ci` uses (GitHub Actions has no mise); `bin/gem-exec`/`bin/gem-test` need mise.
 - Deterministic `encrypts` columns keep writing under the *oldest* key while `COLMENA_PREVIOUS_KEY` is set unless declared `deterministic: {fixed: false}` (AR 8.1 `serialize_with_oldest?`), so `bin/colmena rotate-key` would silently leave them on the old key.
 
 ## Definition of done

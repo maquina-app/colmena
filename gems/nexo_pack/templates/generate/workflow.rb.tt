@@ -1,0 +1,9 @@
+require "nexo"
+
+# A finite job: Colmena records its status, result and events.
+class <%= class_name %> < Nexo::Workflow
+  def call(payload)
+    emit(:started, keys: payload.keys)
+    {ok: true}
+  end
+end

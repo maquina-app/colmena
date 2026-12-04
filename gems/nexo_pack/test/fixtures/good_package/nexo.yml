@@ -1,0 +1,22 @@
+name: support-triage
+version: 1.5.0
+description: Triages new Linear issues and drafts customer replies.
+runtime:
+  ruby: ">= 4.0, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb        # SupportTriage < Nexo::Workflow
+model:
+  needs: [tools, structured_output]
+capabilities:
+  read:  [search_tickets]
+  write: [reply_to_ticket, update_ticket_status]
+  fetch: [docs.rutanorte.mx, status.linear.app]
+mcp:
+  linear: { allow: [get_issue, list_comments] }
+secrets: [HELPDESK_TOKEN]
+inputs:
+  schema: schemas/linear_issue.json
+limits: { timeout: 300, concurrency: 2, max_cost_usd: 0.50 }
+intent: >
+  Reads new issues, finds similar past tickets,
+  and replies to the customer. Never closes tickets.
