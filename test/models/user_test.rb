@@ -114,6 +114,18 @@ class UserTest < ColmenaTest
     assert_equal 10, stale.second_factor_failures
   end
 
+  test "of two browsers confirming enrollment, only the first keeps its secret" do
+    user = User.create!(name: "Nina", email_address: "nina@example.com", role: "viewer", password: PASSWORD)
+    other = User.find(user.id)
+    first, second = ROTP::Base32.random, ROTP::Base32.random
+
+    assert user.enable_two_factor!(ROTP::TOTP.new(first).now, secret: first)
+    assert_nil other.enable_two_factor!(ROTP::TOTP.new(second).now, secret: second)
+    assert_equal first, user.reload.totp_secret
+    raw = ActiveRecord::Base.lease_connection.select_value("SELECT totp_secret FROM users WHERE id = #{user.id}")
+    refute_includes raw, first, "stored encrypted"
+  end
+
   test "wrong passwords never lock the code step" do
     operator = users(:operator)
 

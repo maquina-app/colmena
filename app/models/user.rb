@@ -184,7 +184,11 @@ class User < ActiveRecord::Base
     return if totp_enabled? || !verify_totp(code, secret:)
 
     transaction do
-      update!(totp_secret: secret, totp_enabled_at: Time.current)
+      # Claimed in one UPDATE: of two browsers confirming at once, only one keeps its secret. The
+      # secret is saved through the model afterwards, because update_all would skip encryption.
+      next unless self.class.where(id:, totp_enabled_at: nil).update_all(totp_enabled_at: Time.current) == 1
+
+      reload.update!(totp_secret: secret)
       AuditEvent.record!(actor: self, action: "two_factor.enabled", subject: self)
       RecoveryCode.generate_for!(self)
     end
