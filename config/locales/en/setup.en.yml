@@ -1,0 +1,19 @@
+en:
+  setup:
+    title: "Set up this instance"
+    lede: "You'll be the owner. Accounts, keys and run history stay on this server."
+    token: "Setup token"
+    token_hint: "Printed in the server log on first boot."
+    team_name: "Team name"
+    name: "Your name"
+    email_address: "Email"
+    password: "Password"
+    password_hint: "At least 12 characters. Next you'll add an authenticator app."
+    locale: "Language"
+    time_zone: "Time zone"
+    submit: "Create owner account"
+    footnote: "This page disappears once the first account exists."
+    created: "Done. Now set up your authenticator app."
+    locales:
+      es: "Español"
+      en: "English"

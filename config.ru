@@ -7,9 +7,20 @@ require_relative "lib/colmena/security_headers"
 # Boot step 4: start runtime tasks. Falcon (`falcon host falcon.rb` and `falcon serve`)
 # parses this file inside the worker's reactor task, so each runtime task is its child and
 # stops with it on SIGTERM. Tests parse it outside a reactor, where nothing starts.
-Runtime.start if Async::Task.current?
+if Async::Task.current?
+  Runtime.start
+
+  # First boot: the one-time token that claims the instance at /setup. Printed straight to
+  # stderr, never through Colmena::Log, whose scrubber would hide it. Lives only in this process.
+  if ENV["COLMENA_SETUP_TOKEN"].to_s.empty? && !User.exists?
+    ENV["COLMENA_SETUP_TOKEN"] = "cst_#{SecureRandom.base58(24)}"
+    $stderr.write("Colmena setup: open /setup and paste this token: #{ENV["COLMENA_SETUP_TOKEN"]}\n")
+  end
+end
 
 use Colmena::SecurityHeaders
 use Colmena::RequestLog
+# Turns a form's _method=DELETE/PATCH into the verb, before Rack::Attack sees the request.
+use Rack::MethodOverride
 use Rack::Attack
 run App.freeze.app

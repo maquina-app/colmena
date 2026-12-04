@@ -1,11 +1,13 @@
-<% doctor = Colmena::Doctor.page_enabled? %>
+<%# Error pages may render with nobody signed in: the team link and the account menu need a user. %>
+<% user = current_user %>
+<% doctor = can?(:diagnose) %>
 <header data-layout-part="topbar">
   <a data-layout-part="brand" href="/">
     <svg data-layout-part="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">
       <path d="M30 6a22 22 0 0 0 0 44Z" class="fill-brand" />
       <path d="M34 14v44a22 22 0 0 0 0-44Z" class="fill-brand-soft" />
     </svg>
-    <span><%= t("app.name") %></span>
+    <span><%= team_name %></span>
   </a>
   <% if navigation_items.any? %>
     <nav data-layout-part="nav" aria-label="<%= t("layout.nav.label") %>">
@@ -15,24 +17,41 @@
     </nav>
   <% end %>
   <div data-layout-part="end">
+    <% if user %>
+      <div data-layout-part="desktop-only">
+        <%== render("components/button", locals: {label: t("team.topbar.team"), variant: "ghost", size: "sm", href: team_path_for(user), current: current_path?("/team")}) %>
+      </div>
+    <% end %>
     <% if doctor %>
       <div data-layout-part="desktop-only">
-        <%== render("components/button", locals: {label: t("layout.doctor"), variant: "ghost", size: "sm", href: "/doctor", current: request.path.start_with?("/doctor")}) %>
+        <%== render("components/button", locals: {label: t("layout.doctor"), variant: "ghost", size: "sm", href: "/doctor", current: current_path?("/doctor")}) %>
       </div>
     <% end %>
     <%== render("components/button", locals: {label: nil, variant: "ghost", size: "icon", icon: %w[moon sun], controller: "theme", action: "theme#toggle", aria_label: t("layout.theme")}) %>
-    <% if doctor || navigation_items.any? %>
+    <% if user %>
+      <button type="button" data-layout-part="avatar" popovertarget="account-menu" aria-label="<%= t("team.topbar.account") %>"><%= user.initials %></button>
       <div data-layout-part="mobile-only">
         <%== render("components/button", locals: {label: nil, variant: "ghost", size: "icon", icon: "menu", aria_label: t("layout.menu"), popovertarget: "mobile-nav"}) %>
       </div>
     <% end %>
   </div>
 </header>
-<nav id="mobile-nav" data-layout-part="mobile-nav" popover="auto" aria-label="<%= t("layout.nav.label") %>">
-  <% navigation_items.each do |item| %>
-    <a href="<%= item[:path] %>"><%= t("layout.nav.#{item[:key]}") %></a>
-  <% end %>
-  <% if doctor %>
-    <a href="/doctor"><%= t("layout.doctor") %></a>
-  <% end %>
-</nav>
+<% if user %>
+  <div id="account-menu" data-layout-part="account-menu" popover="auto">
+    <p data-account-part="who">
+      <strong><%= user.display_name %></strong>
+      <span><%= user.email_address %></span>
+    </p>
+    <%== render("layouts/_sign_out") %>
+  </div>
+  <nav id="mobile-nav" data-layout-part="mobile-nav" popover="auto" aria-label="<%= t("layout.nav.label") %>">
+    <% navigation_items.each do |item| %>
+      <a href="<%= item[:path] %>"><%= t("layout.nav.#{item[:key]}") %></a>
+    <% end %>
+    <a href="<%= team_path_for(user) %>"><%= t("team.topbar.team") %></a>
+    <% if doctor %>
+      <a href="/doctor"><%= t("layout.doctor") %></a>
+    <% end %>
+    <%== render("layouts/_sign_out") %>
+  </nav>
+<% end %>

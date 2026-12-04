@@ -1,0 +1,112 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class TeamRouteTest < RouteTest
+  test "operator cannot invite" do
+    sign_in_as users(:operator)
+
+    assert_no_difference -> { Invitation.count } do
+      post "/invitations", {"email_address" => "new@example.com", "role" => "viewer"}, SAME_ORIGIN
+    end
+    assert_equal 403, last_response.status
+  end
+
+  test "an operator gets 403 on people and 200 on the audit log" do
+    sign_in_as users(:operator)
+
+    get "/team"
+    assert_equal 403, last_response.status
+
+    get "/team/audit"
+    assert_equal 200, last_response.status
+    refute_includes last_response.body, %(href="/team/tokens")
+  end
+
+  test "the owner invites someone and sees the link once" do
+    sign_in_as users(:owner)
+    post "/invitations", {"email_address" => "nora@example.com", "role" => "viewer"}, SAME_ORIGIN
+
+    assert_equal "/team", URI(last_response.location).path
+    follow_redirect!
+    link = last_response.body[%r{http://example\.org/invitations/col_inv_\w+}]
+    assert Invitation.find_usable(link.split("/").last)
+    assert_includes last_response.body, "Invitación creada para nora@example.com."
+    assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
+
+    get "/team"
+    refute_includes last_response.body, link
+    post "/invitations", {"email_address" => "nora@example.com", "role" => "viewer"}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "Ya hay una invitación pendiente para ese correo."
+  end
+
+  test "a maintainer sees their tokens but can't revoke another's" do
+    owner_token = ApiToken.issue(user: users(:owner), name: "laptop-ana")
+    sign_in_as users(:maintainer)
+
+    get "/team/tokens"
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "CI push"
+    refute_includes last_response.body, "laptop-ana"
+
+    delete "/api_tokens/#{owner_token.id}", {}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+    refute owner_token.reload.revoked?
+
+    delete "/api_tokens/#{api_tokens(:ci_push).id}", {}, SAME_ORIGIN
+    assert last_response.redirect?
+    assert api_tokens(:ci_push).revoked?
+  end
+
+  test "a new token is shown once" do
+    sign_in_as users(:maintainer)
+    post "/api_tokens", {"name" => "deploy"}, SAME_ORIGIN
+    follow_redirect!
+
+    token = last_response.body[/col_pat_\w{24}/]
+    assert_equal users(:maintainer), ApiToken.authenticate(token).user
+    assert_includes last_response.body, "Copia este token ahora."
+  end
+
+  test "the owner role can't be changed, other roles can" do
+    owner = users(:owner)
+    sign_in_as owner
+
+    patch "/users/#{owner.id}", {"role" => "viewer"}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "No se puede cambiar el rol de la persona propietaria."
+    assert owner.reload.owner?
+
+    patch "/users/#{users(:operator).id}", {"role" => "maintainer"}, SAME_ORIGIN
+    assert last_response.redirect?
+    assert users(:operator).maintainer?
+    assert_equal({"from" => "operator", "to" => "maintainer"}, AuditEvent.last.reload.data)
+  end
+
+  test "export returns JSON without digests or secrets" do
+    maintainer = users(:maintainer)
+    sign_in_as users(:owner)
+    get "/users/#{maintainer.id}/export"
+
+    assert_equal "application/json", last_response.media_type
+    assert_equal %(attachment; filename="colmena-user-#{maintainer.id}.json"), last_response["content-disposition"]
+    data = JSON.parse(last_response.body)
+    assert_equal "mario@example.com", data.dig("user", "email_address")
+    assert_equal ["CI push"], data["api_tokens"].map { it["name"] }
+    %w[digest totp_secret YTSJ col_pat_CiPushTokenForMaintainer].each { refute_includes last_response.body, it }
+    assert_equal "user.exported", AuditEvent.last.action
+  end
+
+  test "the owner removes a teammate but not themselves" do
+    owner = users(:owner)
+    sign_in_as owner
+
+    delete "/users/#{owner.id}", {}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+
+    delete "/users/#{users(:viewer).id}", {}, SAME_ORIGIN
+    assert_equal "/team", URI(last_response.location).path
+    assert users(:viewer).deactivated?
+  end
+end

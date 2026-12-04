@@ -1,0 +1,87 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class UserTest < ColmenaTest
+  test "only one owner" do
+    error = assert_raises(ActiveRecord::RecordNotUnique) do
+      users(:maintainer).update_column(:role, "owner")
+    end
+
+    assert_match(/index_users_on_role_owner|UNIQUE/, error.message)
+  end
+
+  test "deactivate redacts personal data, keeps the row and revokes tokens" do
+    maintainer = users(:maintainer)
+    Session.start!(user: maintainer, ip: "203.0.113.9", user_agent: "Firefox", verified: true)
+    maintainer.deactivate!(by: users(:owner))
+    maintainer.reload
+
+    assert_nil maintainer.name
+    assert_equal "mario+deactivated@example.com", maintainer.email_address
+    assert_nil maintainer.totp_secret
+    assert maintainer.deactivated?
+    assert_empty maintainer.sessions
+    assert api_tokens(:ci_push).revoked?
+    assert_equal "Exintegrante", maintainer.display_name
+    assert_equal "user.deactivated", AuditEvent.last.action
+  end
+
+  test "a deactivated user can't authenticate_by" do
+    operator = users(:operator)
+    operator.deactivate!(by: users(:owner))
+
+    [operator.email_address, "olga@example.com"].each do |email_address|
+      assert_nil User.authenticate_by(email_address:, password: PASSWORD, deactivated_at: nil)
+    end
+  end
+
+  test "the owner can't be removed or change role, nor can anyone remove themselves" do
+    owner = users(:owner)
+
+    assert_raises(User::NotRemovable) { owner.deactivate!(by: owner) }
+    refute users(:viewer).removable_by?(users(:viewer))
+    assert_raises(User::RoleLocked) { owner.change_role!("viewer", by: owner) }
+    assert_raises(User::RoleLocked) { users(:viewer).change_role!("owner", by: owner) }
+  end
+
+  test "a TOTP code works once" do
+    viewer = users(:viewer)
+    code = ROTP::TOTP.new(viewer.totp_secret).now
+
+    assert viewer.verify_totp(code)
+    refute viewer.reload.verify_totp(code), "replayed"
+    refute viewer.verify_totp("000000x")
+  end
+
+  test "enabling two-factor returns ten recovery codes that work once" do
+    user = User.create!(name: "Nina", email_address: "nina@example.com", role: "viewer", password: PASSWORD)
+    codes = user.enable_two_factor!(ROTP::TOTP.new(user.totp_secret!).now)
+
+    assert_equal 10, codes.size
+    assert(codes.all? { it.match?(RecoveryCode::FORMAT) })
+    assert user.totp_enabled?
+    assert user.use_recovery_code!(codes.first.upcase)
+    refute user.use_recovery_code!(codes.first)
+    assert_equal({"remaining" => 9}, AuditEvent.last.data)
+  end
+
+  test "the fifth failed sign-in records one event without an actor" do
+    operator = users(:operator)
+
+    assert_difference -> { AuditEvent.where(action: "sign_in.failures").count }, 1 do
+      6.times { operator.register_failed_sign_in! }
+    end
+    assert_nil AuditEvent.last.actor
+  end
+
+  test "claiming the instance needs the setup token" do
+    attributes = {team_name: "Nuevo", name: "Ana", email_address: "nueva@example.com", password: PASSWORD, locale: "en", time_zone: ""}
+    user = User.claim_instance!(token: "wrong", **attributes)
+
+    refute user.persisted?
+    assert_equal ["El token no coincide con el del log del servidor."], user.errors[:setup_token]
+    assert User.setup_token?("cst_right", expected: "cst_right")
+    refute User.setup_token?("", expected: "")
+  end
+end

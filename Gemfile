@@ -14,6 +14,11 @@ gem "activerecord", "~> 8.1.0"
 gem "activesupport", "~> 8.1.0"
 gem "sqlite3", ">= 2.1"
 
+# Auth: passwords, TOTP and its QR code
+gem "bcrypt", "~> 3.1"
+gem "rotp", "~> 6.3"
+gem "rqrcode", "~> 3.1"
+
 # I18n and tasks
 gem "i18n", "~> 1.14"
 gem "rake", "~> 13.2"

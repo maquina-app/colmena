@@ -1,0 +1,21 @@
+<%# GET /two_factor/new. Locals: qr (the otpauth:// URI as an SVG, server-rendered), secret (base32),
+    error (optional). %>
+<h1><%= t("two_factor.new.title") %></h1>
+<p data-auth-part="lede"><%= t("two_factor.new.lede") %></p>
+<figure data-auth-part="qr" role="img" aria-label="<%= t("two_factor.new.qr") %>">
+  <%== qr %>
+</figure>
+<div data-auth-part="key" data-controller="clipboard" data-clipboard-copied-label-value="<%= t("two_factor.new.copied") %>">
+  <label for="totp-key"><%= t("two_factor.new.manual") %></label>
+  <div data-auth-part="key-row">
+    <input data-component="input" data-variant="mono" data-clipboard-target="source" id="totp-key" type="text" readonly value="<%= secret %>" autocomplete="off" spellcheck="false">
+    <%== render("components/button", locals: {label: t("two_factor.new.copy"), variant: "outline", action: "clipboard#copy"}) %>
+  </div>
+</div>
+<form method="post" action="/two_factor" data-auth-part="form">
+  <%== csrf_tag("/two_factor") %>
+  <%== render("components/otp", locals: {error: locals[:error]}) %>
+  <div data-auth-part="submit">
+    <%== render("components/button", locals: {label: t("two_factor.new.submit"), variant: "primary", size: "lg", type: "submit"}) %>
+  </div>
+</form>

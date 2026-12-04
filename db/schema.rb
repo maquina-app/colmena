@@ -10,5 +10,105 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 0) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000007) do
+  create_table "api_tokens", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "name", null: false
+    t.string "token_digest", null: false
+    t.string "token_hint", null: false
+    t.datetime "last_used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_api_tokens_on_user_id"
+  end
+
+  create_table "audit_events", force: :cascade do |t|
+    t.integer "actor_id"
+    t.string "action", null: false
+    t.string "subject_type"
+    t.integer "subject_id"
+    t.json "data", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_audit_events_on_actor_id"
+    t.index ["created_at"], name: "index_audit_events_on_created_at"
+    t.index ["subject_type", "subject_id"], name: "index_audit_events_on_subject"
+  end
+
+  create_table "invitations", force: :cascade do |t|
+    t.string "email_address", null: false
+    t.string "role", null: false
+    t.string "token_digest", null: false
+    t.integer "invited_by_id", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "accepted_at"
+    t.integer "accepted_user_id"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["accepted_user_id"], name: "index_invitations_on_accepted_user_id"
+    t.index ["email_address"], name: "index_invitations_on_email_address"
+    t.index ["invited_by_id"], name: "index_invitations_on_invited_by_id"
+    t.index ["token_digest"], name: "index_invitations_on_token_digest", unique: true
+  end
+
+  create_table "recovery_codes", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "code_digest", null: false
+    t.datetime "used_at"
+    t.datetime "created_at", null: false
+    t.index ["code_digest"], name: "index_recovery_codes_on_code_digest", unique: true
+    t.index ["user_id"], name: "index_recovery_codes_on_user_id"
+  end
+
+  create_table "sessions", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "token_digest", null: false
+    t.string "ip"
+    t.string "user_agent"
+    t.datetime "verified_at"
+    t.integer "second_factor_attempts", default: 0, null: false
+    t.datetime "last_seen_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_sessions_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "settings", force: :cascade do |t|
+    t.string "team_name", null: false
+    t.string "public_url"
+    t.string "default_locale", default: "es", null: false
+    t.integer "run_retention_days"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.check_constraint "id = 1", name: "settings_single_row"
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "email_address", null: false
+    t.string "name"
+    t.string "role", null: false
+    t.string "locale", default: "es", null: false
+    t.string "time_zone", default: "America/Mexico_City", null: false
+    t.string "password_digest", null: false
+    t.string "totp_secret"
+    t.datetime "totp_enabled_at"
+    t.integer "totp_last_used_step"
+    t.integer "failed_sign_in_attempts", default: 0, null: false
+    t.datetime "last_seen_at"
+    t.datetime "deactivated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_address"], name: "index_users_on_email_address", unique: true, where: "deactivated_at IS NULL"
+    t.index ["role"], name: "index_users_on_role_owner", unique: true, where: "role = 'owner'"
+  end
+
+  add_foreign_key "api_tokens", "users"
+  add_foreign_key "audit_events", "users", column: "actor_id"
+  add_foreign_key "invitations", "users", column: "accepted_user_id"
+  add_foreign_key "invitations", "users", column: "invited_by_id"
+  add_foreign_key "recovery_codes", "users"
+  add_foreign_key "sessions", "users"
 end

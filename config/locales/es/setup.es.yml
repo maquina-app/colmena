@@ -1,0 +1,19 @@
+es:
+  setup:
+    title: "Configura esta instancia"
+    lede: "Serás la persona propietaria. Las cuentas, las llaves y el historial se quedan en este servidor."
+    token: "Token de configuración"
+    token_hint: "Aparece en el log del servidor al primer arranque."
+    team_name: "Nombre del equipo"
+    name: "Tu nombre"
+    email_address: "Correo"
+    password: "Contraseña"
+    password_hint: "Mínimo 12 caracteres. Después agregarás una app de autenticación."
+    locale: "Idioma"
+    time_zone: "Zona horaria"
+    submit: "Crear cuenta propietaria"
+    footnote: "Esta página desaparece en cuanto existe la primera cuenta."
+    created: "Listo. Ahora configura tu app de autenticación."
+    locales:
+      es: "Español"
+      en: "English"

@@ -17,6 +17,7 @@ class HostAuthorizationTest < RouteTest
   end
 
   test "the configured host is served, with or without a port" do
+    sign_in_as users(:owner)
     get "http://example.org/"
     assert_equal 200, last_response.status
 

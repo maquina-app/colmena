@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class SetupRouteTest < RouteTest
+  TOKEN = "cst_SetupTokenForTheTestSuite1234"
+  # status_303 answers 303 only on HTTP/1.1 and later; Rack::Test sends no protocol.
+  BROWSER = SAME_ORIGIN.merge("SERVER_PROTOCOL" => "HTTP/1.1").freeze
+
+  # A fresh instance: no users, no settings. Children first, because of the foreign keys.
+  def setup
+    [AuditEvent, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
+    @token_was = ENV["COLMENA_SETUP_TOKEN"]
+    ENV["COLMENA_SETUP_TOKEN"] = TOKEN
+  end
+
+  def teardown
+    ENV["COLMENA_SETUP_TOKEN"] = @token_was
+  end
+
+  test "creates owner then disappears" do
+    post "/setup", owner_params, BROWSER
+
+    assert_equal 303, last_response.status
+    assert_equal "/two_factor/new", URI(last_response.location).path
+    owner = User.sole
+    assert owner.owner?
+    assert_equal "en", owner.locale
+    assert_equal "Ruta Norte", Setting.current.team_name
+    assert_equal "en", Setting.current.default_locale
+    assert_equal ["setup.completed"], AuditEvent.pluck(:action)
+    follow_redirect!
+    assert_includes last_response.body, "Done. Now set up your authenticator app."
+
+    get "/setup"
+    assert_equal 404, last_response.status
+    post "/setup", owner_params(email_address: "other@example.com"), SAME_ORIGIN
+    assert_equal 404, last_response.status
+    assert_equal 1, User.count
+  end
+
+  test "a wrong token gives 422 and creates no user" do
+    post "/setup", owner_params(token: "cst_wrong"), SAME_ORIGIN.merge("HTTP_ACCEPT_LANGUAGE" => "es")
+
+    assert_equal 422, last_response.status
+    assert_match %r{id="token"[^>]*aria-invalid="true"}, last_response.body
+    assert_includes last_response.body, %(<p data-field-part="error" id="token-error">El token no coincide con el del log del servidor.</p>)
+    refute User.exists?
+    refute Setting.exists?
+  end
+
+  test "every other page redirects to setup" do
+    get "/session/new"
+
+    assert_equal 302, last_response.status
+    assert_equal "/setup", URI(last_response.location).path
+  end
+
+  test "renders in es and en" do
+    {"es" => "Configura esta instancia", "en" => "Set up this instance"}.each do |locale, title|
+      get "/setup", {}, {"HTTP_ACCEPT_LANGUAGE" => locale}
+
+      assert_equal 200, last_response.status
+      assert_includes last_response.body, %(<html lang="#{locale}")
+      assert_includes last_response.body, title
+      assert_includes last_response.body, %(<option value="America/Mexico_City" selected>)
+    end
+  end
+
+  private
+
+  def owner_params(**overrides)
+    {"token" => TOKEN, "team_name" => "Ruta Norte", "name" => "Itzel Moreno", "email_address" => "itzel@example.com",
+     "password" => "a-long-password!", "locale" => "en", "time_zone" => "America/Mexico_City"}.merge(overrides.transform_keys(&:to_s))
+  end
+end

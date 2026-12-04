@@ -1,0 +1,19 @@
+<%# GET /session/new, the password step. Locals: email_address (as typed), error (the generic message, optional). %>
+<% error = locals[:error] %>
+<h1><%= t("session.new.title") %></h1>
+<p data-auth-part="lede"><%= t("session.new.lede") %></p>
+<form method="post" action="/session" data-auth-part="form">
+  <%== csrf_tag("/session") %>
+  <% email = capture_erb do %>
+    <input data-component="input" id="email_address" name="email_address" type="email" required maxlength="254" autocomplete="username" value="<%= email_address %>"<% if email_address.empty? %> autofocus<% end %>>
+  <% end %>
+  <%== render("components/field", locals: {label: t("session.new.email_address"), id: "email_address", body: email}) %>
+  <% password = capture_erb do %>
+    <input data-component="input" id="password" name="password" type="password" required maxlength="72" autocomplete="current-password"<% if error %> autofocus aria-invalid="true" aria-describedby="password-error"<% end %>>
+  <% end %>
+  <%== render("components/field", locals: {label: t("session.new.password"), id: "password", body: password, error:}) %>
+  <div data-auth-part="submit">
+    <%== render("components/button", locals: {label: t("session.new.submit"), variant: "primary", size: "lg", type: "submit"}) %>
+  </div>
+</form>
+<p data-auth-part="foot"><%= t("session.footer") %></p>

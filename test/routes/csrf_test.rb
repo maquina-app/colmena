@@ -2,9 +2,13 @@
 
 require "test_helper"
 
-# POST / has no route, so a request that passes the CSRF checks ends in 404, and one that fails
-# them is a blank 403.
+# POST / has no route, so a signed-in request that passes the CSRF checks ends in 404, and one
+# that fails them is a blank 403.
 class CsrfTest < RouteTest
+  def setup
+    sign_in_as users(:owner)
+  end
+
   test "a same-origin request needs no token" do
     post "/", {}, {"HTTP_SEC_FETCH_SITE" => "same-origin"}
 

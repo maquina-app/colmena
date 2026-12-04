@@ -1,0 +1,134 @@
+es:
+  team:
+    former_member: "Exintegrante"
+    title: "Equipo y ajustes"
+    lede: "Quién puede usar esta instancia y qué puede hacer cada persona."
+    never: "Nunca"
+    tabs:
+      people: "Personas"
+      tokens: "Tokens de API"
+      audit: "Bitácora"
+      instance: "Instancia"
+    roles:
+      owner: "Propietaria"
+      maintainer: "Mantenimiento"
+      operator: "Operación"
+      viewer: "Lectura"
+    role_descriptions:
+      owner: "Todo, incluidas personas, proveedores y comandos MCP locales."
+      maintainer: "Sube y activa agentes; administra disparadores y conexiones."
+      operator: "Decide en la Bandeja, ejecuta, reintenta y cancela."
+      viewer: "Lee ejecuciones, conversaciones y la bitácora."
+    locales:
+      es: "Español"
+      en: "English"
+    topbar:
+      team: "Equipo"
+      account: "Tu cuenta"
+      sign_out: "Cerrar sesión"
+      sign_out_everywhere: "Cerrar sesión en todos lados"
+    people:
+      invite: "Invitar a alguien"
+      columns:
+        person: "Persona"
+        role: "Rol"
+        last_seen: "Última vez"
+      role_of: "Rol de %{name}"
+      export: "Exportar datos"
+      remove: "Quitar del equipo"
+      remove_title: "¿Quitar a %{name}?"
+      remove_body: "Se borran sus datos personales y se cierran sus sesiones. Su historial se conserva."
+      invitation_expires:
+        one: "La invitación vence en 1 día"
+        other: "La invitación vence en %{count} días"
+      revoke_invitation: "Revocar invitación"
+      roles_title: "Roles"
+      secret_title: "Copia este enlace ahora. No se volverá a mostrar."
+      secret_label: "Enlace de invitación"
+      invite_dialog:
+        email: "Correo"
+        role: "Rol"
+        note: "El enlace sirve por 72 horas. Al aceptar, configurará el inicio de sesión en dos pasos."
+        submit: "Enviar invitación"
+    tokens:
+      create: "Crear token"
+      columns:
+        name: "Nombre"
+        acts_as: "Actúa como"
+        last_used: "Último uso"
+      acts_as: "%{name}, %{role}"
+      revoke: "Revocar"
+      secret_title: "Copia este token ahora. No se volverá a mostrar."
+      secret_label: "Token"
+      empty_title: "Aún no hay tokens"
+      empty_body: "Un token deja que nexo-pack push suba paquetes desde tu CI. Actúa con tu rol."
+      dialog:
+        name: "Nombre"
+        hint: "Para reconocerlo después, por ejemplo dónde lo usarás."
+    audit:
+      older: "Anteriores"
+      empty_title: "Aún no hay movimientos"
+      empty_body: "Aquí aparece quién cambió qué: invitaciones, roles, tokens y ajustes."
+      remaining:
+        one: "Queda 1 código"
+        other: "Quedan %{count} códigos"
+      actions:
+        setup:
+          completed: "%{actor} configuró esta instancia"
+        sign_in:
+          failures: "%{count} intentos fallidos de inicio de sesión de %{subject}"
+        two_factor:
+          enabled: "%{actor} activó el inicio de sesión en dos pasos"
+          recovery_code_used: "%{actor} usó un código de recuperación"
+        invitation:
+          created: "%{actor} invitó a %{subject} con el rol %{role}"
+          revoked: "%{actor} revocó la invitación de %{subject}"
+          accepted: "%{actor} aceptó su invitación y se unió al equipo"
+        user:
+          role_changed: "%{actor} cambió el rol de %{subject} de %{from} a %{to}"
+          exported: "%{actor} exportó los datos de %{subject}"
+          deactivated: "%{actor} quitó del equipo a %{subject}"
+        api_token:
+          created: "%{actor} creó el token %{subject}"
+          revoked: "%{actor} revocó el token %{subject}"
+        settings:
+          updated: "%{actor} cambió los ajustes de la instancia"
+    instance:
+      fields:
+        team_name: "Nombre del equipo"
+        public_url: "URL pública"
+        default_locale: "Idioma predeterminado"
+        run_retention_days: "Conservar historial por"
+      public_url_hint: "Se usa en las URLs de webhooks y los enlaces de invitación."
+      retention:
+        days_90: "90 días"
+        days_365: "1 año"
+        always: "Siempre"
+      key_note: "La llave de cifrado, COLMENA_KEY, vive en el entorno del servidor y nunca en la base de datos."
+      save: "Guardar ajustes"
+    notices:
+      invitation_created: "Invitación creada para %{email}."
+      invitation_revoked: "Invitación para %{email} revocada."
+      role_changed: "%{name} ahora tiene el rol %{role}."
+      user_removed: "%{name} ya no está en el equipo."
+      token_created: "Token %{name} creado."
+      token_revoked: "Token %{name} revocado."
+      settings_saved: "Ajustes guardados."
+  invitations:
+    show:
+      title: "Únete a %{team}"
+      lede: "Te invitaron con el rol %{role}. Crea tu cuenta para entrar."
+      email: "Correo"
+      name: "Nombre"
+      password: "Contraseña"
+      password_hint: "Mínimo 12 caracteres. Después agregarás una app de autenticación."
+      locale: "Idioma"
+      time_zone: "Zona horaria"
+      submit: "Crear mi cuenta"
+    gone:
+      title: "Este enlace ya no sirve."
+      body: "Pide una invitación nueva."
+  components:
+    secret:
+      copy: "Copiar"
+      copied: "Copiado"

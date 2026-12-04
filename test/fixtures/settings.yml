@@ -1,0 +1,4 @@
+instance:
+  id: 1
+  team_name: "Equipo Maquina"
+  default_locale: "es"

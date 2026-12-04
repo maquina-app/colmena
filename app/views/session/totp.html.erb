@@ -1,0 +1,30 @@
+<%# GET /session/totp, the code step. Locals: recovery (true: one recovery-code input instead of the
+    6 boxes), error (optional). %>
+<% error = locals[:error] %>
+<% if recovery %>
+  <h1><%= t("session.recovery.title") %></h1>
+  <p data-auth-part="lede"><%= t("session.recovery.lede") %></p>
+  <form method="post" action="/session/totp" data-auth-part="form">
+    <%== csrf_tag("/session/totp") %>
+    <% input = capture_erb do %>
+      <input data-component="input" data-variant="mono" id="recovery_code" name="recovery_code" type="text" required maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus placeholder="xxxxx-xxxxx"<% if error %> aria-invalid="true" aria-describedby="recovery_code-error"<% end %>>
+    <% end %>
+    <%== render("components/field", locals: {label: t("session.recovery.recovery_code"), id: "recovery_code", body: input, error:}) %>
+    <div data-auth-part="submit">
+      <%== render("components/button", locals: {label: t("session.recovery.submit"), variant: "primary", size: "lg", type: "submit"}) %>
+    </div>
+    <p data-auth-part="note"><a href="/session/totp"><%= t("session.recovery.use_app") %></a></p>
+  </form>
+<% else %>
+  <h1><%= t("session.totp.title") %></h1>
+  <p data-auth-part="lede"><%= t("session.totp.lede") %></p>
+  <form method="post" action="/session/totp" data-auth-part="form">
+    <%== csrf_tag("/session/totp") %>
+    <%== render("components/otp", locals: {error:}) %>
+    <div data-auth-part="submit">
+      <%== render("components/button", locals: {label: t("session.totp.submit"), variant: "primary", size: "lg", type: "submit"}) %>
+    </div>
+    <p data-auth-part="note"><%= t("session.totp.lost_phone") %> <a href="/session/totp?recovery=1"><%= t("session.totp.use_recovery") %></a></p>
+  </form>
+<% end %>
+<p data-auth-part="foot"><%= t("session.footer") %></p>

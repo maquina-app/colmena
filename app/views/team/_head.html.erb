@@ -1,0 +1,21 @@
+<%# The "Equipo y ajustes" head and the tabs this person may open.
+    Locals: current (people|tokens|audit|instance), action (captured primary button, optional). %>
+<%
+  tabs = [
+    ["people", "/team", :manage_team],
+    ["tokens", "/team/tokens", :manage_api_tokens],
+    ["audit", "/team/audit", :read],
+    ["instance", "/team/instance", :manage_instance]
+  ].select { |_, _, permission| can?(permission) }
+  items = tabs.map { |key, href, _| {label: t("team.tabs.#{key}"), href:, current: key == current} }
+%>
+<div data-page-part="head">
+  <div>
+    <h1><%= t("team.title") %></h1>
+    <p data-page-part="lede"><%= t("team.lede") %></p>
+  </div>
+  <% if locals[:action] %>
+    <div data-page-part="actions"><%== locals[:action] %></div>
+  <% end %>
+</div>
+<%== render("components/tabs", locals: {items:}) %>

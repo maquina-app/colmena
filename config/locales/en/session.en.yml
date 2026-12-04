@@ -1,0 +1,46 @@
+en:
+  session:
+    footer: "No account yet? Ask the person who runs Colmena on your team for an invitation."
+    too_many_attempts: "Too many attempts. Enter your password again."
+    signed_out: "You signed out."
+    new:
+      title: "Sign in"
+      lede: "Use the email your team invited."
+      email_address: "Email"
+      password: "Password"
+      submit: "Continue"
+      invalid: "Wrong email or password."
+    totp:
+      title: "Enter your code"
+      lede: "The 6 digits your authenticator app shows for Colmena."
+      submit: "Sign in"
+      lost_phone: "Lost your phone?"
+      use_recovery: "Use a recovery code"
+      invalid: "That code isn't valid. Check your phone's clock."
+    recovery:
+      title: "Use a recovery code"
+      lede: "Enter one of the codes you saved when you turned on your authenticator app. Each one works once."
+      recovery_code: "Recovery code"
+      submit: "Sign in"
+      use_app: "Use my authenticator app"
+      invalid: "That code isn't valid or was already used."
+  otp:
+    label: "Code"
+    digit: "Digit %{position} of 6"
+  two_factor:
+    new:
+      title: "Set up your authenticator app"
+      lede: "Scan the QR code with your authenticator app and enter the 6 digits it shows."
+      qr: "QR code for your authenticator app"
+      manual: "Can't scan it? Enter this key:"
+      copy: "Copy"
+      copied: "Copied"
+      submit: "Turn on"
+      invalid: "That code isn't valid. Check your phone's clock."
+    recovery_codes:
+      title: "Save your recovery codes"
+      lede: "If you lose your phone, each code lets you in once. Keep them somewhere safe: they won't be shown again."
+      list: "Recovery codes"
+      copy_all: "Copy all"
+      copied: "Copied"
+      done: "I saved them"

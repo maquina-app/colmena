@@ -12,7 +12,14 @@ class SensitiveColumnsTest < ColmenaTest
   INTERNAL_TABLES = %w[schema_migrations ar_internal_metadata].freeze
 
   # "table.column" => "why it is safe in plaintext"
-  EXEMPT = {}.freeze
+  EXEMPT = {
+    "users.password_digest" => "bcrypt hash, not reversible",
+    "sessions.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
+    "invitations.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
+    "api_tokens.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
+    "api_tokens.token_hint" => "12-character public prefix of a 32-character random token",
+    "settings.team_name" => "organization name, shown on the public sign-in page"
+  }.freeze
 
   test "sensitive columns are encrypted" do
     unencrypted = sensitive_columns.reject do |table, column|

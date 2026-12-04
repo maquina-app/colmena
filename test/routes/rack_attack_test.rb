@@ -57,6 +57,23 @@ class RackAttackTest < RouteTest
     assert_equal 500, last_response.status
   end
 
+  test "one address gets five codes per minute" do
+    5.times { post "/session/totp", {"code" => "000000"}, {"REMOTE_ADDR" => "198.51.100.7", "HTTP_SEC_FETCH_SITE" => "same-origin"} }
+    refute_equal 429, last_response.status
+
+    post "/two_factor", {"code" => "000000"}, {"REMOTE_ADDR" => "198.51.100.7", "HTTP_SEC_FETCH_SITE" => "same-origin"}
+    assert_equal 429, last_response.status
+  end
+
+  # The sign-out form is a POST with _method=delete; MethodOverride runs before Rack::Attack.
+  test "signing out does not count against sign-in" do
+    11.times { post "/session", {"_method" => "delete"}, {"REMOTE_ADDR" => "198.51.100.7", "HTTP_SEC_FETCH_SITE" => "same-origin"} }
+    assert_equal "/session/new", URI(last_response.location).path
+
+    sign_in("maria@example.com")
+    refute_equal 429, last_response.status
+  end
+
   private
 
   def sign_in(email, ip: "198.51.100.7")

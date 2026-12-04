@@ -67,9 +67,8 @@ class DoctorTest < ColmenaTest
     assert_includes views.detail, "bad.html.erb"
   end
 
-  test "page is off in production" do
-    refute Colmena::Doctor.page_enabled?(env: {"RACK_ENV" => "production"})
-    assert Colmena::Doctor.page_enabled?(env: {"RACK_ENV" => "development"})
+  test "page is served in every environment, behind the diagnose policy" do
+    assert Colmena::Doctor.page_enabled?
   end
 
   private

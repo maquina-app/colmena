@@ -1,0 +1,134 @@
+en:
+  team:
+    former_member: "Former member"
+    title: "Team and settings"
+    lede: "Who can use this instance and what each person can do."
+    never: "Never"
+    tabs:
+      people: "People"
+      tokens: "API tokens"
+      audit: "Audit log"
+      instance: "Instance"
+    roles:
+      owner: "Owner"
+      maintainer: "Maintainer"
+      operator: "Operator"
+      viewer: "Viewer"
+    role_descriptions:
+      owner: "Everything, including people, providers and local MCP commands."
+      maintainer: "Uploads and activates agents; manages triggers and connections."
+      operator: "Decides in the Inbox, runs, retries and cancels."
+      viewer: "Reads runs, conversations and the audit log."
+    locales:
+      es: "Español"
+      en: "English"
+    topbar:
+      team: "Team"
+      account: "Your account"
+      sign_out: "Sign out"
+      sign_out_everywhere: "Sign out everywhere"
+    people:
+      invite: "Invite someone"
+      columns:
+        person: "Person"
+        role: "Role"
+        last_seen: "Last seen"
+      role_of: "Role of %{name}"
+      export: "Export data"
+      remove: "Remove from team"
+      remove_title: "Remove %{name}?"
+      remove_body: "Their personal data is erased and their sessions are closed. Their history stays."
+      invitation_expires:
+        one: "Invitation expires in 1 day"
+        other: "Invitation expires in %{count} days"
+      revoke_invitation: "Revoke invitation"
+      roles_title: "Roles"
+      secret_title: "Copy this link now. It won't be shown again."
+      secret_label: "Invitation link"
+      invite_dialog:
+        email: "Email"
+        role: "Role"
+        note: "The link works for 72 hours. They'll set up two-step sign-in when they accept."
+        submit: "Send invitation"
+    tokens:
+      create: "Create token"
+      columns:
+        name: "Name"
+        acts_as: "Acts as"
+        last_used: "Last used"
+      acts_as: "%{name}, %{role}"
+      revoke: "Revoke"
+      secret_title: "Copy this token now. It won't be shown again."
+      secret_label: "Token"
+      empty_title: "No tokens yet"
+      empty_body: "A token lets nexo-pack push upload packages from your CI. It acts with your role."
+      dialog:
+        name: "Name"
+        hint: "So you recognize it later, for example where you'll use it."
+    audit:
+      older: "Older"
+      empty_title: "Nothing here yet"
+      empty_body: "Who changed what shows up here: invitations, roles, tokens and settings."
+      remaining:
+        one: "1 code left"
+        other: "%{count} codes left"
+      actions:
+        setup:
+          completed: "%{actor} set up this instance"
+        sign_in:
+          failures: "%{count} failed sign-in attempts for %{subject}"
+        two_factor:
+          enabled: "%{actor} turned on two-step sign-in"
+          recovery_code_used: "%{actor} used a recovery code"
+        invitation:
+          created: "%{actor} invited %{subject} as %{role}"
+          revoked: "%{actor} revoked the invitation for %{subject}"
+          accepted: "%{actor} accepted their invitation and joined the team"
+        user:
+          role_changed: "%{actor} changed %{subject}'s role from %{from} to %{to}"
+          exported: "%{actor} exported %{subject}'s data"
+          deactivated: "%{actor} removed %{subject} from the team"
+        api_token:
+          created: "%{actor} created the token %{subject}"
+          revoked: "%{actor} revoked the token %{subject}"
+        settings:
+          updated: "%{actor} changed the instance settings"
+    instance:
+      fields:
+        team_name: "Team name"
+        public_url: "Public URL"
+        default_locale: "Default language"
+        run_retention_days: "Keep run history for"
+      public_url_hint: "Used in webhook URLs and invitation links."
+      retention:
+        days_90: "90 days"
+        days_365: "1 year"
+        always: "Always"
+      key_note: "The encryption key, COLMENA_KEY, lives in the server environment and never in the database."
+      save: "Save settings"
+    notices:
+      invitation_created: "Invitation created for %{email}."
+      invitation_revoked: "Invitation for %{email} revoked."
+      role_changed: "%{name} is now %{role}."
+      user_removed: "%{name} is no longer on the team."
+      token_created: "Token %{name} created."
+      token_revoked: "Token %{name} revoked."
+      settings_saved: "Settings saved."
+  invitations:
+    show:
+      title: "Join %{team}"
+      lede: "You were invited as %{role}. Create your account to sign in."
+      email: "Email"
+      name: "Name"
+      password: "Password"
+      password_hint: "At least 12 characters. You'll add an authenticator app next."
+      locale: "Language"
+      time_zone: "Time zone"
+      submit: "Create my account"
+    gone:
+      title: "This link no longer works."
+      body: "Ask for a new invitation."
+  components:
+    secret:
+      copy: "Copy"
+      copied: "Copied"

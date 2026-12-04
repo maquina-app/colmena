@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+# Sign-in in two steps, then sign-out.
+#   GET  /session/new    password step          POST /session        password → unverified session
+#   GET  /session/totp   code step (?recovery=1) POST /session/totp   code or recovery code → verified session
+#   DELETE /session      sign out (also from an unverified session)
+App.hash_branch(:public, "session") do |r|
+  r.get "new" do
+    r.redirect "/" if signed_in?
+
+    view "session/new", locals: {email_address: ""}, layout: "layouts/auth"
+  end
+
+  # Same answer for an unknown email and a wrong password; only known users count failures.
+  r.post true do
+    email_address = r.params["email_address"].to_s.strip
+    user = User.authenticate_by(email_address:, password: r.params["password"].to_s, deactivated_at: nil)
+
+    if user
+      start_session!(user, verified: false)
+      r.redirect(user.totp_enabled? ? "/session/totp" : "/two_factor/new")
+    end
+
+    User.active.find_by(email_address:)&.register_failed_sign_in!
+    response.status = 422
+    view "session/new", locals: {email_address:, error: t("session.new.invalid")}, layout: "layouts/auth"
+  end
+
+  r.delete true do
+    end_session!
+    flash["notice"] = t("session.signed_out")
+    r.redirect AuthHelper::SIGN_IN_PATH
+  end
+
+  r.is "totp" do
+    pending = pending_session
+    r.redirect "/" if pending&.verified?
+    r.redirect AuthHelper::SIGN_IN_PATH unless pending&.user&.totp_enabled?
+    user = pending.user
+
+    r.get do
+      view "session/totp", locals: {recovery: r.params["recovery"] == "1"}, layout: "layouts/auth"
+    end
+
+    r.post do
+      recovery = r.params.key?("recovery_code")
+      if recovery ? user.use_recovery_code!(r.params["recovery_code"]) : user.verify_totp(r.params["code"])
+        user.reset_failed_sign_ins!
+        start_session!(user, verified: true)
+        r.redirect "/"
+      end
+
+      fail_second_factor!(pending)
+
+      response.status = 422
+      error = t(recovery ? "session.recovery.invalid" : "session.totp.invalid")
+      view "session/totp", locals: {recovery:, error:}, layout: "layouts/auth"
+    end
+  end
+end
+
+# DELETE /sessions: sign out everywhere (every session of the signed-in user).
+App.hash_branch("sessions") do |r|
+  r.delete true do
+    current_user.sessions.delete_all
+    end_session!
+    flash["notice"] = t("session.signed_out")
+    r.redirect AuthHelper::SIGN_IN_PATH
+  end
+end

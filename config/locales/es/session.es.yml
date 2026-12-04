@@ -1,0 +1,46 @@
+es:
+  session:
+    footer: "¿Aún sin cuenta? Pide una invitación a quien administra Colmena en tu equipo."
+    too_many_attempts: "Demasiados intentos. Vuelve a escribir tu contraseña."
+    signed_out: "Cerraste sesión."
+    new:
+      title: "Entrar"
+      lede: "Usa el correo con el que te invitó tu equipo."
+      email_address: "Correo"
+      password: "Contraseña"
+      submit: "Continuar"
+      invalid: "Correo o contraseña incorrectos."
+    totp:
+      title: "Escribe tu código"
+      lede: "Los 6 dígitos que muestra tu app de autenticación para Colmena."
+      submit: "Entrar"
+      lost_phone: "¿Perdiste tu teléfono?"
+      use_recovery: "Usa un código de recuperación"
+      invalid: "Ese código no es válido. Revisa la hora de tu teléfono."
+    recovery:
+      title: "Usa un código de recuperación"
+      lede: "Escribe uno de los códigos que guardaste al activar tu app de autenticación. Cada uno sirve una sola vez."
+      recovery_code: "Código de recuperación"
+      submit: "Entrar"
+      use_app: "Usar mi app de autenticación"
+      invalid: "Ese código no es válido o ya se usó."
+  otp:
+    label: "Código"
+    digit: "Dígito %{position} de 6"
+  two_factor:
+    new:
+      title: "Configura tu app de autenticación"
+      lede: "Escanea el código QR con tu app de autenticación y escribe los 6 dígitos que muestra."
+      qr: "Código QR para tu app de autenticación"
+      manual: "¿No puedes escanear? Escribe esta clave:"
+      copy: "Copiar"
+      copied: "Copiada"
+      submit: "Activar"
+      invalid: "Ese código no es válido. Revisa la hora de tu teléfono."
+    recovery_codes:
+      title: "Guarda tus códigos de recuperación"
+      lede: "Si pierdes tu teléfono, cada código te deja entrar una vez. Guárdalos en un lugar seguro: no se volverán a mostrar."
+      list: "Códigos de recuperación"
+      copy_all: "Copiar todos"
+      copied: "Copiados"
+      done: "Ya los guardé"

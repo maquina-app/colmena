@@ -1,3 +1,4 @@
+<%# Locals: no_cache (true on a page that shows a secret once: Turbo must not keep a copy). %>
 <!DOCTYPE html>
 <html lang="<%= I18n.locale %>" data-theme="<%= theme_preference %>">
   <head>
@@ -6,6 +7,9 @@
     <title><%= t("app.name") %></title>
     <meta name="turbo-refresh-method" content="morph">
     <meta name="turbo-refresh-scroll" content="preserve">
+    <% if locals[:no_cache] %>
+      <meta name="turbo-cache-control" content="no-cache">
+    <% end %>
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">

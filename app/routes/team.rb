@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+# "Equipo y ajustes": one URL per tab. A tab the role can't open is a 403.
+App.hash_branch("team") do |r|
+  # GET /team: People and pending invitations (owner).
+  r.get true do
+    authorize! :manage_team
+    team_people_page
+  end
+
+  # GET /team/tokens: API tokens (owner: all; maintainer: their own).
+  r.get "tokens" do
+    authorize! :manage_api_tokens
+    team_tokens_page
+  end
+
+  # GET /team/audit?page=N: the audit log, 50 events a page, newest first (everyone).
+  r.get "audit" do
+    authorize! :read
+    page = [r.params["page"].to_s.to_i, 1].max
+    events, more = AuditEvent.recent(page:)
+    view "team/audit", locals: {events:, more:, page:}
+  end
+
+  # GET /team/instance: instance settings (owner).
+  r.get "instance" do
+    authorize! :manage_instance
+    team_instance_page
+  end
+end
+
+# The tab pages, also re-rendered with 422 by the routes that post to them. A shown-once secret
+# (invitation link, API token) arrives in the flash and keeps the page out of Turbo's cache.
+class App
+  private
+
+  def team_people_page(invitation: Invitation.new(role: "operator"), status: 200)
+    response.status = status
+    link = flash["invitation_link"]
+    view "team/people", locals: {users: User.active.order(:created_at), invitations: Invitation.pending.order(:created_at), invitation:, link:},
+      layout_opts: {locals: {no_cache: link.present?}}
+  end
+
+  def team_tokens_page(api_token: ApiToken.new, status: 200)
+    response.status = status
+    secret = flash["api_token"]
+    view "team/tokens", locals: {api_tokens: ApiToken.active.manageable_by(current_user).includes(:user).order(:created_at), api_token:, secret:},
+      layout_opts: {locals: {no_cache: secret.present?}}
+  end
+
+  def team_instance_page(setting: Setting.current, status: 200)
+    response.status = status
+    view "team/instance", locals: {setting:}
+  end
+end

@@ -1,0 +1,15 @@
+<%# GET /two_factor/recovery_codes: the 10 plaintext codes, shown once (they arrive in the flash).
+    Locals: codes. %>
+<h1><%= t("two_factor.recovery_codes.title") %></h1>
+<p data-auth-part="lede"><%= t("two_factor.recovery_codes.lede") %></p>
+<div data-controller="clipboard" data-clipboard-copied-label-value="<%= t("two_factor.recovery_codes.copied") %>">
+  <ul data-auth-part="codes" data-clipboard-target="source" aria-label="<%= t("two_factor.recovery_codes.list") %>">
+    <% codes.each do |code| %>
+      <li><%= code %></li>
+    <% end %>
+  </ul>
+  <div data-auth-part="actions">
+    <%== render("components/button", locals: {label: t("two_factor.recovery_codes.copy_all"), variant: "outline", size: "lg", action: "clipboard#copy"}) %>
+    <%== render("components/button", locals: {label: t("two_factor.recovery_codes.done"), variant: "primary", size: "lg", href: "/"}) %>
+  </div>
+</div>
