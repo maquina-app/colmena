@@ -38,6 +38,7 @@ es:
       no_key: "Sin llave"
       replace_key: "Reemplazar llave"
       test_and_save: "Probar y guardar"
+      edit_key_hint: "Solo hace falta si cambias la dirección de la URL base; la llave guardada no se envía a ningún lugar nuevo."
       label_hint: "Opcional. Si lo dejas vacío, usa el nombre del proveedor."
       edit_title: "Editar %{name}"
       replace_key_title: "Reemplazar la llave de %{name}"

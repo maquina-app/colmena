@@ -34,4 +34,5 @@ es:
       provider_status: "El proveedor respondió %{status}."
       unreachable: "No pudimos conectar con %{host}."
       hidden_characters: "Quita los caracteres invisibles o de control."
+      retype_for_new_address: "Escribe la llave otra vez para enviarla a una dirección nueva."
       private_address: "Esta dirección apunta dentro de tu red; Colmena solo se conecta a servidores públicos."

@@ -10,7 +10,9 @@ class FakeHttp
 
   attr_reader :requests
 
-  def initialize(*statuses)
+  # stall: true announces a large body and never sends it.
+  def initialize(*statuses, stall: false)
+    @stall = stall
     @statuses = statuses.empty? ? [200] : statuses
     @requests = []
     @server = TCPServer.new("127.0.0.1", 0)
@@ -35,6 +37,10 @@ class FakeHttp
     end
     @requests << Request.new(line, headers)
     status = (@statuses.size > 1) ? @statuses.shift : @statuses.first
+    if @stall
+      client.write("HTTP/1.1 #{status} Scripted\r\ncontent-length: 1000000\r\n\r\n")
+      sleep
+    end
     client.write("HTTP/1.1 #{status} Scripted\r\ncontent-type: application/json\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}")
   ensure
     client&.close

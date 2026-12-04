@@ -34,4 +34,5 @@ en:
       provider_status: "The provider answered %{status}."
       unreachable: "Couldn't reach %{host}."
       hidden_characters: "Remove the invisible or control characters."
+      retype_for_new_address: "Type the key again to send it to a new address."
       private_address: "This address points inside your network; Colmena only connects to public servers."

@@ -33,6 +33,8 @@ class ProviderConfig < ActiveRecord::Base
   validates :default_model, length: {maximum: 200}
   validates :base_url, presence: true, if: -> { provider == "openai_compatible" }
   validate :base_url_is_http, if: -> { base_url.present? }
+  # A key travels in a header: a line break or control character can't be sent.
+  validate :api_key_fits_a_header, if: -> { api_key&.match?(/\p{Cc}/) }
 
   # POST /providers: tests the key, then saves the config and its secret and records
   # provider.added. Returns the config, unsaved with errors when invalid or refused.
@@ -62,25 +64,34 @@ class ProviderConfig < ActiveRecord::Base
 
   # PUT /providers/:id/key: tests the new key, then replaces it (secret.replaced). False with errors.
   def replace_key!(new_key, by:)
-    new_key = new_key.to_s.strip
-    return errors.add(:api_key, :blank) && false if new_key.empty? || secret.nil?
-    return false unless answers?(new_key)
+    self.api_key = new_key.to_s.strip.presence
+    return errors.add(:api_key, :blank) && false if api_key.nil? || secret.nil?
+    return false unless valid? && answers?(api_key)
 
-    secret.replace!(new_key, by:) || (errors.add(:api_key, :invalid) && false)
+    secret.replace!(api_key, by:) || (errors.add(:api_key, :invalid) && false)
   end
 
-  # PATCH /providers/:id: base URL and default model, tested with the stored key
-  # (provider.updated with the changed key names). False with errors.
+  # PATCH /providers/:id: base URL, default model and optionally a new key (provider.updated
+  # with the changed key names). The stored key is tested only against the address it was saved
+  # for: a new scheme, host or port needs the key typed again, so it can't be sent elsewhere.
+  # False with errors.
   def update_by(attributes, by:)
-    assign_attributes(attributes.to_h.stringify_keys.slice(*EDITABLE))
-    changed_keys = changed & EDITABLE
-    return false unless valid? && answers?(secret&.value)
+    attributes = attributes.to_h.stringify_keys
+    origin = endpoint_origin
+    assign_attributes(attributes.slice(*EDITABLE))
+    self.api_key = attributes["api_key"].to_s.strip.presence if secret
+    changed_keys = (changed & EDITABLE) + (api_key ? ["api_key"] : [])
+    return false unless valid?
+    return errors.add(:api_key, :retype_for_new_address) && false if secret && api_key.nil? && endpoint_origin != origin
+    return false unless answers?(api_key || secret&.value)
 
-    transaction do
+    saved = transaction do
       save!
+      raise ActiveRecord::Rollback if api_key && !secret.replace!(api_key, by:)
       AuditEvent.record!(actor: by, action: "provider.updated", subject: self, data: {changed: changed_keys})
+      true
     end
-    true
+    saved || (errors.add(:api_key, :invalid) && false)
   end
 
   # DELETE /providers/:id: the config and its secret.
@@ -115,10 +126,21 @@ class ProviderConfig < ActiveRecord::Base
     request = Net::HTTP::Get.new(uri)
     auth_headers(key).each { |name, value| request[name] = value }
 
+    # The status is all it needs: return before the body is read, so a provider that streams
+    # an endless body can't hold the request open.
     Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|
-      http.request(request) { |response| response.read_body { nil } }.code.to_i
+      http.request(request) { |response| return response.code.to_i }
     end
   end
+
+  def endpoint_origin
+    uri = URI.parse(effective_base_url.to_s)
+    [uri.scheme, uri.host, uri.port]
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  def api_key_fits_a_header = errors.add(:api_key, :invalid)
 
   def auth_headers(key)
     case PROVIDERS.dig(provider, :auth)
