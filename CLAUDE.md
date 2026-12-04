@@ -75,6 +75,6 @@ Record non-obvious, likely-to-recur repo behaviour the moment you hit it, withou
 
 1. `mise exec -- bin/ci` passes. Fix at the source: no `standard:disable`, no Herb lint exclusions, no bundler-audit ignore without a dated reason in `config/bundler-audit.yml`. For an Archspec violation, invert the dependency: no `todo`, no suppressions, no loosened rule.
 2. Audit changed code with every matching skill above; apply blockers and improvements; re-run `bin/ci`.
-3. A UI change is verified in the running app: screenshots in light and dark and in es and en, plus phone width for lists. An SSE update is verified by watching the frame arrive, not by reloading. A new Archspec rule is proven by planting a violation, seeing it reported, and reverting.
+3. A UI change is verified in the running app: screenshots in light and dark and in es and en, plus phone width for lists. Automate the browser with `agent-browser` or Playwright, against a throwaway database (`COLMENA_DB=<scratch>.sqlite3` loaded from `db/schema.rb`, with an owner seeded with a known TOTP secret so ROTP computes the sign-in code). An SSE update is verified by watching the frame arrive, not by reloading. A new Archspec rule is proven by planting a violation, seeing it reported, and reverting.
 4. Save the session's learnings to Recuerd0 ws 103: search first, then version the owning memory or create a new one. Repo wiring rules go in this file.
 5. Clean commits, one per concern, **without any AI attribution**. Branch if on main → push → PR → merge commit → delete the branch.
