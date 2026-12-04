@@ -54,6 +54,10 @@ class McpServerTest < ColmenaTest
     assert stdio.errors.of_kind?(:command, :blank)
     assert stdio.errors.of_kind?(:url, :present)
 
+    broken = McpServer.add({"name" => "tok", "transport" => "sse", "url" => "https://mcp.example.com", "auth_kind" => "bearer", "token" => "tok-one\ntok-two"}, by: users(:maintainer), resolver: PUBLIC)
+    assert broken.errors.of_kind?(:token, :invalid)
+    refute mcp_servers(:github).replace_token!("tok-one\r\ntok-two", by: users(:maintainer))
+
     missing = McpServer.add({"name" => "tok", "transport" => "sse", "url" => "https://mcp.example.com", "auth_kind" => "bearer"}, by: users(:maintainer), resolver: PUBLIC)
     assert missing.errors.of_kind?(:token, :blank)
 

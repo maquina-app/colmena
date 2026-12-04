@@ -37,6 +37,8 @@ class McpServer < ActiveRecord::Base
   validates :command, absence: true, unless: :stdio?
   validates :auth_kind, inclusion: {in: %w[none]}, if: :stdio?
   validates :token, presence: true, if: -> { auth_kind == "bearer" && secret.nil? }
+  # The token travels in a header: a line break or control character can't be sent.
+  validate :token_fits_a_header, if: -> { token&.match?(/\p{Cc}/) }
   validate :url_is_public_https, if: -> { url.present? && !stdio? && will_save_change_to_url? }
 
   before_save :withdraw_approval, if: -> { persisted? && will_save_change_to_command? }
@@ -93,6 +95,7 @@ class McpServer < ActiveRecord::Base
   # PUT /mcp_servers/:id/token: a new bearer token (secret.replaced). False with errors.
   def replace_token!(new_token, by:)
     return errors.add(:token, :blank) && false if secret.nil? || new_token.to_s.strip.empty?
+    return errors.add(:token, :invalid) && false if new_token.to_s.strip.match?(/\p{Cc}/)
 
     secret.replace!(new_token, by:) || (errors.add(:token, :invalid) && false)
   end
@@ -133,6 +136,8 @@ class McpServer < ActiveRecord::Base
   rescue URI::InvalidURIError
     errors.add(:url, :invalid)
   end
+
+  def token_fits_a_header = errors.add(:token, :invalid)
 
   def command_is_visible = errors.add(:command, :hidden_characters)
 
