@@ -18,8 +18,11 @@ class User < ActiveRecord::Base
   FAILED_SIGN_INS_ALERT = 5
   SECOND_FACTOR_LOCK_AFTER = 10
   SECOND_FACTOR_LOCK = 15.minutes
+  SECOND_FACTOR_MAX_LOCK = 24.hours
   TOTP_INTERVAL = 30
   TOTP_DRIFT = 30 # seconds: one step either side
+
+  include Counted
 
   has_secure_password
   encrypts :email_address, deterministic: true, downcase: true
@@ -200,23 +203,24 @@ class User < ActiveRecord::Base
 
   # A wrong password or code. Every 5th in a row records sign_in.failures (no actor) with the count.
   def register_failed_sign_in!
-    increment!(:failed_sign_in_attempts)
-    return unless (failed_sign_in_attempts % FAILED_SIGN_INS_ALERT).zero?
+    count = count_up!(:failed_sign_in_attempts)
+    return unless (count % FAILED_SIGN_INS_ALERT).zero?
 
-    AuditEvent.record!(actor: nil, action: "sign_in.failures", subject: self, data: {count: failed_sign_in_attempts})
+    AuditEvent.record!(actor: nil, action: "sign_in.failures", subject: self, data: {count:})
   end
 
   # A wrong code or recovery code (the password was right). Every 10th in a row locks the code
-  # step for 15 minutes and records sign_in.locked. Wrong passwords never count here, so knowing
-  # an email address is not enough to lock its owner out.
+  # step, for 15 minutes the first time and twice as long each time after (at most 24 hours), and
+  # records sign_in.locked. Wrong passwords never count here, so knowing an email address is not
+  # enough to lock its owner out.
   def register_failed_code!
     register_failed_sign_in!
-    increment!(:second_factor_failures)
-    return unless (second_factor_failures % SECOND_FACTOR_LOCK_AFTER).zero?
+    count = count_up!(:second_factor_failures)
+    return unless (count % SECOND_FACTOR_LOCK_AFTER).zero?
 
     transaction do
-      update_column(:second_factor_locked_until, SECOND_FACTOR_LOCK.from_now)
-      AuditEvent.record!(actor: nil, action: "sign_in.locked", subject: self, data: {count: second_factor_failures})
+      update_column(:second_factor_locked_until, second_factor_lock_for(count / SECOND_FACTOR_LOCK_AFTER).from_now)
+      AuditEvent.record!(actor: nil, action: "sign_in.locked", subject: self, data: {count:})
     end
   end
 
@@ -224,4 +228,9 @@ class User < ActiveRecord::Base
   def reset_failed_sign_ins!
     update_columns(failed_sign_in_attempts: 0, second_factor_failures: 0, second_factor_locked_until: nil)
   end
+
+  private
+
+  # 15 minutes for the first lock in a row, doubling each time after, at most 24 hours.
+  def second_factor_lock_for(nth) = [SECOND_FACTOR_LOCK * 2**(nth - 1), SECOND_FACTOR_MAX_LOCK].min
 end

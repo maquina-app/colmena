@@ -7,6 +7,7 @@ require "rotp"
 # user's idle limit and, however active, 30 days after sign-in. Expired rows are deleted when looked up.
 class Session < ActiveRecord::Base
   include TokenDigestible
+  include Counted
 
   PREFIX = "col_ses"
   UNVERIFIED_LIFETIME = 10.minutes
@@ -68,9 +69,9 @@ class Session < ActiveRecord::Base
   # A wrong code on this session: counts against it and the user. The 5th deletes the session
   # (check destroyed? afterwards) so the password has to be typed again.
   def register_failed_code!
-    increment!(:second_factor_attempts)
+    attempts = count_up!(:second_factor_attempts)
     user.register_failed_code!
-    delete if second_factor_attempts >= MAX_SECOND_FACTOR_ATTEMPTS
+    delete if attempts >= MAX_SECOND_FACTOR_ATTEMPTS
     self
   end
 end

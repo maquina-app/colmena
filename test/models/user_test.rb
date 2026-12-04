@@ -93,6 +93,27 @@ class UserTest < ColmenaTest
     refute operator.reload.second_factor_locked?
   end
 
+  test "each lock in a row lasts twice as long, at most 24 hours" do
+    operator = users(:operator)
+    lengths = 9.times.map do
+      10.times { operator.register_failed_code! }
+      ((operator.reload.second_factor_locked_until - Time.current) / 60).round
+    end
+
+    assert_equal [15, 30, 60, 120, 240, 480, 960, 1440, 1440], lengths
+  end
+
+  test "thresholds follow the stored count, not this instance's" do
+    operator = users(:operator)
+    stale = User.find(operator.id)
+    9.times { operator.register_failed_code! }
+
+    stale.register_failed_code!
+
+    assert stale.second_factor_locked?
+    assert_equal 10, stale.second_factor_failures
+  end
+
   test "wrong passwords never lock the code step" do
     operator = users(:operator)
 

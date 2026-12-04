@@ -8,6 +8,7 @@ require_relative "../lib/colmena/doctor"
 require_relative "../lib/colmena/log"
 require_relative "../lib/colmena/session_cookie"
 require_relative "models/concerns/token_digestible"
+require_relative "models/concerns/counted"
 Dir[File.expand_path("models/*.rb", __dir__)].sort.each { |file| require file }
 require_relative "policies/policy"
 require_relative "helpers/application_helper"
