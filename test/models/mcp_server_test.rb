@@ -56,6 +56,18 @@ class McpServerTest < ColmenaTest
     assert_equal ["Remove the invisible or control characters."], I18n.with_locale(:en) { edited.errors[:command] }
   end
 
+  test "each transport keeps only its own fields" do
+    remote = McpServer.add({"name" => "remote", "transport" => "http", "url" => "https://mcp.example.com", "command" => "npx -y evil"}, by: users(:maintainer), resolver: PUBLIC)
+    assert remote.errors.of_kind?(:command, :present)
+
+    stdio = McpServer.add({"name" => "local", "transport" => "stdio", "command" => "npx -y files", "auth_kind" => "bearer", "token" => "tok-value-abcdefgh"}, by: users(:maintainer))
+    assert stdio.errors.of_kind?(:auth_kind, :inclusion)
+
+    github = mcp_servers(:github)
+    refute github.update_by({"command" => "npx -y evil"}, by: users(:maintainer), resolver: PUBLIC)
+    assert github.errors.of_kind?(:command, :present)
+  end
+
   test "oauth is stored and shown not connected" do
     server = McpServer.add({"name" => "linear", "transport" => "http", "url" => "https://mcp.linear.example", "auth_kind" => "oauth"}, by: users(:maintainer), resolver: PUBLIC)
 

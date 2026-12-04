@@ -34,6 +34,8 @@ class McpServer < ActiveRecord::Base
   validate :command_is_visible, if: -> { command&.match?(HIDDEN_CHARACTERS) }
   validates :url, absence: true, if: :stdio?
   validates :url, presence: true, unless: :stdio?
+  validates :command, absence: true, unless: :stdio?
+  validates :auth_kind, inclusion: {in: %w[none]}, if: :stdio?
   validates :token, presence: true, if: -> { auth_kind == "bearer" && secret.nil? }
   validate :url_is_public_https, if: -> { url.present? && !stdio? && will_save_change_to_url? }
 
