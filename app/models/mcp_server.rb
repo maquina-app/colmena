@@ -10,6 +10,9 @@ class McpServer < ActiveRecord::Base
   AUTH_KINDS = %w[none bearer oauth].freeze
   EDITABLE = %w[url command].freeze
   MAX_COMMAND = 1000
+  # Control and invisible formatting characters (bidi overrides, zero-width): the owner must see
+  # exactly what runs.
+  HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}]/
   PER_PAGE = 50
 
   belongs_to :secret, optional: true
@@ -28,6 +31,7 @@ class McpServer < ActiveRecord::Base
   validates :auth_kind, inclusion: {in: AUTH_KINDS}
   validates :url, length: {maximum: 2048}
   validates :command, presence: true, length: {maximum: MAX_COMMAND}, if: :stdio?
+  validate :command_is_visible, if: -> { command&.match?(HIDDEN_CHARACTERS) }
   validates :url, absence: true, if: :stdio?
   validates :url, presence: true, unless: :stdio?
   validates :token, presence: true, if: -> { auth_kind == "bearer" && secret.nil? }
@@ -120,6 +124,8 @@ class McpServer < ActiveRecord::Base
   rescue URI::InvalidURIError
     errors.add(:url, :invalid)
   end
+
+  def command_is_visible = errors.add(:command, :hidden_characters)
 
   def withdraw_approval
     self.approved_stdio_at = nil

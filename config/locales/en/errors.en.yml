@@ -33,4 +33,5 @@ en:
       provider_refused: "The provider refused this key."
       provider_status: "The provider answered %{status}."
       unreachable: "Couldn't reach %{host}."
+      hidden_characters: "Remove the invisible or control characters."
       private_address: "This address points inside your network; Colmena only connects to public servers."

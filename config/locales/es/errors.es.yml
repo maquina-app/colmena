@@ -33,4 +33,5 @@ es:
       provider_refused: "El proveedor rechazó esta llave."
       provider_status: "El proveedor respondió %{status}."
       unreachable: "No pudimos conectar con %{host}."
+      hidden_characters: "Quita los caracteres invisibles o de control."
       private_address: "Esta dirección apunta dentro de tu red; Colmena solo se conecta a servidores públicos."

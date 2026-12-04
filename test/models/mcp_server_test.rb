@@ -45,6 +45,17 @@ class McpServerTest < ColmenaTest
     assert_equal %w[done ready], server.status
   end
 
+  test "a command with hidden or control characters is refused" do
+    ["npx -y safe\u202E\u2066evil", "npx -y safe\u200Bserver", "npx -y safe\nrm -rf /srv"].each do |command|
+      server = McpServer.add({"name" => "local", "transport" => "stdio", "command" => command}, by: users(:maintainer))
+      assert server.errors.of_kind?(:command, :hidden_characters), command.inspect
+    end
+
+    edited = mcp_servers(:files)
+    refute edited.update_by({"command" => "npx -y files\u202Eevil"}, by: users(:maintainer))
+    assert_equal ["Remove the invisible or control characters."], I18n.with_locale(:en) { edited.errors[:command] }
+  end
+
   test "oauth is stored and shown not connected" do
     server = McpServer.add({"name" => "linear", "transport" => "http", "url" => "https://mcp.linear.example", "auth_kind" => "oauth"}, by: users(:maintainer), resolver: PUBLIC)
 
