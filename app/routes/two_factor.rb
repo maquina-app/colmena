@@ -32,6 +32,11 @@ App.hash_branch(:public, "two_factor") do |r|
   r.get("new") { enrollment.call }
 
   r.post true do
+    if user.second_factor_locked?
+      response.status = 422
+      next enrollment.call(error: t("session.totp.locked"))
+    end
+
     codes = user.enable_two_factor!(r.params["code"])
     if codes
       user.reset_failed_sign_ins!

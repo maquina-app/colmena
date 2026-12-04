@@ -6,6 +6,7 @@ class AuditEvent < ActiveRecord::Base
   ACTIONS = %w[
     setup.completed
     sign_in.failures
+    sign_in.locked
     two_factor.enabled
     two_factor.recovery_code_used
     invitation.created
@@ -18,7 +19,7 @@ class AuditEvent < ActiveRecord::Base
     api_token.revoked
     settings.updated
   ].freeze
-  FAILURES = %w[sign_in.failures invitation.revoked api_token.revoked user.deactivated].freeze
+  FAILURES = %w[sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated].freeze
   PER_PAGE = 50
 
   belongs_to :actor, class_name: "User", optional: true

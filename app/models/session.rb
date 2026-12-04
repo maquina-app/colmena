@@ -56,7 +56,7 @@ class Session < ActiveRecord::Base
   # (check destroyed? afterwards) so the password has to be typed again.
   def register_failed_code!
     increment!(:second_factor_attempts)
-    user.register_failed_sign_in!
+    user.register_failed_code!
     delete if second_factor_attempts >= MAX_SECOND_FACTOR_ATTEMPTS
     self
   end

@@ -77,6 +77,7 @@ es:
           completed: "%{actor} configuró esta instancia"
         sign_in:
           failures: "%{count} intentos fallidos de inicio de sesión de %{subject}"
+          locked: "Paso del código de %{subject} bloqueado 15 minutos tras %{count} códigos incorrectos"
         two_factor:
           enabled: "%{actor} activó el inicio de sesión en dos pasos"
           recovery_code_used: "%{actor} usó un código de recuperación"

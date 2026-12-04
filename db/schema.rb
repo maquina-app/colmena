@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_000007) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000008) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -101,6 +101,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000007) do
     t.datetime "deactivated_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "second_factor_failures", default: 0, null: false
+    t.datetime "second_factor_locked_until"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true, where: "deactivated_at IS NULL"
     t.index ["role"], name: "index_users_on_role_owner", unique: true, where: "role = 'owner'"
   end

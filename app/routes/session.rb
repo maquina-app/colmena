@@ -44,6 +44,11 @@ App.hash_branch(:public, "session") do |r|
 
     r.post do
       recovery = r.params.key?("recovery_code")
+      if user.second_factor_locked?
+        response.status = 422
+        next view("session/totp", locals: {recovery:, error: t("session.totp.locked")}, layout: "layouts/auth")
+      end
+
       if recovery ? user.use_recovery_code!(r.params["recovery_code"]) : user.verify_totp(r.params["code"])
         user.reset_failed_sign_ins!
         start_session!(user, verified: true)

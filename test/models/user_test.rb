@@ -66,13 +66,46 @@ class UserTest < ColmenaTest
     assert_equal({"remaining" => 9}, AuditEvent.last.data)
   end
 
-  test "the fifth failed sign-in records one event without an actor" do
+  test "every fifth failed sign-in records an event without an actor" do
     operator = users(:operator)
 
-    assert_difference -> { AuditEvent.where(action: "sign_in.failures").count }, 1 do
-      6.times { operator.register_failed_sign_in! }
+    assert_difference -> { AuditEvent.where(action: "sign_in.failures").count }, 2 do
+      11.times { operator.register_failed_sign_in! }
     end
     assert_nil AuditEvent.last.actor
+    assert_equal({"count" => 10}, AuditEvent.last.data)
+  end
+
+  test "the tenth wrong code locks the code step for fifteen minutes" do
+    operator = users(:operator)
+
+    9.times { operator.register_failed_code! }
+    refute operator.second_factor_locked?
+    operator.register_failed_code!
+
+    assert operator.second_factor_locked?
+    assert_equal 1, AuditEvent.where(action: "sign_in.locked", subject: operator).count
+    assert_equal 2, AuditEvent.where(action: "sign_in.failures", subject: operator).count
+    travel 16.minutes
+    refute operator.reload.second_factor_locked?
+  end
+
+  test "wrong passwords never lock the code step" do
+    operator = users(:operator)
+
+    20.times { operator.register_failed_sign_in! }
+
+    refute operator.second_factor_locked?
+  end
+
+  test "a verified session clears the counters and the lock" do
+    operator = users(:operator)
+    10.times { operator.register_failed_code! }
+
+    operator.reset_failed_sign_ins!
+
+    refute operator.reload.second_factor_locked?
+    assert_equal [0, 0], [operator.failed_sign_in_attempts, operator.second_factor_failures]
   end
 
   test "claiming the instance needs the setup token" do

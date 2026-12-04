@@ -87,6 +87,29 @@ class SessionRouteTest < RouteTest
     assert_includes last_response.body, "Demasiados intentos. Vuelve a escribir tu contraseña."
   end
 
+  test "ten wrong codes lock the code step, even for the right code, until it expires" do
+    # From two addresses, as a distributed attacker would: totp/ip allows 5 codes a minute each.
+    %w[203.0.113.1 203.0.113.2].each do |ip|
+      password_step
+      5.times { post "/session/totp", {"code" => "000000"}, BROWSER.merge("REMOTE_ADDR" => ip) }
+    end
+    assert_equal 1, AuditEvent.where(action: "sign_in.locked", subject_id: @user.id).count
+
+    password_step
+    post "/session/totp", {"code" => current_code}, BROWSER
+
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "Demasiados códigos incorrectos. Espera 15 minutos y vuelve a intentar."
+    refute Session.sole.verified?
+    assert_equal 0, Session.sole.second_factor_attempts, "a refused attempt is not a failure"
+
+    travel 16.minutes
+    password_step
+    post "/session/totp", {"code" => current_code}, BROWSER
+    assert_equal "/", URI(last_response.location).path
+    refute @user.reload.second_factor_locked?
+  end
+
   test "sign out ends this session and sign out everywhere ends them all" do
     other = Session.start!(user: users(:viewer), ip: nil, user_agent: nil, verified: true).first
     Session.start!(user: @user, ip: nil, user_agent: nil, verified: true)

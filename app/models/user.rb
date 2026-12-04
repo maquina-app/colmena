@@ -16,6 +16,8 @@ class User < ActiveRecord::Base
   OWNER_IDLE_LIMIT = 24.hours
   MEMBER_IDLE_LIMIT = 14.days
   FAILED_SIGN_INS_ALERT = 5
+  SECOND_FACTOR_LOCK_AFTER = 10
+  SECOND_FACTOR_LOCK = 15.minutes
   TOTP_INTERVAL = 30
   TOTP_DRIFT = 30 # seconds: one step either side
 
@@ -89,6 +91,9 @@ class User < ActiveRecord::Base
   def deactivated? = deactivated_at.present?
 
   def totp_enabled? = totp_enabled_at.present?
+
+  # Set by register_failed_code!: while true, the code step refuses even a right code.
+  def second_factor_locked? = second_factor_locked_until&.future? || false
 
   # The name, or "Exintegrante" / "Former member" once removed.
   def display_name = name.presence || I18n.t("team.former_member")
@@ -198,15 +203,30 @@ class User < ActiveRecord::Base
     end
   end
 
-  # A wrong password or code. The 5th in a row records one sign_in.failures (no actor).
+  # A wrong password or code. Every 5th in a row records sign_in.failures (no actor) with the count.
   def register_failed_sign_in!
     increment!(:failed_sign_in_attempts)
-    return unless failed_sign_in_attempts == FAILED_SIGN_INS_ALERT
+    return unless (failed_sign_in_attempts % FAILED_SIGN_INS_ALERT).zero?
 
-    AuditEvent.record!(actor: nil, action: "sign_in.failures", subject: self, data: {count: FAILED_SIGN_INS_ALERT})
+    AuditEvent.record!(actor: nil, action: "sign_in.failures", subject: self, data: {count: failed_sign_in_attempts})
   end
 
+  # A wrong code or recovery code (the password was right). Every 10th in a row locks the code
+  # step for 15 minutes and records sign_in.locked. Wrong passwords never count here, so knowing
+  # an email address is not enough to lock its owner out.
+  def register_failed_code!
+    register_failed_sign_in!
+    increment!(:second_factor_failures)
+    return unless (second_factor_failures % SECOND_FACTOR_LOCK_AFTER).zero?
+
+    transaction do
+      update_column(:second_factor_locked_until, SECOND_FACTOR_LOCK.from_now)
+      AuditEvent.record!(actor: nil, action: "sign_in.locked", subject: self, data: {count: second_factor_failures})
+    end
+  end
+
+  # A verified session: the counters start over and any lock ends.
   def reset_failed_sign_ins!
-    update_column(:failed_sign_in_attempts, 0) unless failed_sign_in_attempts.zero?
+    update_columns(failed_sign_in_attempts: 0, second_factor_failures: 0, second_factor_locked_until: nil)
   end
 end
