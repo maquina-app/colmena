@@ -5,7 +5,7 @@
 module KeyRotation
   # Every model that declares `encrypts` (app/app.rb loads them all), so one added later is
   # rotated too instead of becoming unreadable once COLMENA_PREVIOUS_KEY is removed.
-  def self.models = ActiveRecord::Base.descendants.select { it.encrypted_attributes.present? }.sort_by(&:name)
+  def self.models = ActiveRecord::Base.descendants.select { it.encrypted_attributes.present? && it.table_exists? }.sort_by(&:name)
 
   # The number of rows re-encrypted. Clears the key-backup confirmation (the new key has not
   # been backed up yet) and records key.rotated.
