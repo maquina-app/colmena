@@ -50,7 +50,7 @@ class InvitationRouteTest < RouteTest
     end
     Rack::MockRequest.new(stack).get("/invitations/#{PENDING_INVITATION_TOKEN}", "HTTP_HOST" => "example.org")
 
-    assert_includes io.string, "path=/invitations/[SECRET]"
+    assert_includes io.string, "path=/invitations/[TOKEN]"
     refute_includes io.string, PENDING_INVITATION_TOKEN
   end
 end

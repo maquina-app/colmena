@@ -30,6 +30,14 @@ class LogTest < ColmenaTest
     %w[[EMAIL] [NUMBER] [SECRET] [CURP] [RFC]].each { |label| assert_includes @io.string, label }
   end
 
+  test "Colmena tokens are scrubbed at any length" do
+    tokens = %w[col_inv_8kQx2ZrT9mWv4NbHc7LpYs3D col_pat_short col_ses_Ab12 cst_Zz9]
+    tokens.each { |token| @log.info("probe", path: "/invitations/#{token}") }
+
+    tokens.each { |token| refute_includes @io.string, token }
+    assert_equal tokens.size, @io.string.scan("path=/invitations/[TOKEN]").size
+  end
+
   test "ordinary values survive scrubbing" do
     @log.info("request", method: "GET", path: "/agents/12/runs", status: 200, duration_ms: 4)
 
