@@ -3,11 +3,12 @@
 require "async"
 require "logger"
 require_relative "../../lib/colmena/log"
+require_relative "intake_runner"
 
 # Long-lived background tasks (dispatcher, cron scheduler, worker supervisors) that
 # share the server's reactor. Each entry responds to `run(task)`.
 module Runtime
-  TASKS = [].freeze
+  TASKS = [IntakeRunner].freeze
 
   # Starts each entry as a child of `parent`. A failing entry is logged and does not
   # stop the others; when the parent stops (SIGTERM), each child logs that it stopped.

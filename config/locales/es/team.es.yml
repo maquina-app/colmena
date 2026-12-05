@@ -72,6 +72,7 @@ es:
       remaining:
         one: "Queda 1 código"
         other: "Quedan %{count} códigos"
+      replaced_version: "Antes: %{version}"
       actions:
         setup:
           completed: "%{actor} configuró esta instancia"
@@ -110,6 +111,11 @@ es:
           stdio_approved: "%{actor} permitió el comando local de %{subject}"
         key:
           rotated: "Se rotó COLMENA_KEY: %{count} filas cifradas de nuevo"
+        package:
+          uploaded: "%{actor} subió el paquete %{subject}"
+          bindings_updated: "%{actor} cambió las conexiones de %{subject}"
+          activated: "%{actor} activó %{subject}"
+          rolled_back: "%{actor} regresó a %{subject}"
     instance:
       fields:
         team_name: "Nombre del equipo"

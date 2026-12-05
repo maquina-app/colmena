@@ -1,0 +1,9 @@
+<%# The intake head's name, size and digest. Locals: version. %>
+<div id="intake-name">
+  <% if version.file_name %>
+    <span data-mono="true" data-intake-part="name"><%= version.file_name %></span>
+  <% else %>
+    <span data-intake-part="name"><%= t("agents.intake.unidentified") %></span>
+  <% end %>
+  <span data-intake-part="size"><%= t("agents.intake.size", size: kilobytes(version.byte_size), digest: version.short_digest) %></span>
+</div>

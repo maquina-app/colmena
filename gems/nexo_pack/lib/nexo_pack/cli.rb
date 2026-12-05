@@ -3,7 +3,9 @@
 require "bundler"
 require "erb"
 require "fileutils"
+require "json"
 require "optparse"
+require "tmpdir"
 
 module NexoPack
   # `nexo-pack`: new, generate, lint, test, pack, push. #call returns the exit
@@ -19,6 +21,7 @@ module NexoPack
         test [DIR]                                        Run the package's Minitest suite
         pack [DIR] [--out PATH]                           Write NAME-VERSION.nexo
         push [DIR|FILE.nexo] --to URL                     Upload to Colmena (token in COLMENA_TOKEN)
+        intake FILE.nexo                                  Unpack and lint; print the manifest and findings as JSON
     TEXT
     NAME = /\A[a-z][a-z0-9-]{1,62}\z/
     CODE_NAME = /\A[a-z][a-z0-9_]*\z/
@@ -51,6 +54,7 @@ module NexoPack
       when "test" then test(argv)
       when "pack" then pack(argv)
       when "push" then push(argv)
+      when "intake" then intake(argv)
       when nil, "help", "-h", "--help"
         @out.print USAGE
         command.nil? ? 2 : 0
@@ -160,6 +164,27 @@ module NexoPack
       result = Push.new(to: url, token: @env["COLMENA_TOKEN"]).call(file)
       (result.exit.zero? ? @out : @err).puts result.lines
       result.exit
+    end
+
+    # Colmena's intake cell: unpacks FILE into a fresh temp dir (never the caller's tree), lints
+    # it and prints {"manifest": {...}|null, "findings": [...]}. A refused archive is its one
+    # finding with a null manifest. Exits 0 once the JSON is written.
+    def intake(argv)
+      file = path(single(argv, "FILE"))
+      raise UsageError, "#{file} is not a file" unless File.file?(file)
+
+      @out.puts JSON.generate(intake_result(file))
+      0
+    end
+
+    def intake_result(file)
+      Dir.mktmpdir("nexo-intake") do |tmp|
+        dir = File.join(tmp, "package")
+        Archive.unpack(file, into: dir)
+        {"manifest" => Manifest.load(dir).data, "findings" => Lint.run(dir).map(&:to_h)}
+      rescue Archive::Refused => refused
+        {"manifest" => nil, "findings" => [refused.finding.to_h]}
+      end
     end
 
     # The .nexo to upload: the file as given, or a fresh pack of a directory.

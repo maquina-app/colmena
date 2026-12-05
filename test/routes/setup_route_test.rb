@@ -7,9 +7,8 @@ class SetupRouteTest < RouteTest
   # status_303 answers 303 only on HTTP/1.1 and later; Rack::Test sends no protocol.
   BROWSER = SAME_ORIGIN.merge("SERVER_PROTOCOL" => "HTTP/1.1").freeze
 
-  # A fresh instance: no users, no settings. Children first, because of the foreign keys.
   def setup
-    [AuditEvent, ProviderConfig, McpServer, Secret, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
+    empty_instance!
     @token_was = ENV["COLMENA_SETUP_TOKEN"]
     ENV["COLMENA_SETUP_TOKEN"] = TOKEN
   end

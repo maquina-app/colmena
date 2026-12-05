@@ -1,0 +1,41 @@
+<%# Locals: package, version, providers, servers (selectable MCP servers), secrets (package scope).
+    After a 422, version.binding_errors holds the message for each field. %>
+<%== render("agents/_head", locals: {package:, current: "connections", version:}) %>
+<% errors = version.binding_errors || {} %>
+<% bound = version.form_bindings %>
+<% failed = errors.any? ? request.params : nil %>
+<% chosen = lambda do |kind, requirement, field, group = nil|
+     if failed
+       (group ? failed[group].then { it.is_a?(Hash) ? it[requirement] : nil } : failed[field]).to_s
+     else
+       bound[[kind, requirement]]&.target_id.to_s
+     end
+   end %>
+<% path = "/agents/#{package.name}/bindings" %>
+
+<p data-agents-part="note"><%= t("agents.connections.lede") %> <%= t("agents.connections.version", version: version.version) %></p>
+<form method="post" action="<%= path %>" data-agents-part="bindings">
+  <%== csrf_tag(path, "PATCH") %>
+  <input type="hidden" name="_method" value="patch">
+  <input type="hidden" name="version" value="<%= version.version %>">
+  <% unset = [["", t("agents.connections.unset")]] %>
+  <div data-agents-part="grid">
+    <%== render("connections/_select", locals: {id: "binding-provider", name: "provider_config_id", label: t("agents.connections.provider"),
+      options: unset + providers.map { [it.id.to_s, it.label] }, selected: chosen.("provider", "model", "provider_config_id"), error: errors["provider_config_id"]}) %>
+    <% model = failed ? failed["model"].to_s : bound[%w[provider model]]&.model %>
+    <%== render("connections/_field", locals: {id: "binding-model", name: "model", label: t("agents.connections.model"), value: model, mono: true,
+      required: true, maxlength: PackageBinding::MAX_MODEL, hint: model_needs_hint(version), error: errors["model"]}) %>
+  </div>
+  <% version.requirements.each do |requirement| %>
+    <% if requirement.kind == "mcp" %>
+      <%== render("connections/_select", locals: {id: "binding-mcp-#{requirement.name}", name: "mcp[#{requirement.name}]", label: t("agents.connections.mcp", name: requirement.name),
+        options: unset + servers.map { [it.id.to_s, it.name] }, selected: chosen.("mcp", requirement.name, nil, "mcp"), error: errors["mcp[#{requirement.name}]"]}) %>
+    <% elsif requirement.kind == "secret" %>
+      <%== render("connections/_select", locals: {id: "binding-secret-#{requirement.name}", name: "secrets[#{requirement.name}]", label: t("agents.connections.secret", name: requirement.name),
+        options: secrets.map { [it.id.to_s, "#{it.name}, #{it.masked}"] } + unset, selected: chosen.("secret", requirement.name, nil, "secrets"), error: errors["secrets[#{requirement.name}]"]}) %>
+    <% end %>
+  <% end %>
+  <div data-agents-part="foot">
+    <%== render("components/button", locals: {label: t("agents.connections.save"), variant: "primary", type: "submit"}) %>
+  </div>
+</form>

@@ -1,8 +1,8 @@
-<%# Locals: state (ok wait fail run todo), text, sub (optional), time (optional text) or
+<%# Locals: state (ok wait fail run todo), text, id (optional), sub (optional), time (optional text) or
     at (optional Time: a <time> that the relative-time controller turns into "hace 3 min" under 24 h).
     Pass time or at on every step of a timed trace. %>
 <% raise ArgumentError, "unknown trace step state: #{state.inspect}" unless %w[ok wait fail run todo].include?(state) %>
-<li data-trace-part="step" data-state="<%= state %>">
+<li<% if locals[:id] %> id="<%= locals[:id] %>"<% end %> data-trace-part="step" data-state="<%= state %>">
   <% if locals[:at] %>
     <span data-trace-part="time"><time datetime="<%= locals[:at].utc.iso8601 %>" data-controller="relative-time"><%= format_time(locals[:at]) %></time></span>
   <% elsif locals[:time] %>

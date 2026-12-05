@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+require_relative "broadcaster"
+
+module Colmena
+  # A Rack 3 streaming body (responds to call(stream)) that speaks Server-Sent Events: one
+  # `data:` event per frame (a <turbo-stream> element). It subscribes to `channel` first, then
+  # writes the snapshot, so nothing published in between is lost (frames replace, so repeats are
+  # harmless). Each message becomes frames through `update`; with no message for `heartbeat`
+  # seconds it writes a comment and asks `update` with nil (re-reading state). Closes when the
+  # snapshot or an update says it is done, or when the client goes away.
+  class EventStream
+    HEARTBEAT = 15
+    CLIENT_GONE = [Errno::EPIPE, Errno::ECONNRESET, IOError].freeze
+
+    # snapshot: -> { [frames, done] }; update: ->(message_or_nil) { [frames, done] }.
+    def initialize(channel, snapshot:, update:, broadcaster: Broadcaster, heartbeat: HEARTBEAT)
+      @channel = channel
+      @snapshot = snapshot
+      @update = update
+      @broadcaster = broadcaster
+      @heartbeat = heartbeat
+    end
+
+    def call(stream)
+      queue = @broadcaster.subscribe(@channel)
+      frames, done = @snapshot.call
+      write(stream, frames)
+      until done
+        message = queue.pop(timeout: @heartbeat)
+        stream.write(": keep-alive\n\n") if message.nil?
+        frames, done = @update.call(message)
+        write(stream, frames)
+      end
+    rescue *CLIENT_GONE
+      nil
+    ensure
+      @broadcaster.unsubscribe(@channel, queue) if queue
+      stream.close
+    end
+
+    # "data: <line>" for every line of the frame, then a blank line. SSE also ends a line at a
+    # lone CR, so a CR inside escaped text must not start a field of its own.
+    def self.event(frame) = "#{frame.to_s.split(/\r\n|\r|\n/).map { "data: #{it}" }.join("\n")}\n\n"
+
+    private
+
+    def write(stream, frames) = frames.each { stream.write(self.class.event(it)) }
+  end
+end

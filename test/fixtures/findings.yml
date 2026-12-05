@@ -1,0 +1,36 @@
+new_write:
+  package_version: triage_150
+  stage: s6
+  category: new_capability
+  severity: medium
+  path: "nexo.yml"
+  message: "New write tool since 1.4.0: update_ticket_status"
+  data: <%= {"capability" => "write", "tool" => "update_ticket_status", "from" => "1.4.0", "key" => "capabilities.write"}.to_json %>
+
+intent_mismatch:
+  package_version: triage_150
+  stage: s3
+  category: "Nexo/ToolCapabilityDeclared"
+  severity: medium
+  path: "tools/reply_to_ticket.rb"
+  line: 18
+  message: "reply_to_ticket accepts close: true but nexo.yml never mentions closing tickets"
+  data: {}
+
+new_host:
+  package_version: triage_150
+  stage: s6
+  category: new_host
+  severity: info
+  path: "nexo.yml"
+  message: "New fetch host since 1.4.0: status.linear.app"
+  data: <%= {"host" => "status.linear.app", "from" => "1.4.0", "key" => "capabilities.fetch"}.to_json %>
+
+pending_runtime:
+  package_version: triage_150
+  stage: s4
+  category: pending_runtime
+  severity: info
+  path: "nexo.yml"
+  message: "Install and reflection wait for the agent runtime"
+  data: {}

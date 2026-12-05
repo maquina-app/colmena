@@ -74,4 +74,33 @@ class CliTest < Minitest::Test
     assert_equal ["bundle", "exec", "ruby", "-Itest", "-e"], command.first(5)
     assert_equal fixture("good_package"), chdir
   end
+
+  def test_intake_prints_manifest_and_findings_json
+    with_fixture("good_package") do |dir|
+      packed = NexoPack::Pack.call(dir)
+      status, out, = nexo_pack("intake", packed.path)
+
+      assert_equal 0, status
+      result = JSON.parse(out)
+      assert_equal "support-triage", result.dig("manifest", "name")
+      assert_equal ["update_ticket_status"], result.dig("manifest", "capabilities", "write") - ["reply_to_ticket"]
+      assert_equal [], result["findings"]
+      assert_equal [File.basename(packed.path)], Dir.children(File.dirname(packed.path)).grep(/\.nexo\z/), "unpacked elsewhere"
+    end
+  end
+
+  def test_intake_reports_refused_archive
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "broken.nexo")
+      File.binwrite(file, "\x28\xB5\x2F\xFDnot a frame".b)
+      status, out, = nexo_pack("intake", file)
+
+      assert_equal 0, status
+      result = JSON.parse(out)
+      assert_nil result["manifest"]
+      assert_equal [%w[s0 archive critical]], result["findings"].map { it.values_at("stage", "category", "severity") }
+      assert_equal ["broken.nexo"], Dir.children(dir)
+    end
+    assert_equal 2, nexo_pack("intake", "/no/such/file.nexo").first
+  end
 end

@@ -29,8 +29,11 @@ RUN BUNDLE_WITHOUT="test" bundle install
 
 COPY . .
 
+# The intake cell spawns `nexo-pack intake` in nexo_pack's own bundle (app/intake/cell.rb), so
+# install it after `bundle clean`, which would remove gems the app's lockfile doesn't list.
 RUN BUNDLE_WITHOUT="test" bundle exec rake assets:build && \
     bundle clean --force && \
+    BUNDLE_GEMFILE=gems/nexo_pack/Gemfile BUNDLE_WITHOUT="test" bundle install && \
     rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git
 
 FROM base

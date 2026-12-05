@@ -1,0 +1,21 @@
+<%# An agent's crumbs, name and status, description and tabs (one URL each).
+    Locals: package, current (tab), version (the version the tabs carry, optional). %>
+<% version = locals[:version] %>
+<% variant, key = package.status %>
+<% label = package.active_version ? t("agents.active_version", version: package.active_version.version) : t("agents.status.#{key}") %>
+<p data-page-part="crumbs"><a href="/agents"><%= t("agents.title") %></a> / <span><%= package.name %></span></p>
+<div data-page-part="head">
+  <div>
+    <h1 data-agents-part="title"><%= package.name %> <span data-agents-part="status"><%== render("components/status", locals: {variant:, label:}) %></span></h1>
+    <% if package.description.present? %>
+      <p data-page-part="lede"><%= package.description %></p>
+    <% end %>
+  </div>
+  <% if can?(:manage_packages) %>
+    <div data-page-part="actions">
+      <%== render("components/button", locals: {label: t("agents.upload_version"), variant: "outline", href: "/agents/new"}) %>
+    </div>
+  <% end %>
+</div>
+<% findings_count = (version || package.default_version)&.findings&.count %>
+<%== render("components/tabs", locals: {items: agent_tabs(package, current, version:, findings_count:)}) %>

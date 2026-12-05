@@ -3,6 +3,7 @@
 require_relative "config/environment"
 require_relative "lib/colmena/request_log"
 require_relative "lib/colmena/security_headers"
+require_relative "lib/colmena/upload_limit"
 
 # Boot step 4: start runtime tasks. Falcon (`falcon host falcon.rb` and `falcon serve`)
 # parses this file inside the worker's reactor task, so each runtime task is its child and
@@ -20,6 +21,10 @@ end
 
 use Colmena::SecurityHeaders
 use Colmena::RequestLog
+# Unlinks the tempfiles Rack parses from an accepted upload once the response is sent.
+use Rack::TempfileReaper
+# Refuses oversized package uploads and file uploads anywhere else, before anything reads a body.
+use Colmena::UploadLimit
 # Turns a form's _method=DELETE/PATCH into the verb, before Rack::Attack sees the request.
 use Rack::MethodOverride
 use Rack::Attack

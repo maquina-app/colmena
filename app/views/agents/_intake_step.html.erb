@@ -1,0 +1,14 @@
+<%# One intake step, by id intake-step-<key>, for the first render and every SSE frame.
+    Locals: version, key (one of PackageVersion::STEPS). %>
+<%
+  state = version.step_state(key)
+  active = version.package&.active_version
+  # Once this version runs, it was compared with the one before it.
+  active = version.previous_version if active == version
+  text = (key == "compare" && active) ? t("agents.intake.steps.compare.text", version: active.version) : t("agents.intake.steps.#{key}.#{key == "compare" ? "text_first" : "text"}")
+  sub = if state == "wait" then t("agents.intake.waits_for_runtime")
+  elsif key == "compare" then (active ? nil : t("agents.intake.steps.compare.sub_first"))
+  else t("agents.intake.steps.#{key}.sub")
+  end
+%>
+<%== render("components/trace/step", locals: {id: "intake-step-#{key}", state:, text:, sub:}) %>

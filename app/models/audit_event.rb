@@ -30,6 +30,10 @@ class AuditEvent < ActiveRecord::Base
     mcp_server.removed
     mcp_server.stdio_approved
     key.rotated
+    package.uploaded
+    package.bindings_updated
+    package.activated
+    package.rolled_back
   ].freeze
   FAILURES = %w[
     sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
@@ -66,7 +70,7 @@ class AuditEvent < ActiveRecord::Base
   def sentence
     values = data.to_h.stringify_keys
     I18n.t("team.audit.actions.#{action}", actor: actor&.display_name || I18n.t("team.former_member"),
-      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), **values.slice("role", "from", "to").to_h { |key, role| [key.to_sym, I18n.t("team.roles.#{role}")] })
+      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), **roles(values))
   end
 
   # The muted second line: codes left, or the settings that changed. Nil for the rest.
@@ -76,14 +80,22 @@ class AuditEvent < ActiveRecord::Base
     when "two_factor.recovery_code_used" then I18n.t("team.audit.remaining", count: values["remaining"])
     when "settings.updated" then Array(values["changed"]).map { I18n.t("team.instance.fields.#{it}") }.join(", ").presence
     when "provider.updated", "mcp_server.updated" then Array(values["changed"]).map { I18n.t("connections.fields.#{it}") }.join(", ").presence
+    when "package.activated", "package.rolled_back" then values["from"] && I18n.t("team.audit.replaced_version", version: values["from"])
     end
   end
 
   private
 
+  # Role names for role, from and to (user.role_changed, invitation.created). Package events keep
+  # their own from (a version number) out of the sentence.
+  def roles(values)
+    values.slice("role", "from", "to").select { |_, role| User::ROLES.include?(role) }.to_h { |key, role| [key.to_sym, I18n.t("team.roles.#{role}")] }
+  end
+
   def subject_label
     case subject
     when User then subject.display_name
+    when PackageVersion then subject.file_name&.delete_suffix(".nexo") || "sha256 #{subject.short_digest}"
     when Invitation then subject.email_address
     when ApiToken, Secret, McpServer then subject.name
     when ProviderConfig then subject.label

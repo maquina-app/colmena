@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_000013) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000018) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -34,6 +34,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000013) do
     t.index ["actor_id"], name: "index_audit_events_on_actor_id"
     t.index ["created_at"], name: "index_audit_events_on_created_at"
     t.index ["subject_type", "subject_id"], name: "index_audit_events_on_subject"
+  end
+
+  create_table "findings", force: :cascade do |t|
+    t.integer "package_version_id", null: false
+    t.string "stage", null: false
+    t.string "category", null: false
+    t.string "severity", null: false
+    t.string "path", null: false
+    t.integer "line"
+    t.text "message", null: false
+    t.json "data", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["package_version_id"], name: "index_findings_on_package_version_id"
   end
 
   create_table "invitations", force: :cascade do |t|
@@ -69,6 +83,51 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000013) do
     t.index ["created_by_id"], name: "index_mcp_servers_on_created_by_id"
     t.index ["name"], name: "index_mcp_servers_on_name", unique: true
     t.index ["secret_id"], name: "index_mcp_servers_on_secret_id"
+  end
+
+  create_table "package_bindings", force: :cascade do |t|
+    t.integer "package_version_id", null: false
+    t.string "kind", null: false
+    t.string "requirement", null: false
+    t.string "target_type", null: false
+    t.integer "target_id", null: false
+    t.string "model"
+    t.integer "bound_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bound_by_id"], name: "index_package_bindings_on_bound_by_id"
+    t.index ["package_version_id", "kind", "requirement"], name: "index_package_bindings_on_requirement", unique: true
+    t.index ["target_type", "target_id"], name: "index_package_bindings_on_target"
+  end
+
+  create_table "package_versions", force: :cascade do |t|
+    t.integer "package_id"
+    t.string "version"
+    t.string "digest", null: false
+    t.integer "byte_size", null: false
+    t.string "status", default: "uploaded", null: false
+    t.json "manifest"
+    t.json "reflection"
+    t.json "step_states", default: {}, null: false
+    t.integer "uploaded_by_id", null: false
+    t.datetime "checked_at"
+    t.datetime "activated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["digest"], name: "index_package_versions_on_digest", unique: true
+    t.index ["package_id", "version"], name: "index_package_versions_on_package_id_and_version", unique: true
+    t.index ["status"], name: "index_package_versions_on_status"
+    t.index ["uploaded_by_id"], name: "index_package_versions_on_uploaded_by_id"
+  end
+
+  create_table "packages", force: :cascade do |t|
+    t.string "name", null: false
+    t.text "description"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "active_version_id"
+    t.index ["active_version_id"], name: "index_packages_on_active_version_id"
+    t.index ["name"], name: "index_packages_on_name", unique: true
   end
 
   create_table "provider_configs", force: :cascade do |t|
@@ -157,17 +216,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000013) do
     t.index ["role"], name: "index_users_on_role_owner", unique: true, where: "role = 'owner'"
   end
 
+  create_table "warning_acknowledgements", force: :cascade do |t|
+    t.integer "package_version_id", null: false
+    t.integer "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["package_version_id"], name: "index_warning_acknowledgements_on_package_version_id", unique: true
+    t.index ["user_id"], name: "index_warning_acknowledgements_on_user_id"
+  end
+
   add_foreign_key "api_tokens", "users"
   add_foreign_key "audit_events", "users", column: "actor_id"
+  add_foreign_key "findings", "package_versions"
   add_foreign_key "invitations", "users", column: "accepted_user_id"
   add_foreign_key "invitations", "users", column: "invited_by_id"
   add_foreign_key "mcp_servers", "secrets"
   add_foreign_key "mcp_servers", "users", column: "approved_stdio_by_id"
   add_foreign_key "mcp_servers", "users", column: "created_by_id"
+  add_foreign_key "package_bindings", "package_versions"
+  add_foreign_key "package_bindings", "users", column: "bound_by_id"
+  add_foreign_key "package_versions", "packages"
+  add_foreign_key "package_versions", "users", column: "uploaded_by_id"
+  add_foreign_key "packages", "package_versions", column: "active_version_id"
   add_foreign_key "provider_configs", "secrets"
   add_foreign_key "provider_configs", "users", column: "created_by_id"
   add_foreign_key "recovery_codes", "users"
   add_foreign_key "secrets", "users", column: "set_by_id"
   add_foreign_key "sessions", "users"
   add_foreign_key "settings", "users", column: "key_backup_confirmed_by_id"
+  add_foreign_key "warning_acknowledgements", "package_versions"
+  add_foreign_key "warning_acknowledgements", "users"
 end

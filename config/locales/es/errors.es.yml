@@ -36,3 +36,7 @@ es:
       hidden_characters: "Quita los caracteres invisibles o de control."
       retype_for_new_address: "Escribe la llave otra vez para enviarla a una dirección nueva."
       private_address: "Esta dirección apunta dentro de tu red; Colmena solo se conecta a servidores públicos."
+      empty_package: "El archivo está vacío."
+      not_a_package: "No es un paquete .nexo: créalo con nexo-pack pack."
+      package_too_large: "El paquete pasa de %{count} MB."
+      stdio_not_approved: "Quien administra aún no permite el comando de este servidor."

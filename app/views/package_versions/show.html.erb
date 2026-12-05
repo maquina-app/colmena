@@ -1,0 +1,18 @@
+<%# The intake page: the six checks of one upload, live over SSE until the verdict. Locals: version. %>
+<div data-layout-part="narrow">
+  <p data-page-part="crumbs"><a href="/agents"><%= t("agents.title") %></a> / <% if version.package %><a href="<%= agent_path(version.package) %>"><%= version.package.name %></a><% else %><span><%= t("agents.new.crumb") %></span><% end %></p>
+  <div data-intake-part="head">
+    <%== render("agents/_intake_name", locals: {version:}) %>
+    <%== render("agents/_intake_status", locals: {version:}) %>
+  </div>
+  <% steps = capture_erb do %>
+    <% PackageVersion::STEPS.each do |key| %>
+      <%== render("agents/_intake_step", locals: {version:, key:}) %>
+    <% end %>
+  <% end %>
+  <%== render("components/trace", locals: {body: steps}) %>
+  <% unless version.finished? %>
+    <turbo-stream-source id="intake-source" src="/package_versions/<%= version.id %>/events"></turbo-stream-source>
+  <% end %>
+  <%== render("agents/_intake_foot", locals: {version:}) %>
+</div>

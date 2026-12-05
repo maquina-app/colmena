@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+# "Agentes": the installed packages, the upload page and one URL per agent tab. Everyone reads;
+# owners and maintainers upload, acknowledge, bind and activate.
+App.hash_branch("agents") do |r|
+  authorize! :read
+
+  # GET /agents.
+  r.get(true) do
+    packages = Package.includes(active_version: :package).order(:name).limit(Package::PER_PAGE)
+    view "agents/index", locals: {packages:}
+  end
+
+  # GET /agents/new: the upload page.
+  r.get("new") do
+    authorize! :manage_packages
+    agents_new_page
+  end
+
+  r.on String do |name|
+    package = Package.includes(:active_version).find_by(name:)
+    next unless package
+
+    # GET /agents/:name: Overview.
+    r.get(true) { view "agents/overview", locals: {package:, version: package.active_version || package.default_version} }
+
+    # GET /agents/:name/versions.
+    r.get("versions") do
+      versions = package.versions.includes(:uploaded_by, :acknowledgement, :package).newest_first.limit(PackageVersion::PER_PAGE)
+      view "agents/versions", locals: {package:, versions:}
+    end
+
+    # GET /agents/:name/{findings,manifest,connections}?version=X.Y.Z.
+    r.get("findings") { (version = agent_version(package)) && view("agents/findings", locals: {package:, version:}) }
+    r.get("manifest") { (version = agent_version(package)) && view("agents/manifest", locals: {package:, version:}) }
+    r.get("connections") do
+      authorize! :manage_packages
+      (version = agent_version(package)) && agent_connections_page(package, version)
+    end
+
+    # The routes that change a version name it with `version`.
+    # POST /agents/:name/acknowledgements: the warnings of a needs_review version, reviewed.
+    r.post "acknowledgements" do
+      next unless (version = managed_version(package))
+
+      flash["notice"] = version.acknowledge!(by: current_user) ? t("agents.notices.acknowledged") : t("agents.notices.acknowledgement_refused")
+      r.redirect agent_path(package, "versions")
+    end
+
+    # PATCH /agents/:name/bindings with provider_config_id, model, mcp[<name>], secrets[<NAME>].
+    r.patch "bindings" do
+      next unless (version = managed_version(package))
+      next agent_connections_page(package, version, status: 422) unless version.bind!(r.params, by: current_user)
+
+      flash["notice"] = t("agents.notices.bindings_saved")
+      r.redirect agent_path(package, "connections", version:)
+    end
+
+    # PUT /agents/:name/active_version: activate, or roll back to a version that ran before.
+    r.put "active_version" do
+      next unless (version = managed_version(package))
+
+      rolled_back = version.activated_at.present?
+      flash["notice"] = if package.activate!(version, by: current_user)
+        t(rolled_back ? "agents.notices.rolled_back" : "agents.notices.activated", version: version.version)
+      else
+        t("agents.notices.not_activatable", version: version.version, reason: t("agents.versions.blockers.#{version.blocker}"))
+      end
+      r.redirect agent_path(package, "versions")
+    end
+  end
+end
+
+class App
+  private
+
+  def agents_new_page(error: nil, status: 200)
+    response.status = status
+    view "agents/new", locals: {error:}
+  end
+
+  def agent_connections_page(package, version, status: 200)
+    response.status = status
+    view "agents/connections", locals: {package:, version:,
+                                        providers: ProviderConfig.order(:label).limit(ProviderConfig::PER_PAGE),
+                                        servers: McpServer.order(:name).limit(McpServer::PER_PAGE).reject { it.stdio? && !it.stdio_approved? },
+                                        secrets: Secret.package.order(:name).limit(Secret::PER_PAGE)}
+  end
+
+  # The version a change names (`version`), for owners and maintainers; nil (404) when unknown.
+  def managed_version(package)
+    authorize! :manage_packages
+    package.versions.find_by(version: request.params["version"].to_s)
+  end
+
+  # The version ?version= names, else the package's default; nil (404) for an unknown number.
+  def agent_version(package)
+    number = request.params["version"]
+    number ? package.versions.includes(:uploaded_by).find_by(version: number.to_s) : package.default_version
+  end
+end

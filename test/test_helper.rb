@@ -6,9 +6,12 @@ ENV["COLMENA_KEY"] ||= "0" * 64
 ENV["COLMENA_SESSION_SECRET"] ||= "test-session-secret-" * 4
 ENV["COLMENA_HOSTS"] ||= "example.org" # Rack::Test's default host
 ENV["COLMENA_LOG"] ||= File::NULL # tests that read the log pass their own IO
+require "tmpdir"
+ENV["COLMENA_PACKAGES"] = Dir.mktmpdir("colmena-packages") # uploaded .nexo files, never storage/
 
 require_relative "../config/environment"
 require "minitest/autorun"
+Minitest.after_run { FileUtils.rm_rf(ENV["COLMENA_PACKAGES"]) }
 require "rack/test"
 require "active_support/testing/time_helpers"
 require "active_support/testing/assertions"
@@ -48,12 +51,20 @@ class ColmenaTest < Minitest::Test
   end
 
   # users(:owner), invitations(:pending), api_tokens(:ci_push)
-  {users: User, invitations: Invitation, api_tokens: ApiToken, secrets: Secret, provider_configs: ProviderConfig, mcp_servers: McpServer}.each do |name, model|
+  {users: User, invitations: Invitation, api_tokens: ApiToken, secrets: Secret, provider_configs: ProviderConfig, mcp_servers: McpServer,
+   packages: Package, package_versions: PackageVersion, findings: Finding, package_bindings: PackageBinding}.each do |name, model|
     define_method(name) { |label| model.find(ActiveRecord::FixtureSet.identify(label)) }
   end
 
   def self.test(name, &block)
     define_method("test_#{name.gsub(/\W+/, "_")}", &block)
+  end
+
+  # A fresh instance: no users, no settings, nothing they made. Children first (foreign keys).
+  def empty_instance!
+    Package.update_all(active_version_id: nil)
+    [AuditEvent, PackageBinding, Finding, WarningAcknowledgement, PackageVersion, Package, ProviderConfig, McpServer,
+      Secret, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
   end
 
   def before_setup
