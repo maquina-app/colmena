@@ -1,0 +1,10 @@
+# A <%= capability %> tool. Reach the network only through ctx.http(host), with
+# the host listed under capabilities.fetch in nexo.yml.
+class <%= class_name %> < Colmena::Tool
+  description "Describe what <%= name %> does, for the model."
+  parameter :query, type: :string
+
+  def execute(query:)
+    "<%= name %> received #{query}"
+  end
+end

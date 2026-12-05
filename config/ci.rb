@@ -11,6 +11,8 @@ CI.run do
   step "Architecture: Archspec", "bin/archspec", "check"
   step "Security: Gem audit", "bin/bundler-audit", "check", "--update"
   step "Tests: Minitest", "bin/rake", "test"
+  step "Tests: nexo_pack", "bin/gem-suite", "gems/nexo_pack"
+  step "Security: nexo_pack gem audit", "bin/bundler-audit", "check", "--gemfile-lock", "gems/nexo_pack/Gemfile.lock"
 
   # Local, green runs sign off the commit (gh extension install basecamp/gh-signoff).
   step "Signoff: ready to merge", "gh", "signoff" if success? && local

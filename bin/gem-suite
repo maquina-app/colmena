@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run a sibling gem's suite in its own bundle, without mise (bin/ci on GitHub
+# Actions has no mise): bin/gem-suite gems/nexo_pack
+set -euo pipefail
+cd "$1"
+# bin/ci runs inside the app's bundle: without this, the inherited
+# BUNDLE_LOCKFILE makes `bundle install` rewrite the app's Gemfile.lock.
+unset BUNDLE_LOCKFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION RUBYLIB
+export RUBYOPT="${BUNDLER_ORIG_RUBYOPT:-}"
+[ "$RUBYOPT" = BUNDLER_ENVIRONMENT_PRESERVER_INTENTIONALLY_NIL ] && RUBYOPT=""
+export BUNDLE_GEMFILE="$PWD/Gemfile"
+bundle install --quiet
+bundle exec rake test
