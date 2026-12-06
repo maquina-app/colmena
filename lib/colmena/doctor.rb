@@ -21,6 +21,11 @@ module Colmena
     EXPECTED_PRAGMAS = {journal_mode: "wal", foreign_keys: 1, synchronous: 1}.freeze
     MIN_BUSY_TIMEOUT = 5_000
 
+    # A sandbox's reason and remediation as sentences: mxc's own strings end without a period.
+    def self.explain(availability)
+      [availability.reason, availability.remediation].compact.map { it.end_with?(".") ? it : "#{it}." }.join(" ")
+    end
+
     # Served in every environment: the route sits behind authorize! :diagnose (owner, maintainer).
     def self.page_enabled? = true
 
@@ -102,7 +107,7 @@ module Colmena
       return unless @sandbox
 
       availability = @sandbox.availability
-      detail = [availability.reason, availability.remediation].compact.join(" ")
+      detail = self.class.explain(availability)
       check(:sandbox, availability.supported?, backend: availability.runs_on.to_s, detail:)
     end
 

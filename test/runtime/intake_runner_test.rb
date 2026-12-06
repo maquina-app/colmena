@@ -35,7 +35,7 @@ class IntakeRunnerTest < ColmenaTest
       end
     end
 
-    assert_equal "Colmena intake sandbox unavailable: Landlock is not enabled in this kernel Boot with lsm=landlock " \
+    assert_equal "Colmena intake sandbox unavailable: Landlock is not enabled in this kernel. Boot with lsm=landlock. " \
       "Uploads will be rejected until it works; run bin/colmena doctor.\n", stderr
     assert_includes log.string, "event=intake.sandbox_unavailable"
     refute_includes log.string, "Landlock"

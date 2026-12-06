@@ -101,7 +101,7 @@ class DoctorTest < ColmenaTest
     assert_equal "La revisión de paquetes corre aislada (landlock)", I18n.with_locale(:es) { ready.text }
 
     broken = sandbox_check(SandboxAvailability.unavailable)
-    assert_equal [:fail, "Landlock is not enabled in this kernel Boot with lsm=landlock"], [broken.state, broken.detail]
+    assert_equal [:fail, "Landlock is not enabled in this kernel. Boot with lsm=landlock."], [broken.state, broken.detail]
     assert_equal "Intake can't run confined: uploads are rejected until this is fixed", I18n.with_locale(:en) { broken.text }
     assert_match(/\ALa revisión de paquetes no puede correr aislada/, I18n.with_locale(:es) { broken.text })
   end

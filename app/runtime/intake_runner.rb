@@ -3,6 +3,7 @@
 require "async"
 require "async/notification"
 require "async/semaphore"
+require_relative "../../lib/colmena/doctor"
 require_relative "../../lib/colmena/log"
 require_relative "../intake/pipeline"
 
@@ -83,7 +84,7 @@ module Runtime
       @confinement = Confinement.new(supported: availability.supported?, backend: availability.runs_on.to_s)
       return @log.info("intake.sandbox_ready") if availability.supported?
 
-      why = [availability.reason, availability.remediation].compact.join(" ")
+      why = Colmena::Doctor.explain(availability)
       $stderr.write("Colmena intake sandbox unavailable: #{why} Uploads will be rejected until it works; run bin/colmena doctor.\n")
       @log.error("intake.sandbox_unavailable")
     rescue => error # a probe that crashes must not stop the runner; Intake::Cell still fails closed
