@@ -45,6 +45,16 @@ class PackageEventsTest < RouteTest
     assert_equal 0, broadcaster.publish("package_version:#{version.id}", {step: "code"}), "unsubscribed"
   end
 
+  test "a stream closes at the end of its lifetime, verdict or not" do
+    body = Colmena::EventStream.new("package_version:1", snapshot: -> { [["snapshot"], false] }, update: ->(_) { flunk("asked for an update") },
+      broadcaster: Colmena::Broadcaster.new, lifetime: 0)
+    out = StringIO.new
+    body.call(out)
+
+    assert_equal "data: snapshot\n\n", out.string
+    assert out.closed?
+  end
+
   test "intake page renders the steps and the stream source while checking" do
     version = package_versions(:triage_150)
     version.update_columns(status: "checking")

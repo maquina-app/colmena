@@ -8,25 +8,29 @@ module Colmena
   # writes the snapshot, so nothing published in between is lost (frames replace, so repeats are
   # harmless). Each message becomes frames through `update`; with no message for `heartbeat`
   # seconds it writes a comment and asks `update` with nil (re-reading state). Closes when the
-  # snapshot or an update says it is done, or when the client goes away.
+  # snapshot or an update says it is done, when the client goes away, or after `lifetime`
+  # seconds: the browser then reconnects, and that request goes through sign-in again.
   class EventStream
     HEARTBEAT = 15
+    LIFETIME = 600
     CLIENT_GONE = [Errno::EPIPE, Errno::ECONNRESET, IOError].freeze
 
     # snapshot: -> { [frames, done] }; update: ->(message_or_nil) { [frames, done] }.
-    def initialize(channel, snapshot:, update:, broadcaster: Broadcaster, heartbeat: HEARTBEAT)
+    def initialize(channel, snapshot:, update:, broadcaster: Broadcaster, heartbeat: HEARTBEAT, lifetime: LIFETIME)
       @channel = channel
       @snapshot = snapshot
       @update = update
       @broadcaster = broadcaster
       @heartbeat = heartbeat
+      @lifetime = lifetime
     end
 
     def call(stream)
+      closes_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @lifetime
       queue = @broadcaster.subscribe(@channel)
       frames, done = @snapshot.call
       write(stream, frames)
-      until done
+      until done || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= closes_at
         message = queue.pop(timeout: @heartbeat)
         stream.write(": keep-alive\n\n") if message.nil?
         frames, done = @update.call(message)
