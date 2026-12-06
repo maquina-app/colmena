@@ -2,6 +2,7 @@
 
 require "mxc"
 require "rbconfig"
+require "socket"
 require_relative "cell"
 
 module Intake
@@ -30,7 +31,27 @@ module Intake
     def self.forbidden
       paths = [Colmena.root, Colmena.root.join("storage"), Colmena.root.join(".env"),
         ENV.fetch("COLMENA_PACKAGES") { Colmena.root.join("storage/packages") }, File.dirname(Colmena::Database.path)]
-      paths.map { File.expand_path(it) }
+      paths.map { canonical(it) }
+    end
+
+    # The path with its symlinks resolved when it exists, so a grant can't slip past #exposed
+    # through a link to the app root.
+    def self.canonical(path) = File.exist?(path) ? File.realpath(path) : File.expand_path(path)
+
+    # Exit status of the network probe when its connection was refused.
+    REFUSED = 3
+
+    # Whether a command under this policy may reach this host over TCP. Landlock stops TCP only
+    # from Linux 6.7, so it's proven once per class with a live connection, not assumed: anything
+    # but a refused connection (it connected, or the probe couldn't run) counts as an escape.
+    def self.network_escape?
+      return @network_escape unless @network_escape.nil?
+
+      server = TCPServer.new("127.0.0.1", 0)
+      script = "require 'socket'; begin; TCPSocket.new('127.0.0.1', #{server.addr[1]}).close; rescue SystemCallError; exit #{REFUSED}; end"
+      @network_escape = new.run(RbConfig.ruby, "-e", script) { nil }.exit_code != REFUSED
+    ensure
+      server&.close
     end
 
     # The fixed policy's answer for this host: a supported? flag, and a reason and remediation
@@ -38,22 +59,26 @@ module Intake
     def self.availability = new.availability
 
     # Grants that equal or contain a forbidden path.
-    def exposed = (readable + writable).map { File.expand_path(it) }.product(self.class.forbidden)
+    def exposed = (readable + writable).map { self.class.canonical(it) }.product(self.class.forbidden)
       .select { |grant, root| root == grant || root.start_with?("#{grant}/") }.map(&:first).uniq
 
-    # Unsupported when a grant would expose the app (fail closed), and re-probes the host when the
-    # cached answer is unsupported, so a host fixed after boot needs no restart.
+    # Unsupported when a grant would expose the app or a command reaches the network (fail
+    # closed), and re-probes the host when the cached answer is unsupported, so a host fixed after
+    # boot needs no restart.
     def availability
       unless exposed.empty?
-        return MXC::Availability.new(backend:, supported: false, reason: "Intake's sandbox would expose #{exposed.join(", ")}",
-          remediation: "Install Ruby and the gems outside the app directory")
+        return unavailable("Intake's sandbox would expose #{exposed.join(", ")}", "Install Ruby and the gems outside the app directory")
       end
 
       answer = super
-      return answer if answer.supported?
+      unless answer.supported?
+        MXC.availability(backend:, refresh: true)
+        answer = super
+      end
+      return answer unless answer.supported? && self.class.network_escape?
 
-      MXC.availability(backend:, refresh: true)
-      super
+      unavailable("A command in intake's sandbox reached the network",
+        "Run on Linux 6.7 or newer (Landlock TCP rules) or where Bubblewrap can create its namespaces")
     end
 
     backend :auto
@@ -61,5 +86,9 @@ module Intake
     timeout Cell::TIMEOUT
     limits cpu_time: 60, **MEMORY
     readable(*toolchain)
+
+    private
+
+    def unavailable(reason, remediation) = MXC::Availability.new(backend:, supported: false, reason:, remediation:)
   end
 end

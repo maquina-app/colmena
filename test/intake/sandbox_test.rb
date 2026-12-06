@@ -13,7 +13,7 @@ class SandboxTest < ColmenaTest
       sandbox = Intake::Cell.new.send(:confine, package.to_s, File.realpath(home))
 
       forbidden = [Colmena.root, PackageVersion.storage, Pathname(Colmena::Database.path).dirname,
-        Colmena.root.join("storage"), Colmena.root.join(".env")].map { File.expand_path(it) }
+        Colmena.root.join("storage"), Colmena.root.join(".env")].map { Intake::Sandbox.canonical(it) }
       grants = sandbox.readable + sandbox.writable
       covering = grants.product(forbidden).select { |grant, root| root == grant || root.start_with?("#{grant}/") }
 
@@ -32,6 +32,32 @@ class SandboxTest < ColmenaTest
 
     assert_equal [false, :auto, Intake::Cell::TIMEOUT, 60], [sandbox.network, sandbox.backend, sandbox.timeout, sandbox.limits[:cpu_time]]
     assert_equal RUBY_PLATFORM.include?("linux"), sandbox.limits.key?(:memory)
+  end
+
+  test "a grant through a symlink to the app is still caught" do
+    Dir.mktmpdir("colmena-link") do |dir|
+      link = File.join(dir, "app")
+      File.symlink(Colmena.root.to_s, link)
+
+      refute_empty Intake::Sandbox.new(readable: link).exposed
+    end
+  end
+
+  test "the network probe is refused under the real policy" do
+    require_sandbox!
+
+    refute Intake::Sandbox.network_escape?
+  end
+
+  # A host whose sandbox lets TCP through (Landlock before Linux 6.7) can't be built on demand:
+  # this subclass answers the probe the way such a host would.
+  test "a policy whose command reaches the network is unavailable" do
+    require_sandbox!
+    leaky = Class.new(Intake::Sandbox) { def self.network_escape? = true }
+
+    availability = leaky.availability
+    refute_predicate availability, :supported?
+    assert_equal "A command in intake's sandbox reached the network", availability.reason
   end
 
   test "a grant that would expose the app makes the sandbox unavailable" do
