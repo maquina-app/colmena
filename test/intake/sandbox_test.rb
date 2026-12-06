@@ -46,14 +46,14 @@ class SandboxTest < ColmenaTest
   test "the network probe is refused under the real policy" do
     require_sandbox!
 
-    refute Intake::Sandbox.network_escape?
+    refute Intake::Sandbox.network_escape?(Intake::Sandbox.availability.runs_on)
   end
 
   # A host whose sandbox lets TCP through (Landlock before Linux 6.7) can't be built on demand:
   # this subclass answers the probe the way such a host would.
   test "a policy whose command reaches the network is unavailable" do
     require_sandbox!
-    leaky = Class.new(Intake::Sandbox) { def self.network_escape? = true }
+    leaky = Class.new(Intake::Sandbox) { def self.network_escape?(_backend) = true }
 
     availability = leaky.availability
     refute_predicate availability, :supported?

@@ -41,15 +41,21 @@ module Intake
     # Exit status of the network probe when its connection was refused.
     REFUSED = 3
 
-    # Whether a command under this policy may reach this host over TCP. Landlock stops TCP only
-    # from Linux 6.7, so it's proven once per class with a live connection, not assumed: anything
-    # but a refused connection (it connected, or the probe couldn't run) counts as an escape.
-    def self.network_escape?
-      return @network_escape unless @network_escape.nil?
+    # Whether a command under this policy on `backend` may reach this host over TCP. Landlock
+    # stops TCP only from Linux 6.7, so it's proven with a live connection, not assumed: anything
+    # but a refused connection (it connected, the probe couldn't run or crashed) counts as an
+    # escape. Only a refusal is remembered, per backend; an escape is probed again next time.
+    def self.network_escape?(backend)
+      @contained ||= {}
+      return false if @contained[backend]
 
       server = TCPServer.new("127.0.0.1", 0)
       script = "require 'socket'; begin; TCPSocket.new('127.0.0.1', #{server.addr[1]}).close; rescue SystemCallError; exit #{REFUSED}; end"
-      @network_escape = new.run(RbConfig.ruby, "-e", script) { nil }.exit_code != REFUSED
+      escaped = new(backend:).run(RbConfig.ruby, "-e", script) { nil }.exit_code != REFUSED
+      @contained[backend] = true unless escaped
+      escaped
+    rescue SystemCallError, MXC::Error
+      true
     ensure
       server&.close
     end
@@ -75,7 +81,7 @@ module Intake
         MXC.availability(backend:, refresh: true)
         answer = super
       end
-      return answer unless answer.supported? && self.class.network_escape?
+      return answer unless answer.supported? && self.class.network_escape?(answer.runs_on)
 
       unavailable("A command in intake's sandbox reached the network",
         "Run on Linux 6.7 or newer (Landlock TCP rules) or where Bubblewrap can create its namespaces")

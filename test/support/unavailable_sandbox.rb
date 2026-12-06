@@ -2,8 +2,8 @@
 
 # An Intake::Sandbox stand-in for a host that can't run it: built the way Intake::Cell builds its
 # per-call sandbox, it answers supported? false, and anything that tries to run it fails.
-UnavailableSandbox = Struct.new(:readable, :writable, :directory, :env, :timeout) do
-  def supported? = false
+UnavailableSandbox = Struct.new(:readable, :writable, :directory, :env, :timeout, :backend) do
+  def availability = SandboxAvailability.unavailable
 end
 
 # What Intake::Sandbox.availability answers, for the runner's boot probe and Colmena::Doctor.

@@ -28,7 +28,8 @@ module Intake
     FILE_LIMIT = [RbConfig.ruby, "-e", "Process.setrlimit(:NOFILE, 256); exec(*ARGV)"].freeze
     UNAVAILABLE = "Intake's sandbox can't run on this server; an operator must fix it (bin/colmena doctor)"
 
-    # sandbox: a class built like MXC::Sandbox.new(readable:, writable:, directory:, env:).
+    # sandbox: a class built like MXC::Sandbox.new(readable:, writable:, directory:, env:, timeout:,
+    # backend:) whose instances answer #availability and #run.
     def initialize(command: COMMAND, gemfile: GEMFILE, timeout: TIMEOUT, env: ENV, sandbox: Sandbox)
       @command = command
       @gemfile = gemfile
@@ -50,8 +51,11 @@ module Intake
 
     # mxc's reason is never part of the finding: it can name server paths.
     def run(path, home)
-      sandbox = confine(path, home)
-      return failure("sandbox_unavailable", UNAVAILABLE) unless sandbox.supported?
+      proven = confine(path, home).availability
+      return failure("sandbox_unavailable", UNAVAILABLE) unless proven.supported?
+
+      # On the backend availability proved: :auto could fall back to another one for this run.
+      sandbox = confine(path, home, backend: proven.runs_on)
 
       output = +""
       written = 0
@@ -70,9 +74,9 @@ module Intake
 
     # The per-call policy: the one package file (when it exists: Landlock refuses a missing path)
     # read-only, and the scratch home writable and as the working directory.
-    def confine(path, home)
+    def confine(path, home, backend: :auto)
       readable = File.file?(path) ? [File.realpath(path)] : []
-      @sandbox.new(readable:, writable: home, directory: home, env: child_env(home), timeout: @timeout)
+      @sandbox.new(readable:, writable: home, directory: home, env: child_env(home), timeout: @timeout, backend:)
     end
 
     def outcome(result, output)

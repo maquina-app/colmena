@@ -114,6 +114,23 @@ class CellTest < ColmenaTest
     server&.close
   end
 
+  test "the cell runs on the backend availability proved, never :auto" do
+    require_sandbox!
+    recording = Class.new(Intake::Sandbox) do
+      singleton_class.attr_accessor :backends
+      self.backends = []
+
+      def initialize(...)
+        super
+        self.class.backends << backend
+      end
+    end
+
+    probe("1", sandbox: recording)
+
+    assert_equal Intake::Sandbox.availability.runs_on, recording.backends.last
+  end
+
   test "a host that can't run the sandbox gets one finding and nothing runs" do
     result = Intake::Cell.new(sandbox: UnavailableSandbox).call(Colmena.root.join("test/fixtures/files/good_package.nexo"))
 
