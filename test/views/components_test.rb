@@ -47,6 +47,14 @@ class ComponentsTest < ColmenaTest
     assert_includes html, %(<dialog data-component="dialog" id="remove")
   end
 
+  test "an amount reads in its own currency, whole units where there are no cents" do
+    hold = runs(:held_refund).pending_hold
+    {["eur", 1000] => "10.00 EUR", ["jpy", 1000] => "1,000 JPY", ["krw", 125_000] => "125,000 KRW"}.each do |(currency, amount), figure|
+      hold.update!(payload: hold.payload.merge("args" => hold.payload["args"].merge("currency" => currency, "amount" => amount)))
+      assert_equal figure, I18n.with_locale(:es) { view.hold_effect(hold).values["figure"] }
+    end
+  end
+
   test "queue and decision render in es and en" do
     run = runs(:held_refund)
     hold = run.pending_hold
@@ -59,7 +67,7 @@ class ComponentsTest < ColmenaTest
 
         decision = view.render("components/decision/effect", locals: {effect: view.hold_effect(hold), form_id: "d"})
         assert_includes decision, moves
-        assert_includes decision, "$1,250.00 MXN"
+        assert_includes decision, ">1,250.00 MXN<"
         pane = view.render("components/decision", locals: {run:, hold:})
         assert_includes pane, why
         assert_includes pane, %(id="decision-pane-#{hold.id}")

@@ -12,6 +12,8 @@ module InboxHelper
   ARG_TEXT = 200
   RECIPIENT_KEYS = %w[customer recipient to].freeze
   BODY_KEYS = %w[body message text].freeze
+  # Currencies Stripe counts in whole units, not cents (stripe.com/docs/currencies#zero-decimal).
+  ZERO_DECIMAL = %w[BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF].freeze
 
   Effect = Data.define(:kind, :values)
 
@@ -85,11 +87,14 @@ module InboxHelper
     capability == "pay" && args["amount"].is_a?(Integer) && args["currency"].is_a?(String) && args["currency"].match?(/\A[A-Za-z]{3}\z/)
   end
 
-  # "$1,250.00 MXN" and who it goes to.
+  # "1,250.00 MXN" (no symbol: it would guess wrong for most currencies; "1,000 JPY" for a
+  # zero-decimal currency) and who it goes to.
   def amount_values(args)
-    figure = ActiveSupport::NumberHelper.number_to_rounded(args["amount"] / 100.0, precision: 2,
+    currency = args["currency"].upcase
+    whole = ZERO_DECIMAL.include?(currency)
+    figure = ActiveSupport::NumberHelper.number_to_rounded(whole ? args["amount"] : args["amount"] / 100.0, precision: whole ? 0 : 2,
       delimiter: t("inbox.number.delimiter"), separator: t("inbox.number.separator"))
-    {"figure" => "$#{figure} #{args["currency"].upcase}", "recipient" => text_arg(args, *RECIPIENT_KEYS)}
+    {"figure" => "#{figure} #{currency}", "recipient" => text_arg(args, *RECIPIENT_KEYS)}
   end
 
   def text_arg(args, *keys) = keys.map { args[it] }.find { it.is_a?(String) && !it.empty? }
