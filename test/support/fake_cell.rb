@@ -2,11 +2,11 @@
 
 require "json"
 require "rbconfig"
-require "tmpdir"
 require "yaml"
 
-# The intake cell's process boundary: a real child process (Intake::Cell spawns it with the same
-# scrubbed env, rlimits and pipe) that prints scripted JSON instead of running nexo-pack.
+# The intake cell's process boundary: a real child process that Intake::Cell runs through the real
+# Intake::Sandbox with the same scrubbed env, and that prints scripted JSON instead of running
+# nexo-pack. The answer is inlined into the script: the sandbox can't read a file outside its home.
 class FakeCell
   GOOD_MANIFEST = YAML.safe_load_file(Colmena.root.join("gems/nexo_pack/test/fixtures/good_package/nexo.yml")).freeze
 
@@ -14,17 +14,13 @@ class FakeCell
   def self.manifest(**changes) = GOOD_MANIFEST.merge(changes.transform_keys(&:to_s))
 
   def initialize(manifest:, findings: [], exit_status: 0, sleep_for: 0)
-    @dir = Dir.mktmpdir("fake-cell")
-    @output = File.join(@dir, "answer.json")
-    File.write(@output, JSON.generate({"manifest" => manifest, "findings" => findings}))
+    @answer = JSON.generate({"manifest" => manifest, "findings" => findings})
     @exit_status = exit_status
     @sleep_for = sleep_for
   end
 
   def cell(timeout: Intake::Cell::TIMEOUT)
-    script = "sleep #{@sleep_for}; $stdout.write(File.read(#{@output.inspect})); exit #{@exit_status}"
+    script = "sleep #{@sleep_for}; $stdout.write(#{@answer.inspect}); exit #{@exit_status}"
     Intake::Cell.new(command: [RbConfig.ruby, "-e", script], timeout:)
   end
-
-  def close = FileUtils.rm_rf(@dir)
 end

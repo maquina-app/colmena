@@ -1,17 +1,101 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "socket"
 
+# The real cell, through the real Intake::Sandbox: what a package's code can and can't reach.
 class CellTest < ColmenaTest
-  test "the child leads its own process group and keeps its temp files in the cell's home" do
-    script = <<~RUBY
-      require "json"
-      facts = {"tmpdir" => File.realpath(ENV.fetch("TMPDIR")) == Dir.pwd, "leader" => Process.getpgrp == Process.pid, "keys" => ENV.keys.grep(/COLMENA/)}
-      puts JSON.generate({"manifest" => nil, "findings" => [facts]})
+  test "nexo-pack intake reads the good package's manifest inside the sandbox" do
+    require_sandbox!
+
+    result = Intake::Cell.new.call(Colmena.root.join("test/fixtures/files/good_package.nexo"))
+
+    assert_equal FakeCell::GOOD_MANIFEST, result.manifest
+    assert_empty result.findings.select { Finding::BLOCKING.include?(it["severity"]) }
+  end
+
+  test "the child can't read the app tree" do
+    require_sandbox!
+    planted = Colmena.root.join("tmp/planted-#{SecureRandom.hex(4)}.txt")
+    FileUtils.mkdir_p(planted.dirname)
+    File.write(planted, "secret")
+
+    facts = probe(<<~RUBY)
+      [#{planted.to_s.inspect}, #{Colmena.root.join("Gemfile").to_s.inspect}].map do |path|
+        File.read(path)
+        "read"
+      rescue SystemCallError
+        "refused"
+      end
     RUBY
 
-    result = Intake::Cell.new(command: [RbConfig.ruby, "-e", script]).call("ignored.nexo")
+    assert_equal %w[refused refused], facts
+  ensure
+    FileUtils.rm_f(planted) if planted
+  end
 
-    assert_equal [{"tmpdir" => true, "leader" => true, "keys" => []}], result.findings
+  test "the child has no network" do
+    require_sandbox!
+    server = TCPServer.new("127.0.0.1", 0)
+
+    facts = probe(<<~RUBY)
+      require "socket"
+      begin
+        TCPSocket.new("127.0.0.1", #{server.addr[1]}).close
+        "connected"
+      rescue SystemCallError, SocketError
+        "refused"
+      end
+    RUBY
+
+    assert_equal "refused", facts
+  ensure
+    server&.close
+  end
+
+  test "the child can't write outside its home" do
+    require_sandbox!
+    escape = Colmena.root.join("tmp/escape-#{SecureRandom.hex(4)}")
+
+    facts = probe(<<~RUBY)
+      begin
+        File.write(#{escape.to_s.inspect}, "out")
+        "written"
+      rescue SystemCallError
+        "refused"
+      end
+    RUBY
+
+    assert_equal "refused", facts
+    refute_path_exists escape
+  ensure
+    FileUtils.rm_f(escape) if escape
+  end
+
+  test "the child keeps its temp files in the cell's home and gets no Colmena secrets" do
+    require_sandbox!
+
+    facts = probe(<<~RUBY)
+      {"tmpdir" => File.realpath(ENV.fetch("TMPDIR")) == Dir.pwd, "keys" => ENV.keys.grep(/COLMENA/)}
+    RUBY
+
+    assert_equal({"tmpdir" => true, "keys" => []}, facts)
+  end
+
+  test "a host that can't run the sandbox gets one finding and nothing runs" do
+    result = Intake::Cell.new(sandbox: UnavailableSandbox).call(Colmena.root.join("test/fixtures/files/good_package.nexo"))
+
+    assert_nil result.manifest
+    assert_equal [{"stage" => "s0", "category" => "sandbox_unavailable", "severity" => "high", "path" => ".",
+                   "message" => Intake::Cell::UNAVAILABLE}], result.findings
+  end
+
+  private
+
+  # Runs `script` in the cell; its value comes back as the one finding's "fact".
+  def probe(script)
+    program = "require 'json'; fact = begin\n#{script}\nend; puts JSON.generate({'manifest' => nil, 'findings' => [{'fact' => fact}]})"
+    result = Intake::Cell.new(command: [RbConfig.ruby, "-e", program]).call("ignored.nexo")
+    result.findings.first.fetch("fact") { flunk("the cell failed: #{result.findings.inspect}") }
   end
 end

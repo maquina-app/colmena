@@ -150,6 +150,17 @@ class PackageVersionTest < ColmenaTest
     assert_equal "rejected", PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)).status
   end
 
+  test "the same bytes again recheck a version the sandbox couldn't run" do
+    body = ZSTD + "unconfined"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    version.update!(status: "rejected", step_states: {"unpack" => "fail"})
+    version.findings.create!(stage: "s0", category: "sandbox_unavailable", severity: "high", path: ".", message: Intake::Cell::UNAVAILABLE)
+
+    again = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+
+    assert_equal ["uploaded", "todo"], [again.status, again.step_state("unpack")]
+  end
+
   test "a copy that fails halfway leaves no partial file" do
     broken = StringIO.new(ZSTD + "bytes")
     def broken.read(length = nil, *) = (length == PackageVersion::CHUNK) ? raise(Errno::ENOSPC) : super

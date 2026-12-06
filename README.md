@@ -126,6 +126,12 @@ Before the first deploy, replace the placeholders in `config/deploy.yml` (image,
     bin/kamal deploy    # later deploys
     bin/kamal logs
 
+Package intake (`nexo-pack intake`) runs inside an [mxc](https://crmne.github.io/mxc/) OS sandbox (`app/intake/sandbox.rb`): it reads only the Ruby toolchain, nexo_pack's bundle and the one uploaded file, writes only its own temp dir, and has no network. In Docker's default container mxc runs on **Landlock**, under Docker's default seccomp profile, with no extra `security-opt`, capabilities or devices. That needs a host kernel with Landlock enabled (Linux 6.2 or newer, `landlock` in `/sys/kernel/security/lsm`). Check it in the container after deploying:
+
+    bin/kamal app exec "bin/colmena doctor"
+
+A host that can't run the sandbox never runs intake unconfined: boot prints the reason on stderr, `bin/colmena doctor` fails its sandbox check, and every upload is rejected with "The check couldn't run safely". Once the host is fixed, uploading the same file again re-runs its intake.
+
 The Hot Cell accessories (`nexo-tools`, `intake`) and the separate worker user from the Technical Guide get added with `hotcell/` and the package workers.
 
 Back up the SQLite file (with WAL checkpointing) and keep `COLMENA_KEY` somewhere else.

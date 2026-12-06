@@ -32,3 +32,7 @@ en:
         ok: "COLMENA_PREVIOUS_KEY is set"
         fail: "COLMENA_PREVIOUS_KEY must be 64 hex characters and differ from COLMENA_KEY"
         todo: "Run bin/colmena rotate-key, then remove COLMENA_PREVIOUS_KEY"
+      sandbox:
+        ok: "Intake runs confined (%{backend})"
+        fail: "Intake can't run confined: uploads are rejected until this is fixed"
+        todo: "Intake's sandbox not checked"

@@ -56,6 +56,16 @@ class ColmenaTest < Minitest::Test
     define_method(name) { |label| model.find(ActiveRecord::FixtureSet.identify(label)) }
   end
 
+  # A test that runs a real intake cell needs Intake::Sandbox. It skips where the host can't run
+  # it, except on GitHub Actions, which must always prove the sandbox.
+  def require_sandbox!
+    availability = Intake::Sandbox.availability
+    return if availability.supported?
+
+    message = "Intake::Sandbox can't run here: #{availability.reason}"
+    ENV["GITHUB_ACTIONS"] ? flunk(message) : skip(message)
+  end
+
   def self.test(name, &block)
     define_method("test_#{name.gsub(/\W+/, "_")}", &block)
   end

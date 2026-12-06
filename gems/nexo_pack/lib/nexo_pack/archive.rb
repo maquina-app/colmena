@@ -166,7 +166,9 @@ module NexoPack
         FileUtils.mkdir_p(File.dirname(target))
         perm = mode.anybits?(0o111) ? 0o755 : 0o644
         @file = File.open(target, File::WRONLY | File::CREAT | File::EXCL | File::NOFOLLOW | File::BINARY, perm)
-        File.chmod(perm, target)
+        # fchmod on the open descriptor: the mode beats the umask, and Colmena's intake sandbox
+        # (mxc on Landlock) refuses path-based chmod with EPERM.
+        @file.chmod(perm)
         @written << name
         @remaining = size
         @padding = Pack.padding(size)

@@ -11,6 +11,8 @@ module Runtime
   # Wakes when an upload calls wake! or every POLL seconds; claims a version with a conditional
   # UPDATE so it runs once. Versions left `checking` by a stopped server start over on boot. An
   # error in the loop (a locked database) is logged and the loop goes on: nothing restarts it.
+  # On start it says whether this host can run Intake::Sandbox; where it can't, versions still
+  # get claimed and end rejected with s0 sandbox_unavailable (Intake::Cell fails closed).
   class IntakeRunner
     POLL = 5
 
@@ -23,10 +25,12 @@ module Runtime
 
     def self.to_s = "intake runner"
 
-    def initialize(pipeline: ->(version) { Intake::Pipeline.new(version).call }, poll: POLL, log: Colmena::Log.new)
+    def initialize(pipeline: ->(version) { Intake::Pipeline.new(version).call }, poll: POLL, log: Colmena::Log.new,
+      sandbox: Intake::Sandbox)
       @pipeline = pipeline
       @poll = poll
       @log = log
+      @sandbox = sandbox
       @notification = Async::Notification.new
       @semaphore = Async::Semaphore.new(1)
     end
@@ -34,6 +38,7 @@ module Runtime
     def wake! = @notification.signal
 
     def run(task)
+      probe_sandbox
       restarted = false
       loop do
         restarted ||= restart
@@ -64,6 +69,19 @@ module Runtime
     end
 
     private
+
+    # The reason and remediation can name server paths: they go to the operator's console, never
+    # to the log's fields or a finding.
+    def probe_sandbox
+      availability = @sandbox.availability
+      return @log.info("intake.sandbox_ready") if availability.supported?
+
+      why = [availability.reason, availability.remediation].compact.join(" ")
+      $stderr.write("Colmena intake sandbox unavailable: #{why} Uploads will be rejected until it works; run bin/colmena doctor.\n")
+      @log.error("intake.sandbox_unavailable")
+    rescue => error # a probe that crashes must not stop the runner; Intake::Cell still fails closed
+      @log.error("intake.sandbox_unavailable", error_class: error.class.name)
+    end
 
     def intake(id)
       @pipeline.call(PackageVersion.find(id))

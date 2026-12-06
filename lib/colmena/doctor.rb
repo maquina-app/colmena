@@ -30,13 +30,15 @@ module Colmena
       nil
     end
 
-    def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")])
+    # sandbox: Intake::Sandbox from bin/colmena (lib can't load it); nil leaves its check out.
+    def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")], sandbox: nil)
       @env = env
       @connection_pool = connection_pool
       @views = views
+      @sandbox = sandbox
     end
 
-    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key].compact
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox].compact
 
     private
 
@@ -89,6 +91,15 @@ module Colmena
       return if @env["COLMENA_PREVIOUS_KEY"].to_s.empty?
 
       Check.new(key: :previous_key, state: Colmena.valid_previous_key?(@env) ? :todo : :fail, params: {})
+    end
+
+    # Whether intake can run confined. The reason can name server paths: operators only.
+    def sandbox
+      return unless @sandbox
+
+      availability = @sandbox.availability
+      detail = [availability.reason, availability.remediation].compact.join(" ")
+      check(:sandbox, availability.supported?, backend: availability.runs_on.to_s, detail:)
     end
 
     def check(key, ok, params = {})

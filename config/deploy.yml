@@ -32,6 +32,11 @@ env:
 volumes:
   - colmena_storage:/colmena/storage
 
+# No `options:` with security-opt, cap-add or devices on purpose: package intake runs in an mxc
+# sandbox on Landlock under Docker's default seccomp profile (needs Landlock in the host kernel;
+# check with `bin/colmena doctor` in the container). Bubblewrap would need seccomp relaxed for
+# the whole web container.
+
 builder:
   arch: amd64
 

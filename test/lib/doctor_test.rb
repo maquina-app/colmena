@@ -90,11 +90,29 @@ class DoctorTest < ColmenaTest
     assert_equal :fail, malformed.state
   end
 
+  test "the sandbox check is listed only when given, ok with its backend or failing with the reason" do
+    refute_includes doctor.checks.map(&:key), :sandbox
+
+    ready = sandbox_check(SandboxAvailability.ready)
+    assert_equal [:ok, nil], [ready.state, ready.detail]
+    assert_equal "Intake runs confined (landlock)", I18n.with_locale(:en) { ready.text }
+    assert_equal "La revisión de paquetes corre aislada (landlock)", I18n.with_locale(:es) { ready.text }
+
+    broken = sandbox_check(SandboxAvailability.unavailable)
+    assert_equal [:fail, "Landlock is not enabled in this kernel Boot with lsm=landlock"], [broken.state, broken.detail]
+    assert_equal "Intake can't run confined: uploads are rejected until this is fixed", I18n.with_locale(:en) { broken.text }
+    assert_match(/\ALa revisión de paquetes no puede correr aislada/, I18n.with_locale(:es) { broken.text })
+  end
+
   test "page is served in every environment, behind the diagnose policy" do
     assert Colmena::Doctor.page_enabled?
   end
 
   private
+
+  def sandbox_check(availability)
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.last
+  end
 
   def key_backup_state = doctor.checks.find { |check| check.key == :key_backup }.state
 

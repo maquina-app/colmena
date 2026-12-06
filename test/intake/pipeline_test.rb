@@ -127,12 +127,23 @@ class PipelineTest < ColmenaTest
 
   test "a cell that hangs is stopped and the version rejected" do
     version = upload
-    cell = FakeCell.new(manifest: nil, sleep_for: 10).tap { @closing << it }.cell(timeout: 0.5)
+    require_sandbox!
+    cell = FakeCell.new(manifest: nil, sleep_for: 10).cell(timeout: 0.5)
 
     status = Intake::Pipeline.new(version, cell:, broadcaster: Colmena::Broadcaster.new).call
 
     assert_equal "rejected", status
     assert version.findings.exists?(stage: "s0", category: "cell_timeout", severity: "high")
+    assert_equal "fail", version.reload.step_state("unpack")
+  end
+
+  test "a host that can't run the sandbox rejects without running the cell" do
+    version = upload
+
+    status = Intake::Pipeline.new(version, cell: Intake::Cell.new(sandbox: UnavailableSandbox), broadcaster: Colmena::Broadcaster.new).call
+
+    assert_equal "rejected", status
+    assert_equal [["s0", "sandbox_unavailable", "high"]], version.findings.pluck(:stage, :category, :severity)
     assert_equal "fail", version.reload.step_state("unpack")
   end
 
@@ -159,7 +170,10 @@ class PipelineTest < ColmenaTest
 
   def upload = PackageVersion.receive!(io: StringIO.new("\x28\xB5\x2F\xFD#{SecureRandom.hex(16)}".b), by: users(:maintainer))
 
-  def fake_cell(manifest, findings: []) = FakeCell.new(manifest:, findings:).tap { @closing << it }
+  def fake_cell(manifest, findings: [])
+    require_sandbox!
+    FakeCell.new(manifest:, findings:)
+  end
 
   def fake_worker(reflection) = FakeWorker.new(reflection).tap { @closing << it }
 
