@@ -25,21 +25,24 @@ class Package < ActiveRecord::Base
   # package.activation_refused with the blocker, unless it's a QUIET_BLOCKERS one).
   def activate!(version, by:)
     return false unless version.package_id == id
-    if (blocker = version.blocker)
-      unless QUIET_BLOCKERS.include?(blocker)
-        AuditEvent.record!(actor: by, action: "package.activation_refused", subject: version, data: {reason: blocker.to_s, version: version.version})
-      end
-      return false
-    end
 
-    from = active_version&.version
-    action = version.activated_at ? "package.rolled_back" : "package.activated"
+    # Checked inside the transaction (BEGIN IMMEDIATE): no approval or binding change can land
+    # between the check and the activation.
     transaction do
+      if (blocker = version.reload.blocker)
+        unless QUIET_BLOCKERS.include?(blocker)
+          AuditEvent.record!(actor: by, action: "package.activation_refused", subject: version, data: {reason: blocker.to_s, version: version.version})
+        end
+        next false
+      end
+
+      from = reload.active_version&.version
+      action = version.activated_at ? "package.rolled_back" : "package.activated"
       update!(active_version: version)
       version.update!(activated_at: Time.current)
       AuditEvent.record!(actor: by, action:, subject: version, data: {version: version.version, from:})
+      true
     end
-    true
   end
 
   # The newest version uploaded after the active one (the one under review), else the active one,
