@@ -38,6 +38,17 @@ App.hash_branch("agents") do |r|
       (version = agent_version(package)) && agent_connections_page(package, version)
     end
 
+    # DELETE /agents/:name/standing_approvals/:id: stop approving that MCP tool always. Runs
+    # already executing keep the approval they started with.
+    r.delete "standing_approvals", Integer do |id|
+      authorize! :decide
+      next unless (approval = package.standing_approvals.find_by(id:))
+
+      approval.revoke!(by: current_user)
+      flash["notice"] = t("agents.standing_approvals.revoked", tool: approval.tool)
+      r.redirect "/agents/#{package.name}"
+    end
+
     # POST /agents/:name/runs with input (JSON, optional): Run now on the active version. Bad
     # input re-renders the Overview with 422 and the dialog open; no active version is a 404.
     r.post "runs" do

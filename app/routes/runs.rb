@@ -32,6 +32,23 @@ App.hash_branch("runs") do |r|
       r.redirect run_path(run)
     end
 
+    # POST /runs/:id/decisions with kind, held_event_id, reason, answer: a person decides the
+    # held call or question (Decision.record!), then the Inbox selects the next item. Already
+    # decided (or cancelled meanwhile) goes back with who decided; invalid is the Inbox again, 422.
+    r.post "decisions" do
+      authorize! :decide
+      decision = Decision.record!(run:, user: current_user, kind: r.params["kind"].to_s, held_event_id: r.params["held_event_id"],
+        reason: r.params["reason"]&.to_s, answer: r.params["answer"]&.to_s)
+      flash["notice"] = decision_notice(decision)
+      r.redirect "/inbox"
+    rescue Decision::AlreadyDecided => e
+      decided_by = e.decision&.user&.display_name
+      flash["notice"] = decided_by ? t("inbox.notices.already_decided", name: decided_by) : t("inbox.notices.no_longer_waiting")
+      r.redirect "/inbox"
+    rescue ActiveRecord::RecordInvalid => e
+      inbox_page(run_id: run.id, decision: e.record, status: 422)
+    end
+
     # POST /runs/:id/retries: the new run, or back with why not.
     r.post "retries" do
       authorize! :run

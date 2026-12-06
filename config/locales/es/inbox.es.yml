@@ -1,0 +1,118 @@
+# The Inbox, plus what it adds to the top bar, run pages, agent pages, the audit log and errors.
+es:
+  inbox:
+    queue:
+      title: "Esperan tu decisión"
+      decided_today: "Decididas hoy: %{count}"
+      foot: "para moverte entre pendientes"
+    decision:
+      wants: "quiere hacer esto"
+      by_hand: "Ejecutado a mano por %{name}"
+      retry_of: "Reintento de %{run}"
+      use: "Usar %{tool}"
+      question: "El agente tiene una pregunta"
+      why: "Por qué espera"
+      before: "Antes de esto"
+      nothing_before: "Nada todavía"
+      call: "Llamada"
+      show_call: "%{tool} (ver llamada completa)"
+      args_omitted: "Los argumentos eran demasiado grandes para mostrarlos"
+      read_only: "Solo lectura: decide Operación o Mantenimiento."
+    why:
+      write: "Escribe fuera de Colmena, así que una persona lo revisa antes."
+      pay: "Mueve dinero. Los pagos siempre piden a una persona."
+      shell: "Ejecuta un comando en el servidor, así que una persona lo revisa antes."
+      fetch: "Se conecta a una dirección de internet que pide aprobación."
+      mcp: "Usa una herramienta de un servidor MCP que pide aprobación."
+      tool: "Esta herramienta pide aprobación antes de ejecutarse."
+      input: "El agente necesita un dato que no está en su configuración."
+    effect:
+      moves: "Mueve"
+      to: "a %{recipient}"
+      message: "Lo que se enviará"
+      to_label: "Para"
+      subject: "Asunto"
+      answer: "Tu respuesta"
+      answer_hint: "La pregunta incluye un enlace: revísalo antes de responder."
+      arguments: "Argumentos"
+    number:
+      delimiter: ","
+      separator: "."
+    bar:
+      approve: "Aprobar"
+      approve_always: "Aprobar siempre"
+      decline: "Rechazar"
+      back: "Volver"
+      reason_label: "Motivo"
+      reason_placeholder: "Motivo para el agente (opcional)"
+      send_answer: "Enviar respuesta"
+      approval_note: "Nada se ejecuta hasta que apruebes."
+      pay_note: "Los pagos no se pueden aprobar siempre."
+      mcp_note: "Aprobar siempre aplica a %{tool} en este agente."
+      question_note: "La ejecución sigue en cuanto respondas."
+    empty:
+      title: "Nada te espera"
+      body: "Cuando un agente necesite una decisión, aparecerá aquí y el equipo recibirá un aviso."
+      runs: "Ver ejecuciones"
+    notices:
+      approved: "Aprobada. La ejecución continúa."
+      approved_always: "Aprobada. %{tool} ya no pedirá aprobación en este agente."
+      declined_with_reason: "Rechazada. El agente recibió el motivo."
+      declined: "Rechazada."
+      answered: "Respuesta enviada. La ejecución continúa."
+      already_decided: "%{name} ya decidió esta llamada."
+      no_longer_waiting: "Esta ejecución ya no espera una decisión."
+  layout:
+    nav:
+      inbox: "Bandeja"
+    inbox_count:
+      one: "1 espera tu decisión"
+      other: "%{count} esperan tu decisión"
+  date:
+    formats:
+      day: "%-d %b"
+  runs:
+    show:
+      approve: "Aprobar"
+      open_inbox: "Abrir en la Bandeja"
+    decisions:
+      approve: "%{name} aprobó a las %{time}"
+      approve_always: "%{name} aprobó siempre a las %{time}"
+      decline: "%{name} rechazó a las %{time}"
+      answer: "%{name} respondió a las %{time}"
+      with_reason: "%{line}: “%{reason}”"
+    events:
+      held_question: "Hizo una pregunta"
+      decided:
+        approve: "%{name} aprobó; siguió desde la conversación guardada"
+        approve_always: "%{name} aprobó siempre; siguió desde la conversación guardada"
+        decline: "%{name} rechazó; siguió desde la conversación guardada"
+        answer: "%{name} respondió; siguió desde la conversación guardada"
+  agents:
+    standing_approvals:
+      title: "Aprobadas siempre"
+      columns:
+        tool: "Herramienta"
+        approved: "Aprobada"
+      by: "Aprobada por %{name} el %{date}"
+      revoke: "Revocar"
+      revoke_tool: "Dejar de aprobar siempre %{tool}"
+      revoked: "Ya no se aprueba siempre %{tool}."
+  team:
+    audit:
+      quoted: "“%{text}”"
+      actions:
+        decision:
+          approved: "%{actor} aprobó %{subject}"
+          approved_always: "%{actor} aprobó siempre %{subject}"
+          declined: "%{actor} rechazó %{subject}"
+          answered: "%{actor} respondió una pregunta de %{subject}"
+        standing_approval:
+          revoked: "%{actor} dejó de aprobar siempre %{tool} en %{subject}"
+        notifications:
+          updated: "%{actor} cambió los avisos"
+  errors:
+    messages:
+      approve_always_mcp_only: "Solo las herramientas MCP se pueden aprobar siempre."
+      smtp_missing: "Configura COLMENA_SMTP_URL en el servidor."
+      https_only: "Usa una dirección https."

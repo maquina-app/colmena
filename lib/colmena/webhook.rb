@@ -23,7 +23,8 @@ module Colmena
 
     def post(url, payload)
       uri = URI.parse(url.to_s)
-      return :refused unless uri.is_a?(URI::HTTPS) || (!@public_only && uri.is_a?(URI::HTTP))
+      allowed = uri.is_a?(URI::HTTPS) || (!@public_only && uri.is_a?(URI::HTTP))
+      return :refused unless allowed
 
       address = address_of(uri.hostname)
       return address if address.is_a?(Symbol)

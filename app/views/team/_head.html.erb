@@ -1,9 +1,10 @@
 <%# The "Equipo y ajustes" head and the tabs this person may open.
-    Locals: current (people|tokens|audit|instance), action (captured primary button, optional). %>
+    Locals: current (people|tokens|notifications|audit|instance), action (captured primary button, optional). %>
 <%
   tabs = [
     ["people", "/team", :manage_team],
     ["tokens", "/team/tokens", :manage_api_tokens],
+    ["notifications", "/team/notifications", :manage_instance],
     ["audit", "/team/audit", :read],
     ["instance", "/team/instance", :manage_instance]
   ].select { |_, _, permission| can?(permission) }

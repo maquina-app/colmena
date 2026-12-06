@@ -1,0 +1,8 @@
+<%# The waiting count after "Bandeja", by id (the /inbox/count stream replaces it). Hidden at 0.
+    Locals: count, id (optional, default inbox-count). %>
+<% id = locals.fetch(:id, "inbox-count") %>
+<% if count.positive? %>
+  <span id="<%= id %>" data-layout-part="count" class="text-attention" aria-label="<%= t("layout.inbox_count", count:) %>"><%= count %></span>
+<% else %>
+  <span id="<%= id %>" data-layout-part="count" hidden></span>
+<% end %>

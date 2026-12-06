@@ -170,6 +170,6 @@ class AgentPagesTest < RouteTest
     version.update!(status: "rejected")
     get "/package_versions/#{version.id}"
     assert_includes last_response.body, "The package is truncated"
-    refute_includes last_response.body, "turbo-stream-source"
+    refute_includes last_response.body, %(src="/package_versions/#{version.id}/events")
   end
 end

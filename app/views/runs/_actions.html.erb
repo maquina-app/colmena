@@ -1,7 +1,19 @@
-<%# Cancel (queued, running, suspended) or retry (failed, interrupted, cancelled), for those who
-    run agents; by id run-actions (replaced by SSE frames). The cancel dialog it opens lives
-    outside, in runs/_cancel, so a frame never closes it mid-confirmation. Locals: run. %>
+<%# Decide (suspended), cancel (queued, running, suspended) or retry (failed, interrupted,
+    cancelled), by role; by id run-actions (replaced by SSE frames). The cancel dialog it opens
+    lives outside, in runs/_cancel, so a frame never closes it mid-confirmation. Locals: run. %>
+<% hold = run.pending_hold %>
 <div id="run-actions" data-page-part="actions">
+  <% if hold && can?(:decide) && !question?(hold) %>
+    <form method="post" action="/runs/<%= run.id %>/decisions" data-agents-part="inline">
+      <%== csrf_tag("/runs/#{run.id}/decisions") %>
+      <input type="hidden" name="kind" value="approve">
+      <input type="hidden" name="held_event_id" value="<%= hold.id %>">
+      <%== render("components/button", locals: {label: t("runs.show.approve"), variant: "primary", type: "submit"}) %>
+    </form>
+  <% end %>
+  <% if hold %>
+    <%== render("components/button", locals: {label: t("runs.show.open_inbox"), variant: "ghost", href: "/inbox/#{run.id}"}) %>
+  <% end %>
   <% if can?(:run) && run.cancellable? %>
     <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="cancel-dialog"><%= t("runs.show.cancel") %></button>
   <% elsif can?(:run) && run.retryable? && !run.purged? %>
