@@ -39,9 +39,15 @@ App.hash_branch("agents") do |r|
     end
 
     # The routes that change a version name it with `version`.
-    # POST /agents/:name/acknowledgements: the warnings of a needs_review version, reviewed.
+    # POST /agents/:name/acknowledgements with reviewed=1: the warnings of a needs_review version,
+    # reviewed. The checkbox is checked here too, not only by the form's `required`.
     r.post "acknowledgements" do
       next unless (version = managed_version(package))
+
+      unless r.params["reviewed"] == "1"
+        flash["notice"] = t("agents.notices.review_required")
+        r.redirect agent_path(package, "findings", version:)
+      end
 
       flash["notice"] = version.acknowledge!(by: current_user) ? t("agents.notices.acknowledged") : t("agents.notices.acknowledgement_refused")
       r.redirect agent_path(package, "versions")

@@ -63,10 +63,15 @@ module AgentsHelper
   # The Overview's rows: [tool shown, capability word, asks a person?].
   def capability_rows(version)
     surface = version.surface
-    tools = surface.capabilities.map { |capability, tool| [tool, t("agents.capabilities.word.#{capability}"), ASKS_A_PERSON.include?(capability)] }
+    tools = surface.capabilities.map { |capability, tool| [tool, capability_word(capability), ASKS_A_PERSON.include?(capability)] }
     mcp = surface.mcp_tools.map { |server, tool| ["#{server}.#{tool}", t("agents.capabilities.word.mcp"), false] }
     hosts = surface.hosts.map { ["fetch #{it}", t("agents.capabilities.word.fetch"), true] }
     tools + mcp + hosts
+  end
+
+  # "Escribir"; a capability the worker reflected that isn't one of ours is shown as written.
+  def capability_word(capability)
+    PackageVersion::TOOL_CAPABILITIES.include?(capability) ? t("agents.capabilities.word.#{capability}") : capability
   end
 
   # "Necesita herramientas y salida estructurada.", nil when nexo.yml names no needs.

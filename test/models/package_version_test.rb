@@ -132,6 +132,42 @@ class PackageVersionTest < ColmenaTest
     assert_equal [:not_a_package], PackageVersion.receive!(io: StringIO.new("PK\x03\x04zip"), by: users(:maintainer)).errors.details[:package].map { it[:error] }
   end
 
+  test "the same bytes again recheck a version whose intake never finished, and only that" do
+    body = ZSTD + "interrupted"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    version.update!(status: "rejected", step_states: {"unpack" => "fail"})
+    version.findings.create!(stage: "s0", category: "cell_timeout", severity: "high", path: ".", message: "The cell ran for more than 120 seconds")
+
+    again = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+
+    assert_equal version, again
+    assert_equal ["uploaded", "todo"], [again.status, again.step_state("unpack")]
+
+    again.findings.delete_all
+    again.findings.create!(stage: "s3", category: "Nexo/NoEval", severity: "critical", path: "agent.rb", line: 1, message: "eval runs code")
+    again.update!(status: "rejected")
+
+    assert_equal "rejected", PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)).status
+  end
+
+  test "a copy that fails halfway leaves no partial file" do
+    broken = StringIO.new(ZSTD + "bytes")
+    def broken.read(length = nil, *) = (length == PackageVersion::CHUNK) ? raise(Errno::ENOSPC) : super
+
+    assert_raises(Errno::ENOSPC) { PackageVersion.receive!(io: broken, by: users(:maintainer)) }
+    assert_empty Dir.glob(PackageVersion.storage.join("*.part").to_s)
+  end
+
+  test "a capability that isn't one of ours is named as written" do
+    version = package_versions(:triage_150)
+    version.reflection = {"agents" => [{"tools" => [{"name" => "probe", "capability" => "network"}]}]}
+    diff = version.diff_against(package_versions(:triage_140))
+
+    assert_equal [%w[network probe]], diff.added_capabilities
+    assert_equal "Adds a tool under “network”", I18n.with_locale(:en) { diff.sentence }
+    assert_equal "Agrega una herramienta bajo «network»", I18n.with_locale(:es) { diff.sentence }
+  end
+
   test "versions show what blocks them" do
     assert_equal :active, package_versions(:triage_140).blocker
     assert package_versions(:triage_132).activatable?

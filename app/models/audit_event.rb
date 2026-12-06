@@ -31,6 +31,7 @@ class AuditEvent < ActiveRecord::Base
     mcp_server.stdio_approved
     key.rotated
     package.uploaded
+    package.warnings_acknowledged
     package.bindings_updated
     package.activated
     package.rolled_back

@@ -41,7 +41,7 @@ class PackageVersion < ActiveRecord::Base
 
     # "Adds a write and a web host", "Removes access" or "No capability changes".
     def sentence
-      parts = added_capabilities.group_by(&:first).map { |capability, pairs| I18n.t("agents.changes.capability.#{capability}", count: pairs.size) }
+      parts = added_capabilities.group_by(&:first).map { |capability, pairs| capability_words(capability, pairs.size) }
       parts << I18n.t("agents.changes.mcp", count: added_mcp.size) if added_mcp.any?
       parts << I18n.t("agents.changes.mcp_tool", count: added_mcp_tools.size) if added_mcp_tools.any?
       parts << I18n.t("agents.changes.host", count: added_hosts.size) if added_hosts.any?
@@ -52,6 +52,13 @@ class PackageVersion < ActiveRecord::Base
     end
 
     private
+
+    # A worker may reflect a capability that isn't one of ours: it is named as written.
+    def capability_words(capability, count)
+      return I18n.t("agents.changes.capability.#{capability}", count:) if TOOL_CAPABILITIES.include?(capability)
+
+      I18n.t("agents.changes.unknown_capability", count:, capability:)
+    end
 
     def join(parts) = (parts.size > 1) ? "#{parts[0..-2].join(", ")} #{I18n.t("agents.changes.and")} #{parts.last}" : parts.first
   end
@@ -78,8 +85,9 @@ class PackageVersion < ActiveRecord::Base
 
   # POST /packages, POST /api/packages: streams `io` to storage/packages/<sha256>.nexo and records
   # the version as uploaded (package.uploaded). The same bytes again return the existing version
-  # (#previously_new_record? false). An empty file, one without the zstd magic or one over the
-  # limit comes back unsaved, with the error on :package.
+  # (#previously_new_record? false), back to uploaded when its intake never finished (#recheck!).
+  # An empty file, one without the zstd magic or one over the limit comes back unsaved, with the
+  # error on :package.
   def self.receive!(io:, by:)
     version = new(uploaded_by: by)
     head = io.read(MAGIC.bytesize).to_s.b
@@ -92,7 +100,7 @@ class PackageVersion < ActiveRecord::Base
 
     version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
     existing = find_by(digest: version.digest)
-    return existing if existing
+    return existing.tap(&:recheck!) if existing
 
     transaction do
       version.save!
@@ -121,6 +129,9 @@ class PackageVersion < ActiveRecord::Base
     digest = sha.hexdigest
     File.rename(partial, storage.join("#{digest}.nexo")) if byte_size <= MAX_BYTES
     {digest:, byte_size:, partial:}
+  rescue
+    FileUtils.rm_f(partial) if partial # a copy that failed halfway (a full disk) leaves nothing
+    raise
   end
 
   # The surface nexo.yml declares.
@@ -244,12 +255,28 @@ class PackageVersion < ActiveRecord::Base
 
   def activatable? = blocker.nil?
 
-  # POST /agents/:name/acknowledgements: records who reviewed the warnings. True when this
-  # version (needs_review) has its acknowledgement, false for any other status.
+  # The same bytes uploaded again. A version whose intake didn't finish (it crashed, or the cell
+  # was stopped or gave no answer) goes back to uploaded for the runner, claimed with a
+  # conditional UPDATE; a version rejected for what it contains stays rejected. True when queued.
+  def recheck!
+    return false unless rejected? && findings.exists?(stage: "s0", category: Finding::UNFINISHED)
+    return false unless self.class.where(id:, status: "rejected").update_all(status: "uploaded", updated_at: Time.current) == 1
+
+    reload.update!(step_states: STEPS.to_h { [it, "todo"] })
+    true
+  end
+
+  # POST /agents/:name/acknowledgements: records who reviewed the warnings, with its audit event
+  # (package.warnings_acknowledged). True when this version (needs_review) has its
+  # acknowledgement, false for any other status.
   def acknowledge!(by:)
     return false unless needs_review?
+    return true if acknowledgement
 
-    acknowledgement || create_acknowledgement!(user: by)
+    transaction do
+      create_acknowledgement!(user: by)
+      AuditEvent.record!(actor: by, action: "package.warnings_acknowledged", subject: self)
+    end
     true
   rescue ActiveRecord::RecordNotUnique # acknowledged by someone else at the same moment
     reload
@@ -266,7 +293,8 @@ class PackageVersion < ActiveRecord::Base
   # PATCH /agents/:name/bindings: replaces this version's bindings with the form's
   # (provider_config_id, model, mcp[<name>], secrets[<NAME>]) and records
   # package.bindings_updated. A requirement left blank stays unbound. False, saving nothing, with
-  # #binding_errors by field when a target is invalid or the model is blank.
+  # #binding_errors by field when a target is invalid, a provider has no model or a model has no
+  # provider.
   def bind!(params, by:)
     params = params.to_h
     @binding_errors = {}
@@ -295,7 +323,8 @@ class PackageVersion < ActiveRecord::Base
     else selected(params, "secrets", requirement.name).then { [it, Secret.find_by(id: it)] }
     end
     if id.to_s.strip.empty?
-      @binding_errors["model"] = I18n.t("errors.messages.blank") if requirement.kind == "provider" && model.strip.empty?
+      # A model typed with no provider chosen would otherwise be dropped without a word.
+      @binding_errors["provider_config_id"] = I18n.t("errors.messages.blank") if requirement.kind == "provider" && model.strip.present?
       return
     end
 

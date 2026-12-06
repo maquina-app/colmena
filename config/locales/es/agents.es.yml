@@ -219,6 +219,9 @@ es:
         pay:
           one: "un pago"
           other: "%{count} pagos"
+      unknown_capability:
+        one: "una herramienta bajo «%{capability}»"
+        other: "%{count} herramientas bajo «%{capability}»"
       mcp:
         one: "un servidor MCP"
         other: "%{count} servidores MCP"
@@ -238,3 +241,4 @@ es:
       bindings_saved: "Conexiones guardadas."
       acknowledged: "Avisos aceptados."
       acknowledgement_refused: "Solo una versión por revisar acepta avisos."
+      review_required: "Marca la casilla para confirmar que revisaste los avisos."

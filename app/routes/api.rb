@@ -19,7 +19,7 @@ App.hash_branch(:api, "packages") do |r|
     file = r.params["package"]
     version = (file.is_a?(Hash) && file[:tempfile]) ? PackageVersion.receive!(io: file[:tempfile], by: api_user) : PackageVersion.new.refuse(:empty_package)
     if version.persisted?
-      Runtime::IntakeRunner.wake! if version.previously_new_record?
+      Runtime::IntakeRunner.wake! if version.uploaded?
       response.status = 201
       next {url: "#{secret_base_url}/package_versions/#{version.id}", id: version.id, status: version.status}
     end

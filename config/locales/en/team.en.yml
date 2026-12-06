@@ -113,6 +113,7 @@ en:
           rotated: "COLMENA_KEY was rotated: %{count} rows re-encrypted"
         package:
           uploaded: "%{actor} uploaded the package %{subject}"
+          warnings_acknowledged: "%{actor} acknowledged the warnings of %{subject}"
           bindings_updated: "%{actor} changed the connections of %{subject}"
           activated: "%{actor} activated %{subject}"
           rolled_back: "%{actor} rolled back to %{subject}"

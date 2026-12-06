@@ -113,6 +113,7 @@ es:
           rotated: "Se rotó COLMENA_KEY: %{count} filas cifradas de nuevo"
         package:
           uploaded: "%{actor} subió el paquete %{subject}"
+          warnings_acknowledged: "%{actor} aceptó los avisos de %{subject}"
           bindings_updated: "%{actor} cambió las conexiones de %{subject}"
           activated: "%{actor} activó %{subject}"
           rolled_back: "%{actor} regresó a %{subject}"
