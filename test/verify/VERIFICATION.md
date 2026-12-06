@@ -131,3 +131,55 @@ Roda plugin is `roda-3.110.0/lib/roda/plugins/disallow_file_uploads.rb`.
 (chunked, see 0.3). It returns 413 for any `multipart/form-data` body on every other path.
 It decides on headers alone, before any read. The plugin is not an option: it is
 app-wide, and it runs after MethodOverride has already parsed the body.
+
+## 0.5 Intake sandbox: mxc inside the reactor (`sandbox_test.rb`)
+
+Run with `mise exec -- bin/rake test TEST=test/verify/sandbox_test.rb`. mxc 0.4.1
+(`x86_64-linux` precompiled gem), Linux 7.2, where `:auto` resolved to **Landlock**
+(`MXC.backends` lists only `:landlock`: Bubblewrap is installed but can't create its
+namespaces). Each test skips where `Intake::Sandbox.availability` is unsupported, and fails
+instead on GitHub Actions.
+
+**APIs (read in the installed source):** `MXC::Sandbox` class macros `readable`, `writable`,
+`denied`, `network`, `env`, `directory`, `timeout`, `backend`, `limits`, `priority` set the
+class's defaults; `Sandbox.new(**options)` starts from them and applies the same keys through
+`with_*` setters (paths are appended, `File.path` only: no realpath). `#readable`/`#writable`
+return the paths as given. `#supported?`/`#availability` run `MXC::Preflight` for this policy
+and then `MXC.availability(backend:)`, which probes the host once per process and backend with a
+real `exit 0` sandbox (about 8 ms, cached; it is a blocking native call, so the runner's boot
+probe holds the reactor that long once). `Availability` has `supported?`, `reason`,
+`remediation`, `runs_on`. `#run(*argv)` without a block is a blocking native call; with a block
+it goes through `#spawn` + `MXC::Process`, whose output and wait run on mxc's own threads and
+reach the caller through a `Thread::Queue` and `Thread#value` (both fiber-scheduler aware). A
+block that raises stops the process (`ensure process.kill`). `Result`: `stdout`, `stderr`,
+`exit_code` (nil on timeout), `timed_out?`, `success?`, `limit_exceeded` (`:cpu_time` only on
+Linux/macOS), `backend`. Errors: `MXC::Error` (`code`, `remediation`) and its subclass
+`MXC::UnsupportedError`. `limits memory:` is refused on macOS by `Preflight`
+(`UnsupportedError`, "Memory limits are not supported on macOS"); `processes:` is refused on
+Linux and macOS.
+
+**Results:**
+
+- **The streaming `run` yields to other fibers.** While `Intake::Sandbox` ran `sleep 0.5`
+  inside `Sync`, a ticker fiber (`sleep 0.02` per tick) kept ticking (≥ 10 asserted, about 25
+  seen). Intake::Cell always passes a block, so it never uses the blocking form.
+- **A timeout stops the whole tree.** `sh -c "sleep 30 & …; sleep 30"` with `timeout 1` returned
+  `timed_out?` after about 1 s, and the backgrounded grandchild stopped (its heartbeat file
+  stops growing). A pid written from inside the sandbox can't prove it: on Bubblewrap the
+  command has its own PID namespace, so `$!` names an unrelated host process (GitHub Actions
+  failed on exactly that).
+- **Single-file readable grants work on Landlock.** The granted file reads; its neighbour in the
+  same directory is "Permission denied". So the stored `.nexo` is granted in place, not copied.
+- The default sandbox can read system dirs (`/usr`, `/etc`) but not `/`'s listing, the app tree
+  or `/tmp`, and can't write anywhere outside its grants; a TCP connect to 127.0.0.1 fails.
+
+**Surprises:**
+
+1. **Path-based `chmod` and `utime` fail with `Errno::EPERM` on Landlock**; `fchmod` on an open
+   descriptor works. nexo_pack's `Archive` called `File.chmod(perm, target)` after creating each
+   file, so every intake ended "not a valid .nexo (Errno::EPERM)". It now calls `@file.chmod(perm)`.
+2. **Landlock refuses a grant for a path that doesn't exist** (`MXC::UnsupportedError`: "Landlock
+   grants access to files that exist"). Intake::Cell grants the package file only when it exists,
+   and the class policy keeps only `Gem.path`/`BUNDLE_PATH` entries that exist.
+3. The sandbox's environment starts empty, and nothing outside system dirs is readable unless
+   granted: Ruby's install prefix has to be in `readable` for `ruby` to start.

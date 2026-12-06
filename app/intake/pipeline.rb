@@ -2,7 +2,7 @@
 
 require_relative "../../lib/colmena/broadcaster"
 require_relative "../../lib/colmena/log"
-require_relative "cell"
+require_relative "sandbox"
 require_relative "pending_runtime"
 require_relative "reflector"
 require_relative "install"

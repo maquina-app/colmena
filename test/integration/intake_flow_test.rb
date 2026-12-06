@@ -8,6 +8,7 @@ class IntakeFlowTest < RouteTest
   end
 
   def setup
+    require_sandbox!
     fixture = package_versions(:triage_150)
     fixture.findings.delete_all
     fixture.delete
@@ -16,7 +17,6 @@ class IntakeFlowTest < RouteTest
   end
 
   def teardown
-    @cell.close
     @worker.close
   end
 

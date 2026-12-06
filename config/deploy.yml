@@ -32,6 +32,12 @@ env:
 volumes:
   - colmena_storage:/colmena/storage
 
+# No `options:` with security-opt, cap-add or devices on purpose: package intake runs in an mxc
+# sandbox on Landlock under Docker's default seccomp profile (needs Landlock in a Linux 6.7+ host kernel;
+# check with `bin/colmena doctor` in the container). Landlock stops TCP but not UDP: accepted, since
+# packages are the team's own agents (README); Bubblewrap would close UDP but needs seccomp
+# relaxed for the whole web container.
+
 builder:
   arch: amd64
 

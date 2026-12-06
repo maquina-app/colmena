@@ -32,3 +32,8 @@ es:
         ok: "COLMENA_PREVIOUS_KEY está definida"
         fail: "COLMENA_PREVIOUS_KEY debe tener 64 caracteres hexadecimales y ser distinta de COLMENA_KEY"
         todo: "Corre bin/colmena rotate-key y luego quita COLMENA_PREVIOUS_KEY"
+      sandbox:
+        ok: "La revisión de paquetes corre aislada (%{backend})"
+        fail: "La revisión de paquetes no puede correr aislada: los paquetes se rechazan hasta que se corrija"
+        todo: "Aislamiento de la revisión sin revisar: el revisor de paquetes no ha arrancado"
+        see_cli: "Corre bin/colmena doctor en el servidor para ver por qué."
