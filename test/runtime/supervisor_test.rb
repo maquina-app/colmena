@@ -49,4 +49,26 @@ class SupervisorTest < ColmenaTest
     assert_equal %w[interrupted queued interrupted], [running, queued, other].map { it.reload.status }
     assert_includes log.string, "event=runs.interrupted status=server_restart count=2"
   end
+
+  test "forwards cancels and resumes to the connection" do
+    broadcaster = Colmena::Broadcaster.new
+    version = package_versions(:triage_140)
+    calls = []
+    connection = Struct.new(:calls) do
+      def cancel(id) = calls << [:cancel, id]
+
+      def resume(id, input:, timeout:) = calls << [:resume, id, input, timeout]
+    end.new(calls)
+    supervisor = Runtime::Supervisor.new(version.id, broadcaster:, log: Colmena::Log.new(StringIO.new))
+
+    Sync do |task|
+      forwarder = task.async { supervisor.send(:forward, it, connection, {"timeout" => 300}) }
+      broadcaster.publish("worker:#{version.id}", {cancel: 7})
+      broadcaster.publish("worker:#{version.id}", {resume: 8, input: {approved: true}})
+      sleep 0.01
+      forwarder.cancel
+    end
+
+    assert_equal [[:cancel, 7], [:resume, 8, {approved: true}, 300]], calls
+  end
 end

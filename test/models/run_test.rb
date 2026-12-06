@@ -8,6 +8,31 @@ class RunTest < ColmenaTest
     @version = package_versions(:triage_140)
   end
 
+  test "suspend sets held_at, clears reminded_at and tells the inbox and the notifier" do
+    broadcaster = Colmena::Broadcaster.new
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)
+    Run.claim(run.id, broadcaster:)
+    run.update_column(:reminded_at, 1.day.ago)
+    inbox = broadcaster.subscribe("inbox")
+    notifications = broadcaster.subscribe("notifications")
+    freeze_time
+
+    assert run.reload.suspend!(broadcaster:)
+
+    assert_equal [Time.current, nil], run.values_at(:held_at, :reminded_at)
+    assert_equal({held: run.id}, inbox.pop(timeout: 0))
+    assert_equal({held: run.id}, notifications.pop(timeout: 0))
+  end
+
+  test "pending hold is the last held event of a suspended run" do
+    run = runs(:held_reply)
+    later = run.events.create!(kind: "held", payload: {"tool" => "x"}, occurred_at: Time.current)
+
+    assert_equal later, run.pending_hold
+    run.update_column(:status, "running")
+    assert_nil run.reload.pending_hold
+  end
+
   test "only start writes queued" do
     dispatcher = @broadcaster.subscribe("dispatcher")
     run = start

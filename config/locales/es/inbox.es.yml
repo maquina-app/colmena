@@ -116,3 +116,7 @@ es:
       approve_always_mcp_only: "Solo las herramientas MCP se pueden aprobar siempre."
       smtp_missing: "Configura COLMENA_SMTP_URL en el servidor."
       https_only: "Usa una dirección https."
+  activerecord:
+    errors:
+      messages:
+        record_invalid: "No se pudo guardar: %{errors}"

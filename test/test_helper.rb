@@ -36,6 +36,7 @@ Colmena::Database.load_schema if File.exist?(Colmena::Database::SCHEMA_PATH)
 class ColmenaTest < Minitest::Test
   include ActiveSupport::Testing::TimeHelpers
   include ActiveSupport::Testing::Assertions
+  include Holds
 
   FIXTURES = Colmena.root.join("test/fixtures")
   # Known plaintexts behind the fixtures (test/fixtures/*.yml).
