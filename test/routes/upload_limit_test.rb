@@ -21,6 +21,27 @@ class UploadLimitTest < RouteTest
     end
   end
 
+  test "an upload is not read before the route knows who sends it" do
+    %w[/packages /api/packages].each do |path|
+      env = Rack::MockRequest.env_for(path, :method => "POST", "CONTENT_TYPE" => "multipart/form-data; boundary=x",
+        "CONTENT_LENGTH" => "1024", "HTTP_HOST" => "example.org", :input => UnreadableInput.new)
+      status, = app.call(env)
+
+      # MockRequest speaks HTTP/1.1, so the redirect to sign-in is a 303.
+      assert_equal({"/packages" => 303, "/api/packages" => 401}.fetch(path), status, path)
+    end
+  end
+
+  test "an upload Rack can't parse is a blank 400" do
+    broken = {"CONTENT_TYPE" => "multipart/form-data; boundary=x", :input => "a" * 20_000}
+    post "/api/packages", nil, broken.merge("HTTP_AUTHORIZATION" => "Bearer #{CI_PUSH_TOKEN}")
+    assert_equal [400, ""], [last_response.status, last_response.body]
+
+    sign_in_as users(:maintainer)
+    post "/packages", nil, broken.merge(SAME_ORIGIN)
+    assert_equal [400, ""], [last_response.status, last_response.body]
+  end
+
   test "file upload elsewhere is refused" do
     sign_in_as users(:owner)
     file = Rack::Test::UploadedFile.new(StringIO.new("hello"), "text/plain", original_filename: "note.txt")

@@ -8,6 +8,7 @@ require_relative "../lib/colmena/doctor"
 require_relative "../lib/colmena/public_address"
 require_relative "../lib/colmena/log"
 require_relative "../lib/colmena/session_cookie"
+require_relative "../lib/colmena/upload_limit"
 require_relative "models/concerns/token_digestible"
 require_relative "models/concerns/counted"
 Dir[File.expand_path("models/*.rb", __dir__)].sort.each { |file| require file }
@@ -58,6 +59,12 @@ class App < Roda
   plugin :error_handler do |error|
     env.fetch("colmena.log") { Colmena::Log.new }.exception("request.failed", error, path: request.path_info)
     response["cache-control"] = "no-store"
+    # An upload Rack can't parse (a broken multipart body) is the client's mistake: a blank 400.
+    if error.is_a?(Rack::BadRequest) && Colmena::UploadLimit::UPLOAD_PATHS.include?(request.path_info)
+      response.status = 400
+      next ""
+    end
+
     I18n.with_locale(preferred_locale) { view "errors/server_error" }
   end
 
@@ -97,6 +104,9 @@ class App < Roda
     end
 
     check_sec_fetch_site!
+    # An upload's body (up to 26 MiB) is parsed only for someone signed in: the token check below
+    # reads the form, and Colmena::FormMethod left this path alone.
+    require_user! if r.post? && r.path_info == "/packages"
     check_csrf! unless env["HTTP_SEC_FETCH_SITE"]
     response["cache-control"] = "no-store"
 
