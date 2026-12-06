@@ -1,0 +1,3 @@
+<%# What a run purged by retention shows instead of its content. Locals: run. %>
+<% days = Setting.current&.run_retention_days %>
+<p data-runs-part="muted"><%= days ? t("runs.show.purged", days:) : t("runs.show.purged_unknown") %></p>

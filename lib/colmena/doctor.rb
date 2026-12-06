@@ -11,7 +11,16 @@ module Colmena
   class Doctor
     # state is :ok, :fail or :todo. detail is the failure's specifics, shown under the text.
     Check = Data.define(:key, :state, :params) do
-      def text = I18n.t("doctor.checks.#{key}.#{state}", **params)
+      def text = I18n.t("doctor.checks.#{key}.#{text_key}", **params)
+
+      # A check may name why: workers in the same-user fallback (to do), versions that can't be
+      # configured (fail).
+      def text_key
+        return "same_user" if state == :todo && params[:same_user]
+        return "unconfigured" if state == :fail && params[:count]
+
+        state
+      end
 
       def detail = params[:detail]
 
@@ -38,16 +47,21 @@ module Colmena
     # sandbox: Intake::Sandbox from bin/colmena (lib can't load it), probed now, reason included.
     # boot_probe: the intake runner, from /doctor: its boot probe's confinement, never the reason.
     # Passing neither leaves the sandbox check out; given both, sandbox: wins.
+    # workers: what answers #availability (Workers::Launch::Availability, or nil before the
+    # supervisors probed) and #unconfigured (versions whose worker can't be configured);
+    # with_reason: show the availability's reason (bin/colmena only: it can name server paths).
     def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
-      sandbox: nil, boot_probe: nil)
+      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false)
       @env = env
       @connection_pool = connection_pool
       @views = views
       @sandbox = sandbox
       @boot_probe = boot_probe
+      @workers = workers
+      @with_reason = with_reason
     end
 
-    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement].compact
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers].compact
 
     private
 
@@ -119,6 +133,25 @@ module Colmena
       return Check.new(key: :sandbox, state: :todo, params: {}) unless found
 
       check(:sandbox, found.supported, backend: found.backend, detail: I18n.t("doctor.checks.sandbox.see_cli"))
+    end
+
+    # Whether package workers can start: fail when they can't (production without the worker user
+    # or the sandbox, or a version whose MCP servers no longer pass), todo for the same-user
+    # fallback in development and test, ok when confined as the worker user.
+    def workers
+      return unless @workers
+
+      found = @workers.availability
+      return Check.new(key: :workers, state: :todo, params: {}) unless found
+
+      detail = @with_reason ? found.reason : I18n.t("doctor.checks.sandbox.see_cli")
+      return check(:workers, false, detail:) unless found.supported?
+
+      unconfigured = Array(@workers.unconfigured)
+      return Check.new(key: :workers, state: :fail, params: {count: unconfigured.size, detail: unconfigured.join(", ")}) if unconfigured.any?
+      return Check.new(key: :workers, state: :todo, params: {same_user: true, user: found.user, backend: found.backend}) if found.same_user
+
+      check(:workers, true, user: found.user, backend: found.backend)
     end
 
     def check(key, ok, params = {})

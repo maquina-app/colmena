@@ -2,16 +2,22 @@
 
 module Intake
   # The reflect step: stores what the worker says the code does and compares it with nexo.yml
-  # (S5). A reflected tool, MCP tool or host that isn't declared is high; a declaration nothing
-  # uses is low. Answers the step state and the findings to record.
+  # (S5). A reflected tool, MCP tool or host that isn't declared is high; a declared tool or MCP
+  # tool nothing uses is low. A worker that can't answer is high (reflect_failed); a host that can't run its
+  # sandbox is s0 sandbox_unavailable. Answers the step state and the findings to record.
   class Reflect
     def initialize(reflector)
       @reflector = reflector
     end
 
     def call(version)
-      reflection = @reflector.call(version)
-      return ["wait", []] if reflection == :pending
+      reflection = begin
+        @reflector.call(version)
+      rescue WorkerReflector::Unavailable
+        return ["fail", [{"stage" => "s0", "category" => "sandbox_unavailable", "severity" => "high", "path" => ".", "message" => Cell::UNAVAILABLE}]]
+      rescue Reflector::Error, SystemCallError, IOError, Async::TimeoutError => error
+        return ["fail", [self.class.finding("reflect_failed", "high", "The worker couldn't reflect the package (#{error.class})", {})]]
+      end
 
       version.update!(reflection:)
       findings = self.class.compare(version.declared_surface, version.reflected_surface)
@@ -45,10 +51,9 @@ module Intake
       mcp = (declared.mcp_tools - reflected.mcp_tools).map do |server, tool|
         finding("unused_declaration", "low", "#{server}.#{tool} is allowed but unused", "name" => "#{server}.#{tool}", "key" => "mcp.#{server}.allow")
       end
-      hosts = (declared.hosts - reflected.hosts).map do |host|
-        finding("unused_declaration", "low", "#{host} is declared but never fetched", "name" => host, "key" => "capabilities.fetch")
-      end
-      tools + mcp + hosts
+      # A declared host isn't flagged: tools reach hosts through ctx.http at run time, which a
+      # reflection can't see (the worker reports only Nexo's own fetch_allow).
+      tools + mcp
     end
 
     def self.finding(category, severity, message, data)

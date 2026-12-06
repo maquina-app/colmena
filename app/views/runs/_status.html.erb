@@ -1,0 +1,3 @@
+<%# The run's status beside its name, by id run-status (replaced by SSE frames). Locals: run. %>
+<% variant, label = run_status(run) %>
+<span id="run-status" data-agents-part="status"><%== render("components/status", locals: {variant:, label:}) %></span>

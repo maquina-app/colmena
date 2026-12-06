@@ -1,0 +1,125 @@
+# frozen_string_literal: true
+
+require "active_support/number_helper"
+require "json"
+
+# Words for runs: status dots, cost, tokens, durations, who started a run and each step's line.
+module RunsHelper
+  STATUS_VARIANTS = {"queued" => "queued", "running" => "running", "cancelling" => "running", "suspended" => "waiting",
+                     "done" => "done", "failed" => "failed", "cancelled" => "cancelled", "interrupted" => "off"}.freeze
+  TABS = %w[steps conversation input].freeze
+  # The trace dot each event kind shows (a tool's depends on whether it worked).
+  EVENT_STATES = {"started" => "todo", "model_call" => "todo", "held" => "wait", "limit" => "fail", "cancelled" => "todo",
+                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok"}.freeze
+
+  # [variant, label] for components/status.
+  def run_status(run) = [STATUS_VARIANTS.fetch(run.status), t("runs.status.#{run.status}")]
+
+  def run_path(run, tab = "steps") = (tab == "steps") ? "/runs/#{run.id}" : "/runs/#{run.id}/#{tab}"
+
+  def run_tabs(run, current) = TABS.map { {label: t("runs.tabs.#{it}"), href: run_path(run, it), current: it == current} }
+
+  # "$0.007" under a dollar, "$4.82" from one up, "—" without a price.
+  def run_cost(micros)
+    return "—" if micros.nil?
+
+    dollars = micros.to_f / Run::MICROS
+    (dollars < 1) ? format("$%.3f", dollars) : format("$%.2f", dollars)
+  end
+
+  # "3.1k", or "—" before any usage.
+  def run_tokens(run)
+    total = run.total_tokens
+    total.zero? ? "—" : format("%.1fk", total / 1000.0)
+  end
+
+  # The run's cost, "—" before any usage.
+  def run_cost_shown(run) = (run.total_tokens.zero? && run.cost_micros.zero?) ? "—" : run_cost(run.cost_micros)
+
+  def delimited(number) = ActiveSupport::NumberHelper.number_to_delimited(number.to_i)
+
+  # "42 s", "2 min 14 s", "1 h 3 min"; "—" for nil.
+  def run_duration(seconds)
+    return "—" if seconds.nil?
+
+    seconds = seconds.round
+    if seconds < 60 then t("runs.duration.seconds", s: seconds)
+    elsif seconds < 3600 && (seconds % 60).zero? then t("runs.duration.whole_minutes", m: seconds / 60)
+    elsif seconds < 3600 then t("runs.duration.minutes", m: seconds / 60, s: seconds % 60)
+    else t("runs.duration.hours", h: seconds / 3600, m: (seconds % 3600) / 60)
+    end
+  end
+
+  # "A mano, Itzel Moreno" or "Reintento de run_41, Itzel Moreno".
+  def run_started_by(run)
+    name = run_starter(run)
+    run.retry_of_id ? t("runs.started_by.retry", run: "run_#{run.retry_of_id}", name:) : t("runs.started_by.manual", name:)
+  end
+
+  # "Versión 1.4.0, iniciada a mano por Itzel Moreno hoy a las 10:41."
+  def run_lede(run)
+    at = run.created_at.in_time_zone
+    time = (at.to_date == Time.zone.today) ? t("runs.show.today_at", time: at.strftime("%H:%M")) : t("runs.show.on_date", date: format_time(at))
+    key = run.retry_of_id ? "retry" : "manual"
+    t("runs.show.lede.#{key}", version: run.package_version.version, name: run_starter(run), time:,
+      run: "run_#{run.retry_of_id}")
+  end
+
+  # [state, text, sub] for an event's trace step.
+  def run_event_line(event)
+    data = event.data
+    [event_state(event.kind, data), *event_words(event.kind, data)]
+  end
+
+  # "HH:MM:SS" in the viewer's zone.
+  def run_event_time(event) = event.occurred_at.in_time_zone.strftime("%H:%M:%S")
+
+  # "openai" → "OpenAI"; a provider the app doesn't know is shown as written.
+  def provider_name(provider) = ProviderConfig::PROVIDERS.dig(provider.to_s, :name) || provider
+
+  def pretty_json(value) = JSON.pretty_generate(value)
+
+  private
+
+  def run_starter(run) = run.started_by&.display_name || t("runs.someone")
+
+  def event_state(kind, data)
+    return EVENT_STATES.fetch(kind, "todo") unless kind == "tool"
+
+    (data["ok"] == false) ? "fail" : "ok"
+  end
+
+  def event_words(kind, data)
+    case kind
+    when "started" then [t("runs.events.started", version: data["version"].to_s), nil]
+    when "model_call" then [t("runs.events.model_call"), model_call_sub(data)]
+    when "tool" then [t("runs.events.tool", name: data["name"].to_s), data["summary"].to_s[0, 200].presence]
+    when "held" then held_words(data)
+    when "limit" then [limit_text(data), nil]
+    when "cancelled" then [data["by"] ? t("runs.events.cancelled_by", name: data["by"]) : t("runs.events.cancelled"), nil]
+    when "interrupted" then [t("runs.events.interrupted"), nil]
+    when "failed" then [t("runs.events.failed"), data["error"].to_s.presence]
+    else [t("runs.events.finished"), nil]
+    end
+  end
+
+  def model_call_sub(data)
+    tokens = t("runs.events.tokens", input: delimited(data["input_tokens"]), output: delimited(data["output_tokens"]))
+    ms = data["duration_ms"]
+    ms.is_a?(Numeric) ? "#{tokens}, #{format("%.1f s", ms / 1000.0)}" : tokens
+  end
+
+  def held_words(data)
+    tool = data["tool"].to_s
+    capability = data["capability"].to_s
+    # A capability that isn't one of ours is shown as written, never used as a key's default.
+    verb = PackageVersion::TOOL_CAPABILITIES.include?(capability) ? t("runs.events.verbs.#{capability}") : capability
+    [t("runs.events.held", tool:), t("runs.events.held_sub", tool:, verb:)]
+  end
+
+  def limit_text(data)
+    if data["reason"] == "max_cost" then t("runs.events.limit_cost", usd: format("$%.2f", data["usd"].to_f))
+    else t("runs.events.limit_time", duration: run_duration(data["seconds"]))
+    end
+  end
+end

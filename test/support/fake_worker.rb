@@ -4,8 +4,11 @@ require "json"
 require "socket"
 require "tmpdir"
 
-# A worker in reflect mode on a real unix socket: reads one NDJSON request per connection and
-# answers the scripted reflection (the payload in the spec's references) on one line.
+# A worker on a real unix socket. In reflect mode (the default) it reads one NDJSON request per
+# connection and answers the scripted reflection (the payload in the spec's references) on one
+# line. With script: it speaks the worker protocol: `ready` on connect, then for each request the
+# lines script.call(request) returns (an execute can answer event, message, usage and result
+# lines; :close ends the connection, like a crash).
 class FakeWorker
   REFLECTION = {
     "agents" => [{
@@ -26,8 +29,34 @@ class FakeWorker
 
   attr_reader :requests
 
-  def initialize(reflection = REFLECTION)
+  # The lines a well-behaved worker sends for an execute: a model call, the conversation, usage, done.
+  # Like colmena-worker, it echoes the run id as a string.
+  def self.done(cost: "0.0042")
+    lambda do |request|
+      next [{"type" => "pong"}] if request["type"] == "ping"
+      next [] unless request["type"] == "execute"
+
+      id = request["run_id"].to_s
+      [{"type" => "event", "run_id" => id, "kind" => "model_call", "payload" => {"input_tokens" => 1842, "output_tokens" => 312, "duration_ms" => 1900}},
+        {"type" => "message", "run_id" => id, "position" => 0, "role" => "user", "content" => "Triage LIN-4821 from <EMAIL_1>"},
+        {"type" => "message", "run_id" => id, "position" => 1, "role" => "assistant", "content" => "Matches LIN-4790."},
+        {"type" => "usage", "run_id" => id, "provider" => "openai", "model" => "gpt-4.1-mini", "input_tokens" => 1842, "output_tokens" => 312, "cost" => cost},
+        {"type" => "result", "run_id" => id, "status" => "done", "result" => {"reply" => "Matches LIN-4790."}, "error" => nil}]
+    end
+  end
+
+  # A worker that reports one event and then dies mid-run.
+  def self.crash
+    lambda do |request|
+      next [] unless request["type"] == "execute"
+
+      [{"type" => "event", "run_id" => request["run_id"].to_s, "kind" => "model_call", "payload" => {"input_tokens" => 10, "output_tokens" => 2}}, :close]
+    end
+  end
+
+  def initialize(reflection = REFLECTION, script: nil)
     @reflection = reflection
+    @script = script
     @requests = []
     @dir = Dir.mktmpdir("fake-worker")
     @server = UNIXServer.new(socket_path)
@@ -47,9 +76,24 @@ class FakeWorker
   private
 
   def answer(client)
+    return converse(client) if @script
+
     @requests << JSON.parse(client.gets.to_s)
     client.write("#{JSON.generate(@reflection)}\n")
   ensure
     client&.close
+  end
+
+  def converse(client)
+    client.write(%({"type":"ready","ruby":"#{RUBY_VERSION}","nexo_ai":"0.17.0"}\n))
+    while (line = client.gets)
+      request = JSON.parse(line)
+      @requests << request
+      @script.call(request).each do |reply|
+        return :closed if reply == :close
+
+        client.write("#{JSON.generate(reply)}\n")
+      end
+    end
   end
 end

@@ -3,20 +3,20 @@
 require_relative "../../lib/colmena/broadcaster"
 require_relative "../../lib/colmena/log"
 require_relative "sandbox"
-require_relative "pending_runtime"
-require_relative "reflector"
-require_relative "install"
+require_relative "installer"
+require_relative "worker_reflector"
 require_relative "reflect"
 require_relative "review"
 
 module Intake
   # Takes one package version from uploaded to its verdict, step by step: unpack, manifest and
-  # code in the cell; install; reflect; compare with the active version. Each step's state is
+  # code in the cell; install (Intake::Installer); reflect (the version's own worker, through
+  # Intake::WorkerReflector); compare with the active version. Each step's state is
   # saved in step_states and published on "package_version:<id>"; the verdict also refreshes
   # "agents". Idempotent: it starts by clearing the version's findings, steps and acknowledgement.
   # No transaction spans the cell or the reflector.
   class Pipeline
-    def initialize(version, cell: Cell.new, installer: PendingRuntime.new, reflector: PendingRuntime.new,
+    def initialize(version, cell: Cell.new, installer: Installer.new(cell:), reflector: WorkerReflector.new,
       broadcaster: Colmena::Broadcaster, log: Colmena::Log.new)
       @version = version
       @cell = cell
@@ -100,25 +100,21 @@ module Intake
       false
     end
 
-    def install = runtime_step("install", Install.new(@installer))
+    # A blocking finding from the installer fails the step and stops the pipeline.
+    def install
+      step("install", "run")
+      @installer.call(@version).each { record(it) }
+      return stop("install") if blocking?("s0", "s4")
 
-    def reflect = runtime_step("reflect", Reflect.new(@reflector))
-
-    # Install or reflect: a pending runtime shows "wait" and writes the one s4/pending_runtime note.
-    def runtime_step(key, worker)
-      step(key, "run")
-      state, findings = worker.call(@version)
-      findings.each { record(it) }
-      pending! if state == "wait"
-      step(key, state)
-      state != "fail"
+      step("install", "ok")
     end
 
-    def pending!
-      return if @version.findings.exists?(category: "pending_runtime")
-
-      record("stage" => "s4", "category" => "pending_runtime", "severity" => "info", "path" => "nexo.yml",
-        "message" => "Install and reflection wait for the agent runtime")
+    def reflect
+      step("reflect", "run")
+      state, findings = Reflect.new(@reflector).call(@version)
+      findings.each { record(it) }
+      step("reflect", state)
+      state != "fail"
     end
 
     def compare

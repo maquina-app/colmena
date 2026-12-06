@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# The Colmena worker: runs one package version's code for the host over a unix socket.
+# BUNDLE_GEMFILE names the package's own Gemfile; see Colmena::Worker::CLI.
+require_relative "../lib/colmena/egress"
+require_relative "../lib/colmena/worker/cli"
+
+exit Colmena::Worker::CLI.new(ARGV).call

@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "tmpdir"
+
+class LaunchTest < ColmenaTest
+  # The sandbox's seam: records the policy, proves whatever backend it's told.
+  class Sandbox
+    Answer = Struct.new(:supported, :runs_on, :reason, :remediation) do
+      def supported? = supported
+    end
+
+    class << self
+      attr_accessor :supported, :built
+    end
+
+    attr_reader :options
+
+    def initialize(**options)
+      @options = options
+      self.class.built = self
+    end
+
+    def availability = Answer.new(self.class.supported, :landlock, (self.class.supported ? nil : "Landlock is off."), "Enable it.")
+
+    def run(*command) = command
+  end
+
+  def setup
+    @runtime = Pathname(Dir.mktmpdir("rt"))
+    %w[app bundle tmp].each { @runtime.join(it).mkpath }
+    Sandbox.supported = true
+  end
+
+  def teardown = FileUtils.remove_entry(@runtime)
+
+  def launch(env: {"PATH" => "/usr/bin", "COLMENA_KEY" => "k" * 64, "COLMENA_SESSION_SECRET" => "s"}, production: false, **)
+    Workers::Launch.new(@runtime, env:, sandbox: Sandbox, production:, **)
+  end
+
+  test "the child environment carries no server secret" do
+    env = launch(socket_dir: "/tmp/cw1").child_env
+
+    assert_equal %w[BUNDLE_FROZEN BUNDLE_GEMFILE BUNDLE_PATH COLMENA_EGRESS HOME PATH TMPDIR], env.keys.sort
+    assert_equal ["/tmp/cw1/egress.sock", @runtime.join("app/Gemfile").to_s], env.values_at("COLMENA_EGRESS", "BUNDLE_GEMFILE")
+  end
+
+  test "commands run confined, with the limits wrapper, writing only tmp, the socket and (installing) the bundle" do
+    socket_dir = Dir.mktmpdir("cw")
+    command, = launch(socket_dir:, install: true).run("bundle", "install", timeout: 5)
+
+    assert_equal ["bundle", "install"], command.last(2)
+    assert_includes command, "Process.setrlimit(:NOFILE, 256); File.umask(0o007); exec(*ARGV)"
+    options = Sandbox.built.options
+    assert_equal [@runtime.join("tmp").to_s, @runtime.join("bundle").to_s, socket_dir], options[:writable]
+    assert_includes options[:readable], @runtime.to_s
+    assert_equal [:landlock, 5], options.values_at(:backend, :timeout)
+
+    launch(socket_dir:).run("ruby", timeout: 5)
+    refute_includes Sandbox.built.options[:writable], @runtime.join("bundle").to_s, "a running worker can't change its bundle"
+  ensure
+    FileUtils.remove_entry(socket_dir)
+  end
+
+  test "production without the worker user starts nothing" do
+    found = launch(env: {"COLMENA_WORKER_USER" => "no-such-user-here"}, production: true).availability
+
+    refute found.supported?
+    assert_equal "Can't switch to the worker user no-such-user-here", found.reason
+    assert_equal [nil, found], launch(env: {"COLMENA_WORKER_USER" => "no-such-user-here"}, production: true).worker("/tmp/x.sock")
+  end
+
+  test "development falls back to the server's user and says so" do
+    found = launch(env: {"COLMENA_WORKER_USER" => "no-such-user-here"}).availability
+
+    assert found.supported?
+    assert found.same_user
+    assert_equal Etc.getpwuid(Process.uid).name, found.user
+  end
+
+  test "an unsupported sandbox is unavailable with its reason" do
+    Sandbox.supported = false
+    found = launch.availability
+
+    refute found.supported?
+    assert_match(/Landlock is off/, found.reason)
+  end
+
+  test "switching needs CAP_SETUID and CAP_SETGID in the effective set" do
+    Tempfile.create("status") do |file|
+      file.write("Name:\tx\nCapEff:\t00000000000000c0\n")
+      file.flush
+      assert Workers::Launch.switch_caps?(file.path)
+      File.write(file.path, "CapEff:\t0000000000000080\n")
+      refute Workers::Launch.switch_caps?(file.path)
+    end
+    refute Workers::Launch.switch_caps?("/nonexistent/status")
+  end
+end

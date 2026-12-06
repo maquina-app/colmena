@@ -1,0 +1,120 @@
+# frozen_string_literal: true
+
+require_relative "../../lib/colmena/event_stream"
+
+# "Ejecuciones": every run, one URL per run tab, and their live updates. Everyone reads; owners,
+# maintainers and operators cancel and retry (Policy :run).
+App.hash_branch("runs") do |r|
+  authorize! :read
+
+  # GET /runs?status=&agent=&source=&before=<id>: newest first, Run::PER_PAGE a page.
+  r.get(true) { runs_index(r.params) }
+
+  # GET /runs/events: one <turbo-stream action="refresh"> per "runs" publish, at most every 2 s.
+  r.get("events") { runs_refresh_events }
+
+  r.on Integer do |id|
+    run = Run.includes(:package, :package_version, :started_by, :retry_of, :cancel_requested_by).find_by(id:)
+    next unless run
+
+    # GET /runs/:id (Steps), /runs/:id/conversation, /runs/:id/input.
+    r.get(true) { view "runs/show", locals: {run:, events: run.recent_events} }
+    r.get("conversation") { view "runs/conversation", locals: {run:} }
+    r.get("input") { view "runs/input", locals: {run:} }
+
+    # GET /runs/:id/events?after=<event id>: SSE, the same partials as the page.
+    r.get("events") { run_events(run, after: r.params["after"]) }
+
+    # POST /runs/:id/cancellation.
+    r.post "cancellation" do
+      authorize! :run
+      flash["notice"] = run.cancel!(by: current_user) ? t("runs.notices.cancelling") : t("runs.notices.already_finished")
+      r.redirect run_path(run)
+    end
+
+    # POST /runs/:id/retries: the new run, or back with why not.
+    r.post "retries" do
+      authorize! :run
+      retried = run.retry!(by: current_user)
+      next r.redirect(run_path(retried)) if retried
+
+      flash["notice"] = t("runs.notices.retry_refused")
+      r.redirect run_path(run)
+    end
+  end
+end
+
+class App
+  # Targets every run frame replaces.
+  RUN_TARGETS = %w[run-status run-actions run-facts].freeze
+  RUNS_REFRESH_EVERY = 2
+
+  private
+
+  def runs_index(params)
+    filters = {status: params["status"].to_s.presence, agent: params["agent"].to_s.presence, source: params["source"].to_s.presence}
+    scope = Run.filtered(**filters)
+    runs = scope.filtered(before: params["before"]).newest_first.limit(Run::PER_PAGE)
+      .includes(:package_version, :started_by, :package).to_a
+    view "runs/index", locals: {runs:, filters:, page: runs_page(scope, runs), summary: Run.summary,
+                                packages: Package.order(:name).limit(Package::PER_PAGE).pluck(:name)}
+  end
+
+  # The pager: where this page starts in the filtered list, the total, and the `before` of the
+  # newer (nil: the first page) and older pages.
+  def runs_page(scope, runs)
+    return {first: 0, last: 0, total: 0} if runs.empty?
+
+    newer_runs = scope.where(Run.arel_table[:id].gt(runs.first.id))
+    newer_count = newer_runs.count
+    newer_ids = newer_runs.order(id: :asc).limit(Run::PER_PAGE).pluck(:id)
+    newer = (newer_count > Run::PER_PAGE) ? newer_ids.last + 1 : :first if newer_count.positive?
+    {first: newer_count + 1, last: newer_count + runs.size, total: scope.count, newer:,
+     older: scope.where(Run.arel_table[:id].lt(runs.last.id)).exists? ? runs.last.id : nil}
+  end
+
+  # The Run now dialog's 422: the Overview again, dialog open, the first error under the field.
+  def run_now_refused(package, version, input, error)
+    response.status = 422
+    view "agents/overview", locals: {package:, version:, run_input: input, run_error: error}
+  end
+
+  def runs_refresh_events
+    refresh = %(<turbo-stream action="refresh"></turbo-stream>)
+    body = Colmena::EventStream.new("runs", snapshot: -> { [[], false] }, update: ->(message) { [message ? [refresh] : [], false] },
+      throttle: RUNS_REFRESH_EVERY)
+    request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
+  end
+
+  def run_events(run, after:)
+    locale = I18n.locale
+    zone = Time.zone
+    last = after.to_s.match?(/\A\d+\z/) ? after.to_i : 0
+    frames = lambda do
+      I18n.with_locale(locale) do
+        Time.use_zone(zone) do
+          run.reload
+          events = run.recent_events(after: last)
+          last = events.last.id if events.any?
+          run_frames(run, events)
+        end
+      end
+    end
+    body = Colmena::EventStream.new("run:#{run.id}", snapshot: frames, update: ->(_message) { frames.call })
+    request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
+  end
+
+  # New events appended, the head and facts replaced; once finished, the stream source removed
+  # (so the browser stops reconnecting) and a refresh, which morphs in whatever the tab shows at
+  # the end (result, conversation). [frames, done].
+  def run_frames(run, events)
+    frames = events.map { turbo_stream("append", "run-events", render("runs/_event", locals: {event: it})) }
+    frames += RUN_TARGETS.map { turbo_stream("replace", it, render("runs/_#{it.delete_prefix("run-")}", locals: {run:})) }
+    return [frames, false] unless run.finished?
+
+    [frames << turbo_stream("remove", "run-source") << %(<turbo-stream action="refresh"></turbo-stream>), true]
+  end
+
+  # Who workers run as here: what the supervisors' probe found, else the configured user.
+  def worker_user = Runtime::Supervisors.default.availability&.user || ENV.fetch("COLMENA_WORKER_USER", "colmena-worker")
+end

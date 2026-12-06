@@ -1,0 +1,15 @@
+<%# A run's crumbs, agent name and status, lede, action, tabs and live source (one URL per tab).
+    Locals: run, current (tab), after (the last event id shown, for the stream). %>
+<p data-page-part="crumbs"><a href="/runs"><%= t("runs.title") %></a> / <span data-mono="true"><%= run.label %></span></p>
+<div data-page-part="head" data-runs-part="head">
+  <div>
+    <h1 data-agents-part="title"><%= run.package.name %> <%== render("runs/_status", locals: {run:}) %></h1>
+    <p data-page-part="lede"><%= run_lede(run) %></p>
+  </div>
+  <%== render("runs/_actions", locals: {run:}) %>
+</div>
+<%== render("runs/_cancel", locals: {run:}) %>
+<%== render("components/tabs", locals: {items: run_tabs(run, current)}) %>
+<% unless run.finished? %>
+  <turbo-stream-source id="run-source" src="/runs/<%= run.id %>/events?after=<%= locals[:after].to_i %>"></turbo-stream-source>
+<% end %>

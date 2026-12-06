@@ -37,3 +37,11 @@ en:
         fail: "Intake can't run confined: uploads are rejected until this is fixed"
         todo: "Intake's sandbox not checked yet: the intake runner hasn't started"
         see_cli: "Run bin/colmena doctor on the server to see why."
+      workers:
+        ok: "Agents run confined (%{backend}) as %{user}"
+        fail: "Agents can't run: no worker starts until this is fixed"
+        unconfigured:
+          one: "One agent version can't start: its connections no longer pass"
+          other: "%{count} agent versions can't start: their connections no longer pass"
+        same_user: "Agents run confined (%{backend}) but as the server's user, %{user}: production needs COLMENA_WORKER_USER"
+        todo: "Agent workers not checked yet: the supervisors haven't started"

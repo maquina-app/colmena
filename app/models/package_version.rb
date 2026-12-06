@@ -2,6 +2,8 @@
 
 require "digest"
 require "fileutils"
+require "json"
+require "json_schemer"
 require "securerandom"
 # Only the limits: nothing else of nexo_pack is loaded in the web process.
 require_relative "../../gems/nexo_pack/lib/nexo_pack/limits"
@@ -21,6 +23,12 @@ class PackageVersion < ActiveRecord::Base
   VERSION_FORMAT = /\A\d{1,9}\.\d{1,9}\.\d{1,9}(?:[-+][0-9A-Za-z.-]{1,40})?\z/
   TOOL_CAPABILITIES = %w[read write shell pay].freeze
   PER_PAGE = 50
+  # Run limits when nexo.yml's `limits` leaves one out (seconds, runs at once, USD or none).
+  DEFAULT_LIMITS = {"timeout" => 600, "concurrency" => 1, "max_cost_usd" => nil}.freeze
+  # A JSON schema file larger than this isn't read.
+  MAX_SCHEMA_BYTES = 256 * 1024
+  # A schema's `pattern` runs in the web reactor against up to 64 KB of input: bounded.
+  SCHEMA_REGEXP_SECONDS = 0.5
 
   # One thing nexo.yml asks to be bound: kind provider (name "model"), mcp or secret.
   Requirement = Data.define(:kind, :name)
@@ -68,6 +76,7 @@ class PackageVersion < ActiveRecord::Base
   has_many :findings, dependent: :delete_all
   has_many :bindings, class_name: "PackageBinding", dependent: :delete_all
   has_one :acknowledgement, class_name: "WarningAcknowledgement", dependent: :delete
+  has_many :runs, dependent: :restrict_with_exception
 
   enum :status, STATUSES.index_by(&:itself), validate: true
 
@@ -170,6 +179,78 @@ class PackageVersion < ActiveRecord::Base
   end
 
   def path = self.class.storage.join("#{digest}.nexo")
+
+  # Where installed runtimes live (COLMENA_RUNTIMES, else storage/runtimes): <digest>/app holds
+  # the unpacked package, <digest>/bundle its gems and <digest>/tmp the worker's home.
+  def self.runtimes = Pathname(ENV.fetch("COLMENA_RUNTIMES") { Colmena.root.join("storage/runtimes").to_s })
+
+  def runtime_path = self.class.runtimes.join(digest)
+
+  # nexo.yml's limits over DEFAULT_LIMITS: a positive integer timeout and concurrency, and a
+  # positive max_cost_usd or none. Anything else keeps the default.
+  def limits
+    given = (manifest.is_a?(Hash) && manifest["limits"].is_a?(Hash)) ? manifest["limits"] : {}
+    DEFAULT_LIMITS.to_h do |key, default|
+      value = given[key]
+      valid = (key == "max_cost_usd") ? (value.is_a?(Numeric) && value.positive?) : (value.is_a?(Integer) && value.positive?)
+      [key, valid ? value : default]
+    end
+  end
+
+  # What a worker is configured with: [configure message fields, nil], or [nil, problem] when
+  # a binding no longer passes (a stdio server without approval, an http/sse URL that now
+  # resolves to a private address, a missing target). The only place secrets are decrypted
+  # for a worker; nothing here is logged. resolver: name resolution for the MCP URL re-check.
+  def worker_configuration(resolver: Addrinfo)
+    saved = bindings.to_a.index_by { [it.kind, it.requirement] }
+    missing = requirements.find { |requirement| !saved[[requirement.kind, requirement.name]]&.valid? }
+    return [nil, "#{missing.kind} #{missing.name} isn't bound"] if missing
+
+    servers = {}
+    requirements.select { it.kind == "mcp" }.each do |requirement|
+      server, problem = mcp_configuration(saved[["mcp", requirement.name]].target_id, requirement.name, resolver)
+      return [nil, problem] if problem
+
+      servers[requirement.name] = server
+    end
+
+    provider = saved[%w[provider model]]
+    config = provider.target
+    [{"providers" => [{"provider" => config.provider, "api_key" => config.secret&.value, "base_url" => config.effective_base_url, "model" => provider.model}],
+      "mcp" => servers,
+      "secrets" => secrets.to_h { [it, saved[["secret", it]].target.value] },
+      "hosts" => declared_surface.hosts, "limits" => limits, "entry" => manifest.to_h["entry"]}, nil]
+  end
+
+  # Where a configured worker may connect (Workers::Egress), each only at a public address: its
+  # http/sse MCP servers and capabilities.fetch.
+  def self.egress_hosts(configuration) = configuration["mcp"].values.filter_map { it["url"] } + configuration["hosts"]
+
+  # The providers' base URLs: typed by an operator, and allowed to be private (a local model).
+  def self.provider_hosts(configuration) = configuration["providers"].filter_map { it["base_url"] }
+
+  # nexo.yml's inputs.schema, relative to the installed package; nil when none is declared.
+  def input_schema_name
+    inputs = manifest.is_a?(Hash) ? manifest["inputs"] : nil
+    name = inputs.is_a?(Hash) ? inputs["schema"] : nil
+    (name.is_a?(String) && !name.empty?) ? name : nil
+  end
+
+  # The first place `payload` breaks the version's input schema ("/issue_id", "/" for the
+  # root), or nil when it fits or no schema is declared. A declared schema that can't be read
+  # (not installed, outside the package, not JSON, an unresolvable $ref, a pattern that isn't a
+  # regexp or runs over SCHEMA_REGEXP_SECONDS) refuses every input.
+  def input_schema_error(payload)
+    return unless input_schema_name
+
+    schema = input_schema
+    return "/" unless schema
+
+    error = schema.validate(payload).first
+    error && (error["data_pointer"].presence || "/")
+  rescue JSONSchemer::UnknownRef, JSONSchemer::InvalidRefResolution, RegexpError # Regexp::TimeoutError included
+    "/"
+  end
 
   def finished? = FINISHED.include?(status)
 
@@ -363,6 +444,40 @@ class PackageVersion < ActiveRecord::Base
   end
 
   private
+
+  # One MCP server, read in one query with its approval (a stdio command counts only while
+  # approved: the command and approved_stdio_at come from the same row), and an http/sse URL
+  # checked again for a public address (DNS can change after binding).
+  def mcp_configuration(id, name, resolver)
+    transport, url, command, approved_at, secret_id = McpServer.where(id:).pick(:transport, :url, :command, :approved_stdio_at, :secret_id)
+    return [nil, "mcp #{name} is gone"] unless transport
+    return [nil, "mcp #{name} isn't approved"] if transport == "stdio" && approved_at.nil?
+    if transport != "stdio" && (problem = Colmena::PublicAddress.check(url, resolver:))
+      return [nil, "mcp #{name} #{problem}"]
+    end
+
+    allow = manifest.to_h.dig("mcp", name, "allow")
+    [{"transport" => transport, "url" => url, "command" => command, "token" => secret_id && Secret.find_by(id: secret_id)&.value,
+      "allow" => self.class.strings(allow)}.compact, nil]
+  end
+
+  # The schema from the installed package, never from outside its app directory. $refs to other
+  # files or URLs are refused (json_schemer's default resolver raises on them).
+  def input_schema
+    app = runtime_path.join("app")
+    return unless app.directory?
+
+    root = app.realpath.to_s
+    file = File.expand_path(input_schema_name, root)
+    return unless file.start_with?("#{root}/") && File.file?(file) && File.realpath(file).start_with?("#{root}/")
+    return if File.size(file) > MAX_SCHEMA_BYTES
+
+    parsed = JSON.parse(File.read(file))
+    regexp_resolver = ->(pattern) { Regexp.new(pattern, timeout: SCHEMA_REGEXP_SECONDS) }
+    parsed.is_a?(Hash) ? JSONSchemer.schema(parsed, regexp_resolver:) : nil
+  rescue JSON::ParserError, SystemCallError, ArgumentError # ArgumentError: "~user" names no user
+    nil
+  end
 
   # A provider_config_id or model sent that isn't the kept binding's (a blank one differs from a
   # kept binding).

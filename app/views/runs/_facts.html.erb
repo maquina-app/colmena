@@ -1,0 +1,36 @@
+<%# The side facts, by id run-facts (replaced by SSE frames). Locals: run. %>
+<aside id="run-facts" data-agents-part="aside">
+  <h2 data-runs-part="aside-title"><%= t("runs.facts.title") %></h2>
+  <% facts = capture_erb do %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.duration"), value: run_duration(run.duration)}) %>
+    <% model = capture_erb do %>
+      <% if run.model %>
+        <span data-mono="true"><%= run.model %></span> <span data-runs-part="muted"><%= t("runs.facts.via", provider: provider_name(run.provider)) %></span>
+      <% else %>
+        <%= t("runs.facts.none") %>
+      <% end %>
+    <% end %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.model"), body: model}) %>
+    <% tokens = capture_erb do %>
+      <span data-runs-part="num"><%= t("runs.facts.tokens_value", input: delimited(run.input_tokens), output: delimited(run.output_tokens)) %></span>
+    <% end %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.tokens"), body: tokens}) %>
+    <% cost = capture_erb do %>
+      <span data-runs-part="num"><%= run.total_tokens.zero? ? t("runs.facts.none") : t("runs.facts.cost_value", cost: run_cost(run.cost_micros)) %></span>
+    <% end %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.cost"), body: cost}) %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.permissions"), value: capability_words(run.package_version)}) %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.environment"), value: run.sandbox_backend.present? ? t("runs.facts.environment_value", backend: run.sandbox_backend, user: worker_user) : t("runs.facts.none")}) %>
+    <% decisions = capture_erb do %>
+      <span id="decisions" data-runs-part="muted"><%= t("runs.facts.no_decisions") %></span>
+    <% end %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.decisions"), body: decisions}) %>
+    <% if run.retry_of %>
+      <% link = capture_erb do %>
+        <a href="<%= run_path(run.retry_of) %>" data-mono="true"><%= run.retry_of.label %></a>
+      <% end %>
+      <%== render("components/facts/item", locals: {term: t("runs.facts.retry_of"), body: link}) %>
+    <% end %>
+  <% end %>
+  <%== render("components/facts", locals: {body: facts}) %>
+</aside>

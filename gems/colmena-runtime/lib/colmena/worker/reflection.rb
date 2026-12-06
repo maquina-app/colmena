@@ -1,0 +1,46 @@
+# frozen_string_literal: true
+
+module Colmena
+  module Worker
+    # What the package's code declares, read from Nexo's class macros: one entry per agent class
+    # (the payload Intake::Reflect compares with nexo.yml).
+    module Reflection
+      module_function
+
+      def call(agents) = {agents: agents.map { describe(it) }}
+
+      def describe(agent)
+        {
+          class: agent.name,
+          tools: agent.tools.flat_map { |entry| tool_names(entry[:tool]).map { {name: it, capability: (entry[:capability] || "ungated").to_s} } },
+          mcp: agent.mcp.map { {name: it[:name].to_s, allow: agent.mcp_allow} },
+          fetch_allow: agent.fetch_allow,
+          sandbox: plain(agent.sandbox),
+          permissions: permissions(agent.permissions)
+        }
+      end
+
+      # A tool class or instance names itself; a lambda is only known once an agent is built.
+      def tool_names(tool)
+        case tool
+        when Class then [tool.respond_to?(:tool_name) ? tool.tool_name : tool.name.to_s]
+        when Proc then []
+        when Array then tool.flat_map { tool_names(it) }
+        else [tool.respond_to?(:name) ? tool.name.to_s : tool.class.name.to_s]
+        end
+      end
+
+      def permissions(value) = value.respond_to?(:mode) ? value.mode.to_s : plain(value)
+
+      def plain(value)
+        case value
+        when Symbol, String then value.to_s
+        when Hash then value.to_h { |key, item| [key.to_s, plain(item)] }
+        when Array then value.map { plain(it) }
+        when Numeric, true, false, nil then value
+        else value.class.name
+        end
+      end
+    end
+  end
+end

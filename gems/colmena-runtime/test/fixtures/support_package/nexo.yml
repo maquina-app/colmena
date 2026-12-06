@@ -1,0 +1,12 @@
+name: customer-support
+version: 0.1.0
+description: Looks up customers for the colmena-runtime tests.
+runtime:
+  ruby: ">= 4.0, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb
+capabilities:
+  read: [lookup_customer]
+  fetch: [api.example.mx]
+mcp:
+  crm: { allow: [find_contact] }

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../../lib/colmena/broadcaster"
+
 # An agent as the team knows it: the `name` from nexo.yml, its versions, and the one version that
 # runs (active_version). A version's status is only its intake verdict; activity is this pointer.
 class Package < ActiveRecord::Base
@@ -23,12 +25,12 @@ class Package < ActiveRecord::Base
   # its audit event (package.rolled_back when it was active before, else package.activated).
   # False, changing nothing, when it isn't this package's or isn't activatable (that one records
   # package.activation_refused with the blocker, unless it's a QUIET_BLOCKERS one).
-  def activate!(version, by:)
+  def activate!(version, by:, broadcaster: Colmena::Broadcaster)
     return false unless version.package_id == id
 
     # Checked inside the transaction (BEGIN IMMEDIATE): no approval or binding change can land
-    # between the check and the activation.
-    transaction do
+    # between the check and the activation. The supervisors start its worker afterwards.
+    activated = transaction do
       if (blocker = version.reload.blocker)
         unless QUIET_BLOCKERS.include?(blocker)
           AuditEvent.record!(actor: by, action: "package.activation_refused", subject: version, data: {reason: blocker.to_s, version: version.version})
@@ -43,6 +45,8 @@ class Package < ActiveRecord::Base
       AuditEvent.record!(actor: by, action:, subject: version, data: {version: version.version, from:})
       true
     end
+    broadcaster.publish("supervisors", {package_version_id: version.id}) if activated
+    activated
   end
 
   # The newest version uploaded after the active one (the one under review), else the active one,

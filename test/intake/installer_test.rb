@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class InstallerTest < ColmenaTest
+  # The cell's seam: records what it was asked to unpack and writes the given lockfile there.
+  Cell = Struct.new(:lockfile, :calls) do
+    def unpack(path, into:)
+      calls << [path, into]
+      File.write(File.join(into, "Gemfile.lock"), lockfile)
+      []
+    end
+  end
+
+  LOCK = <<~LOCK
+    GEM
+      remote: https://rubygems.org/
+      specs:
+        nexo_ai (%s)
+          ruby_llm (>= 1.5)
+  LOCK
+
+  test "unsupported ruby is blocking" do
+    version = package_versions(:triage_150)
+    version.manifest = version.manifest.merge("runtime" => {"ruby" => ">= 3.3, < 3.4"})
+    cell = Cell.new(format(LOCK, "0.17.0"), [])
+
+    findings = Intake::Installer.new(cell:, ruby_version: "4.0.10").call(version)
+
+    assert_equal [%w[s4 unsupported_ruby high]], findings.map { it.values_at("stage", "category", "severity") }
+    assert_empty cell.calls, "nothing unpacked for a Ruby this server doesn't run"
+    finding = version.findings.build(findings.first)
+    assert_equal "runtime.ruby en nexo.yml no incluye el Ruby de este servidor, 4.0.10. Colmena corre un solo Ruby.",
+      I18n.with_locale(:es) { I18n.t("agents.findings.details.unsupported_ruby", version: finding.data["version"]) }
+  end
+
+  test "a lockfile outside nexo_ai ~> 0.17 is blocking" do
+    version = package_versions(:triage_150)
+    cell = Cell.new(format(LOCK, "0.12.0"), [])
+
+    findings = Intake::Installer.new(cell:, ruby_version: "4.0.10").call(version)
+
+    assert_equal [%w[s4 unsupported_nexo high]], findings.map { it.values_at("stage", "category", "severity") }
+    assert_equal [[version.path, version.runtime_path.join("app")]], cell.calls
+    assert_equal "0.12.0", findings.first.dig("data", "version")
+  end
+
+  test "rubygems.org sources include its index host" do
+    Dir.mktmpdir do |dir|
+      lockfile = File.join(dir, "Gemfile.lock")
+      File.write(lockfile, format(LOCK, "0.17.0") + "\nGEM\n  remote: https://gems.example.com/\n")
+
+      assert_equal %w[https://rubygems.org https://index.rubygems.org https://gems.example.com], Intake::Installer.sources(lockfile)
+    end
+  end
+
+  test "a host without the worker sandbox records sandbox_unavailable" do
+    version = package_versions(:triage_150)
+    launch = Class.new(Workers::Launch) { def availability = Workers::Launch::Availability.new(supported: false, backend: "", user: "x", same_user: true, reason: "no") }
+
+    findings = Intake::Installer.new(cell: Cell.new(format(LOCK, "0.17.0"), []), launch:, ruby_version: "4.0.10").call(version)
+
+    assert_equal [%w[s0 sandbox_unavailable high]], findings.map { it.values_at("stage", "category", "severity") }
+  end
+end

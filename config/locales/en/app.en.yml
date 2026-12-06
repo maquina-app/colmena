@@ -17,6 +17,7 @@ en:
       in_colmena: "on Colmena"
     nav:
       label: "Main"
+      runs: "Runs"
       agents: "Agents"
       connections: "Connections"
   date:

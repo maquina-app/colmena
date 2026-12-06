@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # "Agentes": the installed packages, the upload page and one URL per agent tab. Everyone reads;
-# owners and maintainers upload, acknowledge, bind and activate.
+# owners and maintainers upload, acknowledge, bind and activate; operators and up run.
 App.hash_branch("agents") do |r|
   authorize! :read
 
@@ -36,6 +36,20 @@ App.hash_branch("agents") do |r|
     r.get("connections") do
       authorize! :manage_packages
       (version = agent_version(package)) && agent_connections_page(package, version)
+    end
+
+    # POST /agents/:name/runs with input (JSON, optional): Run now on the active version. Bad
+    # input re-renders the Overview with 422 and the dialog open; no active version is a 404.
+    r.post "runs" do
+      authorize! :run
+      next unless (active = package.active_version)
+
+      input = r.params.fetch("input", "")
+      payload, error, params = input.is_a?(String) ? Run.parse_input(input, version: active) : [nil, :not_json, {}]
+      next run_now_refused(package, active, input.to_s, t("runs.input_errors.#{error}", **params)) unless payload
+
+      run = Run.start!(version: active, payload:, started_by: current_user)
+      r.redirect run_path(run)
     end
 
     # The routes that change a version name it with `version`.

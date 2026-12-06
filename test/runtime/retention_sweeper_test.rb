@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class RetentionSweeperTest < ColmenaTest
+  test "purges content keeps usage" do
+    broadcaster = Colmena::Broadcaster.new
+    Setting.current.update_column(:run_retention_days, 90)
+    old, recent = Array.new(2) { Run.start!(version: package_versions(:triage_140), payload: {"email" => "maria@example.com"}, started_by: users(:operator), broadcaster:) }
+    [old, recent].each do |run|
+      Run.claim(run.id, broadcaster:)
+      run.reload.record_message!(position: 0, role: "user", content: "hola")
+      run.record_usage!({"provider" => "openai", "cost" => "0.001", "input_tokens" => 5}, broadcaster:)
+      run.finish!("done", result: {"ok" => true}, broadcaster:)
+    end
+    old.update_columns(finished_at: 100.days.ago)
+
+    assert_equal 1, Runtime::RetentionSweeper.new(log: Colmena::Log.new(StringIO.new)).sweep
+
+    old.reload
+    assert old.purged?
+    assert_equal [nil, nil, nil], [old.payload, old.result, old.error_message]
+    assert_empty old.events
+    assert_empty old.messages
+    assert_equal [1, 1000, 5], [old.usage_records.count, old.cost_micros, old.input_tokens]
+    refute recent.reload.purged?
+    assert_equal %w[started finished], recent.events.map(&:kind)
+    assert_equal 0, Runtime::RetentionSweeper.new.sweep, "already purged"
+  end
+
+  test "nothing is purged without a retention setting" do
+    Setting.current.update_column(:run_retention_days, nil)
+
+    assert_equal 0, Runtime::RetentionSweeper.new.sweep
+  end
+end

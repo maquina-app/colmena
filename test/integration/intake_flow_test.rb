@@ -30,7 +30,7 @@ class IntakeFlowTest < RouteTest
 
     # What Runtime::IntakeRunner does for each uploaded version.
     assert_equal 1, PackageVersion.where(id: version.id, status: "uploaded").update_all(status: "checking")
-    Intake::Pipeline.new(version, cell: @cell.cell, installer: Installer.new(:ok), reflector: @worker.reflector).call
+    Intake::Pipeline.new(version, cell: @cell.cell, installer: Installer.new([]), reflector: @worker.reflector).call
     version.reload
     assert_equal "needs_review", version.status
     assert_equal "1.5.0", version.version

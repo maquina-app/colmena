@@ -1,0 +1,15 @@
+<%# The Input and result tab. Locals: run. %>
+<%== render("runs/_head", locals: {run:, current: "input", after: run.events.maximum(:id)}) %>
+<div data-agents-part="split" data-runs-part="split">
+  <section aria-label="<%= t("runs.tabs.input") %>">
+    <% if run.purged? %>
+      <%== render("runs/_purged", locals: {run:}) %>
+    <% else %>
+      <h2><%= t("runs.input.input") %></h2>
+      <pre data-agents-part="code" data-runs-part="block"><%= pretty_json(run.payload) %></pre>
+      <h2><%= t("runs.input.result") %></h2>
+      <%== render("runs/_result", locals: {run:}) %>
+    <% end %>
+  </section>
+  <%== render("runs/_facts", locals: {run:}) %>
+</div>

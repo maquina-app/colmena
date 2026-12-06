@@ -9,6 +9,7 @@ component :routes, in: "app/routes/**/*.rb"
 component :models, in: "app/models/**/*.rb"
 component :runtime, in: "app/runtime/**/*.rb"
 component :intake, in: "app/intake/**/*.rb"
+component :workers, in: "app/workers/**/*.rb"
 component :helpers, in: "app/helpers/**/*.rb"
 component :policies, in: "app/policies/**/*.rb"
 component :lib, in: "lib/colmena/**/*.rb"
@@ -24,6 +25,8 @@ models
 # Long-lived tasks and intake are background code: no HTTP context.
 runtime.cannot_use(:routes, :helpers, :policies)
 intake.cannot_use(:routes, :helpers, :policies, :runtime)
+# Confinement for package code (sandbox, launch, egress): takes paths and hosts, never records.
+workers.cannot_use(:routes, :helpers, :policies, :runtime, :models)
 
 # Helpers format; they don't run work.
 helpers.cannot_use(:routes, :runtime, :intake)
@@ -31,9 +34,9 @@ helpers.cannot_use(:routes, :runtime, :intake)
 # Shared library code depends on nothing in app/.
 lib.cannot_use(:routes, :models, :runtime, :intake, :helpers, :policies)
 
-# The mxc sandbox stays on the intake side: only app/intake/ (and bin/colmena, which Archspec
-# doesn't scan) may name MXC. `require "mxc"` is caught by test/boundary_test.rb, which Archspec
+# The mxc sandbox stays with confinement: only app/intake/ and app/workers/ (and bin/colmena,
+# which Archspec doesn't scan) may name MXC. `require "mxc"` is caught by test/boundary_test.rb, which Archspec
 # can't express.
 [routes, models, runtime, helpers, policies, lib].each do |component|
-  component.cannot_reference_constants "MXC", because: "mxc is loaded only by app/intake"
+  component.cannot_reference_constants "MXC", because: "mxc is loaded only by app/intake and app/workers"
 end
