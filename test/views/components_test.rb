@@ -46,4 +46,25 @@ class ComponentsTest < ColmenaTest
     refute_includes html, "<Remove>"
     assert_includes html, %(<dialog data-component="dialog" id="remove")
   end
+
+  test "queue and decision render in es and en" do
+    run = runs(:held_refund)
+    hold = run.pending_hold
+    {es: ["Esperan tu decisión", "Mueve", "Por qué espera"], en: ["Waiting for you", "Moves", "Why it&#39;s waiting"]}.each do |locale, (title, moves, why)|
+      I18n.with_locale(locale) do
+        item = view.render("components/queue/item", locals: {href: "/inbox/#{run.id}", title: "Usar x", meta: "support-triage", at: Time.current, current: true})
+        queue = view.render("components/queue", locals: {title: I18n.t("inbox.queue.title"), decided: "0", body: item})
+        assert_includes queue, title
+        assert_includes queue, %(aria-current="true")
+
+        decision = view.render("components/decision/effect", locals: {effect: view.hold_effect(hold), form_id: "d"})
+        assert_includes decision, moves
+        assert_includes decision, "$1,250.00 MXN"
+        pane = view.render("components/decision", locals: {run:, hold:})
+        assert_includes pane, why
+        assert_includes pane, %(id="decision-#{hold.id}")
+        assert_includes pane, CGI.escapeHTML(I18n.t("inbox.decision.read_only")), "nobody signed in decides nothing"
+      end
+    end
+  end
 end

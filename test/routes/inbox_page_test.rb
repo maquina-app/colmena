@@ -1,0 +1,126 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class InboxPageTest < RouteTest
+  test "pay hides approve always" do
+    run = runs(:held_refund)
+    sign_in_as users(:operator)
+
+    get "/inbox/#{run.id}"
+
+    assert_equal 200, last_response.status
+    body = last_response.body
+    refute_includes body, "Aprobar siempre"
+    assert_includes body, "Los pagos no se pueden aprobar siempre."
+    assert_includes body, "$1,250.00 MXN"
+    assert_includes body, "a Cafetería La Parroquia"
+    assert_includes body, %(value="approve")
+    assert_includes body, "autofocus"
+  end
+
+  test "mcp hold shows approve always" do
+    run = runs(:held_mcp)
+    sign_in_as users(:operator)
+
+    get "/inbox/#{run.id}"
+
+    assert_includes last_response.body, "Aprobar siempre"
+    assert_includes last_response.body, "Aprobar siempre aplica a linear.create_comment en este agente."
+    assert_includes last_response.body, "linear.create_comment (ver llamada completa)"
+  end
+
+  test "a message effect and the question's answer field" do
+    sign_in_as users(:operator)
+    get "/inbox/#{runs(:held_reply).id}"
+    assert_includes last_response.body, "Re: La exportación a CSV falla"
+    assert_includes last_response.body, "<p>Ya lo corregimos en la 3.2.1.</p>"
+
+    get "/inbox/#{runs(:question_digest).id}"
+    assert_includes last_response.body, "¿Qué repositorios incluyo en el resumen semanal?"
+    assert_match(/<textarea[^>]*name="answer"[^>]*required maxlength="4000" autofocus/, last_response.body)
+    assert_includes last_response.body, "Enviar respuesta"
+    refute_includes last_response.body, "Rechazar"
+  end
+
+  test "empty state" do
+    sign_in_as users(:operator)
+
+    get "/inbox"
+
+    assert_includes last_response.body, "Nada te espera"
+    assert_includes last_response.body, %(href="/runs")
+    assert_includes last_response.body, "Decididas hoy: 0"
+  end
+
+  test "render in es and en" do
+    runs(:held_reply)
+    runs(:held_refund)
+    operator = users(:operator)
+    {"es" => ["Esperan tu decisión", "Usar reply_to_ticket", "Por qué espera"], "en" => ["Waiting for you", "Use reply_to_ticket", "Why it&#39;s waiting"]}.each do |locale, texts|
+      operator.update_column(:locale, locale)
+      sign_in_as operator
+      get "/inbox"
+      assert_includes last_response.body, %(<html lang="#{locale}")
+      texts.each { assert_includes last_response.body, it, locale }
+    end
+  end
+
+  test "the queue lists holds newest first with the newest selected" do
+    reply = runs(:held_reply)
+    refund = runs(:held_refund)
+    sign_in_as users(:viewer)
+
+    get "/inbox"
+
+    body = last_response.body
+    assert_operator body.index(%(href="/inbox/#{refund.id}")), :<, body.index(%(href="/inbox/#{reply.id}")), "held 5 min ago before 15 min ago"
+    assert_includes body, %(<a href="/inbox/#{refund.id}" data-queue-part="item" data-inbox-target="item" aria-current="true">)
+  end
+
+  test "viewer sees no args and no bar" do
+    run = runs(:held_refund)
+    sign_in_as users(:viewer)
+
+    get "/inbox/#{run.id}"
+
+    body = last_response.body
+    assert_includes body, "Read only: Operators and Maintainers decide."
+    assert_includes body, "It moves money. Payments always need a person."
+    refute_includes body, "pi_3QxR8f81"
+    refute_includes body, "1,250.00"
+    refute_includes body, "/decisions"
+  end
+
+  test "decided today count" do
+    run = runs(:held_reply)
+    channel = Colmena::Broadcaster.subscribe("worker:#{run.package_version_id}")
+    Decision.record!(run:, user: users(:owner), kind: "approve", held_event_id: run.pending_hold.id)
+    Decision.create!(run: runs(:held_refund), user: users(:owner), kind: "approve", tool: "x", held_event: runs(:held_refund).pending_hold, decided_at: 2.days.ago)
+    sign_in_as users(:operator)
+
+    get "/inbox"
+
+    assert_includes last_response.body, "Decididas hoy: 1"
+  ensure
+    Colmena::Broadcaster.unsubscribe("worker:#{run.package_version_id}", channel) if channel
+  end
+
+  test "an item that isn't pending redirects" do
+    run = runs(:held_reply)
+    run.update_column(:status, "done")
+    sign_in_as users(:operator)
+
+    get "/inbox/#{run.id}"
+
+    assert_equal "/inbox", URI(last_response.location).path
+    assert_nil last_request.env["rack.session"]["_flash"]
+  end
+
+  test "the count stream replaces the top bar count" do
+    runs(:held_reply)
+    sign_in_as users(:operator)
+    get "/inbox/count"
+    assert_equal "text/event-stream", last_response.headers["content-type"]
+  end
+end

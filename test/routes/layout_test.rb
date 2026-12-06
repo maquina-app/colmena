@@ -45,4 +45,26 @@ class LayoutTest < RouteTest
     assert_includes last_response.body, %(href="/team/audit")
     assert_includes last_response.body, %(action="/sessions")
   end
+
+  test "the bandeja count shows waiting runs and hides at 0" do
+    sign_in_as users(:viewer)
+    get "/runs"
+    assert_includes last_response.body, %(<span id="inbox-count" data-layout-part="count" hidden></span>)
+
+    runs(:held_reply)
+    runs(:question_digest)
+    get "/runs"
+    assert_includes last_response.body, %(<span id="inbox-count" data-layout-part="count" class="text-attention" aria-label="2 waiting for you">2</span>)
+    assert_includes last_response.body, %(id="inbox-count-mobile")
+    assert_match %r{<a href="/inbox" aria-current="false">Inbox}, last_response.body
+  end
+
+  test "the count stream source is only there when signed in" do
+    get "/session/new"
+    refute_includes last_response.body, %(src="/inbox/count")
+
+    sign_in_as users(:viewer)
+    get "/runs"
+    assert_includes last_response.body, %(<turbo-stream-source id="inbox-count-source" src="/inbox/count" data-turbo-permanent></turbo-stream-source>)
+  end
 end

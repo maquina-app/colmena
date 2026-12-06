@@ -45,6 +45,24 @@ class FakeWorker
     end
   end
 
+  # A worker whose run holds on reply_to_ticket and, on `resume`, runs it (approved) or reports
+  # the refusal (declined), then finishes done. Echoes run ids as strings, like colmena-worker.
+  def self.holds_then_resumes
+    lambda do |request|
+      id = request["run_id"].to_s
+      case request["type"]
+      when "execute"
+        [{"type" => "event", "run_id" => id, "kind" => "held", "payload" => {"awaiting" => "approval", "tool" => "reply_to_ticket", "capability" => "write",
+                                                                             "args" => {"ticket_id" => 4821, "body" => "Hola Laura"}, "key" => "write:reply_to_ticket", "pending" => 1}}]
+      when "resume"
+        approved = request.dig("input", "approved") == true
+        [{"type" => "event", "run_id" => id, "kind" => "tool", "payload" => {"name" => "reply_to_ticket", "ok" => approved, "summary" => approved ? "Replied on 4821" : "declined"}},
+          {"type" => "result", "run_id" => id, "status" => "done", "result" => {"reply" => approved ? "sent" : "not sent"}, "error" => nil}]
+      else []
+      end
+    end
+  end
+
   # A worker that reports one event and then dies mid-run.
   def self.crash
     lambda do |request|

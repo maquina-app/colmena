@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class NotificationSettingsRouteTest < RouteTest
+  test "owner sees the avisos tab in es and en" do
+    owner = users(:owner)
+    {"es" => ["Avisos", "Recordar si nadie decide en", "Configura COLMENA_SMTP_URL en el servidor"],
+     "en" => ["Notifications", "Remind again if nobody decides within", "Set COLMENA_SMTP_URL on the server"]}.each do |locale, texts|
+      owner.update_column(:locale, locale)
+      sign_in_as owner
+      get "/team/notifications"
+      assert_equal 200, last_response.status
+      texts.each { assert_includes last_response.body, it, locale }
+    end
+  end
+
+  test "owner saves (redirect + audit)" do
+    sign_in_as users(:owner)
+
+    patch "/notification_settings", {"reminder_minutes" => "120", "slack_webhook_url" => ""}, SAME_ORIGIN
+
+    assert last_response.redirect?
+    assert_equal "/team/notifications", URI(last_response.location).path
+    assert_equal 120, NotificationSetting.current.reminder_minutes
+    assert_equal ["notifications.updated", {"changed" => ["reminder_minutes"]}], AuditEvent.last.values_at(:action, :data)
+    follow_redirect!
+    assert_includes last_response.body, "Guardado"
+  end
+
+  test "invalid is 422 with the error inline" do
+    sign_in_as users(:owner)
+
+    patch "/notification_settings", {"teams_webhook_url" => "http://teams.example.com/x"}, SAME_ORIGIN
+
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, %(id="notify-teams-error")
+    assert_includes last_response.body, "Usa una dirección https."
+  end
+
+  test "a saved webhook shows only its hint" do
+    NotificationSetting.create!(id: 1).update_columns(slack_webhook_url: "https://hooks.slack.com/services/T0/B0/SECRETPART", slack_webhook_hint: "hooks.slack.com/services/…")
+    sign_in_as users(:owner)
+
+    get "/team/notifications"
+
+    assert_includes last_response.body, "hooks.slack.com/services/…"
+    assert_includes last_response.body, "Reemplazar"
+    refute_includes last_response.body, "SECRETPART"
+  end
+
+  test "maintainer gets 403" do
+    sign_in_as users(:maintainer)
+
+    get "/team/notifications"
+    assert_equal 403, last_response.status
+    patch "/notification_settings", {"reminder_minutes" => "30"}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+    post "/notification_settings/tests", {}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+    assert_equal 0, NotificationSetting.count
+  end
+
+  test "the test send reports a failed channel" do
+    Setting.current.update_column(:public_url, "https://colmena.example.com")
+    # Stored directly: a loopback URL never passes the save check, and the send-time check
+    # refuses it again, so nothing leaves the machine.
+    NotificationSetting.create!(id: 1).update_columns(slack_webhook_url: "https://127.0.0.1/hook", teams_webhook_url: "https://localhost/hook")
+    sign_in_as users(:owner)
+
+    post "/notification_settings/tests", {}, SAME_ORIGIN
+
+    assert last_response.redirect?
+    follow_redirect!
+    assert_includes last_response.body, "No se pudo enviar a: Slack, Teams"
+  end
+end

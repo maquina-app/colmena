@@ -139,4 +139,33 @@ class RunPagesTest < RouteTest
     assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - answered, :>=, 0.15, "the second waits out the throttle"
     assert_equal "data: refresh\n\ndata: refresh\n\n", out.string
   end
+
+  test "a held run offers approve and the facts list decisions, in es and en" do
+    run = runs(:held_reply)
+    operator = users(:operator)
+    sign_in_as operator
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, %(action="/runs/#{run.id}/decisions")
+    assert_includes last_response.body, "Abrir en la Bandeja"
+    assert_includes last_response.body, %(href="/inbox/#{run.id}")
+
+    get "/runs/#{runs(:question_digest).id}"
+    refute_includes last_response.body, %(value="approve")
+    assert_includes last_response.body, "Hizo una pregunta"
+
+    channel = Colmena::Broadcaster.subscribe("worker:#{run.package_version_id}")
+    travel_to Time.utc(2026, 12, 6, 16, 42) do
+      Decision.record!(run:, user: operator, kind: "decline", held_event_id: run.pending_hold.id, reason: "Ya se respondió")
+    end
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, "Olga Operator rechazó a las 10:42: “Ya se respondió”"
+    assert_includes last_response.body, "Olga Operator rechazó; siguió desde la conversación guardada"
+    refute_includes last_response.body, %(action="/runs/#{run.id}/decisions")
+
+    operator.update_column(:locale, "en")
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, "Olga Operator declined at 10:42: “Ya se respondió”"
+  ensure
+    Colmena::Broadcaster.unsubscribe("worker:#{run.package_version_id}", channel) if channel
+  end
 end
