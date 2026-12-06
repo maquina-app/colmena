@@ -26,7 +26,7 @@ App.hash_branch("agents") do |r|
 
     # GET /agents/:name/versions.
     r.get("versions") do
-      versions = package.versions.includes(:uploaded_by, :acknowledgement, :package).newest_first.limit(PackageVersion::PER_PAGE)
+      versions = package.versions.includes(:uploaded_by, :acknowledgement, package: :active_version).newest_first.limit(PackageVersion::PER_PAGE)
       view "agents/versions", locals: {package:, versions:}
     end
 
@@ -39,8 +39,9 @@ App.hash_branch("agents") do |r|
     end
 
     # The routes that change a version name it with `version`.
-    # POST /agents/:name/acknowledgements with reviewed=1: the warnings of a needs_review version,
-    # reviewed. The checkbox is checked here too, not only by the form's `required`.
+    # POST /agents/:name/acknowledgements with reviewed=1: a second person approves a version with
+    # warnings or new capabilities. The checkbox is checked here too, not only by the form's
+    # `required`; who may approve is the model's call (PackageVersion#approvable_by?).
     r.post "acknowledgements" do
       next unless (version = managed_version(package))
 
@@ -49,7 +50,10 @@ App.hash_branch("agents") do |r|
         r.redirect agent_path(package, "findings", version:)
       end
 
-      flash["notice"] = version.acknowledge!(by: current_user) ? t("agents.notices.acknowledged") : t("agents.notices.acknowledgement_refused")
+      flash["notice"] = if version.acknowledge!(by: current_user) then t("agents.notices.acknowledged")
+      elsif version.acknowledgement_refusal == :own_upload then t("agents.notices.own_upload_refused", version: version.version)
+      else t("agents.notices.acknowledgement_refused")
+      end
       r.redirect agent_path(package, "versions")
     end
 

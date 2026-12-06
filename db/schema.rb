@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_000018) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000019) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -95,7 +95,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000018) do
     t.integer "bound_by_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "copied_from_id"
     t.index ["bound_by_id"], name: "index_package_bindings_on_bound_by_id"
+    t.index ["copied_from_id"], name: "index_package_bindings_on_copied_from_id"
     t.index ["package_version_id", "kind", "requirement"], name: "index_package_bindings_on_requirement", unique: true
     t.index ["target_type", "target_id"], name: "index_package_bindings_on_target"
   end
@@ -233,6 +235,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000018) do
   add_foreign_key "mcp_servers", "secrets"
   add_foreign_key "mcp_servers", "users", column: "approved_stdio_by_id"
   add_foreign_key "mcp_servers", "users", column: "created_by_id"
+  add_foreign_key "package_bindings", "package_bindings", column: "copied_from_id", on_delete: :nullify
   add_foreign_key "package_bindings", "package_versions"
   add_foreign_key "package_bindings", "users", column: "bound_by_id"
   add_foreign_key "package_versions", "packages"

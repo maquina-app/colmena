@@ -38,6 +38,8 @@ class User < ActiveRecord::Base
   has_many :accepted_invitations, class_name: "Invitation", foreign_key: :accepted_user_id
 
   scope :active, -> { where(deactivated_at: nil) }
+  # Who may approve a version someone else uploaded (PackageVersion#approvable_by?).
+  scope :approvers, -> { active.where(role: %w[owner maintainer]) }
 
   # The setup token as typed on /setup (never stored), so the form can show its error.
   attr_accessor :setup_token

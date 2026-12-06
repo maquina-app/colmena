@@ -40,3 +40,4 @@ en:
       not_a_package: "This isn't a .nexo package: make one with nexo-pack pack."
       package_too_large: "The package is over %{count} MB."
       stdio_not_approved: "The owner hasn't allowed this server's command yet."
+      owner_only: "Only the owner sets the model provider."

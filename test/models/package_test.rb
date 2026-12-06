@@ -7,8 +7,8 @@ class PackageTest < ColmenaTest
     package = packages(:support_triage)
     version = package_versions(:triage_150)
     version.bind!({"provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5",
-      "mcp" => {"linear" => mcp_servers(:github).id.to_s}, "secrets" => {"HELPDESK_TOKEN" => secrets(:slack_bot).id.to_s}}, by: users(:maintainer))
-    version.acknowledge!(by: users(:maintainer))
+      "mcp" => {"linear" => mcp_servers(:github).id.to_s}, "secrets" => {"HELPDESK_TOKEN" => secrets(:slack_bot).id.to_s}}, by: users(:owner))
+    assert version.acknowledge!(by: users(:owner))
 
     freeze_time do
       assert package.activate!(version, by: users(:maintainer))
@@ -37,14 +37,25 @@ class PackageTest < ColmenaTest
     assert_equal "Ana Owner rolled back to support-triage-1.3.2", I18n.with_locale(:en) { event.sentence }
   end
 
-  test "a version that is not activatable changes nothing" do
+  test "a version that is not activatable changes nothing but records the refusal" do
     package = packages(:support_triage)
 
-    assert_no_difference -> { AuditEvent.count } do
-      refute package.activate!(package_versions(:triage_150), by: users(:maintainer))
-      refute package.activate!(package_versions(:triage_140), by: users(:maintainer))
-    end
+    refute package.activate!(package_versions(:triage_150), by: users(:maintainer))
+    refute package.activate!(package_versions(:triage_140), by: users(:maintainer))
+
     assert_equal package_versions(:triage_140), package.reload.active_version
+    events = AuditEvent.where(action: "package.activation_refused").order(:id)
+    assert_equal [{"reason" => "needs_second_person", "version" => "1.5.0"}], events.map(&:data), "activating the active version again records nothing"
+    assert_equal :fail, events.first.state
+    assert_equal "Falta que otra persona la apruebe", I18n.with_locale(:es) { events.first.detail }
+  end
+
+  test "a version of another package is refused without an event" do
+    other = Package.create!(name: "other-agent")
+
+    assert_no_difference -> { AuditEvent.count } do
+      refute other.activate!(package_versions(:triage_150), by: users(:owner))
+    end
   end
 
   test "status for the agents list" do

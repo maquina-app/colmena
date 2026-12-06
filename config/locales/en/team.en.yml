@@ -73,6 +73,12 @@ en:
         one: "1 code left"
         other: "%{count} codes left"
       replaced_version: "Before: %{version}"
+      provider_copied: "Model provider copied from %{version}, as the owner chose it"
+      self_approved: "Self-approved: no one else could approve"
+      refusal_reasons:
+        own_upload: "They uploaded it; another owner or maintainer approves it"
+        not_needed: "It didn't need an approval"
+        provider_owner_only: "Only the owner sets the model provider"
       actions:
         setup:
           completed: "%{actor} set up this instance"
@@ -113,7 +119,10 @@ en:
           rotated: "COLMENA_KEY was rotated: %{count} rows re-encrypted"
         package:
           uploaded: "%{actor} uploaded the package %{subject}"
-          warnings_acknowledged: "%{actor} acknowledged the warnings of %{subject}"
+          warnings_acknowledged: "%{actor} approved %{subject}"
+          acknowledgement_refused: "%{actor} was refused approving %{subject}"
+          activation_refused: "%{actor} was refused activating %{subject}"
+          binding_refused: "%{actor} was refused changing the model provider of %{subject}"
           bindings_updated: "%{actor} changed the connections of %{subject}"
           activated: "%{actor} activated %{subject}"
           rolled_back: "%{actor} rolled back to %{subject}"

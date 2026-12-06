@@ -13,6 +13,39 @@ class AuditEventTest < ColmenaTest
     assert_equal :ok, event.state
   end
 
+  test "package approvals and refusals read in es and en" do
+    version = package_versions(:triage_150)
+    record = ->(action, data) { AuditEvent.record!(actor: users(:maintainer), action:, subject: version, data:) }
+    cases = {
+      record.call("package.warnings_acknowledged", {self_approved: true}) =>
+        {"es" => ["Mario Maintainer aprobó support-triage-1.5.0", "Autoaprobada: nadie más podía aprobar"],
+         "en" => ["Mario Maintainer approved support-triage-1.5.0", "Self-approved: no one else could approve"]},
+      record.call("package.warnings_acknowledged", {self_approved: false}) =>
+        {"es" => ["Mario Maintainer aprobó support-triage-1.5.0", nil], "en" => ["Mario Maintainer approved support-triage-1.5.0", nil]},
+      record.call("package.acknowledgement_refused", {reason: "own_upload"}) =>
+        {"es" => ["Se rechazó que Mario Maintainer aprobara support-triage-1.5.0", "La subió esa persona; la aprueba otra persona con rol Propietaria o Mantenimiento"],
+         "en" => ["Mario Maintainer was refused approving support-triage-1.5.0", "They uploaded it; another owner or maintainer approves it"]},
+      record.call("package.acknowledgement_refused", {reason: "not_needed"}) =>
+        {"es" => ["Se rechazó que Mario Maintainer aprobara support-triage-1.5.0", "No necesitaba aprobación"],
+         "en" => ["Mario Maintainer was refused approving support-triage-1.5.0", "It didn't need an approval"]},
+      record.call("package.activation_refused", {reason: "needs_second_person", version: "1.5.0"}) =>
+        {"es" => ["Se rechazó que Mario Maintainer activara support-triage-1.5.0", "Falta que otra persona la apruebe"],
+         "en" => ["Mario Maintainer was refused activating support-triage-1.5.0", "Needs a second person's approval"]},
+      record.call("package.binding_refused", {reason: "provider_owner_only"}) =>
+        {"es" => ["Se rechazó que Mario Maintainer cambiara el proveedor del modelo de support-triage-1.5.0", "Solo la persona Propietaria elige el proveedor del modelo"],
+         "en" => ["Mario Maintainer was refused changing the model provider of support-triage-1.5.0", "Only the owner sets the model provider"]}
+    }
+    cases.each do |event, locales|
+      locales.each do |locale, (sentence, detail)|
+        I18n.with_locale(locale) do
+          assert_equal sentence, event.sentence
+          detail ? assert_equal(detail, event.detail) : assert_nil(event.detail)
+        end
+      end
+      assert_equal event.action.end_with?("_refused") ? :fail : :ok, event.state
+    end
+  end
+
   test "an unknown action raises" do
     assert_raises(ArgumentError) { AuditEvent.record!(actor: nil, action: "user.hacked", subject: nil) }
   end

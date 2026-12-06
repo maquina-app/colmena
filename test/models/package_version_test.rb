@@ -5,15 +5,180 @@ require "test_helper"
 class PackageVersionTest < ColmenaTest
   ZSTD = "\x28\xB5\x2F\xFD".b
 
-  test "not activatable with unacknowledged warnings" do
+  test "the uploader can't approve their own warnings; another approver can" do
     version = package_versions(:triage_150)
-    version.bind!(bound_params, by: users(:maintainer))
-
+    version.bind!(bound_params, by: users(:owner))
     refute version.activatable?
-    assert_equal :unacknowledged, version.blocker
+    assert_equal :needs_second_person, version.blocker
 
-    assert version.acknowledge!(by: users(:maintainer))
+    assert_difference -> { AuditEvent.where(action: "package.acknowledgement_refused").count }, 1 do
+      refute version.acknowledge!(by: users(:maintainer))
+    end
+    assert_equal :own_upload, version.acknowledgement_refusal
+    assert_nil version.reload.acknowledgement
+    assert_equal({"reason" => "own_upload"}, AuditEvent.order(:id).last.data)
+
+    assert version.acknowledge!(by: users(:owner))
+    refute version.self_approved?
+    assert_equal({"self_approved" => false}, AuditEvent.order(:id).last.data)
     assert version.reload.activatable?
+
+    assert_no_difference -> { AuditEvent.count } do
+      assert version.acknowledge!(by: users(:maintainer)), "already approved"
+    end
+  end
+
+  test "a ready version that adds a capability needs a second person; one that adds nothing doesn't" do
+    version = package_versions(:triage_150)
+    version.update!(status: "ready")
+    version.bind!(bound_params, by: users(:owner))
+    assert version.needs_second_person?
+    assert_equal :needs_second_person, version.blocker
+
+    version.update!(manifest: package_versions(:triage_140).manifest)
+    refute version.needs_second_person?
+    assert version.activatable?
+    refute version.acknowledge!(by: users(:owner))
+    assert_equal :not_needed, version.acknowledgement_refusal
+    assert packages(:support_triage).activate!(version, by: users(:maintainer))
+  end
+
+  test "a first version needs a second person when it declares anything" do
+    package = Package.create!(name: "first-agent")
+    version = PackageVersion.create!(package:, version: "0.1.0", digest: "f" * 64, byte_size: 10, status: "ready",
+      manifest: {"capabilities" => {"read" => ["search"]}}, uploaded_by: users(:maintainer))
+    assert version.needs_second_person?
+
+    version.update!(manifest: {"name" => "first-agent"})
+    refute version.needs_second_person?
+  end
+
+  test "a solo owner approves their own upload, recorded as self-approved" do
+    users(:maintainer).deactivate!(by: users(:owner))
+    version = package_versions(:triage_150)
+    version.update!(uploaded_by: users(:owner))
+    version.bind!(bound_params, by: users(:owner))
+
+    assert version.approvable_by?(users(:owner))
+    assert version.acknowledge!(by: users(:owner))
+    assert version.reload.self_approved?
+    event = AuditEvent.where(action: "package.warnings_acknowledged").last
+    assert_equal({"self_approved" => true}, event.data)
+
+    users(:operator).update!(role: "maintainer")
+    assert version.reload.activatable?, "decided once, at approval"
+  end
+
+  test "an owner who has another approver can't approve their own upload" do
+    version = package_versions(:triage_150)
+    version.update!(uploaded_by: users(:owner))
+
+    refute version.approvable_by?(users(:owner))
+    refute version.acknowledge!(by: users(:owner))
+    assert_equal :own_upload, version.acknowledgement_refusal
+    assert version.approvable_by?(users(:maintainer))
+  end
+
+  test "of two approvals at once, the database keeps one" do
+    version = package_versions(:triage_150)
+    assert_nil version.acknowledgement
+    WarningAcknowledgement.create!(package_version_id: version.id, user: users(:owner))
+
+    assert_no_difference -> { AuditEvent.where(action: "package.warnings_acknowledged").count } do
+      assert version.acknowledge!(by: users(:owner))
+    end
+    assert_equal 1, WarningAcknowledgement.where(package_version: version).count
+    assert_equal users(:owner), version.acknowledgement.user
+  end
+
+  test "a version that ran before activates again without an approval" do
+    retired = package_versions(:triage_132)
+    retired.update!(status: "needs_review")
+    refute retired.needs_second_person?
+    assert retired.activatable?
+    assert packages(:support_triage).activate!(retired, by: users(:maintainer))
+  end
+
+  test "a maintainer can't change the provider" do
+    version = package_versions(:triage_150)
+
+    assert_no_difference -> { PackageBinding.count } do
+      assert_difference -> { AuditEvent.where(action: "package.binding_refused").count }, 1 do
+        refute version.bind!(bound_params.merge("provider_config_id" => "999999"), by: users(:maintainer))
+      end
+      refute version.bind!(bound_params.merge("model" => ""), by: users(:maintainer)), "a blank model differs from the kept one"
+    end
+    assert_equal "Solo la persona Propietaria elige el proveedor del modelo.", I18n.with_locale(:es) { version.binding_errors["provider_config_id"] }
+    assert_equal({"reason" => "provider_owner_only"}, AuditEvent.where(action: "package.binding_refused").last.data)
+  end
+
+  test "a maintainer's save copies the active version's provider as theirs, pointing at the owner's" do
+    version = package_versions(:triage_150)
+
+    assert version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    provider = version.bindings.find_by!(kind: "provider")
+    assert_equal [provider_configs(:openai), "gpt-5-mini", users(:maintainer), package_bindings(:triage_140_model)],
+      [provider.target, provider.model, provider.bound_by, provider.copied_from]
+    assert version.bindings_complete?
+    event = AuditEvent.where(action: "package.bindings_updated").last
+    assert_equal({"count" => 3, "provider_copied_from" => "1.4.0"}, event.data)
+    assert_equal "Model provider copied from 1.4.0, as the owner chose it", I18n.with_locale(:en) { event.detail }
+    assert_equal "Proveedor del modelo copiado de 1.4.0, como lo eligió la persona Propietaria", I18n.with_locale(:es) { event.detail }
+
+    assert version.bind!(bound_params.merge("provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5-mini"), by: users(:maintainer)),
+      "the same values aren't a change"
+    provider = version.bindings.find_by!(kind: "provider")
+    assert_equal [users(:maintainer), package_bindings(:triage_140_model)], [provider.bound_by, provider.copied_from]
+    assert_equal({"count" => 3}, AuditEvent.where(action: "package.bindings_updated").last.data, "nothing copied this time")
+  end
+
+  test "a copy of the owner's provider counts only while it matches the row it copies" do
+    version = package_versions(:triage_150)
+    version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    copy = version.bindings.find_by!(kind: "provider")
+
+    copy.model = "gpt-5"
+    refute copy.valid?
+    assert_equal [:owner_only], copy.errors.details[:target].map { it[:error] }
+
+    package_versions(:triage_140).bind!(bound_params, by: users(:owner))
+    assert_nil copy.reload.copied_from, "rebinding the source clears the link"
+    refute version.reload.bindings_complete?
+  end
+
+  test "saving the source's other connections keeps its copies linked" do
+    version = package_versions(:triage_150)
+    version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    origin = package_bindings(:triage_140_model)
+
+    assert package_versions(:triage_140).bind!({"mcp" => {"linear" => ""}, "secrets" => {"HELPDESK_TOKEN" => secrets(:slack_bot).id.to_s}}, by: users(:maintainer))
+
+    assert_equal origin, version.bindings.find_by!(kind: "provider").copied_from
+    assert PackageBinding.exists?(origin.id), "the unchanged provider row stays in place"
+    assert version.reload.bindings_complete?
+  end
+
+  test "a copy of a copy points at the owner's row and names its version" do
+    version = package_versions(:triage_150)
+    version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    next_version = PackageVersion.create!(package: packages(:support_triage), version: "1.6.0", digest: "e" * 64, byte_size: 10,
+      status: "ready", manifest: version.manifest, uploaded_by: users(:maintainer))
+    packages(:support_triage).update!(active_version: version)
+
+    assert next_version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    assert_equal package_bindings(:triage_140_model), next_version.bindings.find_by!(kind: "provider").copied_from
+    assert_equal "1.4.0", AuditEvent.where(action: "package.bindings_updated").last.data["provider_copied_from"]
+  end
+
+  test "a provider binding made by a maintainer is invalid" do
+    version = package_versions(:triage_140)
+    binding = package_bindings(:triage_140_model)
+    binding.bound_by = users(:maintainer)
+    refute binding.valid?
+    assert_equal [:owner_only], binding.errors.details[:target].map { it[:error] }
+
+    binding.save!(validate: false)
+    refute version.reload.bindings_complete?
   end
 
   test "a finding message with a stray placeholder is shown as written" do
@@ -67,10 +232,10 @@ class PackageVersionTest < ColmenaTest
     assert_equal [%w[provider model], %w[mcp linear], %w[secret HELPDESK_TOKEN]], version.requirements.map { [it.kind, it.name] }
     refute version.bindings_complete?
 
-    assert version.bind!({"provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5", "secrets" => {"HELPDESK_TOKEN" => secrets(:slack_bot).id.to_s}}, by: users(:maintainer))
+    assert version.bind!({"provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5", "secrets" => {"HELPDESK_TOKEN" => secrets(:slack_bot).id.to_s}}, by: users(:owner))
     refute version.bindings_complete?, "linear is unbound"
 
-    assert version.bind!(bound_params, by: users(:maintainer))
+    assert version.bind!(bound_params, by: users(:owner))
     assert version.bindings_complete?
 
     secrets(:slack_bot).destroy!
@@ -80,16 +245,16 @@ class PackageVersionTest < ColmenaTest
   test "bind refuses wrong targets and a blank model" do
     version = package_versions(:triage_150)
 
-    refute version.bind!(bound_params.merge("model" => " "), by: users(:maintainer))
+    refute version.bind!(bound_params.merge("model" => " "), by: users(:owner))
     assert_equal({"model" => "No puede quedar vacío."}, I18n.with_locale(:es) { version.binding_errors.transform_values { I18n.t("errors.messages.blank") } })
 
-    refute version.bind!(bound_params.merge("secrets" => {"HELPDESK_TOKEN" => secrets(:openai_key).id.to_s}), by: users(:maintainer))
+    refute version.bind!(bound_params.merge("secrets" => {"HELPDESK_TOKEN" => secrets(:openai_key).id.to_s}), by: users(:owner))
     assert version.binding_errors.key?("secrets[HELPDESK_TOKEN]")
 
-    refute version.bind!(bound_params.merge("mcp" => {"linear" => mcp_servers(:files).id.to_s}), by: users(:maintainer))
+    refute version.bind!(bound_params.merge("mcp" => {"linear" => mcp_servers(:files).id.to_s}), by: users(:owner))
     assert version.binding_errors.key?("mcp[linear]"), "an unapproved stdio command"
 
-    refute version.bind!(bound_params.merge("provider_config_id" => "999999"), by: users(:maintainer))
+    refute version.bind!(bound_params.merge("provider_config_id" => "999999"), by: users(:owner))
     assert version.binding_errors.key?("provider_config_id")
     assert_empty version.bindings
   end
@@ -98,10 +263,10 @@ class PackageVersionTest < ColmenaTest
     version = package_versions(:triage_150)
 
     assert_difference -> { AuditEvent.where(action: "package.bindings_updated").count }, 1 do
-      assert version.bind!(bound_params, by: users(:maintainer))
+      assert version.bind!(bound_params, by: users(:owner))
     end
     assert_equal 3, version.bindings.count
-    assert version.bind!(bound_params.merge("mcp" => {"linear" => ""}), by: users(:maintainer))
+    assert version.bind!(bound_params.merge("mcp" => {"linear" => ""}), by: users(:owner))
     assert_equal %w[model HELPDESK_TOKEN], version.bindings.order(:id).pluck(:requirement)
   end
 
@@ -109,7 +274,7 @@ class PackageVersionTest < ColmenaTest
     version = package_versions(:triage_150)
     assert_equal package_bindings(:triage_140_linear), version.form_bindings[%w[mcp linear]]
 
-    version.bind!(bound_params.merge("mcp" => {"linear" => ""}), by: users(:maintainer))
+    version.bind!(bound_params.merge("mcp" => {"linear" => ""}), by: users(:owner))
     assert_nil version.form_bindings[%w[mcp linear]]
   end
 

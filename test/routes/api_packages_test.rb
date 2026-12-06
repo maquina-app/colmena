@@ -21,6 +21,15 @@ class ApiPackagesTest < RouteTest
     assert_equal version.id, JSON.parse(last_response.body)["id"]
   end
 
+  test "the token's user uploaded the version, so they can't approve it" do
+    post "/api/packages", {"package" => upload(NEXO)}, bearer(CI_PUSH_TOKEN)
+    version = PackageVersion.order(:id).last
+    version.update!(package: packages(:support_triage), version: "1.6.0", status: "needs_review")
+
+    refute version.acknowledge!(by: users(:maintainer))
+    assert_equal :own_upload, version.acknowledgement_refusal
+  end
+
   test "viewer token is forbidden" do
     token = ApiToken.issue(user: users(:viewer), name: "laptop").token
     post "/api/packages", {"package" => upload(NEXO)}, bearer(token)

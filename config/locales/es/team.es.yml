@@ -73,6 +73,12 @@ es:
         one: "Queda 1 código"
         other: "Quedan %{count} códigos"
       replaced_version: "Antes: %{version}"
+      provider_copied: "Proveedor del modelo copiado de %{version}, como lo eligió la persona Propietaria"
+      self_approved: "Autoaprobada: nadie más podía aprobar"
+      refusal_reasons:
+        own_upload: "La subió esa persona; la aprueba otra persona con rol Propietaria o Mantenimiento"
+        not_needed: "No necesitaba aprobación"
+        provider_owner_only: "Solo la persona Propietaria elige el proveedor del modelo"
       actions:
         setup:
           completed: "%{actor} configuró esta instancia"
@@ -113,7 +119,10 @@ es:
           rotated: "Se rotó COLMENA_KEY: %{count} filas cifradas de nuevo"
         package:
           uploaded: "%{actor} subió el paquete %{subject}"
-          warnings_acknowledged: "%{actor} aceptó los avisos de %{subject}"
+          warnings_acknowledged: "%{actor} aprobó %{subject}"
+          acknowledgement_refused: "Se rechazó que %{actor} aprobara %{subject}"
+          activation_refused: "Se rechazó que %{actor} activara %{subject}"
+          binding_refused: "Se rechazó que %{actor} cambiara el proveedor del modelo de %{subject}"
           bindings_updated: "%{actor} cambió las conexiones de %{subject}"
           activated: "%{actor} activó %{subject}"
           rolled_back: "%{actor} regresó a %{subject}"
