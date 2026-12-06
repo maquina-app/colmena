@@ -9,7 +9,7 @@ module Intake
   # `nexo-pack intake <path>` in nexo_pack's own bundle inside Intake::Sandbox (app/intake/sandbox.rb,
   # which requires this file), with a scrubbed environment and a fresh temp dir outside the app
   # tree as its working directory, home and TMPDIR. The sandbox reads only the toolchain and the
-  # one package file, writes only that temp dir, has no network, and is stopped with everything
+  # one package file, writes only that temp dir, has no TCP, and is stopped with everything
   # it started after TIMEOUT. A host that can't run the sandbox never runs intake at all: the
   # version gets one s0 sandbox_unavailable finding. Still the app's Unix user (memory #4567).
   class Cell

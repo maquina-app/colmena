@@ -8,7 +8,7 @@ require_relative "cell"
 module Intake
   # The OS sandbox `nexo-pack intake` runs in (mxc: Bubblewrap or Landlock on Linux, Seatbelt on
   # macOS). This class holds the fixed policy: read the Ruby toolchain and nexo_pack's bundle,
-  # no network, a wall clock and CPU time. Intake::Cell adds, per call, the one stored package
+  # no TCP, a wall clock and CPU time. Intake::Cell adds, per call, the one stored package
   # file (read), its scratch home (read and write) and the child's environment. No grant may
   # cover the app root, storage/, the database or .env (test/intake/sandbox_test.rb).
   #
@@ -45,6 +45,7 @@ module Intake
     # stops TCP only from Linux 6.7, so it's proven with a live connection, not assumed: anything
     # but a refused connection (it connected, the probe couldn't run or crashed) counts as an
     # escape. Only a refusal is remembered, per backend; an escape is probed again next time.
+    # UDP isn't covered: Landlock can't stop it on any kernel (README).
     def self.network_escape?(backend)
       @contained ||= {}
       return false if @contained[backend]
