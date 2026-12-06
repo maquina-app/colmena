@@ -82,6 +82,38 @@ class CellTest < ColmenaTest
     assert_equal({"tmpdir" => true, "keys" => [], "files" => 256}, facts)
   end
 
+  # Production runs on Landlock (Docker's default container) while a CI runner may resolve
+  # Bubblewrap: the same cell must hold on both.
+  test "on Linux the cell holds on Landlock too" do
+    skip "Landlock is Linux only" unless RUBY_PLATFORM.include?("linux")
+    landlock = Class.new(Intake::Sandbox) { backend :landlock }
+    require_sandbox!(landlock)
+
+    result = Intake::Cell.new(sandbox: landlock).call(Colmena.root.join("test/fixtures/files/good_package.nexo"))
+    assert_equal FakeCell::GOOD_MANIFEST, result.manifest
+
+    server = TCPServer.new("127.0.0.1", 0)
+    facts = probe(<<~RUBY, sandbox: landlock)
+      require "socket"
+      network = begin
+        TCPSocket.new("127.0.0.1", #{server.addr[1]}).close
+        "connected"
+      rescue SystemCallError, SocketError
+        "refused"
+      end
+      app = begin
+        File.read(#{Colmena.root.join("Gemfile").to_s.inspect})
+        "read"
+      rescue SystemCallError
+        "refused"
+      end
+      [network, app]
+    RUBY
+    assert_equal %w[refused refused], facts
+  ensure
+    server&.close
+  end
+
   test "a host that can't run the sandbox gets one finding and nothing runs" do
     result = Intake::Cell.new(sandbox: UnavailableSandbox).call(Colmena.root.join("test/fixtures/files/good_package.nexo"))
 
@@ -93,9 +125,9 @@ class CellTest < ColmenaTest
   private
 
   # Runs `script` in the cell; its value comes back as the one finding's "fact".
-  def probe(script)
+  def probe(script, sandbox: Intake::Sandbox)
     program = "require 'json'; fact = begin\n#{script}\nend; puts JSON.generate({'manifest' => nil, 'findings' => [{'fact' => fact}]})"
-    result = Intake::Cell.new(command: [RbConfig.ruby, "-e", program]).call("ignored.nexo")
+    result = Intake::Cell.new(command: [RbConfig.ruby, "-e", program], sandbox:).call("ignored.nexo")
     result.findings.first.fetch("fact") { flunk("the cell failed: #{result.findings.inspect}") }
   end
 end

@@ -58,11 +58,11 @@ class ColmenaTest < Minitest::Test
 
   # A test that runs a real intake cell needs Intake::Sandbox. It skips where the host can't run
   # it, except on GitHub Actions, which must always prove the sandbox.
-  def require_sandbox!
-    availability = Intake::Sandbox.availability
+  def require_sandbox!(sandbox = Intake::Sandbox)
+    availability = sandbox.availability
     return if availability.supported?
 
-    message = "Intake::Sandbox can't run here: #{availability.reason}"
+    message = "#{sandbox.name || "Intake::Sandbox (#{sandbox.new.backend})"} can't run here: #{availability.reason}"
     ENV["GITHUB_ACTIONS"] ? flunk(message) : skip(message)
   end
 
