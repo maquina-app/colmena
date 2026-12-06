@@ -157,6 +157,19 @@ class Run < ActiveRecord::Base
     scope.to_a.reverse
   end
 
+  # A held call (the worker's `held` event): running → suspended, "Waiting for a person". Its
+  # timeout stops and its worker slot is freed (Runtime::WorkerConnection). Deciding and resuming
+  # are spec 07; until then it waits for a cancel or a worker restart (interrupted), with no
+  # expiry. True when it moved.
+  def suspend!(broadcaster: Colmena::Broadcaster)
+    return false unless self.class.where(id:, status: "running").update_all(status: "suspended", updated_at: Time.current) == 1
+
+    reload
+    broadcaster.publish("run:#{id}", {status:})
+    broadcaster.publish("runs", {run_id: id})
+    true
+  end
+
   # POST /runs/:id/cancellation, and the runtime's limits (reason timeout or max_cost, by nil).
   # Queued: cancelled at once. Running or suspended: cancelling, and the version's worker is told
   # on "worker:<version_id>". False for any other status (it already finished, or cancelling).

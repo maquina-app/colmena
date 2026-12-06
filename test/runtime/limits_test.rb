@@ -54,4 +54,26 @@ class LimitsTest < ColmenaTest
     assert_equal "cancelled", run.reload.status
     assert connection.free?
   end
+
+  test "a held call suspends the run, frees its slot, and a cancel still reaches the worker" do
+    broadcaster = Colmena::Broadcaster.new
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)
+    Run.claim(run.id, broadcaster:)
+    socket = StringIO.new
+    connection = Runtime::WorkerConnection.new(socket, version_id: run.package_version_id, broadcaster:)
+    connection.reserve(run.id)
+    inbox = connection.instance_variable_get(:@inboxes)[run.id] = Thread::Queue.new
+
+    connection.handle({"type" => "event", "run_id" => run.id, "kind" => "held", "payload" => {"tool" => "reply_to_ticket", "capability" => "write"}})
+
+    assert_equal "suspended", run.reload.status
+    assert_equal :held, inbox.pop(timeout: 0), "the waiting execute ends, so the timeout stops and the slot is freed"
+    assert_equal %w[started held], run.events.map(&:kind)
+
+    assert run.cancel!(by: users(:operator), broadcaster:)
+    Sync { connection.cancel(run.id) }
+    assert_equal({"type" => "cancel", "run_id" => run.id}, JSON.parse(socket.string.lines.last))
+    connection.handle({"type" => "result", "run_id" => run.id, "status" => "cancelled"})
+    assert_equal "cancelled", run.reload.status
+  end
 end

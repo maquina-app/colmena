@@ -145,8 +145,8 @@ module Runtime
       @broadcaster.unsubscribe("worker:#{@version_id}", queue) if queue
     end
 
-    # Worker stdout and stderr, one log line each, through the scrubbing log.
-    # A package's output can carry prompts, completions or secrets: only its size is logged.
+    # Worker stdout and stderr. A package's output can carry prompts, completions or secrets, so
+    # only its size is logged (memory #4561 rule 4 over the spec's per-line logging).
     def log_output(process)
       process.each { |chunk| @log.info("worker.output", package_version_id: @version_id, count: chunk.content.bytesize) }
     end

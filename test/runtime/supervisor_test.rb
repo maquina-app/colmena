@@ -21,12 +21,18 @@ class SupervisorTest < ColmenaTest
     assert_includes log.string, "event=worker.died package_version_id=#{mine.id} status=exited count=2"
   end
 
-  test "supervisors want active versions and versions with runs in a worker" do
-    run = Run.start!(version: package_versions(:triage_132), payload: {}, started_by: users(:operator), broadcaster: Colmena::Broadcaster.new)
-
+  test "supervisors want active versions and versions with queued or in-worker runs" do
+    broadcaster = Colmena::Broadcaster.new
+    retired = package_versions(:triage_132)
+    both = [retired.id, package_versions(:triage_140).id].sort
     assert_equal [package_versions(:triage_140).id], Runtime::Supervisors.wanted
-    Run.claim(run.id, broadcaster: Colmena::Broadcaster.new)
-    assert_equal [package_versions(:triage_132).id, package_versions(:triage_140).id].sort, Runtime::Supervisors.wanted
+
+    run = Run.start!(version: retired, payload: {}, started_by: users(:operator), broadcaster:)
+    assert_equal both, Runtime::Supervisors.wanted, "a queued run on a retired version keeps its worker"
+    Run.claim(run.id, broadcaster:)
+    assert_equal both, Runtime::Supervisors.wanted
+    run.reload.finish!("done", broadcaster:)
+    assert_equal [package_versions(:triage_140).id], Runtime::Supervisors.wanted
   end
 
   test "on boot, runs a previous process left in a worker are interrupted" do

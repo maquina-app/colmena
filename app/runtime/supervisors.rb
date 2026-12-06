@@ -8,7 +8,7 @@ require_relative "../workers/launch"
 require_relative "supervisor"
 
 module Runtime
-  # One Runtime::Supervisor per version that is active or still has runs in a worker, checked
+  # One Runtime::Supervisor per version that is active or still has queued or in-worker runs, checked
   # every POLL seconds and whenever the "supervisors" channel fires (an activation). Others are
   # stopped by cancelling their task. On start it probes whether this host may start workers at
   # all (Workers::Launch#availability), and interrupts runs a previous process left in a worker
@@ -70,9 +70,11 @@ module Runtime
       wanted
     end
 
-    # Versions that need a worker: the active ones and any with runs still in a worker.
+    # Versions that need a worker: the active ones, and any with runs queued or still in a worker
+    # (a run keeps the version it was started on, so a retired version keeps its worker until
+    # those drain).
     def self.wanted = (Package.where.not(active_version_id: nil).pluck(:active_version_id) +
-      Run.where(status: Run::IN_WORKER).distinct.pluck(:package_version_id)).uniq.sort
+      Run.where(status: ["queued", *Run::IN_WORKER]).distinct.pluck(:package_version_id)).uniq.sort
 
     # On boot no worker exists yet, so a run a previous process left in a worker (running,
     # cancelling, suspended) can't finish: each becomes interrupted, as after a worker death.

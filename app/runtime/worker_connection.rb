@@ -43,6 +43,8 @@ module Runtime
       @inboxes = {}
       @sent = Set.new
       @cancelled = Set.new
+      # Held runs: out of their slot, still open in the worker until a cancel (or spec 07).
+      @suspended = Set.new
       @last_pong = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
 
@@ -98,8 +100,11 @@ module Runtime
     end
 
     # Asks the worker to stop run_id at its next step (once), which starts the grace period; a
-    # run whose execute isn't sent yet is told right after it (or never sent: #execute).
+    # run whose execute isn't sent yet is told right after it (or never sent: #execute). A
+    # suspended run has no execute waiting: it is told at once, and the worker answers with its
+    # cancelled result right away (colmena-runtime's Service#cancel); a dead worker interrupts it.
     def cancel(run_id)
+      return write({"type" => "cancel", "run_id" => run_id}) if @suspended.delete?(run_id)
       return unless @claimed.include?(run_id) && @cancelled.add?(run_id)
 
       send_cancel(run_id) if @sent.include?(run_id)
@@ -126,7 +131,7 @@ module Runtime
       cancelling = false
       loop do
         case inbox.pop(timeout: [deadline - clock, 0].max)
-        when :result, :closed then return
+        when :result, :closed, :held then return
         when :cancel
           deadline = clock + @grace unless cancelling
           cancelling = true
@@ -187,6 +192,16 @@ module Runtime
       return unless WORKER_EVENTS.include?(kind) && JSON.generate(payload).bytesize <= MAX_EVENT_BYTES
 
       run.record_event!(kind, payload, broadcaster: @broadcaster)
+      suspend(run) if kind == "held"
+    end
+
+    # A held call: the run waits for a person, so its execute ends (freeing the slot and stopping
+    # the timeout) while the worker keeps it open.
+    def suspend(run)
+      return unless run.suspend!(broadcaster: @broadcaster)
+
+      @suspended << run.id
+      @inboxes[run.id]&.push(:held)
     end
 
     def usage(run, message)
@@ -198,6 +213,7 @@ module Runtime
       status = Run::WORKER_RESULTS.include?(message["status"]) ? message["status"] : "failed"
       error = message["error"].is_a?(String) ? message["error"][0, 200] : nil
       result = message["result"] if message["result"].is_a?(Hash) || message["result"].is_a?(Array)
+      @suspended.delete(run.id)
       finished = run.finish!(status, result:, error:, broadcaster: @broadcaster)
       @log.info("run.finished", run_id: run.id, status:) if finished
       @inboxes[run.id]&.push(:result)
