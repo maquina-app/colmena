@@ -18,10 +18,13 @@ es:
     nav:
       runs: "Ejecuciones"
       agents: "Agentes"
+      triggers: "Disparadores"
       connections: "Conexiones"
       label: "Principal"
   date:
+    abbr_day_names: ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
     abbr_month_names: [~, "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
   time:
     formats:
       short: "%-d %b %Y, %-H:%M"
+      preview: "%a %-d %b, %H:%M"

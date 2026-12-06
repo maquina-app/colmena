@@ -85,8 +85,9 @@ module Colmena
         return run.result("failed", error: "invalid_payload") unless payload.is_a?(Hash)
         return error("run #{run.id} is already running") unless claim(run)
 
+        run.trusted = message["trusted"] != false
         run.nexo_run = Nexo.config.run_store.create(workflow_class: target.name || AgentRun.name, payload:)
-        seed_approvals(run.nexo_run, message["approvals"])
+        seed_approvals(run.nexo_run, message["approvals"]) if run.trusted?
         Thread.new { perform(run) { target.execute(run.nexo_run, payload: payload.transform_keys(&:to_sym)) } }
       end
 
@@ -110,7 +111,7 @@ module Colmena
       end
 
       # Standing approvals (`approvals: {"mcp:<tool>:*" => true}`) the run starts with, so an MCP
-      # tool approved always never holds. Any other key is dropped.
+      # tool approved always never holds. Any other key is dropped. An untrusted run gets none.
       def seed_approvals(nexo_run, approvals)
         return unless approvals.is_a?(Hash)
 

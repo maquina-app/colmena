@@ -33,7 +33,10 @@ class SensitiveColumnsTest < ColmenaTest
     "usage_records.input_tokens" => "a token count",
     "usage_records.output_tokens" => "a token count",
     "notification_settings.email_enabled" => "a flag",
-    "standing_approvals.key" => "Nexo's approval key for a tool, mcp:<tool>:*, not a credential"
+    "standing_approvals.key" => "Nexo's approval key for a tool, mcp:<tool>:*, not a credential",
+    "triggers.name" => "identifier the team chooses ([a-z0-9-]), not personal data",
+    "triggers.secret_id" => "foreign key, not a value",
+    "triggers.trusted_input" => "a flag"
   }.freeze
 
   test "sensitive columns are encrypted" do

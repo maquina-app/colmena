@@ -14,7 +14,7 @@ App.hash_branch("runs") do |r|
   r.get("events") { runs_refresh_events }
 
   r.on Integer do |id|
-    run = Run.includes(:package, :package_version, :started_by, :retry_of, :cancel_requested_by).find_by(id:)
+    run = Run.includes(:package, :package_version, :started_by, :retry_of, :cancel_requested_by, :trigger).find_by(id:)
     next unless run
 
     # GET /runs/:id (Steps), /runs/:id/conversation, /runs/:id/input.
@@ -72,7 +72,7 @@ class App
     filters = {status: params["status"].to_s.presence, agent: params["agent"].to_s.presence, source: params["source"].to_s.presence}
     scope = Run.filtered(**filters)
     runs = scope.filtered(before: params["before"]).newest_first.limit(Run::PER_PAGE)
-      .includes(:package_version, :started_by, :package).to_a
+      .includes(:package_version, :started_by, :package, :trigger).to_a
     view "runs/index", locals: {runs:, filters:, page: runs_page(scope, runs), summary: Run.summary,
                                 packages: Package.order(:name).limit(Package::PER_PAGE).pluck(:name)}
   end

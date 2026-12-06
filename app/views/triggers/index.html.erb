@@ -1,0 +1,65 @@
+<%# Locals: triggers (at most Trigger::PER_PAGE, by name), last_deliveries (newest Delivery by trigger id). %>
+<div data-page-part="head">
+  <div>
+    <h1><%= t("triggers.title") %></h1>
+    <p data-page-part="lede"><%= t("triggers.lede", zone: Time.zone.tzinfo.name) %></p>
+  </div>
+  <% if can?(:manage_triggers) %>
+    <div data-page-part="actions">
+      <%== render("components/button", locals: {label: t("triggers.new"), variant: "primary", href: "/triggers/new"}) %>
+    </div>
+  <% end %>
+</div>
+
+<% if triggers.any? %>
+  <% rows = capture_erb do %>
+    <% triggers.each do |trigger| %>
+      <% variant, label = trigger_status(trigger) %>
+      <% cells = capture_erb do %>
+        <td>
+          <% if can?(:manage_triggers) %>
+            <a href="/triggers/<%= trigger.id %>/edit" data-row-list-part="title"><%= trigger.name %></a>
+          <% else %>
+            <span data-row-list-part="title"><%= trigger.name %></span>
+          <% end %>
+          <span data-row-list-part="sub"><%= trigger.package.name %></span>
+        </td>
+        <td>
+          <% if trigger.schedule? %>
+            <span><%= cron_words(trigger.cron) %></span>
+            <span data-row-list-part="sub" data-mono="true"><%= trigger.cron %></span>
+          <% else %>
+            <span><%= trigger_verifier_words(trigger) %></span>
+            <span data-row-list-part="sub" data-mono="true"><%= trigger_hook_path(trigger) %></span>
+          <% end %>
+        </td>
+        <td data-muted="true" data-agents-part="nowrap">
+          <% delivery = last_deliveries[trigger.id] %>
+          <% if trigger.paused? %>
+            —
+          <% elsif trigger.schedule? && trigger.next_fire_at %>
+            <time datetime="<%= trigger.next_fire_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(trigger.next_fire_at) %></time>
+          <% elsif trigger.webhook? && delivery %>
+            <%= t("triggers.index.last_delivery") %> <time datetime="<%= delivery.received_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(delivery.received_at) %></time>
+          <% else %>
+            —
+          <% end %>
+        </td>
+        <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+        <td data-row-list-part="end" data-agents-part="nowrap">
+          <% if can?(:run) %>
+            <form method="post" action="/triggers/<%= trigger.id %>/runs" data-agents-part="inline">
+              <%== csrf_tag("/triggers/#{trigger.id}/runs") %>
+              <%== render("components/button", locals: {label: t("triggers.run_now"), variant: "ghost", size: "sm", type: "submit"}) %>
+            </form>
+          <% end %>
+        </td>
+      <% end %>
+      <%== render("components/row_list/row", locals: {body: cells}) %>
+    <% end %>
+  <% end %>
+  <% columns = %w[name when next status].map { {label: t("triggers.columns.#{it}")} } + [{label: t("triggers.columns.actions"), end: true}] %>
+  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+<% else %>
+  <%== render("components/empty", locals: {title: t("triggers.empty_title"), body: t("triggers.empty_body")}) %>
+<% end %>

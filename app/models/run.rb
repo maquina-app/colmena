@@ -12,7 +12,7 @@ require_relative "../../lib/colmena/broadcaster"
 # transcripts are encrypted; everything relayed by a worker is already redacted.
 class Run < ActiveRecord::Base
   STATUSES = %w[queued running suspended cancelling done failed interrupted cancelled].freeze
-  SOURCES = %w[manual retry].freeze
+  SOURCES = %w[manual retry schedule webhook].freeze
   # A worker holds these: a worker death interrupts them.
   IN_WORKER = %w[running cancelling suspended].freeze
   FINISHED = %w[done failed interrupted cancelled].freeze
@@ -36,6 +36,7 @@ class Run < ActiveRecord::Base
   belongs_to :started_by, class_name: "User", optional: true
   belongs_to :retry_of, class_name: "Run", optional: true
   belongs_to :cancel_requested_by, class_name: "User", optional: true
+  belongs_to :trigger, optional: true
   has_many :events, -> { order(:id) }, class_name: "RunEvent", dependent: :delete_all
   has_many :messages, -> { order(:position) }, class_name: "RunMessage", dependent: :delete_all
   has_many :usage_records, dependent: :delete_all
@@ -57,10 +58,13 @@ class Run < ActiveRecord::Base
   # The Inbox queue: held runs, newest hold first.
   scope :waiting, -> { where(status: "suspended").order(held_at: :desc, id: :desc) }
 
-  # POST /agents/:name/runs and #retry!: queues a run of `version` (the only place a run becomes
-  # queued) and wakes the dispatcher and the runs list.
-  def self.start!(version:, payload:, started_by:, source: "manual", retry_of: nil, broadcaster: Colmena::Broadcaster)
-    run = create!(package_id: version.package_id, package_version: version, status: "queued", source:, started_by:, retry_of:, payload:)
+  # POST /agents/:name/runs, #retry! and triggers: queues a run of `version` (the only place a run
+  # becomes queued) and wakes the dispatcher and the runs list. trusted_input is the only record
+  # of whether the input may steer the agent: false makes the worker ask before any write.
+  def self.start!(version:, payload:, started_by:, source: "manual", retry_of: nil, trigger: nil, trusted_input: true,
+    broadcaster: Colmena::Broadcaster)
+    run = create!(package_id: version.package_id, package_version: version, status: "queued", source:, started_by:, retry_of:, payload:,
+      trigger:, trusted_input:)
     broadcaster.publish("dispatcher", {run_id: run.id})
     broadcaster.publish("runs", {run_id: run.id})
     run
@@ -109,7 +113,7 @@ class Run < ActiveRecord::Base
 
   # Text typed into the Run now dialog → [payload, nil], or [nil, error key] (runs.input_errors.*)
   # plus its params. Blank is {}. Over MAX_INPUT_BYTES, not a JSON object, or failing the
-  # version's inputs.schema is refused.
+  # version's inputs.schema is refused (no version: no schema check).
   def self.parse_input(text, version:)
     text = text.to_s
     return [nil, :too_large, {}] if text.bytesize > MAX_INPUT_BYTES
@@ -118,7 +122,7 @@ class Run < ActiveRecord::Base
     payload = JSON.parse(text)
     return [nil, :not_object, {}] unless payload.is_a?(Hash)
 
-    pointer = version.input_schema_error(payload)
+    pointer = version&.input_schema_error(payload)
     pointer ? [nil, :schema, {pointer:}] : [payload, nil, {}]
   rescue JSON::ParserError
     [nil, :not_json, {}]
@@ -208,7 +212,7 @@ class Run < ActiveRecord::Base
     active = package.reload.active_version
     return false unless active
 
-    self.class.start!(version: active, payload:, started_by: by, source: "retry", retry_of: self, broadcaster:)
+    self.class.start!(version: active, payload:, started_by: by, source: "retry", retry_of: self, trusted_input:, broadcaster:)
   end
 
   # A step of the run: a RunEvent, announced on "run:<id>".
@@ -251,10 +255,22 @@ class Run < ActiveRecord::Base
     broadcaster.publish("run:#{id}", {status:})
     broadcaster.publish("runs", {run_id: id})
     broadcaster.publish("inbox", {finished: id})
+    count_for_trigger(status, broadcaster:) if trigger_id
     true
   end
 
   private
+
+  # A trigger's failure streak: failed and interrupted add one (decided on the database's value,
+  # so the threshold is announced once), done resets it, cancelled leaves it.
+  def count_for_trigger(status, broadcaster:)
+    if %w[failed interrupted].include?(status)
+      failures = trigger&.count_up!(:consecutive_failures)
+      broadcaster.publish("notifications", {trigger_failing: trigger_id}) if failures == Trigger::FAILING_AT
+    elsif status == "done"
+      Trigger.where(id: trigger_id).update_all(consecutive_failures: 0)
+    end
+  end
 
   def cancelled_payload = {"reason" => cancel_reason, "by" => cancel_requested_by&.name}.compact
 

@@ -339,3 +339,68 @@ never blocks it. `network true` is a class macro like the others.
   `ref_resolver`, `proc { |uri| raise UnknownRef, uri.to_s }`: it never fetches a remote or file
   `$ref` (only a `Pathname` schema gets the file resolver). `PackageVersion#input_schema_error`
   parses the file itself, passes the Hash, and treats `UnknownRef` as a refusal at "/".
+
+## Triggers: schedules and webhooks (Group 0)
+
+Run with `mise exec -- bin/rake test TEST=test/verify/fugit_dst_test.rb`. fugit 1.14.0 (brings
+et-orbi 1.4.2 and raabro 1.5.0), read from the installed source (`lib/fugit/cron.rb`).
+
+### fugit: next times in a zone (`fugit_dst_test.rb`)
+
+- **API:** `Fugit::Cron.parse(string)` answers a `Fugit::Cron` or nil (no raise).
+  `#next_time(from)` answers an `EtOrbi::EoTime`; `#to_t` gives a Ruby `Time`.
+  `#weekdays`, `#minutes`, `#hours`, `#monthdays`, `#months` expose the parsed fields
+  (nil for `*`), `#to_cron_s` the normalized string.
+- **Surprise: the zone of `from` is ignored.** `next_time` walks in the cron's own zone
+  (`from.translate(@timezone)`), and a cron without a zone walks in the host's local zone.
+  Passing an `EoTime` in America/Mexico_City gave 09:00 UTC on a UTC host. The zone must be
+  appended to the string: `Fugit::Cron.parse("0 9 * * * America/Mexico_City")`.
+  `Trigger#next_after` does that.
+- **America/New_York:** 9:00 is 14:00 UTC before 2027-03-14 and 13:00 UTC after it, and
+  14:00 UTC again from 2026-11-01.
+- **Spring forward:** a wall time that doesn't exist that day (2:30 on 2027-03-14) is
+  skipped. The next fire is the following day.
+- **Fall back fires twice:** `30 1 * * *` gives 1:30 EDT (05:30 UTC) and then 1:30 EST
+  (06:30 UTC) on 2026-11-01. fugit's gh-6 guard doesn't catch this case.
+  `Trigger#next_after` skips an answer whose local wall time equals the `from` time's.
+- **America/Mexico_City** has had no DST since 2022: 9:00 is always 15:00 UTC.
+- **What parse accepts:** `@daily` and 6-field (seconds-first) strings parse. The rule of
+  exactly 5 space-separated fields is ours (`errors.messages.invalid_cron`).
+
+### Webhook signing schemes
+
+From each sender's public webhook documentation as of 2026-12 (not re-fetched offline):
+
+| Sender | Signature header | Signed bytes | Timestamp | Delivery id |
+|---|---|---|---|---|
+| GitHub | `X-Hub-Signature-256: sha256=<hex>` | raw body, HMAC-SHA256 | none | `X-GitHub-Delivery` (GUID) |
+| Linear | `Linear-Signature: <hex>` | raw body, HMAC-SHA256 | `webhookTimestamp` in the JSON body, in ms | `Linear-Delivery` (UUID) |
+| Stripe | `Stripe-Signature: t=<unix>,v1=<hex>[,v1=…][,v0=…]` | `"#{t}.#{body}"`, HMAC-SHA256 | `t` | body `id` (`evt_…`) |
+
+Rack exposes these headers as `HTTP_X_HUB_SIGNATURE_256`, `HTTP_X_GITHUB_DELIVERY`,
+`HTTP_LINEAR_SIGNATURE`, `HTTP_LINEAR_DELIVERY` and `HTTP_STRIPE_SIGNATURE`.
+
+### Nexo 0.17: how pay and MCP tools reach the gate
+
+Read from `nexo_ai-0.17.0/lib/nexo/permissions.rb` and `agent.rb`.
+
+- A host tool declared `tools X, capability: :pay` is wrapped in `Nexo::GatedTool` and asks
+  `Permissions#authorize!(:pay, detail)`. Under `:approve` with `allow: %i[read glob]`
+  and no `ask_when`, every capability outside `allow` asks `decision_for` and raises
+  `Nexo::ApprovalRequired` when undecided. That covers write, shell, fetch, search and pay.
+  `:read_only` would let `:pay` through, because it isn't in `PRIVILEGED`.
+- MCP tools go through `Nexo::MCP::GatedTool` → `Permissions#authorize_mcp!(name, args)`.
+  Under `:approve`, only names in `mcp_allow` pass, so `mcp_allow: []` holds every MCP call.
+- **The seam:** `Agent#initialize` calls the private `resolve_permissions(value, decisions:)`.
+  Overriding it in `Colmena::Worker::Hooks::Agent` (already prepended into `Nexo::Agent`) to
+  return `Permissions.new(mode: :approve, allow: %i[read glob], mcp_allow: [], decisions:)`
+  for an untrusted run forces the gate whatever the package declared. `decisions` are the
+  run's own recorded answers (`Workflow#run_agent`), so a resumed run still sees what a
+  person decided. Standing approvals reach the run only through `seed_approvals`, which an
+  untrusted execute skips.
+- **Narrow, never widen:** plain `:approve` would make a `:read_only` package's write, shell,
+  fetch, search and unlisted MCP tools askable (they enter the schema and hold for a person),
+  which the package never declared. `Colmena::Worker::Hooks::UntrustedPermissions` wraps the
+  declared gate: `never_allows?`/`never_allows_mcp?` come from it (Agent reads them to build the
+  tool schema), `needs_approval?` (read by `Nexo::Approvable`) is false for those, and
+  `authorize!`/`authorize_mcp!` deny them. Everything else holds under `:approve`.

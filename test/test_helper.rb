@@ -46,6 +46,7 @@ class ColmenaTest < Minitest::Test
   SLACK_SECRET = "xoxb-slack-bot-value-9f2a"
   OPENAI_KEY = "sk-openai-fixture-key-7c2e"
   GITHUB_TOKEN = "ghp-fixture-token-value-x9Lq"
+  LINEAR_SECRET = "lin_wh_fixture_signing_secret_3c8d"
 
   if FIXTURES.directory?
     names = FIXTURES.glob("**/*.yml").map { |file| file.relative_path_from(FIXTURES).sub_ext("").to_s }
@@ -54,7 +55,7 @@ class ColmenaTest < Minitest::Test
 
   # users(:owner), invitations(:pending), api_tokens(:ci_push)
   {users: User, invitations: Invitation, api_tokens: ApiToken, secrets: Secret, provider_configs: ProviderConfig, mcp_servers: McpServer,
-   packages: Package, package_versions: PackageVersion, findings: Finding, package_bindings: PackageBinding}.each do |name, model|
+   packages: Package, package_versions: PackageVersion, findings: Finding, package_bindings: PackageBinding, triggers: Trigger}.each do |name, model|
     define_method(name) { |label| model.find(ActiveRecord::FixtureSet.identify(label)) }
   end
 
@@ -75,7 +76,7 @@ class ColmenaTest < Minitest::Test
   # A fresh instance: no users, no settings, nothing they made. Children first (foreign keys).
   def empty_instance!
     Package.update_all(active_version_id: nil)
-    [AuditEvent, PackageBinding, Finding, WarningAcknowledgement, PackageVersion, Package, ProviderConfig, McpServer,
+    [AuditEvent, Delivery, Trigger, PackageBinding, Finding, WarningAcknowledgement, PackageVersion, Package, ProviderConfig, McpServer,
       Secret, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
   end
 

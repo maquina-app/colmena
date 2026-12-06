@@ -93,9 +93,24 @@ class NotificationSetting < ActiveRecord::Base
 
     hold = run.events.where(kind: "held").reorder(id: :desc).first&.data.to_h
     enabled_channels.reject do |channel|
-      status = deliver(channel, run, hold, link, reminder:, http:, mailer:)
-      sent = log_delivery(log, channel, status, run_id: run.id)
-      sent
+      status = deliver(channel, link, http:, mailer:) { message(run, hold, reminder) }
+      log_delivery(log, channel, status, run_id: run.id)
+    end
+  end
+
+  # Tells the team `trigger` failed Trigger::FAILING_AT times in a row, on the same channels as
+  # a hold, with a link to its edit page. Answers the channels that failed.
+  def announce_trigger(trigger, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new)
+    base = Setting.current&.public_url
+    if base.blank?
+      log.info("notify.skipped", reason: "no_public_url", trigger_id: trigger.id)
+      return []
+    end
+
+    link = "#{base.delete_suffix("/")}/triggers/#{trigger.id}/edit"
+    enabled_channels.reject do |channel|
+      status = deliver(channel, link, http:, mailer:) { I18n.t("notifications.trigger_failed", name: trigger.name, failures: Trigger::FAILING_AT) }
+      log_delivery(log, channel, status, trigger_id: trigger.id)
     end
   end
 
@@ -121,15 +136,17 @@ class NotificationSetting < ActiveRecord::Base
     base.present? ? "#{base.delete_suffix("/")}/inbox/#{run.id}" : nil
   end
 
-  def deliver(channel, run, hold, link, reminder:, http:, mailer:)
+  # One channel's message: `text` (a block) in each recipient's language for email, in the
+  # instance's for Slack and Teams. True, a webhook's HTTP status or an error class.
+  def deliver(channel, link, http:, mailer:, &text)
     if channel == "email"
       recipients.each do |user|
-        text = I18n.with_locale(user.locale) { message(run, hold, reminder) }
-        mailer.deliver(to: user.email_address, subject: text, body: "#{text}\n\n#{link}\n")
+        subject = I18n.with_locale(user.locale, &text)
+        mailer.deliver(to: user.email_address, subject:, body: "#{subject}\n\n#{link}\n")
       end
       true
     else
-      text = I18n.with_locale(Setting.current&.default_locale || I18n.default_locale) { message(run, hold, reminder) }
+      text = I18n.with_locale(Setting.current&.default_locale || I18n.default_locale, &text)
       http.post(webhook_url(channel), payload(channel, text, link))
     end
   rescue => error

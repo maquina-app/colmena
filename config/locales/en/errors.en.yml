@@ -41,3 +41,4 @@ en:
       package_too_large: "The package is over %{count} MB."
       stdio_not_approved: "The owner hasn't allowed this server's command yet."
       owner_only: "Only the owner sets the model provider."
+      invalid_cron: "Write five fields: minute, hour, day, month and day of the week."

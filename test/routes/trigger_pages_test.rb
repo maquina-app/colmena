@@ -1,0 +1,84 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class TriggerPagesTest < RouteTest
+  test "render in es and en" do
+    linear = triggers(:linear_issues)
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: nil, source: "webhook", trigger: linear, trusted_input: false)
+    linear.deliveries.create!(status: "accepted", delivery_id: "d-1", run:, received_at: Time.current)
+    linear.deliveries.create!(status: "bad_signature", received_at: Time.current)
+    pages = {
+      "/triggers" => {"es" => "Webhook, firma de Linear", "en" => "Webhook, Linear signature"},
+      "/triggers/new" => {"es" => "Crear disparador", "en" => "Create trigger"},
+      "/triggers/#{triggers(:daily_refunds).id}/edit" => {"es" => "Saltar si sigue en curso", "en" => "Skip if still running"},
+      "/triggers/#{linear.id}/edit" => {"es" => "Firma inválida", "en" => "Bad signature"},
+      "/triggers/preview?cron=0+9+*+*+1&tz=America%2FMexico_City" => {"es" => "Los lunes a las 09:00", "en" => "Mondays at 09:00"},
+      "/runs/#{run.id}" => {"es" => "entrada no confiable", "en" => "untrusted input"},
+      "/agents" => {"es" => "Horario y webhook", "en" => "Schedule and webhook"}
+    }
+    owner = users(:owner)
+    %w[es en].each do |locale|
+      owner.update_column(:locale, locale)
+      sign_in_as owner
+      pages.each do |path, words|
+        get path
+        assert_equal 200, last_response.status, "#{path} #{locale}"
+        assert_includes last_response.body, words.fetch(locale), "#{path} #{locale}"
+      end
+    end
+  end
+
+  test "the list shows the human schedule, the hook path and status" do
+    triggers(:monday_digest).update_column(:consecutive_failures, 3)
+    triggers(:daily_refunds).pause!(by: users(:owner))
+    sign_in_as users(:viewer)
+    get "/triggers"
+    body = last_response.body
+    assert_includes body, "Every day at 09:00"
+    assert_includes body, "/hooks/lin-7f3a9c01d2"
+    assert_includes body, "3 failures in a row"
+    assert_includes body, "Paused"
+    assert_includes body, "Times are Europe/Madrid"
+    assert_includes body, %(href="/triggers")
+  end
+
+  test "an empty list" do
+    Trigger.delete_all
+    sign_in_as users(:viewer)
+    get "/triggers"
+    assert_includes last_response.body, "No triggers yet"
+  end
+
+  test "cron words" do
+    helper = Object.new.extend(ApplicationHelper, TriggersHelper)
+    I18n.with_locale(:es) do
+      {"*/15 * * * *" => "Cada 15 minutos", "0 9 * * *" => "Todos los días a las 09:00", "30 8 * * 1-5" => "De lunes a viernes a las 08:30",
+       "0 18 * * 5" => "Los viernes a las 18:00", "0 9 * * 1,3,5" => "Los lunes, miércoles y viernes a las 09:00",
+       "0 9 1 * *" => "Horario personalizado", "nope" => "Horario personalizado"}.each do |cron, words|
+        assert_equal words, helper.cron_words(cron), cron
+      end
+    end
+  end
+
+  test "runs started by triggers say so" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: nil, source: "schedule", trigger: triggers(:daily_refunds))
+    manual = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner), trigger: triggers(:daily_refunds))
+    sign_in_as users(:owner)
+    get "/runs"
+    assert_includes last_response.body, "Horario daily-refunds"
+    assert_includes last_response.body, "A mano, Ana Owner, desde el disparador daily-refunds"
+    assert_includes last_response.body, %(value="webhook")
+    get "/runs/#{manual.id}"
+    assert_includes last_response.body, "desde el disparador daily-refunds"
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, "iniciada por el horario daily-refunds"
+  end
+
+  test "the nav lists triggers after agents" do
+    sign_in_as users(:viewer)
+    get "/triggers"
+    nav = last_response.body
+    assert_operator nav.index(%(href="/agents")), :<, nav.index(%(href="/triggers"))
+  end
+end

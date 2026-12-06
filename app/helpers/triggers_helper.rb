@@ -1,0 +1,69 @@
+# frozen_string_literal: true
+
+# Words for triggers: the cron in plain language, the list's "next or last" column, delivery
+# statuses and the agents list's "Se activa" column.
+module TriggersHelper
+  DAYS = %w[sunday monday tuesday wednesday thursday friday saturday].freeze
+  NUMBER = /\A\d{1,2}\z/
+
+  # "Todos los días a las 09:00", "De lunes a viernes a las 09:00", "Los lunes a las 09:00",
+  # "Lunes, miércoles y viernes a las 09:00", "Cada 15 minutos"; any other shape is "Horario
+  # personalizado" (the cron is shown next to it).
+  def cron_words(cron)
+    minute, hour, monthday, month, weekday = cron.to_s.split(" ")
+    return t("triggers.cron.custom") unless Trigger.valid_cron?(cron) && monthday == "*" && month == "*"
+
+    if hour == "*" && weekday == "*"
+      return t("triggers.cron.every_minute") if minute == "*"
+      return t("triggers.cron.every_minutes", n: minute.delete_prefix("*/")) if minute.match?(%r{\A\*/\d{1,2}\z})
+    end
+    return t("triggers.cron.custom") unless minute.match?(NUMBER) && hour.match?(NUMBER)
+
+    at = format("%02d:%02d", hour.to_i, minute.to_i)
+    case weekday
+    when "*" then t("triggers.cron.daily", time: at)
+    when "1-5" then t("triggers.cron.weekdays", time: at)
+    when /\A[0-6]\z/ then t("triggers.cron.one_day", day: t("triggers.days.#{DAYS[weekday.to_i]}"), time: at)
+    when /\A[0-6](,[0-6])+\z/
+      *first, last = weekday.split(",").map { t("triggers.days.#{DAYS[it.to_i]}") }
+      t("triggers.cron.some_days", days: t("triggers.cron.list", first: first.join(", "), last:), time: at)
+    else t("triggers.cron.custom")
+    end
+  end
+
+  # "Webhook, firma de Linear".
+  def trigger_verifier_words(trigger) = t("triggers.when.webhook", signature: t("triggers.signatures.#{trigger.verifier}"))
+
+  # The /hooks/<slug> path and the full URL to copy.
+  def trigger_hook_path(trigger) = "/hooks/#{trigger.slug}"
+
+  def trigger_hook_url(trigger) = secret_base_url.delete_suffix("/") + trigger_hook_path(trigger)
+
+  # [variant, label] for components/status.
+  def trigger_status(trigger)
+    variant, key = trigger.status
+    [variant, t("triggers.status.#{key}")]
+  end
+
+  # [variant (nil: a muted word), label] for a delivery in the panel.
+  def delivery_status(delivery) = [delivery.variant, t("triggers.deliveries.statuses.#{delivery.status}")]
+
+  # The agents list's "Se activa" for a package: by kinds of its triggers.
+  def package_starts(kinds)
+    kinds = kinds.to_a.uniq.sort
+    if kinds == %w[schedule webhook] then t("agents.starts.both")
+    elsif kinds == %w[schedule] then t("agents.starts.schedule")
+    elsif kinds == %w[webhook] then t("agents.starts.webhook")
+    else t("agents.no_trigger")
+    end
+  end
+
+  # The cron-preview frame's times: "lun 30 nov, 09:00" in the trigger's zone, plus the viewer's
+  # zone in parentheses when it differs.
+  def preview_time(time, zone)
+    there = I18n.l(time.in_time_zone(zone), format: :preview)
+    return there if Time.zone.tzinfo.name == ActiveSupport::TimeZone[zone]&.tzinfo&.name
+
+    t("triggers.preview.both_zones", there:, here: I18n.l(time.in_time_zone, format: :preview))
+  end
+end

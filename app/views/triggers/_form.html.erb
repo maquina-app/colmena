@@ -1,0 +1,158 @@
+<%# The new/edit form, id "trigger-form" (its submit button sits in the page's foot). Locals: trigger
+    (errors after a 422), packages. A new trigger picks its kind with the switch (trigger-form
+    controller); on edit the kind and verifier are fixed and only that section is rendered. %>
+<% errors = trigger.errors %>
+<% editing = trigger.persisted? %>
+<% action = editing ? "/triggers/#{trigger.id}" : "/triggers" %>
+<form id="trigger-form" method="post" action="<%= action %>" data-triggers-part="form" data-controller="trigger-form" data-trigger-form-pasted-value="<%= Trigger::PASTED.to_json %>">
+  <%== csrf_tag(action, editing ? "PATCH" : "POST") %>
+  <% if editing %>
+    <input type="hidden" name="_method" value="patch">
+  <% end %>
+
+  <div data-agents-part="grid">
+    <% error = errors[:name].first %>
+    <% control = capture_erb do %>
+      <input data-component="input" id="trigger-name" name="name" value="<%= trigger.name %>" required maxlength="60" pattern="[a-z0-9\-]+" autocomplete="off" spellcheck="false" aria-describedby="trigger-name-hint<% if error %> trigger-name-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
+    <% end %>
+    <%== render("components/field", locals: {label: t("triggers.form.name"), id: "trigger-name", body: control, hint: t("triggers.form.name_hint"), error:}) %>
+
+    <% error = errors[:package].first %>
+    <% control = capture_erb do %>
+      <select data-component="select" id="trigger-package" name="package_id"<% if error %> aria-invalid="true" aria-describedby="trigger-package-error"<% end %>>
+        <% packages.each do |package| %>
+          <option value="<%= package.id %>"<% if package.id == trigger.package_id %> selected<% end %>><%= package.name %></option>
+        <% end %>
+      </select>
+    <% end %>
+    <%== render("components/field", locals: {label: t("triggers.form.agent"), id: "trigger-package", body: control, error:}) %>
+  </div>
+
+  <div data-component="field">
+    <span data-team-part="field-label" id="trigger-kind-label"><%= t("triggers.form.starts") %></span>
+    <input type="hidden" name="kind" value="<%= trigger.kind %>" data-trigger-form-target="kind">
+    <div data-triggers-part="switch" role="group" aria-labelledby="trigger-kind-label">
+      <% Trigger::KINDS.each do |kind| %>
+        <button type="button" value="<%= kind %>" aria-pressed="<%= trigger.kind == kind %>" data-trigger-form-target="choice" data-action="trigger-form#choose"<% if editing %> disabled<% end %>><%= t("triggers.form.kinds.#{kind}") %></button>
+      <% end %>
+    </div>
+  </div>
+
+  <% if !editing || trigger.schedule? %>
+    <% hidden = !trigger.schedule? %>
+    <fieldset data-kind="schedule" data-triggers-part="section" data-controller="cron-preview" data-cron-preview-url-value="/triggers/preview"<% if hidden %> hidden disabled<% end %>>
+      <div data-agents-part="grid">
+        <% error = errors[:cron].first %>
+        <% control = capture_erb do %>
+          <input data-component="input" data-mono="true" id="trigger-cron" name="cron" value="<%= trigger.cron %>" maxlength="100" autocomplete="off" spellcheck="false" data-cron-preview-target="cron" data-action="input->cron-preview#queue" aria-describedby="trigger-cron-hint<% if error %> trigger-cron-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
+        <% end %>
+        <%== render("components/field", locals: {label: t("triggers.form.cron"), id: "trigger-cron", body: control, hint: t("triggers.form.cron_hint"), error:}) %>
+
+        <% error = errors[:time_zone].first %>
+        <% control = capture_erb do %>
+          <select data-component="select" id="trigger-zone" name="time_zone" data-cron-preview-target="zone" data-action="change->cron-preview#queue"<% if error %> aria-invalid="true" aria-describedby="trigger-zone-error"<% end %>>
+            <% User::TIME_ZONES.each do |zone| %>
+              <option value="<%= zone %>"<% if zone == trigger.time_zone %> selected<% end %>><%= zone %></option>
+            <% end %>
+          </select>
+        <% end %>
+        <%== render("components/field", locals: {label: t("triggers.form.time_zone"), id: "trigger-zone", body: control, error:}) %>
+      </div>
+
+      <% preview = "/triggers/preview?#{Rack::Utils.build_query("cron" => trigger.cron.to_s, "tz" => trigger.time_zone.to_s)}" %>
+      <turbo-frame id="cron-preview" src="<%= preview %>" loading="lazy" aria-live="polite" data-cron-preview-target="frame"></turbo-frame>
+
+      <% error = errors[:input].first %>
+      <% control = capture_erb do %>
+        <textarea data-component="textarea" data-mono="true" id="trigger-input" name="input" rows="4" spellcheck="false" aria-describedby="trigger-input-hint<% if error %> trigger-input-error<% end %>"<% if error %> aria-invalid="true"<% end %>><%= trigger.input_text %></textarea>
+      <% end %>
+      <%== render("components/field", locals: {label: t("triggers.form.input"), id: "trigger-input", body: control, hint: t("triggers.form.input_hint"), error:}) %>
+
+      <div data-component="field" role="radiogroup" aria-labelledby="trigger-overlap-label">
+        <span data-team-part="field-label" id="trigger-overlap-label"><%= t("triggers.form.overlap") %></span>
+        <% Trigger::OVERLAPS.each do |overlap| %>
+          <label data-agents-part="choice">
+            <input type="radio" name="overlap" value="<%= overlap %>"<% if trigger.overlap == overlap %> checked<% end %>>
+            <span><%= t("triggers.form.overlaps.#{overlap}") %></span>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+  <% end %>
+
+  <% if !editing || trigger.webhook? %>
+    <% hidden = !trigger.webhook? %>
+    <fieldset data-kind="webhook" data-triggers-part="section"<% if hidden %> hidden disabled<% end %>>
+      <% if editing %>
+        <div data-component="field">
+          <span data-team-part="field-label"><%= t("triggers.form.verifier") %></span>
+          <span><%= t("triggers.verifiers.#{trigger.verifier}") %></span>
+        </div>
+
+        <div data-component="field" data-controller="clipboard" data-clipboard-copied-label-value="<%= t("components.secret.copied") %>">
+          <label for="trigger-url"><%= t("triggers.form.url") %></label>
+          <div data-secret-part="row">
+            <input data-component="input" data-secret-part="value" data-clipboard-target="source" id="trigger-url" type="text" readonly value="<%= trigger_hook_url(trigger) %>" spellcheck="false">
+            <button type="button" data-component="button" data-variant="outline" data-action="clipboard#copy"><%== icon_for("copy") %><%= t("components.secret.copy") %></button>
+          </div>
+        </div>
+
+        <% error = trigger.secret && trigger.secret.errors[:value].first %>
+        <div data-component="field" data-controller="reveal">
+          <span data-team-part="field-label" id="trigger-secret-label"><%= t("triggers.form.secret") %></span>
+          <div data-triggers-part="saved-secret" data-reveal-target="saved"<% if error %> hidden<% end %>>
+            <span data-mono="true"><%= trigger.secret&.masked %></span>
+            <span data-runs-part="muted"><%= t("triggers.form.secret_shown_once") %></span>
+            <button type="button" data-component="button" data-variant="link" data-action="reveal#show"><%= t("triggers.form.replace") %></button>
+          </div>
+          <div data-reveal-target="field" data-triggers-part="replace"<% unless error %> hidden<% end %>>
+            <% if trigger.pasted_secret? %>
+              <input data-component="input" data-reveal-target="input" id="trigger-new-secret" name="secret" type="password" maxlength="4096" autocomplete="off" form="trigger-secret-form" required aria-labelledby="trigger-secret-label"<% if error %> aria-invalid="true" aria-describedby="trigger-new-secret-error"<% end %>>
+              <button type="submit" form="trigger-secret-form" data-component="button" data-variant="outline"><%= t("triggers.form.save_secret") %></button>
+            <% else %>
+              <p data-field-part="hint"><%= t("triggers.form.replace_generated") %></p>
+              <button type="submit" form="trigger-secret-form" data-component="button" data-variant="outline" data-reveal-target="input"><%= t("triggers.form.generate_secret") %></button>
+            <% end %>
+          </div>
+          <% if error %>
+            <p data-field-part="error" id="trigger-new-secret-error"><%= error %></p>
+          <% end %>
+        </div>
+      <% else %>
+        <% control = capture_erb do %>
+          <select data-component="select" id="trigger-verifier" name="verifier" data-trigger-form-target="verifier" data-action="change->trigger-form#verify">
+            <% Trigger::VERIFIERS.each do |verifier| %>
+              <option value="<%= verifier %>"<% if trigger.verifier == verifier %> selected<% end %>><%= t("triggers.verifiers.#{verifier}") %></option>
+            <% end %>
+          </select>
+        <% end %>
+        <%== render("components/field", locals: {label: t("triggers.form.verifier"), id: "trigger-verifier", body: control, hint: t("triggers.form.url_later")}) %>
+
+        <% pasted = trigger.pasted_secret? %>
+        <% error = errors[:secret_value].first %>
+        <div data-trigger-form-target="pasted"<% unless pasted %> hidden<% end %>>
+          <% control = capture_erb do %>
+            <input data-component="input" id="trigger-secret" name="secret" type="password" maxlength="4096" autocomplete="off" required aria-describedby="trigger-secret-hint<% if error %> trigger-secret-error<% end %>"<% unless pasted %> disabled<% end %><% if error %> aria-invalid="true"<% end %>>
+          <% end %>
+          <%== render("components/field", locals: {label: t("triggers.form.secret"), id: "trigger-secret", body: control, hint: t("triggers.form.secret_pasted_hint"), error:}) %>
+        </div>
+        <p data-field-part="hint" data-trigger-form-target="generated"<% if pasted %> hidden<% end %>><%= t("triggers.form.secret_generated_hint") %></p>
+      <% end %>
+
+      <fieldset data-triggers-part="trust">
+        <legend data-team-part="field-label"><%= t("triggers.form.trust") %></legend>
+        <% chosen = trigger.webhook? && trigger.trusted_input %>
+        <% [false, true].each do |trusted| %>
+          <% key = trusted ? "trusted" : "untrusted" %>
+          <label data-triggers-part="choice">
+            <input type="radio" name="trusted_input" value="<%= trusted ? "1" : "0" %>"<% if chosen == trusted %> checked<% end %>>
+            <span>
+              <span><%= t("triggers.form.trust_options.#{key}") %></span>
+              <span data-field-part="hint"><%= t("triggers.form.trust_options.#{key}_hint") %></span>
+            </span>
+          </label>
+        <% end %>
+      </fieldset>
+    </fieldset>
+  <% end %>
+</form>

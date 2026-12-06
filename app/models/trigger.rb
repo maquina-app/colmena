@@ -1,0 +1,363 @@
+# frozen_string_literal: true
+
+require "fugit"
+require "json"
+require "securerandom"
+require_relative "../../lib/colmena/broadcaster"
+require_relative "../../lib/colmena/log"
+
+# Starts a package's active version on a cron schedule (in the trigger's own zone) or from a
+# signed webhook (POST /hooks/:slug). The version is read when it fires, never stored. A
+# webhook's signing secret is a Secret (scope "webhook"); its input is untrusted unless the
+# maintainer says otherwise, and that flag travels with each run (Run#trusted_input).
+class Trigger < ActiveRecord::Base
+  include Counted
+
+  KINDS = %w[schedule webhook].freeze
+  OVERLAPS = %w[skip queue].freeze
+  VERIFIERS = %w[colmena github stripe linear bearer].freeze
+  SLUG_PREFIXES = {"colmena" => "col", "github" => "gh", "stripe" => "str", "linear" => "lin", "bearer" => "brr"}.freeze
+  # These senders sign with a secret they issue: it is pasted on create. The rest get ours.
+  PASTED = %w[stripe linear].freeze
+  SECRET_PREFIX = "col_whsec_"
+  NAME_FORMAT = /\A[a-z0-9-]+\z/
+  MAX_NAME = 60
+  MAX_CRON = 100
+  MAX_BODY = 1024 * 1024
+  FAILING_AT = 3
+  PER_PAGE = 50
+  DELIVERIES_SHOWN = 20
+  # A run of the trigger in one of these is still going: overlap "skip" starts nothing.
+  BUSY = %w[queued running suspended cancelling].freeze
+  # The editable fields recorded in trigger.updated's `changed` list.
+  EDITABLE = %w[name package_id cron time_zone input overlap trusted_input].freeze
+
+  # What POST /hooks/:slug answers: the HTTP status, the JSON body (nil: empty), the run it
+  # started and the Delivery it recorded.
+  Reception = Data.define(:status, :body, :run, :delivery)
+
+  belongs_to :package
+  belongs_to :secret, optional: true
+  belongs_to :created_by, class_name: "User"
+  belongs_to :paused_by, class_name: "User", optional: true
+  has_many :deliveries, -> { order(id: :desc) }, dependent: :delete_all
+  has_many :runs, dependent: nil # runs.trigger_id is nullified by its foreign key
+
+  # serialize first: encryption wraps the JSON text, as on Run#payload.
+  serialize :input, coder: JSON
+  encrypts :input
+
+  # The input field's text (schedule) and a pasted signing secret (stripe, linear), from the form.
+  attr_writer :input_text
+  attr_accessor :secret_value
+  # A secret Colmena generated in this request: shown once, through the flash.
+  attr_reader :revealed_secret
+
+  normalizes :name, with: -> { it.strip }
+  normalizes :cron, with: -> { it.squish }
+
+  scope :schedule, -> { where(kind: "schedule") }
+  scope :webhook, -> { where(kind: "webhook") }
+  scope :active, -> { where(paused_at: nil) }
+
+  validates :name, presence: true, length: {maximum: MAX_NAME}, uniqueness: true
+  validates :name, format: {with: NAME_FORMAT}, allow_blank: true
+  validates :kind, inclusion: {in: KINDS}
+  validates :overlap, inclusion: {in: OVERLAPS}
+  validates :time_zone, inclusion: {in: ->(_) { User::TIME_ZONES }}, if: :schedule?
+  validate :cron_is_valid, if: :schedule?
+  validate :input_is_valid, if: :schedule?
+  validates :verifier, inclusion: {in: VERIFIERS}, if: :webhook?
+  validate :pasted_secret_given, on: :create, if: :webhook?
+
+  before_validation :generate_slug, on: :create, if: :webhook?
+  before_save :schedule_next_fire, if: :schedule?
+
+  # Exactly five space-separated fields that fugit parses, with no zone or shortcut of its own.
+  def self.valid_cron?(cron)
+    cron = cron.to_s.squish
+    return false if cron.length > MAX_CRON || cron.split(" ").size != 5
+
+    parsed = Fugit::Cron.parse(cron)
+    parsed.present? && parsed.timezone.nil? && parsed.seconds == [0]
+  rescue ArgumentError
+    false
+  end
+
+  # {package_id => ["schedule", "webhook"]} for the agents list's "Se activa" column.
+  def self.kinds_by_package(packages)
+    where(package_id: packages.map(&:id)).distinct.pluck(:package_id, :kind).group_by(&:first).transform_values { it.map(&:last) }
+  end
+
+  # The unpaused webhook trigger at /hooks/:slug, else nil (404).
+  def self.receiving(slug) = webhook.active.includes(:secret, :package).find_by(slug: slug.to_s)
+
+  # POST /triggers: a new trigger from the form, with its secret and trigger.created. Returns it,
+  # unsaved with errors when invalid.
+  def self.create_from(params, by:)
+    trigger = new(created_by: by, kind: params["kind"].to_s)
+    trigger.assign_form(params)
+    transaction do
+      next unless trigger.save
+
+      trigger.store_secret!(by:)
+      AuditEvent.record!(actor: by, action: "trigger.created", subject: trigger, data: {name: trigger.name, kind: trigger.kind})
+    end
+    trigger
+  rescue ActiveRecord::RecordNotUnique # the same name saved by a concurrent request
+    trigger.errors.add(:name, :taken)
+    trigger
+  end
+
+  def schedule? = kind == "schedule"
+
+  def webhook? = kind == "webhook"
+
+  def paused? = paused_at.present?
+
+  def failing? = consecutive_failures >= FAILING_AT
+
+  def pasted_secret? = PASTED.include?(verifier)
+
+  def to_param = id.to_s
+
+  # [status variant, label key under triggers.status].
+  def status
+    if paused? then %w[off paused]
+    elsif failing? then %w[failed failing]
+    else %w[done on_state]
+    end
+  end
+
+  def input_text = @input_text || (input.present? ? JSON.pretty_generate(input) : "")
+
+  # The form's fields for this kind; kind and verifier are set on create only.
+  def assign_form(params)
+    params = params.to_h
+    self.name = params["name"].to_s
+    self.package = Package.find_by(id: params["package_id"].to_s) if params.key?("package_id")
+    if schedule?
+      self.cron = params["cron"].to_s
+      self.time_zone = params["time_zone"].to_s
+      self.input_text = params["input"].to_s
+      self.overlap = params["overlap"].presence || "skip"
+      self.trusted_input = true
+    elsif webhook?
+      self.verifier = params["verifier"].to_s if new_record?
+      self.secret_value = params["secret"].to_s if new_record?
+      self.trusted_input = params["trusted_input"] == "1"
+    end
+  end
+
+  # PATCH /triggers/:id: recorded as trigger.updated with the changed fields. False with errors.
+  def update_from(params, by:)
+    assign_form(params)
+    return false unless valid? # input is parsed into place by validation
+
+    changed_fields = changed & EDITABLE
+
+    transaction do
+      save!
+      AuditEvent.record!(actor: by, action: "trigger.updated", subject: self, data: {name:, changed: changed_fields})
+    end
+    true
+  rescue ActiveRecord::RecordNotUnique
+    errors.add(:name, :taken)
+    false
+  end
+
+  # Saves the signing secret after create (its name needs the id): generated for colmena, github
+  # and bearer (kept in #revealed_secret to show once), the pasted one for stripe and linear.
+  def store_secret!(by:)
+    return unless webhook?
+
+    value = pasted_secret? ? secret_value.to_s : (@revealed_secret = self.class.generate_secret)
+    update_column(:secret_id, Secret.store_for!(self, scope: "webhook", value:, by:).id)
+  end
+
+  # POST /triggers/:id/secret: a new generated value (in #revealed_secret) or the pasted one,
+  # through Secret#replace! (secret.replaced). False with errors on the secret.
+  def replace_secret!(value, by:)
+    value = pasted_secret? ? value.to_s : (@revealed_secret = self.class.generate_secret)
+    secret.replace!(value, by:)
+  end
+
+  def self.generate_secret = "#{SECRET_PREFIX}#{SecureRandom.base58(32)}"
+
+  # PUT /triggers/:id/pause.
+  def pause!(by:)
+    transaction do
+      update!(paused_at: Time.current, paused_by: by)
+      AuditEvent.record!(actor: by, action: "trigger.paused", subject: self, data: {name:})
+    end
+  end
+
+  # DELETE /triggers/:id/pause: on again, with a clean failure count and, for a schedule, the next
+  # time after now (no catch-up for paused time: every save recomputes it).
+  def resume!(by:)
+    transaction do
+      self.paused_at = nil
+      self.paused_by = nil
+      self.consecutive_failures = 0
+      save!
+      AuditEvent.record!(actor: by, action: "trigger.resumed", subject: self, data: {name:})
+    end
+  end
+
+  # DELETE /triggers/:id: the trigger, its deliveries and its secret. Its runs stay, unlinked.
+  def remove!(by:)
+    transaction do
+      stored = secret
+      destroy!
+      stored&.destroy!
+      AuditEvent.record!(actor: by, action: "trigger.deleted", subject: self, data: {name:})
+    end
+  end
+
+  # The next fire after `time`, as UTC, computed by fugit in the trigger's own zone. fugit runs
+  # a cron in the zone written at the end of its string (test/verify/VERIFICATION.md, Triggers),
+  # and gives a repeated wall time twice when clocks fall back: the second is skipped.
+  def next_after(time)
+    cron_in_zone = Fugit::Cron.parse("#{cron} #{time_zone}")
+    following = cron_in_zone.next_time(time).to_t
+    following = cron_in_zone.next_time(following).to_t if wall_minute(following) == wall_minute(time)
+    following.utc
+  end
+
+  # The next `count` fire times after `time`, as UTC.
+  def upcoming(count, from: Time.current)
+    count.times.each_with_object([]) { |_, times| times << next_after(times.last || from) }
+  end
+
+  # The cron scheduler's fire: claims this slot with one conditional UPDATE (the next time is
+  # computed from now, so a slot missed during downtime fires once), then starts a run unless
+  # overlap "skip" finds one still going or nothing is active. False when someone else claimed it.
+  def fire!(now: Time.current, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new)
+    seen = next_fire_at
+    claimed = self.class.where(id:, next_fire_at: seen, paused_at: nil)
+      .update_all(next_fire_at: next_after(now), last_fired_at: now, updated_at: now) == 1
+    return false unless claimed
+
+    reload
+    if overlap == "skip" && runs.where(status: BUSY).exists?
+      log.info("trigger.skipped", trigger_id: id)
+    elsif (active = package.active_version)
+      run = Run.start!(version: active, payload: input || {}, started_by: nil, source: "schedule", trigger: self, trusted_input: true, broadcaster:)
+      log.info("trigger.fired", trigger_id: id, run_id: run.id)
+    else
+      log.info("trigger.no_active_version", trigger_id: id)
+    end
+    true
+  end
+
+  # POST /triggers/:id/runs: a manual run on the active version with this trigger's input. A
+  # webhook replays the payload of its newest accepted delivery under the trust that delivery
+  # arrived with. The run, or :no_active_version or :no_delivery.
+  def run_now!(by:, broadcaster: Colmena::Broadcaster)
+    active = package.active_version or return :no_active_version
+    return Run.start!(version: active, payload: input || {}, started_by: by, source: "manual", trigger: self, broadcaster:) if schedule?
+
+    delivered = last_delivered_run or return :no_delivery
+    Run.start!(version: active, payload: delivered.payload, started_by: by, source: "manual", trigger: self,
+      trusted_input: delivered.trusted_input, broadcaster:)
+  end
+
+  # The run behind the newest accepted delivery; nil when none, or its payload was purged.
+  def last_delivered_run
+    run = deliveries.where(status: "accepted").where.not(run_id: nil).first&.run
+    run unless run.nil? || run.purged?
+  end
+
+  # The newest DELIVERIES_SHOWN deliveries with their runs.
+  def recent_deliveries = deliveries.includes(:run).limit(DELIVERIES_SHOWN)
+
+  # POST /hooks/:slug after the size check: verifies, records the Delivery and starts the run.
+  # The rejection order is the spec's: signature, timestamp, body and delivery id, active
+  # version, input schema, duplicate. A rejected delivery keeps status and time only.
+  def receive(headers:, body:, now: Time.current, broadcaster: Colmena::Broadcaster)
+    check = Verifier.check(verifier, secret: secret&.value.to_s, headers:, body:, now:)
+    return reject(check.problem, now:) if check.problem
+
+    payload = parse_object(body)
+    delivery_id = (verifier == "stripe") ? payload&.dig("id") : check.delivery_id
+    return reject("invalid_body", now:) unless payload && Delivery.valid_sender_id?(delivery_id, required: verifier != "bearer")
+
+    active = package.active_version or return reject("no_active_version", now:)
+    if (pointer = active.input_schema_error(payload))
+      return reject("schema_mismatch", now:, body: {"error" => "schema", "pointer" => pointer})
+    end
+
+    accept(active, payload, delivery_id, now:, broadcaster:)
+  end
+
+  # A rejected request: one body-less Delivery and the answer for its status.
+  def reject(status, now: Time.current, body: nil)
+    delivery = deliveries.create!(status:, received_at: now)
+    Reception.new(status: Delivery::HTTP_STATUS.fetch(status), body: body || Delivery::ERROR_BODY[status], run: nil, delivery:)
+  end
+
+  private
+
+  def accept(active, payload, delivery_id, now:, broadcaster:)
+    original = delivery_id && deliveries.find_by(status: "accepted", delivery_id:)
+    return duplicate(original, now:) if original
+
+    delivery = transaction do
+      deliveries.create!(status: "accepted", delivery_id:, received_at: now).tap do |accepted|
+        accepted.update!(run: Run.start!(version: active, payload:, started_by: nil, source: "webhook", trigger: self, trusted_input:, broadcaster:))
+      end
+    end
+    Reception.new(status: 202, body: {"run_id" => delivery.run_id}, run: delivery.run, delivery:)
+  rescue ActiveRecord::RecordNotUnique # the same delivery id accepted by a concurrent request
+    duplicate(deliveries.find_by!(status: "accepted", delivery_id:), now:)
+  end
+
+  def duplicate(original, now:)
+    delivery = deliveries.create!(status: "duplicate", run_id: original.run_id, received_at: now)
+    Reception.new(status: 200, body: {"duplicate" => true, "run_id" => original.run_id}, run: nil, delivery:)
+  end
+
+  def parse_object(body)
+    parsed = JSON.parse(body)
+    parsed.is_a?(Hash) ? parsed : nil
+  rescue JSON::ParserError, EncodingError
+    nil
+  end
+
+  def wall_minute(time) = time.in_time_zone(time_zone).strftime("%F %H:%M")
+
+  def generate_slug
+    self.slug = "#{SLUG_PREFIXES.fetch(verifier, "col")}-#{SecureRandom.hex(5)}"
+  end
+
+  def schedule_next_fire
+    self.next_fire_at = next_after(Time.current) if self.class.valid_cron?(cron)
+  end
+
+  def cron_is_valid
+    errors.add(:cron, :invalid_cron) unless self.class.valid_cron?(cron)
+  end
+
+  # The form's text through Run.parse_input against the active version's input schema. Blank
+  # stores nothing (Run now and the scheduler then send {}).
+  def input_is_valid
+    return unless @input_text
+
+    payload, error, params = Run.parse_input(@input_text, version: package&.active_version)
+    if error
+      errors.add(:input, I18n.t("runs.input_errors.#{error}", **params))
+    else
+      self.input = payload.presence
+    end
+  end
+
+  def pasted_secret_given
+    return unless pasted_secret?
+
+    if secret_value.to_s.strip.empty? then errors.add(:secret_value, :blank)
+    elsif secret_value.to_s.strip.length > Secret::MAX_VALUE then errors.add(:secret_value, :too_long, count: Secret::MAX_VALUE)
+    end
+  end
+end
+
+require_relative "trigger/verifier"

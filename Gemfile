@@ -28,6 +28,9 @@ gem "json_schemer", "~> 2.5"
 # Inbox notifications by email: SMTP from COLMENA_SMTP_URL
 gem "mail", "~> 2.8"
 
+# Schedule triggers: 5-field cron, next times in the trigger's own time zone
+gem "fugit", "~> 1.14"
+
 # I18n and tasks
 gem "i18n", "~> 1.14"
 gem "rake", "~> 13.2"

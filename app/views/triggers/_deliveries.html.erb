@@ -1,0 +1,38 @@
+<%# A webhook's side panel. Locals: deliveries (newest first, at most Trigger::DELIVERIES_SHOWN, with runs). %>
+<aside data-triggers-part="aside">
+  <h2 id="trigger-deliveries-title"><%= t("triggers.deliveries.title") %></h2>
+  <% if deliveries.any? %>
+    <table data-triggers-part="deliveries" aria-labelledby="trigger-deliveries-title">
+      <thead class="sr-only">
+        <tr>
+          <th scope="col"><%= t("triggers.deliveries.received") %></th>
+          <th scope="col"><%= t("triggers.deliveries.status") %></th>
+          <th scope="col"><%= t("triggers.deliveries.run") %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% deliveries.each do |delivery| %>
+          <% variant, label = delivery_status(delivery) %>
+          <tr>
+            <td data-runs-part="num" data-agents-part="nowrap"><%= format_time(delivery.received_at) %></td>
+            <td>
+              <% if variant %>
+                <%== render("components/status", locals: {variant:, label:}) %>
+              <% else %>
+                <span data-runs-part="muted"><%= label %></span>
+              <% end %>
+            </td>
+            <td data-triggers-part="end">
+              <% if delivery.run %>
+                <a href="<%= run_path(delivery.run) %>" data-mono="true"><%= delivery.run.label %></a>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p data-runs-part="muted"><%= t("triggers.deliveries.none") %></p>
+  <% end %>
+  <p data-triggers-part="help"><%= t("triggers.deliveries.wait_before") %> <code>?wait=30</code> <%= t("triggers.deliveries.wait_after") %></p>
+</aside>

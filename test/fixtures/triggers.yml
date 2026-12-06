@@ -1,0 +1,33 @@
+# Schedules fire in Mexico City time; next_fire_at is a day ahead so nothing is due unless a
+# test travels. linear_issues signs with ColmenaTest::LINEAR_SECRET (secrets(:linear_signing)).
+daily_refunds:
+  package: support_triage
+  name: "daily-refunds"
+  kind: schedule
+  cron: "0 9 * * *"
+  time_zone: "America/Mexico_City"
+  overlap: skip
+  trusted_input: true
+  next_fire_at: <%= 1.day.from_now.utc.to_fs(:db) %>
+  created_by: maintainer
+
+monday_digest:
+  package: support_triage
+  name: "monday-digest"
+  kind: schedule
+  cron: "0 9 * * 1"
+  time_zone: "America/Mexico_City"
+  overlap: queue
+  trusted_input: true
+  next_fire_at: <%= 3.days.from_now.utc.to_fs(:db) %>
+  created_by: owner
+
+linear_issues:
+  package: support_triage
+  name: "linear-issues"
+  kind: webhook
+  verifier: linear
+  slug: "lin-7f3a9c01d2"
+  secret: linear_signing
+  trusted_input: false
+  created_by: maintainer

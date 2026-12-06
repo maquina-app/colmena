@@ -556,3 +556,44 @@
     [data-decision-part="note"] { margin-left: 0; width: 100%; }
   }
 }
+
+/* Triggers */
+@layer components {
+  [data-triggers-part="form"] { max-width: 680px; }
+  [data-triggers-part="form"] > [data-component="field"],
+  [data-triggers-part="form"] > [data-agents-part="grid"] + [data-component="field"] { margin-top: 18px; }
+  [data-triggers-part="section"] { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+  [data-triggers-part="section"] > * + * { margin-top: 18px; }
+  [data-triggers-part="section"] [data-agents-part="grid"] > [data-component="field"] { margin-top: 0; }
+  [data-triggers-part="section"] turbo-frame { display: block; }
+
+  /* The "Se activa" switch: two joined buttons, the pressed one filled. */
+  [data-triggers-part="switch"] { display: inline-flex; border: 1px solid var(--input); border-radius: var(--radius-sm); overflow: hidden; width: fit-content; }
+  [data-triggers-part="switch"] button { font: inherit; padding: 6px 14px; border: 0; background: var(--background); color: var(--muted-foreground); cursor: pointer; }
+  [data-triggers-part="switch"] button + button { border-left: 1px solid var(--input); }
+  [data-triggers-part="switch"] button[aria-pressed="true"] { background: var(--muted); color: var(--foreground); font-weight: 500; }
+  [data-triggers-part="switch"] button:disabled { cursor: default; }
+
+  [data-triggers-part="notice"] { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; line-height: 18px; }
+  [data-triggers-part="notice"] [data-component="icon"] { flex: none; margin-top: 1px; color: var(--muted-foreground); }
+
+  [data-triggers-part="trust"] { border: 0; padding: 0; margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; }
+  [data-triggers-part="trust"] legend { margin-bottom: 8px; }
+  [data-triggers-part="choice"] { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  [data-triggers-part="choice"] input { width: 16px; height: 16px; margin-top: 3px; accent-color: var(--primary); }
+  [data-triggers-part="choice"] > span { display: flex; flex-direction: column; gap: 2px; }
+
+  [data-triggers-part="saved-secret"] { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+  [data-triggers-part="replace"] { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  [data-triggers-part="replace"] [data-component="input"] { flex: 1 1 240px; width: auto; }
+
+  [data-triggers-part="foot"] { margin-top: 28px; max-width: 680px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  [data-triggers-part="save"] { margin-left: auto; }
+
+  [data-triggers-part="aside"] h2 { margin-bottom: 8px; }
+  [data-triggers-part="deliveries"] { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 18px; }
+  [data-triggers-part="deliveries"] td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  [data-triggers-part="deliveries"] tr:first-child td { border-top: 1px solid var(--border); }
+  [data-triggers-part="end"] { text-align: right; padding-right: 0; }
+  [data-triggers-part="help"] { margin-top: 16px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+}

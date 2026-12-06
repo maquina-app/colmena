@@ -2,6 +2,7 @@ en:
   runs:
     title: "Runs"
     someone: "someone"
+    deleted_trigger: "a deleted trigger"
     run_agent: "Run an agent"
     status:
       queued: "Queued"
@@ -13,6 +14,10 @@ en:
       cancelled: "Cancelled"
       interrupted: "Interrupted"
     started_by:
+      schedule: "Schedule %{trigger}"
+      webhook: "Webhook %{trigger}"
+      from_trigger: "%{line}, from the trigger %{trigger}"
+      untrusted: "%{line}, untrusted input"
       manual: "By hand, %{name}"
       retry: "Retry of %{run}, %{name}"
     duration:
@@ -47,6 +52,8 @@ en:
         any_source: "Any source"
         apply: "Filter"
       sources:
+        schedule: "Schedules"
+        webhook: "Webhooks"
         manual: "By hand"
         retry: "Retries"
       pages: "Run pages"
@@ -61,9 +68,13 @@ en:
       conversation: "Conversation"
       input: "Input and result"
     show:
+      untrusted: ", untrusted input"
       on_date: "on %{date}"
       today_at: "today at %{time}"
       lede:
+        schedule: "Version %{version}, started by the schedule %{trigger} %{time}%{trust}."
+        webhook: "Version %{version}, started by the webhook %{trigger} %{time}%{trust}."
+        manual_trigger: "Version %{version}, started by hand by %{name} from the trigger %{trigger} %{time}%{trust}."
         manual: "Version %{version}, started by hand by %{name} %{time}."
         retry: "Version %{version}, a retry of %{run} started by %{name} %{time}."
       cancel: "Cancel run"

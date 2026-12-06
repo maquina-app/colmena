@@ -130,7 +130,7 @@ class AgentPagesTest < RouteTest
     assert_includes body, %(<a href="/agents" aria-current="page">Agents</a>)
     assert_includes body, %(<a href="/agents/support-triage" data-row-list-part="title">support-triage</a>)
     assert_includes body, "Read, write, web"
-    assert_includes body, "No trigger"
+    assert_includes body, "Schedule and webhook"
     assert_includes body, "nexo-pack push --to http://example.org"
     refute_includes body, "Upload package", "viewers don't upload"
     refute_includes body, %(href="/agents/support-triage/connections)
@@ -156,7 +156,7 @@ class AgentPagesTest < RouteTest
 
   test "an empty list and an unidentified upload" do
     Package.update_all(active_version_id: nil)
-    [PackageBinding, Finding, PackageVersion, Package].each(&:delete_all)
+    [Trigger, PackageBinding, Finding, PackageVersion, Package].each(&:delete_all)
     sign_in_as users(:owner)
     get "/agents"
     assert_includes last_response.body, "Aún no hay agentes"

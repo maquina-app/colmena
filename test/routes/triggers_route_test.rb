@@ -1,0 +1,198 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class TriggersRouteTest < RouteTest
+  def daily = triggers(:daily_refunds)
+
+  def linear = triggers(:linear_issues)
+
+  def schedule_params(**changes)
+    {"kind" => "schedule", "name" => "weekday-digest", "package_id" => packages(:support_triage).id.to_s, "cron" => "0 9 * * 1-5",
+     "time_zone" => "America/Mexico_City", "input" => "", "overlap" => "skip"}.merge(changes.transform_keys(&:to_s))
+  end
+
+  test "operator cannot create" do
+    sign_in_as users(:operator)
+    assert_no_difference -> { Trigger.count } do
+      post "/triggers", schedule_params, SAME_ORIGIN
+    end
+    assert_equal 403, last_response.status
+    %W[/triggers/new /triggers/#{daily.id}/edit /triggers/preview?cron=*+*+*+*+*].each do |path|
+      get path
+      assert_equal 403, last_response.status, path
+    end
+    [[:patch, "/triggers/#{daily.id}"], [:delete, "/triggers/#{daily.id}"], [:put, "/triggers/#{daily.id}/pause"],
+      [:delete, "/triggers/#{daily.id}/pause"], [:post, "/triggers/#{linear.id}/secret"]].each do |verb, path|
+      send(verb, path, {}, SAME_ORIGIN)
+      assert_equal 403, last_response.status, "#{verb} #{path}"
+    end
+    get "/triggers"
+    assert_equal 200, last_response.status
+    refute_includes last_response.body, "/triggers/new"
+    refute_includes last_response.body, "/triggers/#{daily.id}/edit"
+  end
+
+  test "maintainer creates a schedule" do
+    sign_in_as users(:maintainer)
+    post "/triggers", schedule_params(input: %({"repos": ["api"]})), SAME_ORIGIN
+
+    trigger = Trigger.find_by!(name: "weekday-digest")
+    assert last_response.redirect?
+    assert_equal "/triggers/#{trigger.id}/edit", URI(last_response.location).path
+    assert_equal [{"repos" => ["api"]}, "schedule", true], [trigger.input, trigger.kind, trigger.trusted_input]
+    assert trigger.next_fire_at
+  end
+
+  test "a bad name or cron re-renders with 422" do
+    users(:maintainer).update_column(:locale, "en")
+    sign_in_as users(:maintainer)
+    post "/triggers", schedule_params(name: "Bad Name", cron: "@daily"), SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "Isn&#39;t valid."
+    assert_includes last_response.body, "Write five fields: minute, hour, day, month and day of the week."
+
+    post "/triggers", schedule_params(input: "[1]"), SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "The input must be a JSON object, in braces."
+  end
+
+  test "a failed schedule keeps the webhook trust choice on untrusted" do
+    sign_in_as users(:maintainer)
+    post "/triggers", schedule_params(cron: "@daily"), SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_match(/value="0" checked/, last_response.body)
+    refute_match(/value="1" checked/, last_response.body)
+  end
+
+  test "a stripe webhook without a pasted secret is 422" do
+    sign_in_as users(:owner)
+    post "/triggers", {"kind" => "webhook", "name" => "payments", "package_id" => packages(:support_triage).id, "verifier" => "stripe", "secret" => ""}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    refute Trigger.exists?(name: "payments")
+  end
+
+  test "create webhook shows secret once" do
+    sign_in_as users(:maintainer)
+    post "/triggers", {"kind" => "webhook", "name" => "gh-push", "package_id" => packages(:support_triage).id, "verifier" => "github", "trusted_input" => "0"}, SAME_ORIGIN
+    trigger = Trigger.find_by!(name: "gh-push")
+    plaintext = trigger.secret.value
+    assert_match(/\Acol_whsec_/, plaintext)
+
+    follow_redirect!
+    assert_includes last_response.body, plaintext
+    assert_includes last_response.body, "/hooks/#{trigger.slug}"
+    assert_includes last_response.body, "Cópialo ahora"
+
+    get "/triggers/#{trigger.id}/edit"
+    refute_includes last_response.body, plaintext
+    assert_includes last_response.body, trigger.secret.masked
+  end
+
+  test "replacing a secret records secret replaced and shows a generated one once" do
+    trigger = Trigger.create_from({"kind" => "webhook", "name" => "colmena-push", "package_id" => packages(:support_triage).id, "verifier" => "colmena"}, by: users(:owner))
+    old = trigger.secret.value
+    sign_in_as users(:owner)
+
+    post "/triggers/#{trigger.id}/secret", {}, SAME_ORIGIN
+    assert last_response.redirect?
+    fresh = trigger.secret.reload.value
+    refute_equal old, fresh
+    assert_equal "secret.replaced", AuditEvent.last.action
+    follow_redirect!
+    assert_includes last_response.body, fresh
+
+    post "/triggers/#{linear.id}/secret", {"secret" => "lin_wh_new_pasted_value_9999"}, SAME_ORIGIN
+    assert_equal "lin_wh_new_pasted_value_9999", linear.secret.reload.value
+    follow_redirect!
+    refute_includes last_response.body, "lin_wh_new_pasted_value_9999"
+    post "/triggers/#{linear.id}/secret", {"secret" => " "}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+  end
+
+  test "update records changed fields" do
+    sign_in_as users(:maintainer)
+    patch "/triggers/#{daily.id}", schedule_params(name: "daily-refunds", cron: "0 10 * * *"), SAME_ORIGIN
+    assert last_response.redirect?
+    assert_equal "0 10 * * *", daily.reload.cron
+    assert_equal ["trigger.updated", ["cron"]], [AuditEvent.last.action, AuditEvent.last.data["changed"]]
+  end
+
+  test "pause and resume write audit events" do
+    sign_in_as users(:maintainer)
+    put "/triggers/#{daily.id}/pause", {}, SAME_ORIGIN
+    assert last_response.redirect?
+    assert daily.reload.paused?
+    assert_equal "trigger.paused", AuditEvent.last.action
+
+    delete "/triggers/#{daily.id}/pause", {}, SAME_ORIGIN
+    refute daily.reload.paused?
+    assert_equal "trigger.resumed", AuditEvent.last.action
+  end
+
+  test "delete removes the trigger" do
+    id = linear.id
+    sign_in_as users(:owner)
+    delete "/triggers/#{id}", {}, SAME_ORIGIN
+    assert last_response.redirect?
+    refute Trigger.exists?(id)
+    assert_equal "trigger.deleted", AuditEvent.last.action
+  end
+
+  test "run now on a schedule sends its input" do
+    daily.update!(input_text: %({"days": 1}))
+    sign_in_as users(:operator)
+    post "/triggers/#{daily.id}/runs", {}, SAME_ORIGIN
+    run = Run.last
+    assert_equal "/runs/#{run.id}", URI(last_response.location).path
+    assert_equal [{"days" => 1}, "manual", daily.id, users(:operator).id, true], [run.payload, run.source, run.trigger_id, run.started_by_id, run.trusted_input]
+  end
+
+  test "run now on a webhook replays the last accepted payload or says there is none" do
+    sign_in_as users(:operator)
+    assert_no_difference -> { Run.count } do
+      post "/triggers/#{linear.id}/runs", {}, SAME_ORIGIN
+    end
+    assert last_response.redirect?
+    follow_redirect!
+    assert_includes last_response.body, "Aún no llega ninguna entrega que repetir"
+
+    original = Run.start!(version: package_versions(:triage_140), payload: {"issue" => "LIN-1"}, started_by: nil, source: "webhook", trigger: linear, trusted_input: false)
+    linear.deliveries.create!(status: "accepted", delivery_id: "d-9", run: original, received_at: Time.current)
+    post "/triggers/#{linear.id}/runs", {}, SAME_ORIGIN
+    run = Run.last
+    assert_equal [{"issue" => "LIN-1"}, false, "manual"], [run.payload, run.trusted_input, run.source]
+
+    original.update_columns(payload: nil, content_purged_at: Time.current)
+    assert_no_difference -> { Run.count } do
+      post "/triggers/#{linear.id}/runs", {}, SAME_ORIGIN
+    end
+  end
+
+  test "viewer cannot run now" do
+    sign_in_as users(:viewer)
+    post "/triggers/#{daily.id}/runs", {}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+    get "/triggers"
+    refute_includes last_response.body, "/triggers/#{daily.id}/runs"
+  end
+
+  test "preview frame shows the next times and stays 200 for a bad cron" do
+    users(:owner).update_columns(locale: "en", time_zone: "Europe/Madrid")
+    sign_in_as users(:owner)
+    travel_to Time.utc(2026, 11, 29, 16) do
+      get "/triggers/preview", {"cron" => "0 9 * * 1-5", "tz" => "America/Mexico_City"}
+      assert_equal 200, last_response.status
+      assert_includes last_response.body, %(<turbo-frame id="cron-preview">)
+      assert_includes last_response.body, "Weekdays at 09:00."
+      assert_includes last_response.body, "Mon, Nov 30, 09:00 (Mon, Nov 30, 16:00 your time)"
+    end
+
+    get "/triggers/preview", {"cron" => "@daily", "tz" => "America/Mexico_City"}
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "Write five fields"
+
+    get "/triggers/preview", {"cron" => "", "tz" => "America/Mexico_City"}
+    refute_includes last_response.body, "Write five fields", "a fresh form shows no error"
+  end
+end

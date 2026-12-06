@@ -17,6 +17,8 @@ module ColmenaRuntimeTest
   FIXTURE = File.expand_path("fixtures/support_package", __dir__)
   # An agent under Nexo's :approve gate: its write tool and MCP tools hold for a person.
   HELD_FIXTURE = File.expand_path("fixtures/held_package", __dir__)
+  # An agent under :auto: its write tool runs without asking, unless the input is untrusted.
+  TRUSTING_FIXTURE = File.expand_path("fixtures/trusting_package", __dir__)
   EXE = File.join(ROOT, "exe/colmena-worker")
   RESPONSES = "https://api.openai.com/v1/responses"
   CONFIGURE = {
@@ -91,6 +93,14 @@ module ColmenaRuntimeTest
     @held_service ||= begin
       service
       Colmena::Worker::Service.new(package: Colmena::Worker::Package.new(HELD_FIXTURE).load("agent.rb"))
+    end
+  end
+
+  # A third service on the same process, serving the :auto package.
+  def self.trusting_service
+    @trusting_service ||= begin
+      service
+      Colmena::Worker::Service.new(package: Colmena::Worker::Package.new(TRUSTING_FIXTURE).load("agent.rb"))
     end
   end
 

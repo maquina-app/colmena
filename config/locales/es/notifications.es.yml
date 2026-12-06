@@ -3,6 +3,7 @@ es:
     held:
       approval: "%{agent} espera una decisión: quiere usar %{tool}"
       input: "%{agent} tiene una pregunta"
+    trigger_failed: "El disparador `%{name}` falló %{failures} veces seguidas"
     reminder: "Recordatorio: %{text}"
     open_inbox: "Abrir en la Bandeja"
     test:

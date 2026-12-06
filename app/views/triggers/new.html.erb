@@ -1,0 +1,18 @@
+<%# Locals: trigger (new; errors after a 422), packages, shown_secret (unused here). %>
+<p data-page-part="crumbs"><a href="/triggers"><%= t("triggers.title") %></a> / <span><%= t("triggers.new") %></span></p>
+<div data-page-part="head">
+  <div>
+    <h1><%= t("triggers.new") %></h1>
+    <p data-page-part="lede"><%= t("triggers.form.lede") %></p>
+  </div>
+</div>
+
+<div data-agents-part="split">
+  <div data-triggers-part="main">
+    <%== render("triggers/_form", locals: {trigger:, packages:}) %>
+    <div data-triggers-part="foot">
+      <%== render("components/button", locals: {label: t("triggers.form.cancel"), variant: "ghost", href: "/triggers"}) %>
+      <button type="submit" form="trigger-form" data-component="button" data-variant="primary"><%= t("triggers.form.create") %></button>
+    </div>
+  </div>
+</div>

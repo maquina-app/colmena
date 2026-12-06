@@ -50,19 +50,31 @@ module RunsHelper
     end
   end
 
-  # "A mano, Itzel Moreno" or "Reintento de run_41, Itzel Moreno".
+  # "A mano, Itzel Moreno", "Reintento de run_41, Itzel Moreno", "Horario daily-refunds",
+  # "Webhook linear-issues, entrada no confiable"; a manual run from a trigger names it.
   def run_started_by(run)
     name = run_starter(run)
-    run.retry_of_id ? t("runs.started_by.retry", run: "run_#{run.retry_of_id}", name:) : t("runs.started_by.manual", name:)
+    line = case run.source
+    when "schedule", "webhook" then t("runs.started_by.#{run.source}", trigger: run_trigger_name(run))
+    when "retry" then t("runs.started_by.retry", run: "run_#{run.retry_of_id}", name:)
+    else
+      manual = t("runs.started_by.manual", name:)
+      run.trigger_id ? t("runs.started_by.from_trigger", line: manual, trigger: run_trigger_name(run)) : manual
+    end
+    run.trusted_input ? line : t("runs.started_by.untrusted", line:)
   end
 
   # "Versión 1.4.0, iniciada a mano por Itzel Moreno hoy a las 10:41."
   def run_lede(run)
     at = run.created_at.in_time_zone
     time = (at.to_date == Time.zone.today) ? t("runs.show.today_at", time: at.strftime("%H:%M")) : t("runs.show.on_date", date: format_time(at))
-    key = run.retry_of_id ? "retry" : "manual"
+    key = if %w[schedule webhook].include?(run.source) then run.source
+    elsif run.retry_of_id then "retry"
+    elsif run.trigger_id then "manual_trigger"
+    else "manual"
+    end
     t("runs.show.lede.#{key}", version: run.package_version.version, name: run_starter(run), time:,
-      run: "run_#{run.retry_of_id}")
+      run: "run_#{run.retry_of_id}", trigger: run_trigger_name(run), trust: run.trusted_input ? "" : t("runs.show.untrusted"))
   end
 
   # [state, text, sub] for an event's trace step.
@@ -90,6 +102,9 @@ module RunsHelper
   private
 
   def run_starter(run) = run.started_by&.display_name || t("runs.someone")
+
+  # The trigger's name, or "un disparador eliminado" once it is gone (runs.trigger_id nullified).
+  def run_trigger_name(run) = run.trigger&.name || t("runs.deleted_trigger")
 
   def event_state(kind, data)
     return EVENT_STATES.fetch(kind, "todo") unless kind == "tool"

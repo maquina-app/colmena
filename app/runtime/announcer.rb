@@ -8,7 +8,8 @@ module Runtime
   # Tells the team a run needs a person. Each {held:} on "notifications" (Run#suspend!) is
   # announced while the run still waits; every EVERY seconds, holds older than the setting's
   # reminder_minutes get one reminder each, claimed with a conditional UPDATE on reminded_at so a
-  # hold is reminded once. Errors are logged per iteration and the loops go on.
+  # hold is reminded once. A {trigger_failing:} (Run#finish!, a trigger's third failure in a row)
+  # is announced once. Errors are logged per iteration and the loops go on.
   class Announcer
     EVERY = 60
 
@@ -19,8 +20,10 @@ module Runtime
     def self.to_s = "announcer"
 
     def initialize(every: EVERY, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
-      notifier: ->(run, reminder:) { NotificationSetting.current.announce(run, reminder:) })
+      notifier: ->(run, reminder:) { NotificationSetting.current.announce(run, reminder:) },
+      trigger_notifier: ->(trigger) { NotificationSetting.current.announce_trigger(trigger) })
       @every = every
+      @trigger_notifier = trigger_notifier
       @broadcaster = broadcaster
       @log = log
       @notifier = notifier
@@ -30,7 +33,7 @@ module Runtime
       queue = @broadcaster.subscribe("notifications")
       reminders = task.async { remind_every }
       while (message = queue.pop)
-        announce_held(message)
+        announce(message)
       end
     ensure
       reminders&.cancel
@@ -41,6 +44,13 @@ module Runtime
     def held(run_id)
       run = Run.suspended.find_by(id: run_id) or return false
       @notifier.call(run, reminder: false)
+      true
+    end
+
+    # Announces a trigger that just failed FAILING_AT times in a row. True when announced.
+    def trigger_failing(trigger_id)
+      trigger = Trigger.find_by(id: trigger_id) or return false
+      @trigger_notifier.call(trigger)
       true
     end
 
@@ -58,8 +68,11 @@ module Runtime
 
     private
 
-    def announce_held(message)
-      held(message[:held]) if message.is_a?(Hash) && message[:held]
+    def announce(message)
+      return unless message.is_a?(Hash)
+
+      held(message[:held]) if message[:held]
+      trigger_failing(message[:trigger_failing]) if message[:trigger_failing]
     rescue => error
       @log.error("notify.failed", error_class: error.class.name)
     end

@@ -8,11 +8,12 @@ require_relative "supervisors"
 require_relative "dispatcher"
 require_relative "retention_sweeper"
 require_relative "announcer"
+require_relative "cron_scheduler"
 
 # Long-lived background tasks (dispatcher, cron scheduler, worker supervisors) that
 # share the server's reactor. Each entry responds to `run(task)`.
 module Runtime
-  TASKS = [IntakeRunner, Supervisors, Dispatcher, RetentionSweeper, Announcer].freeze
+  TASKS = [IntakeRunner, Supervisors, Dispatcher, RetentionSweeper, Announcer, CronScheduler].freeze
 
   # Starts each entry as a child of `parent`. A failing entry is logged and does not
   # stop the others; when the parent stops (SIGTERM), each child logs that it stopped.

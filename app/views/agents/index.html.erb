@@ -1,4 +1,4 @@
-<%# Locals: packages (at most Package::PER_PAGE, by name). %>
+<%# Locals: packages (at most Package::PER_PAGE, by name), starts ({package_id => trigger kinds}). %>
 <div data-page-part="head">
   <div>
     <h1><%= t("agents.title") %></h1>
@@ -25,7 +25,12 @@
         </td>
         <td data-mono="true" data-agents-part="nowrap"><%= shown&.version %></td>
         <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label: t("agents.status.#{key}")}) %></td>
-        <td data-muted="true" data-agents-part="nowrap"><%= t("agents.no_trigger") %></td>
+        <% kinds = starts.fetch(package.id, []) %>
+        <% if kinds.any? %>
+          <td data-agents-part="nowrap"><%= package_starts(kinds) %></td>
+        <% else %>
+          <td data-muted="true" data-agents-part="nowrap"><%= package_starts(kinds) %></td>
+        <% end %>
         <td data-muted="true" data-agents-part="nowrap"><%= capability_words(shown) %></td>
         <td data-row-list-part="end" data-muted="true"><%= t("agents.never") %></td>
       <% end %>

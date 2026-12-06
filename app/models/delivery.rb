@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+# One request to a webhook trigger: its status, when it came, the sender's delivery id (accepted
+# rows only) and the run it started. Never its headers or body. Pruned hourly (#prune!).
+class Delivery < ActiveRecord::Base
+  STATUSES = %w[accepted duplicate bad_signature expired too_large invalid_body schema_mismatch no_active_version].freeze
+  HTTP_STATUS = {"accepted" => 202, "duplicate" => 200, "bad_signature" => 401, "expired" => 401, "too_large" => 413,
+                 "invalid_body" => 400, "schema_mismatch" => 422, "no_active_version" => 409}.freeze
+  # The JSON a rejection answers; the rest answer an empty body.
+  ERROR_BODY = {"invalid_body" => {"error" => "invalid_body"}, "no_active_version" => {"error" => "no_active_version"}}.freeze
+  # The status dot per status in the deliveries panel; the rest are failed, and nil is a muted word.
+  VARIANTS = {"accepted" => "done", "duplicate" => nil, "no_active_version" => "off"}.freeze
+  MAX_SENDER_ID = 255
+  REJECTED_DAYS = 7
+  ACCEPTED_DAYS = 30
+
+  belongs_to :trigger
+  belongs_to :run, optional: true
+
+  enum :status, STATUSES.index_by(&:itself), validate: true
+
+  # A sender's delivery id we keep: a printable string up to MAX_SENDER_ID characters. Nil passes
+  # only when not required (bearer without Idempotency-Key, never deduplicated).
+  def self.valid_sender_id?(id, required:)
+    return !required if id.nil?
+
+    id.is_a?(String) && id.length.between?(1, MAX_SENDER_ID) && id.match?(/\A[[:graph:]]+\z/)
+  end
+
+  # Rejected and duplicate rows after REJECTED_DAYS, accepted ones after ACCEPTED_DAYS except
+  # each trigger's newest accepted row (Run now replays it). Returns how many were deleted.
+  def self.prune!(now: Time.current)
+    newest = accepted.group(:trigger_id).select("MAX(id)")
+    where.not(status: "accepted").where(received_at: ...(now - REJECTED_DAYS.days)).delete_all +
+      accepted.where(received_at: ...(now - ACCEPTED_DAYS.days)).where.not(id: newest).delete_all
+  end
+
+  # Each trigger's newest delivery, by trigger id (one indexed query for the list).
+  def self.latest_for(triggers) = where(id: where(trigger_id: triggers.map(&:id)).group(:trigger_id).select("MAX(id)")).index_by(&:trigger_id)
+
+  # The status dot's variant (nil: a muted word, for duplicates).
+  def variant = VARIANTS.fetch(status, "failed")
+end

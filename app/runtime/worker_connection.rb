@@ -89,9 +89,15 @@ module Runtime
     # here, never sent.
     # `approvals` are the package's standing approvals ({"mcp:<tool>:*" => true}).
     def execute(run_id, payload:, timeout:, trusted: true, approvals: {})
+      converse(run_id, self.class.execute_message(run_id, payload:, trusted:, approvals:), timeout)
+    end
+
+    # The execute line: `trusted` false makes the worker hold every write, shell, fetch, pay and
+    # MCP call for a person; approvals are sent only when there are any.
+    def self.execute_message(run_id, payload:, trusted: true, approvals: {})
       message = {"type" => "execute", "run_id" => run_id, "payload" => payload, "trusted" => trusted}
       message["approvals"] = approvals if approvals.present?
-      converse(run_id, message, timeout)
+      message
     end
 
     # A person decided a held run (Decision): the worker resumes it from its saved conversation.
