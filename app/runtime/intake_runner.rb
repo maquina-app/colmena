@@ -9,7 +9,8 @@ require_relative "../intake/pipeline"
 module Runtime
   # Runs intake for uploaded package versions, one at a time, as a child of the server's reactor.
   # Wakes when an upload calls wake! or every POLL seconds; claims a version with a conditional
-  # UPDATE so it runs once. Versions left `checking` by a stopped server start over on boot.
+  # UPDATE so it runs once. Versions left `checking` by a stopped server start over on boot. An
+  # error in the loop (a locked database) is logged and the loop goes on: nothing restarts it.
   class IntakeRunner
     POLL = 5
 
@@ -33,14 +34,24 @@ module Runtime
     def wake! = @notification.signal
 
     def run(task)
-      restarted = PackageVersion.checking.update_all(status: "uploaded")
-      @log.info("intake.restarted", count: restarted) if restarted.positive?
+      restarted = false
       loop do
+        restarted ||= restart
         claim_all(task)
         task.with_timeout(@poll) { @notification.wait }
       rescue Async::TimeoutError
         next
+      rescue => error
+        @log.error("intake.runner_failed", error_class: error.class.name)
+        sleep @poll
       end
+    end
+
+    # Versions a stopped server left `checking` go back to uploaded, before anything is claimed.
+    def restart
+      count = PackageVersion.checking.update_all(status: "uploaded")
+      @log.info("intake.restarted", count:) if count.positive?
+      true
     end
 
     # Claims every uploaded version and queues it behind the semaphore. Returns the child tasks.
