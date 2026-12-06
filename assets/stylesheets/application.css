@@ -232,6 +232,8 @@
   [data-component="input"][aria-invalid="true"],
   [data-component="select"][aria-invalid="true"],
   [data-component="textarea"][aria-invalid="true"] { border-color: var(--destructive); }
+  [data-component="input"]:disabled,
+  [data-component="select"]:disabled { color: var(--muted-foreground); background: var(--muted); cursor: not-allowed; }
 
   /* ---------- Trace: run steps, checks ---------- */
   [data-component="trace"] { list-style: none; margin: 0; padding: 0; }

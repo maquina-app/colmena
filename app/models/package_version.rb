@@ -80,6 +80,9 @@ class PackageVersion < ActiveRecord::Base
   # The field → message map after a failed #bind!.
   attr_reader :binding_errors
 
+  # Why the last #acknowledge! was refused: :own_upload or :not_needed.
+  attr_reader :acknowledgement_refusal
+
   # Where stored packages live (COLMENA_PACKAGES, else storage/packages).
   def self.storage = Pathname(ENV.fetch("COLMENA_PACKAGES") { Colmena.root.join("storage/packages").to_s })
 
@@ -242,13 +245,35 @@ class PackageVersion < ActiveRecord::Base
     requirements.all? { |requirement| saved[[requirement.kind, requirement.name]]&.valid? }
   end
 
-  # Why this version can't be activated (:blocked, :checking, :active, :unacknowledged,
+  # A version that never ran and has warnings, or reaches something the active version doesn't
+  # (with none active, anything declared): someone other than its uploader approves it first.
+  def needs_second_person?
+    return false if activated_at || package.nil?
+
+    needs_review? || (ready? && diff_against(package.active_version).additions?)
+  end
+
+  def uploaded_by?(user) = user&.id == uploaded_by_id
+
+  # Approved by its own uploader: only allowed when no other owner or maintainer could.
+  def self_approved? = acknowledgement.present? && acknowledgement.user_id == uploaded_by_id
+
+  # `user` may approve: the version waits for a second person and `user` isn't its uploader,
+  # unless `user` is the owner and no other active owner or maintainer exists (recorded as
+  # self-approved). The role check stays with Policy (:manage_packages).
+  def approvable_by?(user)
+    return false unless user && needs_second_person? && acknowledgement.nil?
+
+    !uploaded_by?(user) || (user.owner? && !User.approvers.where.not(id: uploaded_by_id).exists?)
+  end
+
+  # Why this version can't be activated (:blocked, :checking, :active, :needs_second_person,
   # :missing_bindings), nil when it can.
   def blocker
     if package.nil? || rejected? then :blocked
     elsif !finished? then :checking
     elsif active? then :active
-    elsif needs_review? && acknowledgement.nil? then :unacknowledged
+    elsif needs_second_person? && acknowledgement.nil? then :needs_second_person
     elsif !bindings_complete? then :missing_bindings
     end
   end
@@ -266,19 +291,27 @@ class PackageVersion < ActiveRecord::Base
     true
   end
 
-  # POST /agents/:name/acknowledgements: records who reviewed the warnings, with its audit event
-  # (package.warnings_acknowledged). True when this version (needs_review) has its
-  # acknowledgement, false for any other status.
+  # POST /agents/:name/acknowledgements: `by` approves this version (#approvable_by?), with its
+  # audit event (package.warnings_acknowledged, self_approved true for the uploader). True once
+  # it has an approval. False when refused, with #acknowledgement_refusal (:own_upload or
+  # :not_needed) and a package.acknowledgement_refused event. Of two approvals at once, the
+  # unique index keeps one.
   def acknowledge!(by:)
-    return false unless needs_review?
+    @acknowledgement_refusal = nil
     return true if acknowledgement
+
+    unless approvable_by?(by)
+      @acknowledgement_refusal = needs_second_person? ? :own_upload : :not_needed
+      AuditEvent.record!(actor: by, action: "package.acknowledgement_refused", subject: self, data: {reason: acknowledgement_refusal.to_s})
+      return false
+    end
 
     transaction do
       create_acknowledgement!(user: by)
-      AuditEvent.record!(actor: by, action: "package.warnings_acknowledged", subject: self)
+      AuditEvent.record!(actor: by, action: "package.warnings_acknowledged", subject: self, data: {self_approved: uploaded_by?(by)})
     end
     true
-  rescue ActiveRecord::RecordNotUnique # acknowledged by someone else at the same moment
+  rescue ActiveRecord::RecordNotUnique # approved by someone else at the same moment
     reload
     true
   end
@@ -292,13 +325,17 @@ class PackageVersion < ActiveRecord::Base
 
   # PATCH /agents/:name/bindings: replaces this version's bindings with the form's
   # (provider_config_id, model, mcp[<name>], secrets[<NAME>]) and records
-  # package.bindings_updated. A requirement left blank stays unbound. False, saving nothing, with
-  # #binding_errors by field when a target is invalid, a provider has no model or a model has no
-  # provider.
+  # package.bindings_updated. A requirement left blank stays unbound. Only the owner binds the
+  # provider: for anyone else it stays as #kept_provider_binding has it, and sending a different
+  # one is refused (package.binding_refused). False, saving nothing, with #binding_errors by field
+  # when refused, a target is invalid, a provider has no model or a model has no provider.
   def bind!(params, by:)
     params = params.to_h
     @binding_errors = {}
-    rows = requirements.filter_map { |requirement| build_binding(requirement, params, by) }
+    kept = kept_provider_binding unless by.owner?
+    return refuse_provider_change(by) if !by.owner? && provider_change?(params, kept)
+
+    rows = requirements.filter_map { binding_for(it, params, by, kept) }
     rows.each do |row|
       row.errors.each { |error| @binding_errors[(error.attribute == :model) ? "model" : row.field] ||= error.message } unless row.valid?
     end
@@ -313,7 +350,38 @@ class PackageVersion < ActiveRecord::Base
     true
   end
 
+  # The provider binding a non-owner's save keeps: this version's own, else the active version's
+  # (target, model and bound_by unchanged), else none. One that is no longer valid (bound by a
+  # maintainer, its config deleted) isn't kept: the owner binds it again.
+  def kept_provider_binding
+    kept = bindings.find_by(kind: "provider")
+    kept ||= package&.active_version&.bindings&.find_by(kind: "provider") unless active?
+    kept if kept&.valid?
+  end
+
   private
+
+  # A provider_config_id or model sent that isn't the kept binding's (a blank one differs from a
+  # kept binding).
+  def provider_change?(params, kept)
+    sent = params.slice("provider_config_id", "model").transform_values { it.to_s.strip }
+    return false if sent.empty?
+
+    sent.any? { |key, value| value != ((key == "model") ? kept&.model : kept&.target_id).to_s }
+  end
+
+  def refuse_provider_change(by)
+    @binding_errors["provider_config_id"] = I18n.t("errors.messages.owner_only")
+    AuditEvent.record!(actor: by, action: "package.binding_refused", subject: self, data: {reason: "provider_owner_only"})
+    false
+  end
+
+  # The row a requirement gets: from the form, except a non-owner's provider, which is `kept`.
+  def binding_for(requirement, params, by, kept)
+    return build_binding(requirement, params, by) if by.owner? || requirement.kind != "provider"
+
+    kept&.dup&.tap { it.package_version = self }
+  end
 
   def build_binding(requirement, params, by)
     model = params["model"].to_s

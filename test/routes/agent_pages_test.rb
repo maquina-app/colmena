@@ -35,10 +35,10 @@ class AgentPagesTest < RouteTest
 
   test "render in es and en" do
     version = package_versions(:triage_150)
-    maintainer = users(:maintainer)
+    owner = users(:owner)
     %w[es en].each do |locale|
-      maintainer.update_column(:locale, locale)
-      sign_in_as maintainer
+      owner.update_column(:locale, locale)
+      sign_in_as owner
       PAGES.each do |path, text|
         get path
         assert_equal 200, last_response.status, "#{locale} #{path}"
@@ -49,6 +49,67 @@ class AgentPagesTest < RouteTest
       assert_equal 200, last_response.status
       assert_includes last_response.body, {"es" => "Por revisar", "en" => "Needs review"}.fetch(locale)
       assert_includes last_response.body, "support-triage-1.5.0.nexo"
+    end
+  end
+
+  test "findings show who approves, in es and en" do
+    version = package_versions(:triage_150)
+    texts = {
+      "es" => {compared: "Comparada con 1.4.0: agrega una escritura y un sitio web.", awaits: "Tú subiste esta versión. La aprueba otra persona con rol Propietaria o Mantenimiento.",
+               solo: "Eres la única persona Propietaria o de Mantenimiento", approved: "Aprobada por Ana Owner", self: "Autoaprobada por Ana Owner",
+               check: "Autoaprobada", first: "Primera versión: agrega"},
+      "en" => {compared: "Compared with 1.4.0: adds a write and a web host.", awaits: "You uploaded this version. Another owner or maintainer approves it.",
+               solo: "You&#39;re the only owner or maintainer", approved: "Approved by Ana Owner", self: "Self-approved by Ana Owner",
+               check: "Self-approved", first: "First version: adds"}
+    }
+    texts.each do |locale, text|
+      [users(:owner), users(:maintainer)].each { it.update_column(:locale, locale) }
+
+      sign_in_as users(:maintainer)
+      get "/agents/support-triage/findings"
+      assert_includes last_response.body, text[:compared]
+      assert_includes last_response.body, text[:awaits]
+      refute_includes last_response.body, %(name="reviewed"), "the uploader has no form"
+
+      sign_in_as users(:owner)
+      get "/agents/support-triage/findings"
+      assert_includes last_response.body, %(name="reviewed")
+      refute_includes last_response.body, text[:awaits]
+      refute_includes last_response.body, text[:solo]
+    end
+
+    version.update!(status: "ready")
+    get "/agents/support-triage/findings"
+    assert_includes last_response.body, "I reviewed the new capabilities"
+
+    package_versions(:triage_140).update_column(:activated_at, nil)
+    packages(:support_triage).update!(active_version: nil)
+    get "/agents/support-triage/findings?version=1.5.0"
+    assert_includes last_response.body, texts["en"][:first]
+    packages(:support_triage).update!(active_version: package_versions(:triage_140))
+
+    version.create_acknowledgement!(user: users(:owner))
+    get "/agents/support-triage/findings"
+    assert_includes last_response.body, texts["en"][:approved]
+
+    users(:maintainer).deactivate!(by: users(:owner))
+    version.acknowledgement.destroy!
+    version.update!(uploaded_by: users(:owner))
+    # Still signed in as the owner: the locale is read on every request (the code step allows 5 a minute).
+    %w[es en].each do |locale|
+      users(:owner).update_column(:locale, locale)
+      get "/agents/support-triage/findings"
+      assert_includes last_response.body, texts[locale][:solo]
+      assert_includes last_response.body, %(name="reviewed")
+    end
+
+    version.reload.create_acknowledgement!(user: users(:owner))
+    %w[es en].each do |locale|
+      users(:owner).update_column(:locale, locale)
+      get "/agents/support-triage/findings"
+      assert_includes last_response.body, texts[locale][:self]
+      get "/agents/support-triage/versions"
+      assert_includes last_response.body, %(data-variant="done">#{texts[locale][:check]}</span>)
     end
   end
 
@@ -76,7 +137,7 @@ class AgentPagesTest < RouteTest
     body = last_response.body
     assert_includes body, "2 avisos"
     assert_includes body, "Primera versión"
-    assert_includes body, "Avisos sin aceptar"
+    assert_includes body, "Falta que otra persona la apruebe"
     assert_includes body, "En uso"
     assert_includes body, "Retirada"
     assert_includes body, "Agrega una escritura y un sitio web"

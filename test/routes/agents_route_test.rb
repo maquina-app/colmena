@@ -18,11 +18,11 @@ class AgentsRouteTest < RouteTest
   end
 
   test "activate requires bindings" do
-    sign_in_as users(:maintainer)
+    sign_in_as users(:owner)
     post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN
     assert last_response.redirect?
     assert package_versions(:triage_150).reload.acknowledgement
-    assert AuditEvent.exists?(action: "package.warnings_acknowledged", actor: users(:maintainer), subject: package_versions(:triage_150))
+    assert AuditEvent.exists?(action: "package.warnings_acknowledged", actor: users(:owner), subject: package_versions(:triage_150))
 
     put "/agents/support-triage/active_version", {"version" => "1.5.0"}, SAME_ORIGIN
 
@@ -49,7 +49,7 @@ class AgentsRouteTest < RouteTest
   end
 
   test "saving bindings then activating and rolling back" do
-    sign_in_as users(:maintainer)
+    sign_in_as users(:owner)
     post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN
     patch "/agents/support-triage/bindings", binding_params, SAME_ORIGIN
     assert last_response.redirect?
@@ -65,7 +65,7 @@ class AgentsRouteTest < RouteTest
   end
 
   test "a blank model re-renders the form with the error" do
-    sign_in_as users(:maintainer)
+    sign_in_as users(:owner)
     patch "/agents/support-triage/bindings", binding_params.merge("model" => ""), SAME_ORIGIN
 
     assert_equal 422, last_response.status
@@ -74,11 +74,14 @@ class AgentsRouteTest < RouteTest
     assert_empty package_versions(:triage_150).bindings
   end
 
-  test "acknowledging is refused for ready or rejected versions and a second post is a no-op" do
-    sign_in_as users(:maintainer)
+  test "acknowledging is refused for a version that doesn't need it and a second post is a no-op" do
+    sign_in_as users(:owner)
     post "/agents/support-triage/acknowledgements", {"version" => "1.4.0", "reviewed" => "1"}, SAME_ORIGIN
     assert last_response.redirect?
     assert_nil package_versions(:triage_140).acknowledgement
+    follow_redirect!
+    assert_includes last_response.body, "Solo una versión con avisos o capacidades nuevas necesita aprobación."
+    assert AuditEvent.exists?(action: "package.acknowledgement_refused", data: {reason: "not_needed"})
 
     2.times { post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN }
     assert_equal 1, WarningAcknowledgement.where(package_version: package_versions(:triage_150)).count
@@ -106,7 +109,7 @@ class AgentsRouteTest < RouteTest
   end
 
   test "bindings save without a provider, and a model needs one" do
-    sign_in_as users(:maintainer)
+    sign_in_as users(:owner)
     patch "/agents/support-triage/bindings", binding_params.merge("provider_config_id" => "", "model" => ""), SAME_ORIGIN
     assert last_response.redirect?
     assert_equal %w[linear HELPDESK_TOKEN], package_versions(:triage_150).bindings.order(:id).pluck(:requirement)
@@ -125,6 +128,94 @@ class AgentsRouteTest < RouteTest
     assert_equal 404, last_response.status
     get "/agents/support-triage/findings?version=1.4.0"
     assert_equal 200, last_response.status
+  end
+
+  test "a maintainer can't approve their own upload" do
+    maintainer = users(:maintainer)
+    {"es" => "Tú subiste 1.5.0, así que otra persona con rol Propietaria o Mantenimiento tiene que aprobarla.",
+     "en" => "You uploaded 1.5.0, so another owner or maintainer has to approve it."}.each do |locale, text|
+      maintainer.update_column(:locale, locale)
+      sign_in_as maintainer
+      post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN
+
+      assert_equal "/agents/support-triage/versions", URI(last_response.location).path
+      follow_redirect!
+      assert_includes last_response.body, text
+    end
+    assert_nil package_versions(:triage_150).reload.acknowledgement
+    assert_equal 2, AuditEvent.where(action: "package.acknowledgement_refused", actor: maintainer).count
+  end
+
+  test "an owner approves a maintainer's upload" do
+    sign_in_as users(:owner)
+    post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN
+    follow_redirect!
+
+    assert_includes last_response.body, "Aprobada."
+    assert_equal users(:owner), package_versions(:triage_150).reload.acknowledgement.user
+  end
+
+  test "a maintainer can't change the provider" do
+    maintainer = users(:maintainer)
+    {"es" => "Solo la persona Propietaria elige el proveedor del modelo.", "en" => "Only the owner sets the model provider."}.each do |locale, text|
+      maintainer.update_column(:locale, locale)
+      sign_in_as maintainer
+      patch "/agents/support-triage/bindings", binding_params, SAME_ORIGIN
+
+      assert_equal 422, last_response.status
+      assert_includes last_response.body, %(<p data-field-part="error" id="binding-provider-error">#{text}</p>)
+      assert_includes last_response.body, %(<option value="#{provider_configs(:openai).id}" selected>OpenAI</option>), "the kept provider, not the one sent"
+    end
+    assert_empty package_versions(:triage_150).bindings
+    assert_equal 2, AuditEvent.where(action: "package.binding_refused").count
+  end
+
+  test "a maintainer saves connections and keeps the owner's provider" do
+    sign_in_as users(:maintainer)
+    patch "/agents/support-triage/bindings", binding_params.except("provider_config_id", "model"), SAME_ORIGIN
+
+    assert last_response.redirect?
+    provider = package_versions(:triage_150).bindings.find_by!(kind: "provider")
+    assert_equal [provider_configs(:openai).id, "gpt-5-mini", users(:owner)], [provider.target_id, provider.model, provider.bound_by]
+  end
+
+  test "an owner binds a provider" do
+    sign_in_as users(:owner)
+    patch "/agents/support-triage/bindings", binding_params, SAME_ORIGIN
+
+    assert last_response.redirect?
+    provider = package_versions(:triage_150).bindings.find_by!(kind: "provider")
+    assert_equal ["gpt-5", users(:owner)], [provider.model, provider.bound_by]
+  end
+
+  test "a maintainer sees the provider read-only" do
+    maintainer = users(:maintainer)
+    {"es" => "Solo la persona Propietaria elige el proveedor del modelo.", "en" => "Only the owner sets the model provider."}.each do |locale, text|
+      maintainer.update_column(:locale, locale)
+      sign_in_as maintainer
+      get "/agents/support-triage/connections"
+
+      body = last_response.body
+      assert_includes body, %(id="binding-provider" name="provider_config_id" disabled aria-describedby="binding-provider-hint")
+      assert_includes body, %(<p data-field-part="hint" id="binding-provider-hint">#{text}</p>)
+      assert_match(/id="binding-model" name="model"[^>]* disabled/, body)
+    end
+
+    sign_in_as users(:owner)
+    get "/agents/support-triage/connections"
+    refute_includes last_response.body, " disabled"
+  end
+
+  test "activating a version that waits for a second person names the reason" do
+    owner = users(:owner)
+    {"es" => "No se puede activar 1.5.0: Falta que otra persona la apruebe.", "en" => "1.5.0 can&#39;t be activated: Needs a second person&#39;s approval."}.each do |locale, text|
+      owner.update_column(:locale, locale)
+      sign_in_as owner
+      put "/agents/support-triage/active_version", {"version" => "1.5.0"}, SAME_ORIGIN
+      follow_redirect!
+      assert_includes last_response.body, text
+    end
+    assert_equal 2, AuditEvent.where(action: "package.activation_refused").count
   end
 
   private

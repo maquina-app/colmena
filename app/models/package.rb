@@ -19,9 +19,14 @@ class Package < ActiveRecord::Base
 
   # PUT /agents/:name/active_version: makes `version` the one that runs, in one transaction with
   # its audit event (package.rolled_back when it was active before, else package.activated).
-  # False, changing nothing, when it isn't this package's or isn't activatable.
+  # False, changing nothing, when it isn't this package's or isn't activatable (that one records
+  # package.activation_refused with the blocker).
   def activate!(version, by:)
-    return false unless version.package_id == id && version.activatable?
+    return false unless version.package_id == id
+    if (blocker = version.blocker)
+      AuditEvent.record!(actor: by, action: "package.activation_refused", subject: version, data: {reason: blocker.to_s, version: version.version})
+      return false
+    end
 
     from = active_version&.version
     action = version.activated_at ? "package.rolled_back" : "package.activated"

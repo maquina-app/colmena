@@ -14,19 +14,28 @@
   <%== render("components/empty", locals: {title: t("agents.findings.none")}) %>
 <% end %>
 
-<% if version.needs_review? %>
-  <% if version.acknowledgement %>
-    <p data-agents-part="note"><%= t("agents.findings.acknowledged", name: version.acknowledgement.user.display_name, date: format_time(version.acknowledgement.created_at)) %></p>
-  <% elsif can?(:manage_packages) %>
+<% if (approval = version.acknowledgement) %>
+  <p data-agents-part="note"><%= t(version.self_approved? ? "agents.findings.self_approved" : "agents.findings.acknowledged", name: approval.user.display_name, date: format_time(approval.created_at)) %></p>
+<% elsif version.needs_second_person? %>
+  <% if (note = changes_note(version, package.active_version)) %>
+    <p data-agents-part="note"><%= note %></p>
+  <% end %>
+  <% uploader = version.uploaded_by?(current_user) %>
+  <% if can?(:manage_packages) && version.approvable_by?(current_user) %>
+    <% if uploader %>
+      <p data-agents-part="note"><%= t("agents.findings.self_approval_note") %></p>
+    <% end %>
     <% path = "/agents/#{package.name}/acknowledgements" %>
     <form method="post" action="<%= path %>" data-agents-part="review">
       <%== csrf_tag(path) %>
       <input type="hidden" name="version" value="<%= version.version %>">
       <label data-agents-part="choice">
         <input type="checkbox" name="reviewed" value="1" required>
-        <span><%= t("agents.findings.review", count: warnings) %></span>
+        <span><%= version.needs_review? ? t("agents.findings.review", count: warnings) : t("agents.findings.review_changes") %></span>
       </label>
       <%== render("components/button", locals: {label: t("agents.findings.continue"), variant: "primary", type: "submit"}) %>
     </form>
+  <% elsif uploader %>
+    <p data-agents-part="note"><%= t("agents.findings.awaits_second_person") %></p>
   <% end %>
 <% end %>

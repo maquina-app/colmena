@@ -41,9 +41,14 @@ class IntakeFlowTest < RouteTest
     get "/agents/support-triage/findings"
     assert_includes last_response.body, "Nuevo permiso de escritura: update_ticket_status"
 
+    # The uploader can't approve it or pick the provider; the owner does both.
+    post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN
+    assert_nil version.reload.acknowledgement
+    sign_in_as users(:owner)
     post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN
     patch "/agents/support-triage/bindings", {"version" => "1.5.0", "provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5",
       "mcp" => {"linear" => mcp_servers(:github).id.to_s}, "secrets" => {"HELPDESK_TOKEN" => secrets(:slack_bot).id.to_s}}, SAME_ORIGIN
+    sign_in_as users(:maintainer)
     get "/agents/support-triage/versions"
     assert_includes last_response.body, %(commandfor="activate-#{version.id}-dialog")
     assert_includes last_response.body, "¿Activar 1.5.0?"
@@ -56,9 +61,9 @@ class IntakeFlowTest < RouteTest
     put "/agents/support-triage/active_version", {"version" => "1.4.0"}, SAME_ORIGIN
     assert_equal package_versions(:triage_140), packages(:support_triage).reload.active_version
 
-    events = AuditEvent.where(action: %w[package.uploaded package.bindings_updated package.activated package.rolled_back]).order(:id)
-    assert_equal %w[package.uploaded package.bindings_updated package.activated package.rolled_back], events.pluck(:action)
+    events = AuditEvent.where(action: %w[package.uploaded package.acknowledgement_refused package.warnings_acknowledged package.bindings_updated package.activated package.rolled_back]).order(:id)
+    assert_equal %w[package.uploaded package.acknowledgement_refused package.warnings_acknowledged package.bindings_updated package.activated package.rolled_back], events.pluck(:action)
     assert_equal [{"version" => "1.5.0", "from" => "1.4.0"}, {"version" => "1.4.0", "from" => "1.5.0"}], events.last(2).map(&:data)
-    assert events.all? { it.actor == users(:maintainer) }
+    assert_equal %i[maintainer maintainer owner owner maintainer maintainer].map { users(it) }, events.map(&:actor)
   end
 end

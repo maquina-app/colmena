@@ -19,6 +19,7 @@ class PackageBinding < ActiveRecord::Base
   validates :model, presence: true, length: {maximum: MAX_MODEL}, if: :provider?
   validates :model, absence: true, unless: :provider?
   validate :target_fits_kind
+  validate :bound_by_owner, if: :provider?
 
   # The form field a binding's error shows under: provider_config_id, model, mcp[<name>] or
   # secrets[<NAME>].
@@ -39,5 +40,10 @@ class PackageBinding < ActiveRecord::Base
     elsif target.is_a?(McpServer) && target.stdio? && !target.stdio_approved? then errors.add(:target, :stdio_not_approved)
     elsif target.is_a?(Secret) && target.scope != "package" then errors.add(:target, :invalid)
     end
+  end
+
+  # Only the owner puts a package behind one of their provider configs.
+  def bound_by_owner
+    errors.add(:target, :owner_only) unless bound_by&.owner?
   end
 end

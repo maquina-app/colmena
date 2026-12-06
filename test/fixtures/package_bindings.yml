@@ -1,11 +1,11 @@
-# 1.4.0 and 1.3.2 are fully bound; 1.5.0 has nothing saved (its form pre-fills from 1.4.0).
+# 1.4.0 and 1.3.2 are fully bound (provider rows by the owner, who alone binds one); 1.5.0 has nothing saved (its form pre-fills from 1.4.0).
 triage_140_model:
   package_version: triage_140
   kind: provider
   requirement: model
   target: openai (ProviderConfig)
   model: "gpt-5-mini"
-  bound_by: maintainer
+  bound_by: owner
 
 triage_140_linear:
   package_version: triage_140

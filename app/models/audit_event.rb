@@ -35,10 +35,14 @@ class AuditEvent < ActiveRecord::Base
     package.bindings_updated
     package.activated
     package.rolled_back
+    package.acknowledgement_refused
+    package.activation_refused
+    package.binding_refused
   ].freeze
   FAILURES = %w[
     sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
     secret.deleted provider.removed mcp_server.removed
+    package.acknowledgement_refused package.activation_refused package.binding_refused
   ].freeze
   PER_PAGE = 50
 
@@ -74,7 +78,8 @@ class AuditEvent < ActiveRecord::Base
       subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), **roles(values))
   end
 
-  # The muted second line: codes left, or the settings that changed. Nil for the rest.
+  # The muted second line: codes left, the settings that changed, the version replaced, a
+  # self-approval or why a package change was refused. Nil for the rest.
   def detail
     values = data.to_h.stringify_keys
     case action
@@ -82,6 +87,9 @@ class AuditEvent < ActiveRecord::Base
     when "settings.updated" then Array(values["changed"]).map { I18n.t("team.instance.fields.#{it}") }.join(", ").presence
     when "provider.updated", "mcp_server.updated" then Array(values["changed"]).map { I18n.t("connections.fields.#{it}") }.join(", ").presence
     when "package.activated", "package.rolled_back" then values["from"] && I18n.t("team.audit.replaced_version", version: values["from"])
+    when "package.warnings_acknowledged" then (I18n.t("team.audit.self_approved") if values["self_approved"])
+    when "package.acknowledgement_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
+    when "package.activation_refused" then values["reason"] && I18n.t("agents.versions.blockers.#{values["reason"]}")
     end
   end
 

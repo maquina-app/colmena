@@ -51,6 +51,7 @@ module AgentsHelper
     if version.active? then ["done", t("agents.versions.checks.active")]
     elsif version.retired? then ["off", t("agents.versions.checks.retired")]
     elsif version.rejected? then ["failed", t("agents.versions.checks.rejected")]
+    elsif version.self_approved? then ["done", t("agents.versions.checks.self_approved")]
     elsif version.ready? then ["done", t("agents.versions.checks.ready")]
     elsif version.needs_review? && version.acknowledgement then ["done", t("agents.versions.checks.acknowledged")]
     elsif version.needs_review?
@@ -58,6 +59,15 @@ module AgentsHelper
       ["running", count.positive? ? t("agents.versions.checks.warnings", count:) : t("agents.versions.checks.review")]
     else ["running", t("agents.versions.checks.checking")]
     end
+  end
+
+  # "Compared with 1.4.0: adds a write." above the approval form, nil when nothing is added.
+  def changes_note(version, active)
+    diff = version.diff_against(active)
+    return unless diff.additions?
+
+    sentence = diff.sentence.sub(/\A./, &:downcase)
+    active ? t("agents.findings.changes_from_active", version: active.version, sentence:) : t("agents.findings.changes_first", sentence:)
   end
 
   # The Overview's rows: [tool shown, capability word, asks a person?].

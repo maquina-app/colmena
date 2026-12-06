@@ -4,6 +4,8 @@
 <% errors = version.binding_errors || {} %>
 <% bound = version.form_bindings %>
 <% failed = errors.any? ? request.params : nil %>
+<%# Only the owner binds the provider: anyone else sees the kept one, read-only. %>
+<% locked = !can?(:manage_providers) %>
 <% chosen = lambda do |kind, requirement, field, group = nil|
      if failed
        (group ? failed[group].then { it.is_a?(Hash) ? it[requirement] : nil } : failed[field]).to_s
@@ -21,10 +23,11 @@
   <% unset = [["", t("agents.connections.unset")]] %>
   <div data-agents-part="grid">
     <%== render("connections/_select", locals: {id: "binding-provider", name: "provider_config_id", label: t("agents.connections.provider"),
-      options: unset + providers.map { [it.id.to_s, it.label] }, selected: chosen.("provider", "model", "provider_config_id"), error: errors["provider_config_id"]}) %>
-    <% model = failed ? failed["model"].to_s : bound[%w[provider model]]&.model %>
+      options: unset + providers.map { [it.id.to_s, it.label] }, selected: locked ? bound[%w[provider model]]&.target_id.to_s : chosen.("provider", "model", "provider_config_id"),
+      disabled: locked, hint: (t("agents.connections.owner_sets_provider") if locked), error: errors["provider_config_id"]}) %>
+    <% model = (failed && !locked) ? failed["model"].to_s : bound[%w[provider model]]&.model %>
     <%== render("connections/_field", locals: {id: "binding-model", name: "model", label: t("agents.connections.model"), value: model, mono: true,
-      maxlength: PackageBinding::MAX_MODEL, hint: model_needs_hint(version), error: errors["model"]}) %>
+      maxlength: PackageBinding::MAX_MODEL, hint: model_needs_hint(version), error: errors["model"], disabled: locked}) %>
   </div>
   <% version.requirements.each do |requirement| %>
     <% if requirement.kind == "mcp" %>
