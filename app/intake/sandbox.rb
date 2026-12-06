@@ -17,8 +17,12 @@ module Intake
     # macOS refuses a memory limit; Linux enforces it per process.
     MEMORY = RUBY_PLATFORM.include?("linux") ? {memory: 1024**3} : {}
 
+    # json_schemer loads net/http, whose resolv reads the resolver config as it loads: Seatbelt
+    # refuses it on macOS unless granted (it holds only DNS server addresses).
+    RESOLVER = "/etc/resolv.conf"
+
     def self.toolchain
-      paths = [RbConfig::CONFIG["prefix"], *Gem.path, ENV["BUNDLE_PATH"], Colmena.root.join("gems/nexo_pack").to_s]
+      paths = [RbConfig::CONFIG["prefix"], *Gem.path, ENV["BUNDLE_PATH"], Colmena.root.join("gems/nexo_pack").to_s, RESOLVER]
       paths.compact.select { File.exist?(it) }.map { File.realpath(it) }.uniq
     end
 
