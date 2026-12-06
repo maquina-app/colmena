@@ -60,6 +60,12 @@ class SandboxTest < ColmenaTest
     assert_equal "A command in intake's sandbox reached the network", availability.reason
   end
 
+  test "the resolver config is granted only on macOS" do
+    granted = Intake::Sandbox.new.readable.include?(File.realpath("/etc/resolv.conf")) if File.exist?("/etc/resolv.conf")
+
+    assert_equal RUBY_PLATFORM.include?("darwin"), granted.present?
+  end
+
   test "a grant that would expose the app makes the sandbox unavailable" do
     availability = Intake::Sandbox.new(readable: Colmena.root.join("storage").to_s).availability
 
