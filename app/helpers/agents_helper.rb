@@ -52,8 +52,9 @@ module AgentsHelper
     elsif version.retired? then ["off", t("agents.versions.checks.retired")]
     elsif version.rejected? then ["failed", t("agents.versions.checks.rejected")]
     elsif version.self_approved? then ["done", t("agents.versions.checks.self_approved")]
+    elsif version.acknowledgement then ["done", t("agents.versions.checks.acknowledged")]
+    elsif version.ready? && version.needs_second_person? then ["running", t("agents.versions.checks.awaits_approval")]
     elsif version.ready? then ["done", t("agents.versions.checks.ready")]
-    elsif version.needs_review? && version.acknowledgement then ["done", t("agents.versions.checks.acknowledged")]
     elsif version.needs_review?
       count = version.findings.warnings.count
       ["running", count.positive? ? t("agents.versions.checks.warnings", count:) : t("agents.versions.checks.review")]

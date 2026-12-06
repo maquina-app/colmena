@@ -113,6 +113,15 @@ class AgentPagesTest < RouteTest
     end
   end
 
+  test "a ready version that adds capabilities reads as awaiting approval, to every role" do
+    package_versions(:triage_150).update!(status: "ready")
+    sign_in_as users(:viewer)
+    get "/agents/support-triage/versions"
+
+    assert_includes last_response.body, %(data-variant="running">Awaits approval</span>)
+    refute_includes last_response.body, %(data-variant="done">Ready</span>)
+  end
+
   test "agents list and nav" do
     sign_in_as users(:viewer)
     get "/agents"
