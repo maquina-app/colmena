@@ -45,7 +45,7 @@ class PackageTest < ColmenaTest
 
     assert_equal package_versions(:triage_140), package.reload.active_version
     events = AuditEvent.where(action: "package.activation_refused").order(:id)
-    assert_equal [{"reason" => "needs_second_person", "version" => "1.5.0"}, {"reason" => "active", "version" => "1.4.0"}], events.map(&:data)
+    assert_equal [{"reason" => "needs_second_person", "version" => "1.5.0"}], events.map(&:data), "activating the active version again records nothing"
     assert_equal :fail, events.first.state
     assert_equal "Falta que otra persona la apruebe", I18n.with_locale(:es) { events.first.detail }
   end

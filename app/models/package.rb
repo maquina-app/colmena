@@ -7,6 +7,8 @@ class Package < ActiveRecord::Base
   NAME_FORMAT = /\A[a-z][a-z0-9-]{1,62}\z/
   RESERVED_NAMES = %w[new].freeze
   PER_PAGE = 50
+  # Blockers that only mean a repeated click or a check still running: refused without an event.
+  QUIET_BLOCKERS = %i[active checking].freeze
 
   has_many :versions, class_name: "PackageVersion", dependent: :restrict_with_exception
   belongs_to :active_version, class_name: "PackageVersion", optional: true
@@ -20,11 +22,13 @@ class Package < ActiveRecord::Base
   # PUT /agents/:name/active_version: makes `version` the one that runs, in one transaction with
   # its audit event (package.rolled_back when it was active before, else package.activated).
   # False, changing nothing, when it isn't this package's or isn't activatable (that one records
-  # package.activation_refused with the blocker).
+  # package.activation_refused with the blocker, unless it's a QUIET_BLOCKERS one).
   def activate!(version, by:)
     return false unless version.package_id == id
     if (blocker = version.blocker)
-      AuditEvent.record!(actor: by, action: "package.activation_refused", subject: version, data: {reason: blocker.to_s, version: version.version})
+      unless QUIET_BLOCKERS.include?(blocker)
+        AuditEvent.record!(actor: by, action: "package.activation_refused", subject: version, data: {reason: blocker.to_s, version: version.version})
+      end
       return false
     end
 
