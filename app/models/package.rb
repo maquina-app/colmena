@@ -13,6 +13,7 @@ class Package < ActiveRecord::Base
   QUIET_BLOCKERS = %i[active checking].freeze
 
   has_many :versions, class_name: "PackageVersion", dependent: :restrict_with_exception
+  has_many :standing_approvals, -> { oldest_first }, dependent: :delete_all
   belongs_to :active_version, class_name: "PackageVersion", optional: true
 
   validates :name, presence: true, uniqueness: true, format: {with: NAME_FORMAT, allow_blank: true}, exclusion: {in: RESERVED_NAMES}

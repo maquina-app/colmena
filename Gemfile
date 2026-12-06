@@ -25,6 +25,9 @@ gem "rqrcode", "~> 3.1"
 # Run now: validates input against a package's inputs.schema (not a Nexo gem: the boundary holds)
 gem "json_schemer", "~> 2.5"
 
+# Inbox notifications by email: SMTP from COLMENA_SMTP_URL
+gem "mail", "~> 2.8"
+
 # I18n and tasks
 gem "i18n", "~> 1.14"
 gem "rake", "~> 13.2"
@@ -36,6 +39,8 @@ group :development, :test do
 end
 
 group :development do
+  # Development email (no COLMENA_SMTP_URL): written to tmp/letter_opener
+  gem "letter_opener", "~> 1.10", require: false
   gem "tailwindcss-ruby", "~> 4.1", require: false
   gem "kamal", "~> 2.7", require: false
 end

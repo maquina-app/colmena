@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require "async"
+require_relative "../../lib/colmena/broadcaster"
+require_relative "../../lib/colmena/log"
+
+module Runtime
+  # Tells the team a run needs a person. Each {held:} on "notifications" (Run#suspend!) is
+  # announced while the run still waits; every EVERY seconds, holds older than the setting's
+  # reminder_minutes get one reminder each, claimed with a conditional UPDATE on reminded_at so a
+  # hold is reminded once. Errors are logged per iteration and the loops go on.
+  class Announcer
+    EVERY = 60
+
+    def self.default = @default ||= new
+
+    def self.run(task) = default.run(task)
+
+    def self.to_s = "announcer"
+
+    def initialize(every: EVERY, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
+      notifier: ->(run, reminder:) { NotificationSetting.current.announce(run, reminder:) })
+      @every = every
+      @broadcaster = broadcaster
+      @log = log
+      @notifier = notifier
+    end
+
+    def run(task)
+      queue = @broadcaster.subscribe("notifications")
+      reminders = task.async { remind_every }
+      while (message = queue.pop)
+        announce_held(message)
+      end
+    ensure
+      reminders&.cancel
+      @broadcaster.unsubscribe("notifications", queue) if queue
+    end
+
+    # Announces a new hold, if the run still waits. True when announced.
+    def held(run_id)
+      run = Run.find_by(id: run_id, status: "suspended") or return false
+      @notifier.call(run, reminder: false)
+      true
+    end
+
+    # Claims and announces the reminders due at `now`. Returns how many.
+    def remind(now: Time.current)
+      minutes = NotificationSetting.current.reminder_minutes or return 0
+      due = Run.where(status: "suspended", reminded_at: nil).where(held_at: ..(now - minutes * 60)).pluck(:id)
+      due.count do |id|
+        next false unless Run.where(id:, status: "suspended", reminded_at: nil).update_all(reminded_at: now) == 1
+
+        @notifier.call(Run.find(id), reminder: true)
+        true
+      end
+    end
+
+    private
+
+    def announce_held(message)
+      held(message[:held]) if message.is_a?(Hash) && message[:held]
+    rescue => error
+      @log.error("notify.failed", error_class: error.class.name)
+    end
+
+    def remind_every
+      loop do
+        remind
+      rescue => error
+        @log.error("notify.failed", error_class: error.class.name)
+      ensure
+        sleep @every
+      end
+    end
+  end
+end

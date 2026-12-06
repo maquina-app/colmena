@@ -16,7 +16,7 @@ module Runtime
     BATCH = 20
 
     # What execute needs, read before any socket call.
-    Claimed = Data.define(:id, :connection, :payload, :timeout)
+    Claimed = Data.define(:id, :connection, :payload, :timeout, :approvals)
 
     def self.default = @default ||= new
 
@@ -57,12 +57,13 @@ module Runtime
         connection.reserve(id)
         run = Run.includes(:package_version).find(id)
         @log.info("run.claimed", run_id: id, package_version_id: version_id)
-        Claimed.new(id:, connection:, payload: run.payload, timeout: run.package_version.limits["timeout"])
+        Claimed.new(id:, connection:, payload: run.payload, timeout: run.package_version.limits["timeout"],
+          approvals: StandingApproval.approvals_for(run.package_id))
       end
     end
 
     def execute(claimed)
-      claimed.connection.execute(claimed.id, payload: claimed.payload, timeout: claimed.timeout)
+      claimed.connection.execute(claimed.id, payload: claimed.payload, timeout: claimed.timeout, approvals: claimed.approvals)
     end
   end
 end
