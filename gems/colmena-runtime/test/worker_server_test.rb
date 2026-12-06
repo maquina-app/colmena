@@ -25,7 +25,7 @@ class WorkerServerTest < Minitest::Test
       # The host's Intake::Reflector opens a fresh connection per request.
       UNIXSocket.open(socket_path) do |socket|
         socket.write(%({"type":"configure"}\n{"type":"resume"}\n))
-        assert_equal ["configure is not used in reflect mode", "resume is not supported yet"], 2.times.map { JSON.parse(socket.gets)["message"] }
+        assert_equal ["configure is not used in reflect mode", "unknown run "], 2.times.map { JSON.parse(socket.gets)["message"] }
       end
     end
   end
@@ -48,6 +48,55 @@ class WorkerServerTest < Minitest::Test
         assert_nil socket.gets
       end
     end
+  end
+
+  def test_resume_an_unknown_run_is_an_error
+    lines = send_message(ColmenaRuntimeTest.service, {"type" => "resume", "run_id" => "nope", "input" => {"approved" => true}}) { true }
+
+    assert_equal({"type" => "error", "message" => "unknown run nope"}, lines.last)
+  end
+
+  def test_invalid_resume_input_fails_the_run
+    stub_model(function_call("reply_to_ticket", ticket_id: 1, body: "Hola"), reply("Done."))
+    execute_until_held("run_invalid")
+
+    [{"approved" => "yes"}, {"approved" => true, "note" => "x"}, {"answers" => {"k" => "x" * 4001}}].each_with_index do |input, index|
+      next execute_until_held("run_invalid_#{index}").then { resume("run_invalid_#{index}", input) } if index.positive?
+
+      assert_equal({"type" => "result", "run_id" => "run_invalid", "status" => "failed", "result" => nil, "error" => "invalid_resume"},
+        resume("run_invalid", input).last)
+    end
+    assert_equal "error", resume("run_invalid", {"approved" => true}).last["type"], "the run is gone"
+  end
+
+  def test_approved_resume_runs_the_call_and_finishes_done
+    ColmenaRuntimeTest.held_service
+    ::ReplyToTicket.received = nil
+    stub_model(function_call("reply_to_ticket", ticket_id: 4821, body: "Hola Laura"), reply("Sent."))
+    execute_until_held("run_approve")
+
+    lines = resume("run_approve", {"approved" => true})
+
+    assert_equal ["result", "done"], lines.last.values_at("type", "status")
+    assert_equal "Hola Laura", ::ReplyToTicket.received
+    assert(lines.any? { it["type"] == "event" && it["kind"] == "tool" && it["payload"]["name"] == "reply_to_ticket" })
+  end
+
+  def test_execute_seeds_standing_approvals_so_the_mcp_tool_never_holds
+    FindContact.received = nil
+    FindContact.reply = "Ana, gold plan"
+    stub_model(function_call("find_contact", email: "ana@example.com"), reply("Found."))
+
+    lines = execute({}, :run_id => "run_standing", :service => ColmenaRuntimeTest.held_service,
+      "approvals" => {"mcp:find_contact:*" => true, "write:*" => true, "mcp:x y:*" => true})
+
+    assert_equal "done", lines.last["status"]
+    refute(lines.any? { it["kind"] == "held" })
+    assert_equal "ana@example.com", FindContact.received
+
+    stub_model(function_call("find_contact", email: "ana@example.com"), reply("Found."))
+    held = execute_until_held("run_unseeded").last
+    assert_equal ["held", "mcp", "find_contact"], [held["kind"], held["payload"]["capability"], held["payload"]["tool"]]
   end
 
   private

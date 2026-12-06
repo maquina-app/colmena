@@ -10,9 +10,14 @@ module Colmena
     class Run
       SUMMARY = 200
       MAX_CONTENT = 100_000
+      # A held call's string arguments are cut to this many bytes (plus "…") before relaying.
+      MAX_ARG_BYTES = 16 * 1024
+      MAX_QUESTION = 2_000
 
       attr_reader :id, :redactor
       attr_accessor :nexo_run
+      # The reason given with the last decline (`resume {approved: false, note:}`), nil without one.
+      attr_accessor :decline_note
 
       def self.current = Fiber[:colmena_run]
 
@@ -50,6 +55,26 @@ module Colmena
         end
         chat.around_tool_call do |tool_call, &proceed|
           run.within { run.tool(tool_call, proceed.call) }
+        end
+        chat.singleton_class.prepend(DeclineNote.for(run))
+      end
+
+      # The person's decline reason, as the model sees it. Nexo declines a gated call through the
+      # tool's approval resolver, so ruby_llm answers the refusal itself from #decline_note (which
+      # only Chat#decline fills); a question declined through Nexo's own loop reaches #decline.
+      # Both fall back to the run's note, so the model gets {"action" => "decline", "note" => …}.
+      module DeclineNote
+        def self.for(run)
+          Module.new do
+            define_method(:decline) do |question, note = nil|
+              super(question, note.to_s.strip.empty? ? run.decline_note : note)
+            end
+
+            define_method(:decline_note) do |tool_call|
+              super(tool_call) || (RubyLLM::Question.declined(run.decline_note) if run.decline_note)
+            end
+            private :decline_note
+          end
         end
       end
 
@@ -93,8 +118,8 @@ module Colmena
 
       def event(kind, payload) = send_line("event", kind:, payload: redactor.redact_deep(payload))
 
-      # The Nexo run ended: `result` for done, failed and cancelled; a held call (`:approve`) is
-      # reported as a `held` event and the run stays open for `resume` (spec 07).
+      # The Nexo run ended: `result` for done, failed and cancelled; a held call (`:approve`) or a
+      # question is reported as a `held` event and the run stays open for `resume`.
       def finish
         case nexo_run.status
         when "done" then result("done", result: nexo_run.result)
@@ -122,9 +147,53 @@ module Colmena
 
       private
 
+      # What the person decides on. Unlike other events it carries real values (restored), for the
+      # Inbox only: the host stores it encrypted and shows it to those who can decide.
       def held
-        pending = (nexo_run.state || {})["__approval__"] || {}
-        event("held", tool: pending["tool"].to_s.split(" ").first, capability: pending["capability"])
+        state = nexo_run.state || {}
+        payload = state["__input__"].is_a?(Array) ? question_hold(state["__input__"]) : approval_hold(state)
+        send_line("event", kind: "held", payload:)
+      end
+
+      def question_hold(questions)
+        question = questions.first || {}
+        {awaiting: "input", tool: question["tool"].to_s, key: question["key"].to_s,
+         message: redactor.restore(question["message"].to_s)[0, MAX_QUESTION]}
+      end
+
+      def approval_hold(state)
+        pending = state["__approval__"] || {}
+        tool, detail = pending["tool"].to_s.split(" ", 2)
+        waiting = Array(state["__approvals_pending__"])
+        args, truncated = cut(redactor.restore((pending["capability"].to_s == "mcp") ? pending["args"] : parse(detail)))
+        {awaiting: "approval", tool: tool.to_s, capability: pending["capability"].to_s, args:,
+         key: waiting.first&.dig("key"), pending: waiting.size, truncated: (true if truncated)}.compact
+      end
+
+      # A gated package tool's detail is "name {json}": the arguments, or nil when unreadable.
+      def parse(detail)
+        value = JSON.parse(detail.to_s)
+        value.is_a?(Hash) ? value : nil
+      rescue JSON::ParserError
+        nil
+      end
+
+      # [value with every string over MAX_ARG_BYTES cut, whether any was].
+      def cut(value)
+        cut = false
+        walk = lambda do |item|
+          case item
+          when String
+            next item if item.bytesize <= MAX_ARG_BYTES
+
+            cut = true
+            "#{item.byteslice(0, MAX_ARG_BYTES).scrub("")}…"
+          when Hash then item.transform_values(&walk)
+          when Array then item.map(&walk)
+          else item
+          end
+        end
+        [walk.call(value), cut]
       end
 
       def send_line(type, **fields) = @outbox.write({type:, run_id: id, **fields})

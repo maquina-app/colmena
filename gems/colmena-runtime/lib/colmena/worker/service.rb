@@ -37,12 +37,29 @@ module Colmena
         when "execute" then execute(message)
         when "cancel" then cancel(message)
         when "reflect" then reflect
-        when "resume" then error("resume is not supported yet")
+        when "resume" then resume(message)
         else error("unknown message type: #{message["type"].to_s[0, 40]}")
         end
       end
 
       def error(message) = outbox.write(type: "error", message:)
+
+      # The inputs a resume may carry, keys symbolized; nil for anything else.
+      def self.resume_input(input)
+        return unless input.is_a?(Hash)
+
+        input = input.transform_keys(&:to_sym)
+        case input.keys.sort
+        when [:approved] then input if [true, false].include?(input[:approved])
+        when [:approved, :remember] then input if input[:approved] == true && input[:remember] == true
+        when [:approved, :note] then input if input[:approved] == false && input[:note].is_a?(String) && input[:note].size <= 500
+        when [:answers] then input if answers?(input[:answers])
+        end
+      end
+
+      def self.answers?(answers)
+        answers.is_a?(Hash) && !answers.empty? && answers.all? { |key, value| key.is_a?(String) && value.is_a?(String) && value.size <= 4000 }
+      end
 
       private
 
@@ -69,13 +86,55 @@ module Colmena
         return error("run #{run.id} is already running") unless claim(run)
 
         run.nexo_run = Nexo.config.run_store.create(workflow_class: target.name || AgentRun.name, payload:)
-        Thread.new { perform(run, target, payload) }
+        seed_approvals(run.nexo_run, message["approvals"])
+        Thread.new { perform(run) { target.execute(run.nexo_run, payload: payload.transform_keys(&:to_sym)) } }
       end
 
-      def perform(run, target, payload)
+      # `resume {run_id, input}` for a held run: the person's decision, then the run carries on
+      # from its saved conversation on a thread of its own, as an execute does.
+      def resume(message)
+        id = message["run_id"].to_s
+        run = @lock.synchronize { @runs[id] }
+        return error("unknown run #{id[0, 40]}") unless run&.suspended?
+
+        input = self.class.resume_input(message["input"])
+        return refuse_resume(run) unless input
+
+        run.decline_note = input[:note]
+        Thread.new do
+          perform(run) do
+            resumed = Nexo::Workflow.resume(run.nexo_run.id, input.except(:note))
+            run.nexo_run = resumed if resumed.respond_to?(:status)
+          end
+        end
+      end
+
+      # Standing approvals (`approvals: {"mcp:<tool>:*" => true}`) the run starts with, so an MCP
+      # tool approved always never holds. Any other key is dropped.
+      def seed_approvals(nexo_run, approvals)
+        return unless approvals.is_a?(Hash)
+
+        seeded = approvals.select { |key, value| key.is_a?(String) && key.match?(/\Amcp:[^:\s]+:\*\z/) && value == true }
+        return if seeded.empty?
+
+        nexo_run.state = (nexo_run.state || {}).merge("__approvals__" => seeded)
+        nexo_run.save_state! if nexo_run.respond_to?(:save_state!)
+      end
+
+      def refuse_resume(run)
+        @lock.synchronize { @runs.delete(run.id) }
+        begin
+          Nexo::Workflow.cancel(run.nexo_run.id)
+        rescue Nexo::Error, KeyError
+          nil
+        end
+        run.result("failed", error: "invalid_resume")
+      end
+
+      def perform(run)
         Thread.current.report_on_exception = false
         run.within do
-          target.execute(run.nexo_run, payload: payload.transform_keys(&:to_sym))
+          yield
           run.finish
         end
       rescue StandardError, ScriptError, SecurityError, SystemStackError, NoMemoryError => e
