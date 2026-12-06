@@ -7,6 +7,8 @@ require "colmena/doctor"
 class DoctorTest < ColmenaTest
   KEY = "ab" * 32
   ENV_OK = {"COLMENA_KEY" => KEY, "COLMENA_SESSION_SECRET" => "s" * 64}.freeze
+  BootProbe = Struct.new(:confinement)
+  Confinement = Struct.new(:supported, :backend)
   RUNTIME_TEXT = /\ARuby #{Regexp.escape(RUBY_VERSION)}, Falcon \d+\.\d+\.\d+, SQLite 3\.\d+\.\d+ \(WAL\)\z/
 
   def setup
@@ -104,6 +106,22 @@ class DoctorTest < ColmenaTest
     assert_match(/\ALa revisión de paquetes no puede correr aislada/, I18n.with_locale(:es) { broken.text })
   end
 
+  test "the page's sandbox check shows the boot probe, never mxc's reason" do
+    confined = Confinement
+
+    waiting = boot_check(BootProbe.new(nil))
+    assert_equal :todo, waiting.state
+    assert_match(/the intake runner hasn't started\z/, I18n.with_locale(:en) { waiting.text })
+
+    ready = boot_check(BootProbe.new(confined.new(supported: true, backend: "landlock")))
+    assert_equal [:ok, nil, "Intake runs confined (landlock)"], [ready.state, ready.detail, I18n.with_locale(:en) { ready.text }]
+
+    {en: "Run bin/colmena doctor on the server to see why.", es: "Corre bin/colmena doctor en el servidor para ver por qué."}.each do |locale, detail|
+      broken = I18n.with_locale(locale) { boot_check(BootProbe.new(confined.new(supported: false, backend: ""))) }
+      assert_equal [:fail, detail], [broken.state, broken.detail]
+    end
+  end
+
   test "page is served in every environment, behind the diagnose policy" do
     assert Colmena::Doctor.page_enabled?
   end
@@ -112,6 +130,10 @@ class DoctorTest < ColmenaTest
 
   def sandbox_check(availability)
     Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.last
+  end
+
+  def boot_check(boot_probe)
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], boot_probe:).checks.last
   end
 
   def key_backup_state = doctor.checks.find { |check| check.key == :key_backup }.state

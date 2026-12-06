@@ -20,6 +20,7 @@ class IntakeRunnerTest < ColmenaTest
 
     assert_operator log.string.scan("event=intake.runner_failed error_class=ActiveRecord::StatementInvalid").size, :>, 1
     assert_includes log.string, "event=intake.sandbox_ready"
+    assert_equal Runtime::IntakeRunner::Confinement.new(supported: true, backend: "landlock"), runner.confinement
   end
 
   test "a host that can't run the sandbox is reported on stderr and in the log, without the reason" do
@@ -38,6 +39,7 @@ class IntakeRunnerTest < ColmenaTest
       "Uploads will be rejected until it works; run bin/colmena doctor.\n", stderr
     assert_includes log.string, "event=intake.sandbox_unavailable"
     refute_includes log.string, "Landlock"
+    assert_equal Runtime::IntakeRunner::Confinement.new(supported: false, backend: ""), runner.confinement
   end
 
   private

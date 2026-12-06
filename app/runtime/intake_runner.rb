@@ -15,6 +15,9 @@ module Runtime
   # get claimed and end rejected with s0 sandbox_unavailable (Intake::Cell fails closed).
   class IntakeRunner
     POLL = 5
+    # What the boot probe found, for /doctor: whether intake runs confined and on which backend.
+    # Never mxc's reason, which can name server paths (bin/colmena doctor shows it).
+    Confinement = Data.define(:supported, :backend)
 
     def self.default = @default ||= new
 
@@ -36,6 +39,9 @@ module Runtime
     end
 
     def wake! = @notification.signal
+
+    # The boot probe's Confinement, or nil until the runner has started.
+    attr_reader :confinement
 
     def run(task)
       probe_sandbox
@@ -74,12 +80,14 @@ module Runtime
     # to the log's fields or a finding.
     def probe_sandbox
       availability = @sandbox.availability
+      @confinement = Confinement.new(supported: availability.supported?, backend: availability.runs_on.to_s)
       return @log.info("intake.sandbox_ready") if availability.supported?
 
       why = [availability.reason, availability.remediation].compact.join(" ")
       $stderr.write("Colmena intake sandbox unavailable: #{why} Uploads will be rejected until it works; run bin/colmena doctor.\n")
       @log.error("intake.sandbox_unavailable")
     rescue => error # a probe that crashes must not stop the runner; Intake::Cell still fails closed
+      @confinement ||= Confinement.new(supported: false, backend: "") # keep what the probe found if logging raised
       @log.error("intake.sandbox_unavailable", error_class: error.class.name)
     end
 

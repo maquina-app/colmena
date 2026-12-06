@@ -35,4 +35,5 @@ en:
       sandbox:
         ok: "Intake runs confined (%{backend})"
         fail: "Intake can't run confined: uploads are rejected until this is fixed"
-        todo: "Intake's sandbox not checked"
+        todo: "Intake's sandbox not checked yet: the intake runner hasn't started"
+        see_cli: "Run bin/colmena doctor on the server to see why."

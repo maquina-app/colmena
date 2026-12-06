@@ -30,15 +30,19 @@ module Colmena
       nil
     end
 
-    # sandbox: Intake::Sandbox from bin/colmena (lib can't load it); nil leaves its check out.
-    def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")], sandbox: nil)
+    # sandbox: Intake::Sandbox from bin/colmena (lib can't load it), probed now, reason included.
+    # boot_probe: the intake runner, from /doctor: its boot probe's confinement, never the reason.
+    # Passing neither leaves the sandbox check out; given both, sandbox: wins.
+    def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
+      sandbox: nil, boot_probe: nil)
       @env = env
       @connection_pool = connection_pool
       @views = views
       @sandbox = sandbox
+      @boot_probe = boot_probe
     end
 
-    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox].compact
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement].compact
 
     private
 
@@ -100,6 +104,16 @@ module Colmena
       availability = @sandbox.availability
       detail = [availability.reason, availability.remediation].compact.join(" ")
       check(:sandbox, availability.supported?, backend: availability.runs_on.to_s, detail:)
+    end
+
+    # The page shows what the runner found at boot: no probe per request, and no mxc reason.
+    def confinement
+      return unless @boot_probe
+
+      found = @boot_probe.confinement
+      return Check.new(key: :sandbox, state: :todo, params: {}) unless found
+
+      check(:sandbox, found.supported, backend: found.backend, detail: I18n.t("doctor.checks.sandbox.see_cli"))
     end
 
     def check(key, ok, params = {})

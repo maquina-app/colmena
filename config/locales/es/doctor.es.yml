@@ -35,4 +35,5 @@ es:
       sandbox:
         ok: "La revisión de paquetes corre aislada (%{backend})"
         fail: "La revisión de paquetes no puede correr aislada: los paquetes se rechazan hasta que se corrija"
-        todo: "Aislamiento de la revisión sin revisar"
+        todo: "Aislamiento de la revisión sin revisar: el revisor de paquetes no ha arrancado"
+        see_cli: "Corre bin/colmena doctor en el servidor para ver por qué."

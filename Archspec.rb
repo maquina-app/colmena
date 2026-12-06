@@ -30,3 +30,10 @@ helpers.cannot_use(:routes, :runtime, :intake)
 
 # Shared library code depends on nothing in app/.
 lib.cannot_use(:routes, :models, :runtime, :intake, :helpers, :policies)
+
+# The mxc sandbox stays on the intake side: only app/intake/ (and bin/colmena, which Archspec
+# doesn't scan) may name MXC. `require "mxc"` is caught by test/boundary_test.rb, which Archspec
+# can't express.
+[routes, models, runtime, helpers, policies, lib].each do |component|
+  component.cannot_reference_constants "MXC", because: "mxc is loaded only by app/intake"
+end
