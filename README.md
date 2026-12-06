@@ -126,6 +126,12 @@ Before the first deploy, replace the placeholders in `config/deploy.yml` (image,
     bin/kamal deploy    # later deploys
     bin/kamal logs
 
+Package intake (`nexo-pack intake`) runs inside an [mxc](https://crmne.github.io/mxc/) OS sandbox (`app/intake/sandbox.rb`): it reads only the Ruby toolchain, nexo_pack's bundle and the one uploaded file, writes only its own temp dir, and can't open a TCP connection. In Docker's default container mxc runs on **Landlock**, under Docker's default seccomp profile, with no extra `security-opt`, capabilities or devices. That needs a host kernel with Landlock enabled and its TCP rules (Linux 6.7 or newer, `landlock` in `/sys/kernel/security/lsm`): on an older kernel Landlock runs but can't stop a connection, so the sandbox's live network probe marks it unavailable. Landlock can't stop UDP on any kernel, so on Landlock a package can still send datagrams (DNS included) while intake runs. That is accepted on purpose: packages are the team's own agents, uploaded by signed-in owners and maintainers, not third-party code; the sandbox guards against a mistake or a compromised dependency reaching the app's files, secrets or TCP services, and intake reads nothing worth sending. Closing UDP too would need Bubblewrap, which means relaxing seccomp for the whole web container, a larger risk than the one it removes. Check it in the container after deploying:
+
+    bin/kamal app exec "bin/colmena doctor"
+
+A host that can't run the sandbox never runs intake unconfined: boot prints the reason on stderr, `bin/colmena doctor` fails its sandbox check, and every upload is rejected with "The check couldn't run safely". Once the host is fixed, uploading the same file again re-runs its intake.
+
 The Hot Cell accessories (`nexo-tools`, `intake`) and the separate worker user from the Technical Guide get added with `hotcell/` and the package workers.
 
 Back up the SQLite file (with WAL checkpointing) and keep `COLMENA_KEY` somewhere else.

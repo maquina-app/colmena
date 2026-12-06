@@ -12,7 +12,7 @@ class Finding < ActiveRecord::Base
   # The word a row shows: Bloquea / Aviso / Nota.
   WORDS = {"critical" => "blocks", "high" => "blocks", "medium" => "warning", "low" => "warning", "info" => "note"}.freeze
   # S0 categories Colmena writes when intake itself didn't finish (PackageVersion#recheck!).
-  UNFINISHED = %w[internal_error cell_timeout cell_output cell_failed].freeze
+  UNFINISHED = %w[internal_error cell_timeout cell_output cell_failed sandbox_unavailable].freeze
   PER_PAGE = 50
   # Data keys a localized headline or detail may name.
   INTERPOLATED = %i[tool host mcp secret version name from].freeze

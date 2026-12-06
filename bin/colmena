@@ -33,6 +33,7 @@ end
 
 require_relative "../config/boot"
 require_relative "../lib/colmena/doctor"
+require_relative "../app/intake/sandbox"
 
 I18n.locale = ENV["LANG"].to_s.start_with?("en") ? :en : :es
 
@@ -44,7 +45,7 @@ end
 
 LABELS = {ok: "ok  ", fail: "FAIL", todo: "todo"}.freeze
 
-checks = Colmena::Doctor.new.checks
+checks = Colmena::Doctor.new(sandbox: Intake::Sandbox).checks
 checks.each do |check|
   puts "#{LABELS.fetch(check.state)} #{check.text}"
   puts "     #{check.detail}" if check.detail

@@ -121,6 +121,7 @@ en:
       categories:
         internal_error: "The check failed"
         cell_timeout: "The check took too long"
+        sandbox_unavailable: "The check couldn't run safely"
         cell_output: "The check wrote too much"
         cell_failed: "The check gave no result"
         version_conflict: "%{version} already exists with different contents"
@@ -138,6 +139,7 @@ en:
       details:
         internal_error: "Colmena recorded the error. Upload the package again or check the server log."
         cell_timeout: "The cell was stopped after two minutes."
+        sandbox_unavailable: "This server can't confine intake yet. An operator must run bin/colmena doctor; then upload the package again."
         cell_output: "The cell wrote more than 2 MB."
         cell_failed: "nexo-pack intake ended without a valid answer."
         version_conflict: "Change the version number in nexo.yml and pack it again."

@@ -8,10 +8,11 @@ class ColmenaCliTest < ColmenaTest
   BIN = Colmena.root.join("bin/colmena").to_s
 
   test "doctor exits 0 with a valid env" do
+    require_sandbox!
     output, status = colmena("doctor")
 
     assert_equal 0, status.exitstatus, output
-    assert_equal 5, output.lines.grep(/\Aok   /).size, output
+    assert_equal 6, output.lines.grep(/\Aok   /).size, output
     assert_equal 1, output.lines.grep(/\Atodo /).size, output
   end
 
