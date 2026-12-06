@@ -73,6 +73,7 @@ en:
         one: "1 code left"
         other: "%{count} codes left"
       replaced_version: "Before: %{version}"
+      provider_copied: "Model provider copied from %{version}, as the owner chose it"
       self_approved: "Self-approved: no one else could approve"
       refusal_reasons:
         own_upload: "They uploaded it; another owner or maintainer approves it"

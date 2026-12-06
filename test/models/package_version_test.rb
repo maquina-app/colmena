@@ -112,18 +112,49 @@ class PackageVersionTest < ColmenaTest
     assert_equal({"reason" => "provider_owner_only"}, AuditEvent.where(action: "package.binding_refused").last.data)
   end
 
-  test "a maintainer's save keeps the active version's provider, bound by the owner" do
+  test "a maintainer's save copies the active version's provider as theirs, pointing at the owner's" do
     version = package_versions(:triage_150)
 
     assert version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
     provider = version.bindings.find_by!(kind: "provider")
-    assert_equal [provider_configs(:openai), "gpt-5-mini", users(:owner)], [provider.target, provider.model, provider.bound_by]
-    assert_equal users(:maintainer), version.bindings.find_by!(kind: "mcp").bound_by
+    assert_equal [provider_configs(:openai), "gpt-5-mini", users(:maintainer), package_bindings(:triage_140_model)],
+      [provider.target, provider.model, provider.bound_by, provider.copied_from]
     assert version.bindings_complete?
+    event = AuditEvent.where(action: "package.bindings_updated").last
+    assert_equal({"count" => 3, "provider_copied_from" => "1.4.0"}, event.data)
+    assert_equal "Model provider copied from 1.4.0, as the owner chose it", I18n.with_locale(:en) { event.detail }
+    assert_equal "Proveedor del modelo copiado de 1.4.0, como lo eligió la persona Propietaria", I18n.with_locale(:es) { event.detail }
 
     assert version.bind!(bound_params.merge("provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5-mini"), by: users(:maintainer)),
       "the same values aren't a change"
-    assert_equal users(:owner), version.bindings.find_by!(kind: "provider").bound_by
+    provider = version.bindings.find_by!(kind: "provider")
+    assert_equal [users(:maintainer), package_bindings(:triage_140_model)], [provider.bound_by, provider.copied_from]
+    assert_equal({"count" => 3}, AuditEvent.where(action: "package.bindings_updated").last.data, "nothing copied this time")
+  end
+
+  test "a copy of the owner's provider counts only while it matches the row it copies" do
+    version = package_versions(:triage_150)
+    version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    copy = version.bindings.find_by!(kind: "provider")
+
+    copy.model = "gpt-5"
+    refute copy.valid?
+    assert_equal [:owner_only], copy.errors.details[:target].map { it[:error] }
+
+    package_versions(:triage_140).bind!(bound_params, by: users(:owner))
+    assert_nil copy.reload.copied_from, "rebinding the source clears the link"
+    refute version.reload.bindings_complete?
+  end
+
+  test "a copy of a copy points at the owner's row" do
+    version = package_versions(:triage_150)
+    version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    next_version = PackageVersion.create!(package: packages(:support_triage), version: "1.6.0", digest: "e" * 64, byte_size: 10,
+      status: "ready", manifest: version.manifest, uploaded_by: users(:maintainer))
+    packages(:support_triage).update!(active_version: version)
+
+    assert next_version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    assert_equal package_bindings(:triage_140_model), next_version.bindings.find_by!(kind: "provider").copied_from
   end
 
   test "a provider binding made by a maintainer is invalid" do

@@ -5,11 +5,15 @@
 class PackageBinding < ActiveRecord::Base
   TARGETS = {"provider" => "ProviderConfig", "mcp" => "McpServer", "secret" => "Secret"}.freeze
   MAX_MODEL = 200
+  # What a copy must keep from the row it was copied from.
+  COPIED = %w[kind requirement target_type target_id model].freeze
 
   belongs_to :package_version
   # Optional only so a missing or deleted target reads "isn't valid" rather than "can't be empty".
   belongs_to :target, polymorphic: true, optional: true
   belongs_to :bound_by, class_name: "User"
+  # The owner's binding a maintainer's provider row was carried from (PackageVersion#bind!).
+  belongs_to :copied_from, class_name: "PackageBinding", optional: true
 
   normalizes :model, with: -> { it.strip.presence }
 
@@ -19,7 +23,7 @@ class PackageBinding < ActiveRecord::Base
   validates :model, presence: true, length: {maximum: MAX_MODEL}, if: :provider?
   validates :model, absence: true, unless: :provider?
   validate :target_fits_kind
-  validate :bound_by_owner, if: :provider?
+  validate :chosen_by_owner, if: :provider?
 
   # The form field a binding's error shows under: provider_config_id, model, mcp[<name>] or
   # secrets[<NAME>].
@@ -42,8 +46,12 @@ class PackageBinding < ActiveRecord::Base
     end
   end
 
-  # Only the owner puts a package behind one of their provider configs.
-  def bound_by_owner
-    errors.add(:target, :owner_only) unless bound_by&.owner?
+  # Only the owner puts a package behind one of their provider configs: they bound this row, or
+  # it is an unchanged copy of a row they bound.
+  def chosen_by_owner
+    chosen = copied_from ? (copied_from.bound_by if same_as_copied_from?) : bound_by
+    errors.add(:target, :owner_only) unless chosen&.owner?
   end
+
+  def same_as_copied_from? = copied_from.attributes.slice(*COPIED) == attributes.slice(*COPIED)
 end

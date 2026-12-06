@@ -87,6 +87,7 @@ class AuditEvent < ActiveRecord::Base
     when "settings.updated" then Array(values["changed"]).map { I18n.t("team.instance.fields.#{it}") }.join(", ").presence
     when "provider.updated", "mcp_server.updated" then Array(values["changed"]).map { I18n.t("connections.fields.#{it}") }.join(", ").presence
     when "package.activated", "package.rolled_back" then values["from"] && I18n.t("team.audit.replaced_version", version: values["from"])
+    when "package.bindings_updated" then values["provider_copied_from"] && I18n.t("team.audit.provider_copied", version: values["provider_copied_from"])
     when "package.warnings_acknowledged" then (I18n.t("team.audit.self_approved") if values["self_approved"])
     when "package.acknowledgement_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
     when "package.activation_refused" then values["reason"] && I18n.t("agents.versions.blockers.#{values["reason"]}")

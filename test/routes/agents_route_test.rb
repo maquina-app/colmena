@@ -170,13 +170,14 @@ class AgentsRouteTest < RouteTest
     assert_equal 2, AuditEvent.where(action: "package.binding_refused").count
   end
 
-  test "a maintainer saves connections and keeps the owner's provider" do
+  test "a maintainer saves connections and keeps the owner's provider, as a copy" do
     sign_in_as users(:maintainer)
     patch "/agents/support-triage/bindings", binding_params.except("provider_config_id", "model"), SAME_ORIGIN
 
     assert last_response.redirect?
     provider = package_versions(:triage_150).bindings.find_by!(kind: "provider")
-    assert_equal [provider_configs(:openai).id, "gpt-5-mini", users(:owner)], [provider.target_id, provider.model, provider.bound_by]
+    assert_equal [provider_configs(:openai).id, "gpt-5-mini", users(:maintainer), package_bindings(:triage_140_model)],
+      [provider.target_id, provider.model, provider.bound_by, provider.copied_from]
   end
 
   test "an owner binds a provider" do

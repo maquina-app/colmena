@@ -332,6 +332,7 @@ class PackageVersion < ActiveRecord::Base
   def bind!(params, by:)
     params = params.to_h
     @binding_errors = {}
+    @provider_copied_from = nil
     kept = kept_provider_binding unless by.owner?
     return refuse_provider_change(by) if !by.owner? && provider_change?(params, kept)
 
@@ -344,15 +345,15 @@ class PackageVersion < ActiveRecord::Base
     transaction do
       bindings.delete_all
       rows.each(&:save!)
-      AuditEvent.record!(actor: by, action: "package.bindings_updated", subject: self, data: {count: rows.size})
+      AuditEvent.record!(actor: by, action: "package.bindings_updated", subject: self, data: {count: rows.size, provider_copied_from: @provider_copied_from}.compact)
     end
     bindings.reset
     true
   end
 
-  # The provider binding a non-owner's save keeps: this version's own, else the active version's
-  # (target, model and bound_by unchanged), else none. One that is no longer valid (bound by a
-  # maintainer, its config deleted) isn't kept: the owner binds it again.
+  # The provider binding a non-owner's save keeps: this version's own, else a copy of the active
+  # version's (same target and model, saved as theirs with copied_from), else none. One that is no
+  # longer valid (not chosen by the owner, its config deleted) isn't kept: the owner binds it again.
   def kept_provider_binding
     kept = bindings.find_by(kind: "provider")
     kept ||= package&.active_version&.bindings&.find_by(kind: "provider") unless active?
@@ -377,10 +378,19 @@ class PackageVersion < ActiveRecord::Base
   end
 
   # The row a requirement gets: from the form, except a non-owner's provider, which is `kept`.
+  # Kept from another version, the copy is `by`'s and points at the owner's row it copies.
   def binding_for(requirement, params, by, kept)
     return build_binding(requirement, params, by) if by.owner? || requirement.kind != "provider"
+    return unless kept
 
-    kept&.dup&.tap { it.package_version = self }
+    kept.dup.tap do |row|
+      row.package_version = self
+      next if kept.package_version_id == id
+
+      row.bound_by = by
+      row.copied_from = kept.copied_from || kept
+      @provider_copied_from = kept.package_version.version
+    end
   end
 
   def build_binding(requirement, params, by)
