@@ -79,4 +79,12 @@ class RedactorTest < Minitest::Test
     assert_equal "call_5512345678", payload[:input].first[:call_id]
     assert_equal %({"email":"<EMAIL_1>"}), payload[:input].first[:arguments]
   end
+
+  def test_only_a_whole_data_url_skips_redaction
+    redactor = Colmena::Redactor.new
+    image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
+    assert_equal image, redactor.redact(image)
+    assert_equal "data:x;base64, write to <EMAIL_1>", redactor.redact("data:x;base64, write to #{EMAIL}")
+  end
 end

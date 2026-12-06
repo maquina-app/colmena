@@ -42,9 +42,14 @@ module Runtime
       end
     end
 
-    # Claims what can run now and returns it (Claimed). Database work only: no socket call.
+    # Claims what can run now and returns it (Claimed). Database work only: no socket call. Only
+    # versions with a ready worker and a free slot are read, so runs that must stay queued (a
+    # busy or unready version) never fill the batch ahead of another version's.
     def tick
-      Run.queued.order(:id).limit(BATCH).pluck(:id, :package_version_id).filter_map do |id, version_id|
+      ready = Run.queued.distinct.pluck(:package_version_id).select { @supervisors.connection(it)&.free? }
+      return [] if ready.empty?
+
+      Run.queued.where(package_version_id: ready).order(:id).limit(BATCH).pluck(:id, :package_version_id).filter_map do |id, version_id|
         connection = @supervisors.connection(version_id)
         next unless connection&.free?
         next unless Run.claim(id, sandbox_backend: connection.backend, broadcaster: @broadcaster)

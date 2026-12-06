@@ -56,6 +56,16 @@ class DispatcherTest < ColmenaTest
     assert_equal %w[running queued], [first.reload.status, second.reload.status]
   end
 
+  test "a full batch of another version's waiting runs doesn't hold back a ready version" do
+    other = package_versions(:triage_132)
+    Array.new(Runtime::Dispatcher::BATCH + 1) { Run.start!(version: other, payload: {}, started_by: users(:operator), broadcaster: @broadcaster) }
+    run = Run.start!(version: @version, payload: {}, started_by: users(:operator), broadcaster: @broadcaster)
+    connection = Runtime::WorkerConnection.new(StringIO.new, version_id: @version.id, broadcaster: @broadcaster)
+
+    assert_equal [run.id], dispatcher(@version.id => connection).tick.map(&:id)
+    assert_equal "running", run.reload.status
+  end
+
   test "a run whose worker isn't ready stays queued" do
     run = Run.start!(version: @version, payload: {}, started_by: users(:operator), broadcaster: @broadcaster)
 

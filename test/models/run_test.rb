@@ -122,6 +122,8 @@ class RunTest < ColmenaTest
     version = with_schema({"type" => "object"}, name: "../outside.json")
 
     assert_equal [nil, :schema, {pointer: "/"}], Run.parse_input(%({}), version:)
+    version = with_schema({"type" => "object"}, name: "~no-such-colmena-user/input.json")
+    assert_equal [nil, :schema, {pointer: "/"}], Run.parse_input(%({}), version:)
   end
 
   private

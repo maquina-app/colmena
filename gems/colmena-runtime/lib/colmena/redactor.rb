@@ -25,7 +25,9 @@ module Colmena
     ].freeze
     # Request fields that hold identifiers the provider must get back unchanged.
     VERBATIM_KEYS = %w[id call_id tool_call_id type role model name].freeze
-    DATA_URL = /\Adata:[\w.+\/-]+;base64,/
+    # A whole string that is a base64 data URL (an image or file part) is passed unchanged; text
+    # that only starts like one is redacted as usual.
+    DATA_URL = /\Adata:[\w.+\/-]+;base64,[A-Za-z0-9+\/]*={0,2}\z/
 
     def initialize
       @placeholders = {}

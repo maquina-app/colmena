@@ -30,12 +30,13 @@ class FakeWorker
   attr_reader :requests
 
   # The lines a well-behaved worker sends for an execute: a model call, the conversation, usage, done.
+  # Like colmena-worker, it echoes the run id as a string.
   def self.done(cost: "0.0042")
     lambda do |request|
       next [{"type" => "pong"}] if request["type"] == "ping"
       next [] unless request["type"] == "execute"
 
-      id = request["run_id"]
+      id = request["run_id"].to_s
       [{"type" => "event", "run_id" => id, "kind" => "model_call", "payload" => {"input_tokens" => 1842, "output_tokens" => 312, "duration_ms" => 1900}},
         {"type" => "message", "run_id" => id, "position" => 0, "role" => "user", "content" => "Triage LIN-4821 from <EMAIL_1>"},
         {"type" => "message", "run_id" => id, "position" => 1, "role" => "assistant", "content" => "Matches LIN-4790."},
@@ -49,7 +50,7 @@ class FakeWorker
     lambda do |request|
       next [] unless request["type"] == "execute"
 
-      [{"type" => "event", "run_id" => request["run_id"], "kind" => "model_call", "payload" => {"input_tokens" => 10, "output_tokens" => 2}}, :close]
+      [{"type" => "event", "run_id" => request["run_id"].to_s, "kind" => "model_call", "payload" => {"input_tokens" => 10, "output_tokens" => 2}}, :close]
     end
   end
 

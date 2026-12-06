@@ -157,8 +157,8 @@ module Runtime
     end
 
     def route(message)
-      run_id = message["run_id"]
-      return unless run_id.is_a?(Integer)
+      run_id = run_id_of(message)
+      return unless run_id
 
       run = Run.find_by(id: run_id, package_version_id: @version_id, status: Run::IN_WORKER)
       return unless run
@@ -170,6 +170,15 @@ module Runtime
       when "usage" then usage(run, message)
       when "result" then result(run, message)
       end
+    end
+
+    # The run a worker line is about: colmena-worker echoes the id as a string ("42"), so a
+    # string of digits counts as well as an integer; anything else is no run.
+    def run_id_of(message)
+      id = message["run_id"]
+      return id if id.is_a?(Integer)
+
+      id.to_i if id.is_a?(String) && id.match?(/\A\d{1,18}\z/)
     end
 
     def event(run, message)

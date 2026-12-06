@@ -475,7 +475,7 @@ class PackageVersion < ActiveRecord::Base
     parsed = JSON.parse(File.read(file))
     regexp_resolver = ->(pattern) { Regexp.new(pattern, timeout: SCHEMA_REGEXP_SECONDS) }
     parsed.is_a?(Hash) ? JSONSchemer.schema(parsed, regexp_resolver:) : nil
-  rescue JSON::ParserError, SystemCallError
+  rescue JSON::ParserError, SystemCallError, ArgumentError # ArgumentError: "~user" names no user
     nil
   end
 
