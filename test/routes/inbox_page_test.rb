@@ -40,6 +40,9 @@ class InboxPageTest < RouteTest
     assert_includes last_response.body, "¿Qué repositorios incluyo en el resumen semanal?"
     assert_match(/<textarea[^>]*name="answer"[^>]*required maxlength="4000" autofocus/, last_response.body)
     assert_includes last_response.body, "Enviar respuesta"
+    form_id = "decision-#{runs(:question_digest).pending_hold.id}"
+    assert_includes last_response.body, %(form="#{form_id}")
+    assert_equal 1, last_response.body.scan(%(id="#{form_id}")).size, "form= joins the first element with that id"
     refute_includes last_response.body, "Rechazar"
   end
 

@@ -1,4 +1,5 @@
-<%# The decision pane for one held run, by id decision-<held event id>. data-refresh="keep": a refresh
+<%# The decision pane for one held run, by id decision-pane-<held event id> (decision-<id> is the
+    answer form's: fields outside a form join it by form="…", which needs a unique id). data-refresh="keep": a refresh
     morph leaves it as it is, so a reason or answer being typed survives; a 422 renders it with
     data-refresh="replace" so its errors show (application.js). Locals: run, hold (the held
     RunEvent), decision (a refused Decision, optional). %>
@@ -15,7 +16,7 @@
   declining = decision&.kind == "decline"
   before = hold_before(run, hold)
 %>
-<div id="<%= form_id %>" data-component="decision" data-refresh="<%= decision ? "replace" : "keep" %>">
+<div id="decision-pane-<%= hold.id %>" data-component="decision" data-refresh="<%= decision ? "replace" : "keep" %>">
   <div data-decision-part="body">
     <div>
       <p data-decision-part="meta">

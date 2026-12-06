@@ -62,7 +62,7 @@ class ComponentsTest < ColmenaTest
         assert_includes decision, "$1,250.00 MXN"
         pane = view.render("components/decision", locals: {run:, hold:})
         assert_includes pane, why
-        assert_includes pane, %(id="decision-#{hold.id}")
+        assert_includes pane, %(id="decision-pane-#{hold.id}")
         assert_includes pane, CGI.escapeHTML(I18n.t("inbox.decision.read_only")), "nobody signed in decides nothing"
       end
     end

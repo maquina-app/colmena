@@ -264,6 +264,9 @@
 
   /* ---------- Toast (flash): fades out after 2.4s ---------- */
   [data-component="toast"] { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--primary); color: var(--primary-foreground); padding: 10px 16px; border-radius: var(--radius-md); font-size: 14px; box-shadow: var(--shadow); z-index: 50; animation: colmena-toast-out .3s ease-in 2.4s forwards; }
+  /* A status, never a target: clicks pass through. On the Inbox desk it sits above the decision bar. */
+  [data-component="toast"] { pointer-events: none; }
+  body:has([data-inbox-part="desk"]) [data-component="toast"] { bottom: 96px; }
 
   /* ---------- Top bar ---------- */
   [data-layout-part="topbar"] { height: 56px; display: flex; align-items: stretch; gap: 32px; padding: 0 24px; border-bottom: 1px solid var(--border); background: var(--background); position: sticky; top: 0; z-index: 10; }
