@@ -1,0 +1,54 @@
+# support-triage: 1.3.2 ran before (retired), 1.4.0 runs (active, reflected, bound), 1.5.0 waits
+# for review (pending runtime: no reflection) and adds update_ticket_status and status.linear.app.
+<% ok = PackageVersion::STEPS.to_h { [it, "ok"] }.to_json %>
+<%
+  manifest = ->(version, write:, fetch:, mcp: true) do
+    {
+      "name" => "support-triage", "version" => version,
+      "description" => "Triages new Linear issues and drafts customer replies.",
+      "runtime" => {"ruby" => ">= 4.0, < 4.2", "nexo_ai" => "~> 0.17"}, "entry" => "agent.rb",
+      "model" => {"needs" => ["tools", "structured_output"]},
+      "capabilities" => {"read" => ["search_tickets"], "write" => write, "fetch" => fetch},
+      "mcp" => (mcp ? {"linear" => {"allow" => ["get_issue", "list_comments"]}} : {}),
+      "secrets" => ["HELPDESK_TOKEN"]
+    }.to_json
+  end
+%>
+triage_132:
+  package: support_triage
+  version: "1.3.2"
+  digest: "<%= "3" * 64 %>"
+  byte_size: 398000
+  status: ready
+  manifest: <%= manifest.("1.3.2", write: ["reply_to_ticket"], fetch: ["docs.rutanorte.mx"], mcp: false) %>
+  step_states: <%= ok %>
+  uploaded_by: owner
+  checked_at: <%= 33.days.ago.utc.to_fs(:db) %>
+  activated_at: <%= 33.days.ago.utc.to_fs(:db) %>
+  created_at: <%= 33.days.ago.utc.to_fs(:db) %>
+
+triage_140:
+  package: support_triage
+  version: "1.4.0"
+  digest: "<%= "4" * 64 %>"
+  byte_size: 412000
+  status: ready
+  manifest: <%= manifest.("1.4.0", write: ["reply_to_ticket"], fetch: ["docs.rutanorte.mx"]) %>
+  reflection: <%= {"agents" => [{"class" => "SupportTriage", "tools" => [{"name" => "search_tickets", "capability" => "read"}, {"name" => "reply_to_ticket", "capability" => "write"}], "mcp" => [{"name" => "linear", "allow" => ["get_issue", "list_comments"]}], "fetch_allow" => ["docs.rutanorte.mx"], "sandbox" => "virtual", "permissions" => "read_only"}]}.to_json %>
+  step_states: <%= ok %>
+  uploaded_by: maintainer
+  checked_at: <%= 23.days.ago.utc.to_fs(:db) %>
+  activated_at: <%= 23.days.ago.utc.to_fs(:db) %>
+  created_at: <%= 23.days.ago.utc.to_fs(:db) %>
+
+triage_150:
+  package: support_triage
+  version: "1.5.0"
+  digest: "<%= "5" * 64 %>"
+  byte_size: 421000
+  status: needs_review
+  manifest: <%= manifest.("1.5.0", write: ["reply_to_ticket", "update_ticket_status"], fetch: ["docs.rutanorte.mx", "status.linear.app"]) %>
+  step_states: <%= PackageVersion::STEPS.to_h { [it, %w[install reflect].include?(it) ? "wait" : "ok"] }.to_json %>
+  uploaded_by: maintainer
+  checked_at: <%= 1.hour.ago.utc.to_fs(:db) %>
+  created_at: <%= 1.hour.ago.utc.to_fs(:db) %>

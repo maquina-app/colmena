@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+# What fills one of a version's requirements (PackageVersion#requirements): the model provider
+# (and model name), an MCP server, or a package secret. Not `Binding`: that is a Ruby core class.
+class PackageBinding < ActiveRecord::Base
+  TARGETS = {"provider" => "ProviderConfig", "mcp" => "McpServer", "secret" => "Secret"}.freeze
+  MAX_MODEL = 200
+
+  belongs_to :package_version
+  # Optional only so a missing or deleted target reads "isn't valid" rather than "can't be empty".
+  belongs_to :target, polymorphic: true, optional: true
+  belongs_to :bound_by, class_name: "User"
+
+  normalizes :model, with: -> { it.strip.presence }
+
+  enum :kind, TARGETS.keys.index_by(&:itself), validate: true
+
+  validates :requirement, presence: true
+  validates :model, presence: true, length: {maximum: MAX_MODEL}, if: :provider?
+  validates :model, absence: true, unless: :provider?
+  validate :target_fits_kind
+
+  # The form field a binding's error shows under: provider_config_id, model, mcp[<name>] or
+  # secrets[<NAME>].
+  def field
+    case kind
+    when "provider" then "provider_config_id"
+    when "mcp" then "mcp[#{requirement}]"
+    else "secrets[#{requirement}]"
+    end
+  end
+
+  private
+
+  # A provider config, an MCP server (a stdio command only once the owner allowed it) or a
+  # package-scope secret; never a provider key or an MCP token.
+  def target_fits_kind
+    if target.nil? || target_type != TARGETS[kind] then errors.add(:target, :invalid)
+    elsif target.is_a?(McpServer) && target.stdio? && !target.stdio_approved? then errors.add(:target, :stdio_not_approved)
+    elsif target.is_a?(Secret) && target.scope != "package" then errors.add(:target, :invalid)
+    end
+  end
+end

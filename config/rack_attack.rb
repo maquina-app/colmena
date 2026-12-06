@@ -54,6 +54,13 @@ Rack::Attack.throttle("invitations/ip", limit: 10, period: 3600) do |request|
   request.ip if (request.get? || request.post?) && request.path.match?(INVITATION_PATH)
 end
 
+# Package uploads (UI and API): 30 per hour per IP.
+PACKAGE_UPLOAD_PATHS = %w[/packages /api/packages].freeze
+
+Rack::Attack.throttle("packages/ip", limit: 30, period: 3600) do |request|
+  request.ip if request.post? && PACKAGE_UPLOAD_PATHS.include?(request.path)
+end
+
 Rack::Attack.throttled_response_retry_after_header = true
 
 # Scanners probing for PHP, WordPress and leaked config files.

@@ -1,0 +1,57 @@
+# frozen_string_literal: true
+
+# An agent as the team knows it: the `name` from nexo.yml, its versions, and the one version that
+# runs (active_version). A version's status is only its intake verdict; activity is this pointer.
+class Package < ActiveRecord::Base
+  # The name rule nexo-pack enforces; "new" is taken by /agents/new.
+  NAME_FORMAT = /\A[a-z][a-z0-9-]{1,62}\z/
+  RESERVED_NAMES = %w[new].freeze
+  PER_PAGE = 50
+
+  has_many :versions, class_name: "PackageVersion", dependent: :restrict_with_exception
+  belongs_to :active_version, class_name: "PackageVersion", optional: true
+
+  validates :name, presence: true, uniqueness: true, format: {with: NAME_FORMAT, allow_blank: true}, exclusion: {in: RESERVED_NAMES}
+
+  def self.valid_name?(name) = name.is_a?(String) && name.match?(NAME_FORMAT) && !RESERVED_NAMES.include?(name)
+
+  def to_param = name
+
+  # PUT /agents/:name/active_version: makes `version` the one that runs, in one transaction with
+  # its audit event (package.rolled_back when it was active before, else package.activated).
+  # False, changing nothing, when it isn't this package's or isn't activatable.
+  def activate!(version, by:)
+    return false unless version.package_id == id && version.activatable?
+
+    from = active_version&.version
+    action = version.activated_at ? "package.rolled_back" : "package.activated"
+    transaction do
+      update!(active_version: version)
+      version.update!(activated_at: Time.current)
+      AuditEvent.record!(actor: by, action:, subject: version, data: {version: version.version, from:})
+    end
+    true
+  end
+
+  # The newest version uploaded after the active one (the one under review), else the active one,
+  # else the newest: what Findings, Manifest and Connections show without ?version=. A retired
+  # version never shadows the active one.
+  def default_version
+    pending = versions.where.not(id: active_version_id)
+    pending = pending.where(created_at: active_version.created_at..) if active_version
+    pending.newest_first.first || active_version
+  end
+
+  def latest_version = versions.newest_first.first
+
+  # [status variant, label key] for the agents list.
+  def status
+    latest = latest_version
+    if active_version then %w[done active]
+    elsif latest.nil? || latest.checking? || latest.uploaded? then %w[running checking]
+    elsif latest.needs_review? then %w[running needs_review]
+    elsif latest.rejected? then %w[failed rejected]
+    else %w[off inactive]
+    end
+  end
+end

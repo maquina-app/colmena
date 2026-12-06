@@ -17,6 +17,7 @@ en:
       in_colmena: "on Colmena"
     nav:
       label: "Main"
+      agents: "Agents"
       connections: "Connections"
   date:
     abbr_month_names: [~, "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

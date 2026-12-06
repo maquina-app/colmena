@@ -24,7 +24,8 @@ class SensitiveColumnsTest < ColmenaTest
     "provider_configs.secret_id" => "foreign key, not a value",
     "mcp_servers.secret_id" => "foreign key, not a value",
     "settings.key_backup_confirmed_at" => "a timestamp",
-    "settings.key_backup_confirmed_by_id" => "a user id"
+    "settings.key_backup_confirmed_by_id" => "a user id",
+    "packages.name" => "package identifier from nexo.yml, not personal data"
   }.freeze
 
   test "sensitive columns are encrypted" do

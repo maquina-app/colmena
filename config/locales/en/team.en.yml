@@ -72,6 +72,7 @@ en:
       remaining:
         one: "1 code left"
         other: "%{count} codes left"
+      replaced_version: "Before: %{version}"
       actions:
         setup:
           completed: "%{actor} set up this instance"
@@ -110,6 +111,12 @@ en:
           stdio_approved: "%{actor} allowed the local command of %{subject}"
         key:
           rotated: "COLMENA_KEY was rotated: %{count} rows re-encrypted"
+        package:
+          uploaded: "%{actor} uploaded the package %{subject}"
+          warnings_acknowledged: "%{actor} acknowledged the warnings of %{subject}"
+          bindings_updated: "%{actor} changed the connections of %{subject}"
+          activated: "%{actor} activated %{subject}"
+          rolled_back: "%{actor} rolled back to %{subject}"
     instance:
       fields:
         team_name: "Team name"

@@ -1,0 +1,16 @@
+<%# After the verdict: links to the findings and the version, or for a version that never got a
+    package, its findings right here. Empty while checking. Locals: version. %>
+<div id="intake-foot" data-intake-part="foot">
+  <% if version.finished? && version.package %>
+    <div data-agents-part="foot">
+      <%== render("components/button", locals: {label: t("agents.intake.see_findings"), variant: "outline", href: agent_path(version.package, "findings", version:)}) %>
+      <%== render("components/button", locals: {label: t("agents.intake.go_to_version"), variant: "primary", href: agent_path(version.package, "versions")}) %>
+    </div>
+  <% elsif version.finished? %>
+    <div data-agents-part="findings">
+      <% version.findings.sorted.limit(Finding::PER_PAGE).each do |finding| %>
+        <%== render("components/finding", locals: {finding:}) %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

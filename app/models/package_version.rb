@@ -1,0 +1,336 @@
+# frozen_string_literal: true
+
+require "digest"
+require "fileutils"
+require "securerandom"
+# Only the limits: nothing else of nexo_pack is loaded in the web process.
+require_relative "../../gems/nexo_pack/lib/nexo_pack/limits"
+
+# One uploaded .nexo, stored by content (storage/packages/<sha256>.nexo) and taken through intake
+# (Intake::Pipeline) to a verdict: ready, needs_review or rejected. The status never changes on
+# activation; Package#active_version says what runs, and activated_at marks versions that ran.
+class PackageVersion < ActiveRecord::Base
+  STATUSES = %w[uploaded checking ready needs_review rejected].freeze
+  FINISHED = %w[ready needs_review rejected].freeze
+  STEPS = %w[unpack manifest code install reflect compare].freeze
+  STEP_STATES = %w[todo run ok wait fail].freeze
+  # zstd's frame magic: every .nexo starts with it.
+  MAGIC = "\x28\xB5\x2F\xFD".b
+  CHUNK = 64 * 1024
+  MAX_BYTES = NexoPack::Limits::PACKED_BYTES
+  VERSION_FORMAT = /\A\d{1,9}\.\d{1,9}\.\d{1,9}(?:[-+][0-9A-Za-z.-]{1,40})?\z/
+  TOOL_CAPABILITIES = %w[read write shell pay].freeze
+  PER_PAGE = 50
+
+  # One thing nexo.yml asks to be bound: kind provider (name "model"), mcp or secret.
+  Requirement = Data.define(:kind, :name)
+
+  # What a version can reach: [capability, tool] pairs, MCP server => allowed tools, fetch hosts.
+  Surface = Data.define(:capabilities, :mcp, :hosts) do
+    def mcp_tools = mcp.flat_map { |server, tools| tools.map { [server, it] } }
+  end
+  NO_SURFACE = Surface.new(capabilities: [], mcp: {}, hosts: [])
+
+  # What changed between two versions (#diff_against). Capabilities are [capability, tool] pairs,
+  # MCP tools [server, tool] pairs on servers both versions use.
+  Diff = Data.define(:added_capabilities, :removed_capabilities, :added_mcp, :removed_mcp, :added_mcp_tools,
+    :removed_mcp_tools, :added_hosts, :removed_hosts, :added_secrets, :removed_secrets) do
+    def additions? = [added_capabilities, added_mcp, added_mcp_tools, added_hosts, added_secrets].any?(&:any?)
+
+    def removals? = [removed_capabilities, removed_mcp, removed_mcp_tools, removed_hosts, removed_secrets].any?(&:any?)
+
+    # "Adds a write and a web host", "Removes access" or "No capability changes".
+    def sentence
+      parts = added_capabilities.group_by(&:first).map { |capability, pairs| capability_words(capability, pairs.size) }
+      parts << I18n.t("agents.changes.mcp", count: added_mcp.size) if added_mcp.any?
+      parts << I18n.t("agents.changes.mcp_tool", count: added_mcp_tools.size) if added_mcp_tools.any?
+      parts << I18n.t("agents.changes.host", count: added_hosts.size) if added_hosts.any?
+      parts << I18n.t("agents.changes.secret", count: added_secrets.size) if added_secrets.any?
+      return I18n.t("agents.changes.adds", list: join(parts)) if parts.any?
+
+      removals? ? I18n.t("agents.changes.removes_only") : I18n.t("agents.changes.none")
+    end
+
+    private
+
+    # A worker may reflect a capability that isn't one of ours: it is named as written.
+    def capability_words(capability, count)
+      return I18n.t("agents.changes.capability.#{capability}", count:) if TOOL_CAPABILITIES.include?(capability)
+
+      I18n.t("agents.changes.unknown_capability", count:, capability:)
+    end
+
+    def join(parts) = (parts.size > 1) ? "#{parts[0..-2].join(", ")} #{I18n.t("agents.changes.and")} #{parts.last}" : parts.first
+  end
+
+  belongs_to :package, optional: true
+  belongs_to :uploaded_by, class_name: "User"
+  has_many :findings, dependent: :delete_all
+  has_many :bindings, class_name: "PackageBinding", dependent: :delete_all
+  has_one :acknowledgement, class_name: "WarningAcknowledgement", dependent: :delete
+
+  enum :status, STATUSES.index_by(&:itself), validate: true
+
+  validates :digest, presence: true, uniqueness: true
+  validates :byte_size, numericality: {greater_than: 0, less_than_or_equal_to: MAX_BYTES}
+  validates :version, format: {with: VERSION_FORMAT}, allow_nil: true
+
+  scope :newest_first, -> { order(created_at: :desc, id: :desc) }
+
+  # The field → message map after a failed #bind!.
+  attr_reader :binding_errors
+
+  # Where stored packages live (COLMENA_PACKAGES, else storage/packages).
+  def self.storage = Pathname(ENV.fetch("COLMENA_PACKAGES") { Colmena.root.join("storage/packages").to_s })
+
+  # POST /packages, POST /api/packages: streams `io` to storage/packages/<sha256>.nexo and records
+  # the version as uploaded (package.uploaded). The same bytes again return the existing version
+  # (#previously_new_record? false), back to uploaded when its intake never finished (#recheck!).
+  # An empty file, one without the zstd magic or one over the limit comes back unsaved, with the
+  # error on :package.
+  def self.receive!(io:, by:)
+    version = new(uploaded_by: by)
+    head = io.read(MAGIC.bytesize).to_s.b
+    return version.refuse(:empty_package) if head.empty?
+    return version.refuse(:not_a_package) unless head == MAGIC
+
+    io.rewind
+    stored = store(io)
+    return version.refuse(:package_too_large, count: MAX_BYTES / 1024**2) if stored[:byte_size] > MAX_BYTES
+
+    version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
+    existing = find_by(digest: version.digest)
+    return existing.tap(&:recheck!) if existing
+
+    transaction do
+      version.save!
+      AuditEvent.record!(actor: by, action: "package.uploaded", subject: version)
+    end
+    version
+  rescue ActiveRecord::RecordNotUnique # the same bytes uploaded twice at once
+    find_by!(digest: version.digest)
+  ensure
+    FileUtils.rm_f(stored[:partial]) if stored
+  end
+
+  # Copies io in chunks to a partial file while hashing it, then moves it to its digest's name.
+  def self.store(io)
+    FileUtils.mkdir_p(storage)
+    partial = storage.join("upload-#{SecureRandom.hex(8)}.part")
+    sha = Digest::SHA256.new
+    byte_size = 0
+    File.open(partial, "wbx", 0o600) do |file|
+      while (chunk = io.read(CHUNK))
+        sha.update(chunk)
+        byte_size += chunk.bytesize
+        file.write(chunk) if byte_size <= MAX_BYTES
+      end
+    end
+    digest = sha.hexdigest
+    File.rename(partial, storage.join("#{digest}.nexo")) if byte_size <= MAX_BYTES
+    {digest:, byte_size:, partial:}
+  rescue
+    FileUtils.rm_f(partial) if partial # a copy that failed halfway (a full disk) leaves nothing
+    raise
+  end
+
+  # The surface nexo.yml declares.
+  def self.declared_surface(manifest)
+    manifest = {} unless manifest.is_a?(Hash)
+    capabilities = manifest["capabilities"].is_a?(Hash) ? manifest["capabilities"] : {}
+    servers = manifest["mcp"].is_a?(Hash) ? manifest["mcp"] : {}
+    Surface.new(
+      capabilities: TOOL_CAPABILITIES.flat_map { |capability| strings(capabilities[capability]).map { [capability, it] } }.uniq,
+      mcp: servers.to_h { |name, server| [name.to_s, strings(server.is_a?(Hash) ? server["allow"] : nil).uniq] },
+      hosts: strings(capabilities["fetch"]).uniq
+    )
+  end
+
+  # The surface the worker reflected, the union over its agents (references.md payload).
+  def self.reflected_surface(reflection)
+    agents = Array(reflection.is_a?(Hash) ? reflection["agents"] : nil).grep(Hash)
+    mcp = Hash.new { |hash, name| hash[name] = [] }
+    agents.flat_map { Array(it["mcp"]).grep(Hash) }.each { |server| mcp[server["name"].to_s].concat(strings(server["allow"])) }
+    Surface.new(
+      capabilities: agents.flat_map { Array(it["tools"]).grep(Hash).map { |tool| [tool["capability"].to_s, tool["name"].to_s] } }.uniq,
+      mcp: mcp.transform_values(&:uniq).to_h,
+      hosts: agents.flat_map { strings(it["fetch_allow"]) }.uniq
+    )
+  end
+
+  def self.strings(list) = Array(list).grep(String)
+
+  # Marks this unsaved version refused with error `type` on :package; returns it.
+  def refuse(type, **options)
+    errors.add(:package, type, **options)
+    self
+  end
+
+  def path = self.class.storage.join("#{digest}.nexo")
+
+  def finished? = FINISHED.include?(status)
+
+  def step_state(key) = step_states.to_h.fetch(key.to_s, "todo")
+
+  def identified? = package_id.present? && version.present?
+
+  # "support-triage-1.5.0.nexo", nil before the unpack step identifies it.
+  def file_name = identified? ? "#{package.name}-#{version}.nexo" : nil
+
+  # "9e1c…a04f".
+  def short_digest = "#{digest[0, 4]}…#{digest[-4..]}"
+
+  def active? = package.present? && package.active_version_id == id
+
+  # It ran before and another version runs now.
+  def retired? = activated_at.present? && !active?
+
+  def declared_surface = self.class.declared_surface(manifest)
+
+  def reflected_surface = self.class.reflected_surface(reflection)
+
+  # The reflection when the worker read the code, else what nexo.yml declares.
+  def surface = reflection ? reflected_surface : declared_surface
+
+  def secrets = self.class.strings(manifest.is_a?(Hash) ? manifest["secrets"] : nil).uniq
+
+  # What changed from `other` (nil: nothing before). Reads reflection when both sides have one,
+  # else both manifests, so the two sides are always compared like with like.
+  def diff_against(other)
+    reflected = reflection && other&.reflection
+    mine = reflected ? reflected_surface : declared_surface
+    theirs = if other
+      reflected ? other.reflected_surface : other.declared_surface
+    else
+      NO_SURFACE
+    end
+    shared = mine.mcp.keys & theirs.mcp.keys
+    mine_tools = mine.mcp_tools.select { shared.include?(it.first) }
+    their_tools = theirs.mcp_tools.select { shared.include?(it.first) }
+    their_secrets = other ? other.secrets : []
+    Diff.new(
+      added_capabilities: mine.capabilities - theirs.capabilities, removed_capabilities: theirs.capabilities - mine.capabilities,
+      added_mcp: mine.mcp.keys - theirs.mcp.keys, removed_mcp: theirs.mcp.keys - mine.mcp.keys,
+      added_mcp_tools: mine_tools - their_tools, removed_mcp_tools: their_tools - mine_tools,
+      added_hosts: mine.hosts - theirs.hosts, removed_hosts: theirs.hosts - mine.hosts,
+      added_secrets: secrets - their_secrets, removed_secrets: their_secrets - secrets
+    )
+  end
+
+  # The steps a live frame redraws for a step message: just that one while checking, all of them
+  # once finished (the run can end before the stream reads its queued step messages).
+  def steps_to_show(step) = finished? ? STEPS : [step.to_s] & STEPS
+
+  # The version uploaded before this one, for the Versions tab's "Changes".
+  def previous_version = package && package.versions.where(created_at: ...created_at).newest_first.first
+
+  # One provider requirement (key "model"), one per MCP server and one per secret in nexo.yml.
+  def requirements
+    servers = (manifest.is_a?(Hash) && manifest["mcp"].is_a?(Hash)) ? manifest["mcp"].keys.map(&:to_s) : []
+    [Requirement.new(kind: "provider", name: "model")] +
+      servers.map { Requirement.new(kind: "mcp", name: it) } +
+      secrets.map { Requirement.new(kind: "secret", name: it) }
+  end
+
+  # Model capability needs from nexo.yml (["tools", "structured_output"]), [] when absent.
+  def model_needs = self.class.strings((manifest.is_a?(Hash) && manifest["model"].is_a?(Hash)) ? manifest["model"]["needs"] : nil)
+
+  # Every requirement has a saved binding whose target still exists and still fits (a stdio
+  # server edited after binding loses its approval).
+  def bindings_complete?
+    saved = bindings.includes(:target).index_by { [it.kind, it.requirement] }
+    requirements.all? { |requirement| saved[[requirement.kind, requirement.name]]&.valid? }
+  end
+
+  # Why this version can't be activated (:blocked, :checking, :active, :unacknowledged,
+  # :missing_bindings), nil when it can.
+  def blocker
+    if package.nil? || rejected? then :blocked
+    elsif !finished? then :checking
+    elsif active? then :active
+    elsif needs_review? && acknowledgement.nil? then :unacknowledged
+    elsif !bindings_complete? then :missing_bindings
+    end
+  end
+
+  def activatable? = blocker.nil?
+
+  # The same bytes uploaded again. A version whose intake didn't finish (it crashed, or the cell
+  # was stopped or gave no answer) goes back to uploaded for the runner, claimed with a
+  # conditional UPDATE; a version rejected for what it contains stays rejected. True when queued.
+  def recheck!
+    return false unless rejected? && findings.exists?(stage: "s0", category: Finding::UNFINISHED)
+    return false unless self.class.where(id:, status: "rejected").update_all(status: "uploaded", updated_at: Time.current) == 1
+
+    reload.update!(step_states: STEPS.to_h { [it, "todo"] })
+    true
+  end
+
+  # POST /agents/:name/acknowledgements: records who reviewed the warnings, with its audit event
+  # (package.warnings_acknowledged). True when this version (needs_review) has its
+  # acknowledgement, false for any other status.
+  def acknowledge!(by:)
+    return false unless needs_review?
+    return true if acknowledgement
+
+    transaction do
+      create_acknowledgement!(user: by)
+      AuditEvent.record!(actor: by, action: "package.warnings_acknowledged", subject: self)
+    end
+    true
+  rescue ActiveRecord::RecordNotUnique # acknowledged by someone else at the same moment
+    reload
+    true
+  end
+
+  # The binding each requirement shows in the Connections form, by [kind, requirement]: the saved
+  # ones, or with none saved yet, the active version's.
+  def form_bindings
+    source = (bindings.exists? || active?) ? self : package&.active_version
+    source ? source.bindings.includes(:target).index_by { [it.kind, it.requirement] } : {}
+  end
+
+  # PATCH /agents/:name/bindings: replaces this version's bindings with the form's
+  # (provider_config_id, model, mcp[<name>], secrets[<NAME>]) and records
+  # package.bindings_updated. A requirement left blank stays unbound. False, saving nothing, with
+  # #binding_errors by field when a target is invalid, a provider has no model or a model has no
+  # provider.
+  def bind!(params, by:)
+    params = params.to_h
+    @binding_errors = {}
+    rows = requirements.filter_map { |requirement| build_binding(requirement, params, by) }
+    rows.each do |row|
+      row.errors.each { |error| @binding_errors[(error.attribute == :model) ? "model" : row.field] ||= error.message } unless row.valid?
+    end
+    return false if @binding_errors.any?
+
+    transaction do
+      bindings.delete_all
+      rows.each(&:save!)
+      AuditEvent.record!(actor: by, action: "package.bindings_updated", subject: self, data: {count: rows.size})
+    end
+    bindings.reset
+    true
+  end
+
+  private
+
+  def build_binding(requirement, params, by)
+    model = params["model"].to_s
+    id, target = case requirement.kind
+    when "provider" then params["provider_config_id"].then { [it, ProviderConfig.find_by(id: it.to_s)] }
+    when "mcp" then selected(params, "mcp", requirement.name).then { [it, McpServer.find_by(id: it)] }
+    else selected(params, "secrets", requirement.name).then { [it, Secret.find_by(id: it)] }
+    end
+    if id.to_s.strip.empty?
+      # A model typed with no provider chosen would otherwise be dropped without a word.
+      @binding_errors["provider_config_id"] = I18n.t("errors.messages.blank") if requirement.kind == "provider" && model.strip.present?
+      return
+    end
+
+    PackageBinding.new(package_version: self, kind: requirement.kind, requirement: requirement.name, target:,
+      model: (requirement.kind == "provider") ? model : nil, bound_by: by)
+  end
+
+  def selected(params, group, name) = params[group].is_a?(Hash) ? params[group][name].to_s : ""
+end

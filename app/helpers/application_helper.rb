@@ -39,6 +39,12 @@ module ApplicationHelper
       %(<use href="/assets/icons/lucide.svg##{name}"></use></svg>)
   end
 
+  # A <turbo-stream> element for an SSE frame: action on target with the rendered html.
+  def turbo_stream(action, target, html = nil)
+    template = html ? "<template>#{html}</template>" : ""
+    %(<turbo-stream action="#{Rack::Utils.escape_html(action)}" target="#{Rack::Utils.escape_html(target)}">#{template}</turbo-stream>)
+  end
+
   private
 
   def browser_locale = accepted_languages.find { |locale| I18n.available_locales.include?(locale) }

@@ -16,6 +16,7 @@ es:
     auth:
       in_colmena: "en Colmena"
     nav:
+      agents: "Agentes"
       connections: "Conexiones"
       label: "Principal"
   date:

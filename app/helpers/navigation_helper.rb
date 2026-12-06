@@ -3,6 +3,7 @@
 module NavigationHelper
   # Top bar entries, {key:, path:, permission:}; the label is t("layout.nav.<key>"). Feature specs add theirs.
   ITEMS = [
+    {key: "agents", path: "/agents", permission: :read},
     {key: "connections", path: "/connections", permission: :manage_connections}
   ].freeze
 

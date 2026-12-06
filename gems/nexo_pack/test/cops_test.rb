@@ -48,6 +48,18 @@ class CopsTest < Minitest::Test
       findings.map { [it.line, it.severity] }
   end
 
+  def test_a_disable_comment_is_a_finding_and_hides_nothing
+    findings = cops("tools/a.rb" => <<~RUBY)
+      # rubocop:disable Nexo/NoEval
+      eval(code)
+      system("id") # rubocop:disable all
+      # rubocop:todo Nexo/NoShell
+    RUBY
+
+    assert_equal [[1, "Nexo/NoCopDirective", "high"], [3, "Nexo/NoCopDirective", "high"], [4, "Nexo/NoCopDirective", "high"],
+      [2, "Nexo/NoEval", "critical"], [3, "Nexo/NoShell", "high"]], findings.map { [it.line, it.category, it.severity] }
+  end
+
   def test_fetch_is_not_a_tool_capability
     findings = cops("agent.rb" => "tools Sneaky, capability: :fetch\ntools Fine, capability: :read\n")
 

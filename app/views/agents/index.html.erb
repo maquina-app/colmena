@@ -1,0 +1,41 @@
+<%# Locals: packages (at most Package::PER_PAGE, by name). %>
+<div data-page-part="head">
+  <div>
+    <h1><%= t("agents.title") %></h1>
+    <p data-page-part="lede"><%= t("agents.lede") %></p>
+  </div>
+  <% if can?(:manage_packages) %>
+    <div data-page-part="actions">
+      <%== render("components/button", locals: {label: t("agents.upload"), variant: "primary", href: "/agents/new"}) %>
+    </div>
+  <% end %>
+</div>
+
+<% if packages.any? %>
+  <% rows = capture_erb do %>
+    <% packages.each do |package| %>
+      <% shown = package.active_version || package.latest_version %>
+      <% variant, key = package.status %>
+      <% cells = capture_erb do %>
+        <td>
+          <a href="<%= agent_path(package) %>" data-row-list-part="title"><%= package.name %></a>
+          <% if package.description.present? %>
+            <span data-row-list-part="sub"><%= package.description %></span>
+          <% end %>
+        </td>
+        <td data-mono="true" data-agents-part="nowrap"><%= shown&.version %></td>
+        <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label: t("agents.status.#{key}")}) %></td>
+        <td data-muted="true" data-agents-part="nowrap"><%= t("agents.no_trigger") %></td>
+        <td data-muted="true" data-agents-part="nowrap"><%= capability_words(shown) %></td>
+        <td data-row-list-part="end" data-muted="true"><%= t("agents.never") %></td>
+      <% end %>
+      <%== render("components/row_list/row", locals: {body: cells}) %>
+    <% end %>
+  <% end %>
+  <% columns = %w[agent version status starts can].map { {label: t("agents.columns.#{it}")} } + [{label: t("agents.columns.last_run"), end: true}] %>
+  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+<% else %>
+  <%== render("components/empty", locals: {title: t("agents.empty_title"), body: t("agents.empty_body")}) %>
+<% end %>
+
+<p data-agents-part="hint"><%= t("agents.from_terminal") %> <code>nexo-pack push --to <%= secret_base_url %></code></p>

@@ -1,0 +1,3 @@
+<%# The intake verdict as a status. Locals: version. %>
+<% variant, label = intake_status(version) %>
+<span id="intake-status"><%== render("components/status", locals: {variant:, label:}) %></span>

@@ -3,6 +3,8 @@
 require_relative "config/environment"
 require_relative "lib/colmena/request_log"
 require_relative "lib/colmena/security_headers"
+require_relative "lib/colmena/upload_limit"
+require_relative "lib/colmena/form_method"
 
 # Boot step 4: start runtime tasks. Falcon (`falcon host falcon.rb` and `falcon serve`)
 # parses this file inside the worker's reactor task, so each runtime task is its child and
@@ -20,7 +22,12 @@ end
 
 use Colmena::SecurityHeaders
 use Colmena::RequestLog
-# Turns a form's _method=DELETE/PATCH into the verb, before Rack::Attack sees the request.
-use Rack::MethodOverride
+# Unlinks the tempfiles Rack parses from an accepted upload once the response is sent.
+use Rack::TempfileReaper
+# Refuses oversized package uploads and file uploads anywhere else, before anything reads a body.
+use Colmena::UploadLimit
+# Turns a form's _method=DELETE/PATCH into the verb, before Rack::Attack sees the request. Not on
+# the upload paths: their body is parsed only after the route knows who is asking.
+use Colmena::FormMethod
 use Rack::Attack
 run App.freeze.app

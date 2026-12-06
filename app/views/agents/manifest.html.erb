@@ -1,0 +1,3 @@
+<%# Locals: package, version. %>
+<%== render("agents/_head", locals: {package:, current: "manifest", version:}) %>
+<pre data-agents-part="code" aria-label="<%= t("agents.manifest.label", version: version.version) %>"><%= manifest_yaml(version) %></pre>

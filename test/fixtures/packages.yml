@@ -1,0 +1,4 @@
+support_triage:
+  name: "support-triage"
+  description: "Triages new Linear issues and drafts customer replies."
+  active_version: triage_140

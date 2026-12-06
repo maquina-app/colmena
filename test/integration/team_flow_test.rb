@@ -8,7 +8,7 @@ class TeamFlowTest < RouteTest
   SETUP_TOKEN = "cst_TeamFlowSetupTokenForTheSuite"
 
   def setup
-    [AuditEvent, ProviderConfig, McpServer, Secret, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
+    empty_instance!
     @token_was = ENV["COLMENA_SETUP_TOKEN"]
     ENV["COLMENA_SETUP_TOKEN"] = SETUP_TOKEN
   end

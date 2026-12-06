@@ -1,0 +1,58 @@
+# frozen_string_literal: true
+
+module Intake
+  # The reflect step: stores what the worker says the code does and compares it with nexo.yml
+  # (S5). A reflected tool, MCP tool or host that isn't declared is high; a declaration nothing
+  # uses is low. Answers the step state and the findings to record.
+  class Reflect
+    def initialize(reflector)
+      @reflector = reflector
+    end
+
+    def call(version)
+      reflection = @reflector.call(version)
+      return ["wait", []] if reflection == :pending
+
+      version.update!(reflection:)
+      findings = self.class.compare(version.declared_surface, version.reflected_surface)
+      [(findings.any? { it["severity"] == "high" }) ? "fail" : "ok", findings]
+    end
+
+    def self.compare(declared, reflected)
+      undeclared_tools(declared, reflected) + undeclared_hosts(declared, reflected) + unused(declared, reflected)
+    end
+
+    def self.undeclared_tools(declared, reflected)
+      tools = (reflected.capabilities - declared.capabilities).map do |capability, tool|
+        finding("undeclared_tool", "high", "#{tool} runs as #{capability} but nexo.yml doesn't declare it", "capability" => capability, "tool" => tool, "key" => "capabilities.#{capability}")
+      end
+      mcp = (reflected.mcp_tools - declared.mcp_tools).map do |server, tool|
+        finding("undeclared_tool", "high", "#{server}.#{tool} is used but not allowed in nexo.yml", "mcp" => server, "tool" => tool, "key" => "mcp.#{server}.allow")
+      end
+      tools + mcp
+    end
+
+    def self.undeclared_hosts(declared, reflected)
+      (reflected.hosts - declared.hosts).map do |host|
+        finding("undeclared_host", "high", "#{host} is fetched but not in capabilities.fetch", "host" => host, "key" => "capabilities.fetch")
+      end
+    end
+
+    def self.unused(declared, reflected)
+      tools = (declared.capabilities - reflected.capabilities).map do |capability, tool|
+        finding("unused_declaration", "low", "#{tool} is declared but unused", "name" => tool, "capability" => capability, "key" => "capabilities.#{capability}")
+      end
+      mcp = (declared.mcp_tools - reflected.mcp_tools).map do |server, tool|
+        finding("unused_declaration", "low", "#{server}.#{tool} is allowed but unused", "name" => "#{server}.#{tool}", "key" => "mcp.#{server}.allow")
+      end
+      hosts = (declared.hosts - reflected.hosts).map do |host|
+        finding("unused_declaration", "low", "#{host} is declared but never fetched", "name" => host, "key" => "capabilities.fetch")
+      end
+      tools + mcp + hosts
+    end
+
+    def self.finding(category, severity, message, data)
+      {"stage" => "s5", "category" => category, "severity" => severity, "path" => "nexo.yml", "message" => message, "data" => data}
+    end
+  end
+end
