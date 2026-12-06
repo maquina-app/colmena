@@ -24,6 +24,8 @@ module Intake
     PASSED_ENV = %w[PATH LANG BUNDLE_PATH GEM_HOME GEM_PATH].freeze
     GEMFILE = Colmena.root.join("gems/nexo_pack/Gemfile").to_s
     COMMAND = [RbConfig.ruby, "-rbundler/setup", Colmena.root.join("gems/nexo_pack/exe/nexo-pack").to_s, "intake"].freeze
+    # mxc has no open-files limit: every command starts through this, which sets one and execs it.
+    FILE_LIMIT = [RbConfig.ruby, "-e", "Process.setrlimit(:NOFILE, 256); exec(*ARGV)"].freeze
     UNAVAILABLE = "Intake's sandbox can't run on this server; an operator must fix it (bin/colmena doctor)"
 
     # sandbox: a class built like MXC::Sandbox.new(readable:, writable:, directory:, env:).
@@ -53,7 +55,7 @@ module Intake
 
       output = +""
       written = 0
-      result = sandbox.run(*@command, path) do |chunk|
+      result = sandbox.run(*FILE_LIMIT, *@command, path) do |chunk|
         written += chunk.content.bytesize
         raise TooMuchOutput if written > OUTPUT_BYTES
 

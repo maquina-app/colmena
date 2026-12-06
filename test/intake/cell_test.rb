@@ -72,14 +72,14 @@ class CellTest < ColmenaTest
     FileUtils.rm_f(escape) if escape
   end
 
-  test "the child keeps its temp files in the cell's home and gets no Colmena secrets" do
+  test "the child keeps its temp files in the cell's home, gets no Colmena secrets and few files" do
     require_sandbox!
 
     facts = probe(<<~RUBY)
-      {"tmpdir" => File.realpath(ENV.fetch("TMPDIR")) == Dir.pwd, "keys" => ENV.keys.grep(/COLMENA/)}
+      {"tmpdir" => File.realpath(ENV.fetch("TMPDIR")) == Dir.pwd, "keys" => ENV.keys.grep(/COLMENA/), "files" => Process.getrlimit(:NOFILE).first}
     RUBY
 
-    assert_equal({"tmpdir" => true, "keys" => []}, facts)
+    assert_equal({"tmpdir" => true, "keys" => [], "files" => 256}, facts)
   end
 
   test "a host that can't run the sandbox gets one finding and nothing runs" do
