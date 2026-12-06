@@ -333,22 +333,24 @@ class PackageVersion < ActiveRecord::Base
     params = params.to_h
     @binding_errors = {}
     @provider_copied_from = nil
-    kept = kept_provider_binding unless by.owner?
-    return refuse_provider_change(by) if !by.owner? && provider_change?(params, kept)
+    # One transaction (BEGIN IMMEDIATE) from check to write: the owner's row a copy points at
+    # can't change in between.
+    saved = transaction do
+      kept = kept_provider_binding unless by.owner?
+      next refuse_provider_change(by) if !by.owner? && provider_change?(params, kept)
 
-    rows = requirements.filter_map { binding_for(it, params, by, kept) }
-    rows.each do |row|
-      row.errors.each { |error| @binding_errors[(error.attribute == :model) ? "model" : row.field] ||= error.message } unless row.valid?
-    end
-    return false if @binding_errors.any?
+      rows = requirements.filter_map { binding_for(it, params, by, kept) }
+      rows.each do |row|
+        row.errors.each { |error| @binding_errors[(error.attribute == :model) ? "model" : row.field] ||= error.message } unless row.valid?
+      end
+      next false if @binding_errors.any?
 
-    transaction do
-      bindings.delete_all
-      rows.each(&:save!)
+      replace_bindings(rows)
       AuditEvent.record!(actor: by, action: "package.bindings_updated", subject: self, data: {count: rows.size, provider_copied_from: @provider_copied_from}.compact)
+      true
     end
     bindings.reset
-    true
+    saved
   end
 
   # The provider binding a non-owner's save keeps: this version's own, else a copy of the active
@@ -371,6 +373,20 @@ class PackageVersion < ActiveRecord::Base
     sent.any? { |key, value| value != ((key == "model") ? kept&.model : kept&.target_id).to_s }
   end
 
+  # Writes only what changed: an unchanged row stays, with who bound it and the copies that point
+  # at it; a changed or dropped row is deleted, which unlinks its copies (they stop counting).
+  def replace_bindings(rows)
+    existing = bindings.reload.index_by { [it.kind, it.requirement] }
+    rows.each do |row|
+      old = existing.delete([row.kind, row.requirement])
+      next if old && old.attributes.slice(*PackageBinding::KEPT) == row.attributes.slice(*PackageBinding::KEPT)
+
+      old&.delete
+      row.save!
+    end
+    existing.each_value(&:delete)
+  end
+
   def refuse_provider_change(by)
     @binding_errors["provider_config_id"] = I18n.t("errors.messages.owner_only")
     AuditEvent.record!(actor: by, action: "package.binding_refused", subject: self, data: {reason: "provider_owner_only"})
@@ -389,7 +405,7 @@ class PackageVersion < ActiveRecord::Base
 
       row.bound_by = by
       row.copied_from = kept.copied_from || kept
-      @provider_copied_from = kept.package_version.version
+      @provider_copied_from = row.copied_from.package_version.version
     end
   end
 

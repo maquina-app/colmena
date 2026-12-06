@@ -7,6 +7,8 @@ class PackageBinding < ActiveRecord::Base
   MAX_MODEL = 200
   # What a copy must keep from the row it was copied from.
   COPIED = %w[kind requirement target_type target_id model].freeze
+  # What makes a saved row the same as a new one (PackageVersion#bind! keeps it in place).
+  KEPT = [*COPIED, "copied_from_id"].freeze
 
   belongs_to :package_version
   # Optional only so a missing or deleted target reads "isn't valid" rather than "can't be empty".

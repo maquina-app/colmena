@@ -146,7 +146,19 @@ class PackageVersionTest < ColmenaTest
     refute version.reload.bindings_complete?
   end
 
-  test "a copy of a copy points at the owner's row" do
+  test "saving the source's other connections keeps its copies linked" do
+    version = package_versions(:triage_150)
+    version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
+    origin = package_bindings(:triage_140_model)
+
+    assert package_versions(:triage_140).bind!({"mcp" => {"linear" => ""}, "secrets" => {"HELPDESK_TOKEN" => secrets(:slack_bot).id.to_s}}, by: users(:maintainer))
+
+    assert_equal origin, version.bindings.find_by!(kind: "provider").copied_from
+    assert PackageBinding.exists?(origin.id), "the unchanged provider row stays in place"
+    assert version.reload.bindings_complete?
+  end
+
+  test "a copy of a copy points at the owner's row and names its version" do
     version = package_versions(:triage_150)
     version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
     next_version = PackageVersion.create!(package: packages(:support_triage), version: "1.6.0", digest: "e" * 64, byte_size: 10,
@@ -155,6 +167,7 @@ class PackageVersionTest < ColmenaTest
 
     assert next_version.bind!(bound_params.except("provider_config_id", "model"), by: users(:maintainer))
     assert_equal package_bindings(:triage_140_model), next_version.bindings.find_by!(kind: "provider").copied_from
+    assert_equal "1.4.0", AuditEvent.where(action: "package.bindings_updated").last.data["provider_copied_from"]
   end
 
   test "a provider binding made by a maintainer is invalid" do
