@@ -62,6 +62,8 @@ class Trigger < ActiveRecord::Base
 
   validates :name, presence: true, length: {maximum: MAX_NAME}, uniqueness: true
   validates :name, format: {with: NAME_FORMAT}, allow_blank: true
+  # Standalone ActiveRecord does not require a belongs_to: an unknown agent is a form error.
+  validates :package, presence: true
   validates :kind, inclusion: {in: KINDS}
   validates :overlap, inclusion: {in: OVERLAPS}
   validates :time_zone, inclusion: {in: ->(_) { User::TIME_ZONES }}, if: :schedule?
@@ -251,15 +253,16 @@ class Trigger < ActiveRecord::Base
   end
 
   # POST /triggers/:id/runs: a manual run on the active version with this trigger's input. A
-  # webhook replays the payload of its newest accepted delivery under the trust that delivery
-  # arrived with. The run, or :no_active_version or :no_delivery.
+  # webhook replays the payload of its newest accepted delivery under the trigger's trust as it
+  # is set now, not as it was when the delivery came. The run, or :no_active_version or
+  # :no_delivery.
   def run_now!(by:, broadcaster: Colmena::Broadcaster)
     active = package.active_version or return :no_active_version
     return Run.start!(version: active, payload: input || {}, started_by: by, source: "manual", trigger: self, broadcaster:) if schedule?
 
     delivered = last_delivered_run or return :no_delivery
     Run.start!(version: active, payload: delivered.payload, started_by: by, source: "manual", trigger: self,
-      trusted_input: delivered.trusted_input, broadcaster:)
+      trusted_input:, broadcaster:)
   end
 
   # The run behind the newest accepted delivery; nil when none, or its payload was purged.
@@ -317,7 +320,11 @@ class Trigger < ActiveRecord::Base
     Reception.new(status: 200, body: {"duplicate" => true, "run_id" => original.run_id}, run: nil, delivery:)
   end
 
+  # Bytes that are not UTF-8 are no JSON document (JSON.parse lets them through, and the run's
+  # payload could not be stored).
   def parse_object(body)
+    return nil unless body.valid_encoding?
+
     parsed = JSON.parse(body)
     parsed.is_a?(Hash) ? parsed : nil
   rescue JSON::ParserError, EncodingError

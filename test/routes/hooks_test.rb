@@ -145,6 +145,17 @@ class HooksTest < RouteTest
     assert_equal 404, last_response.status
   end
 
+  test "a 404 is empty and never cached, not the HTML not-found page" do
+    requests = [-> { post "/hooks/lin-0000000000", "{}" }, -> { get "/hooks/#{linear.slug}" }, -> { post "/hooks/#{linear.slug}/more", "{}" },
+      -> { post "/hooks", "{}" }]
+    requests.each do |request|
+      request.call
+      assert_equal 404, last_response.status
+      assert_empty last_response.body
+      assert_equal "no-store", last_response.headers["cache-control"]
+    end
+  end
+
   test "oversized body 413 without reading it all" do
     input = Struct.new(:read_sizes) do
       def read(size = nil, *) = (read_sizes << size) && ("x" * [size || 0, Trigger::MAX_BODY + 1].min)
@@ -173,6 +184,20 @@ class HooksTest < RouteTest
     post_linear
     assert_equal 409, last_response.status
     assert_equal({"error" => "no_active_version"}, json)
+  end
+
+  test "an empty body is refused by its signature, and a signed body that is not UTF-8 is an invalid body" do
+    post "/hooks/#{linear.slug}", ""
+    assert_equal 401, last_response.status
+    assert_equal "", last_response.body
+
+    body = linear_body.b.sub("LIN-4821".b, "LIN-\xFF".b)
+    assert_no_difference -> { Run.count } do
+      post_linear(body, delivery: "u-1")
+    end
+    assert_equal 400, last_response.status
+    assert_equal({"error" => "invalid_body"}, json)
+    assert_equal %w[invalid_body bad_signature], linear.deliveries.pluck(:status)
   end
 
   test "a form encoded body is not parsed before the route" do

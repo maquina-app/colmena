@@ -55,7 +55,8 @@ class TriggerPagesTest < RouteTest
     I18n.with_locale(:es) do
       {"*/15 * * * *" => "Cada 15 minutos", "0 9 * * *" => "Todos los días a las 09:00", "30 8 * * 1-5" => "De lunes a viernes a las 08:30",
        "0 18 * * 5" => "Los viernes a las 18:00", "0 9 * * 1,3,5" => "Los lunes, miércoles y viernes a las 09:00",
-       "0 9 1 * *" => "Horario personalizado", "nope" => "Horario personalizado"}.each do |cron, words|
+       "0 9 1 * *" => "Horario personalizado", "nope" => "Horario personalizado",
+       "*/45 * * * *" => "Horario personalizado", "*/1 * * * *" => I18n.t("triggers.cron.every_minute"), "0 24 * * *" => "Horario personalizado"}.each do |cron, words|
         assert_equal words, helper.cron_words(cron), cron
       end
     end

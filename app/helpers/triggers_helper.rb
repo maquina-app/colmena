@@ -15,9 +15,12 @@ module TriggersHelper
 
     if hour == "*" && weekday == "*"
       return t("triggers.cron.every_minute") if minute == "*"
-      return t("triggers.cron.every_minutes", n: minute.delete_prefix("*/")) if minute.match?(%r{\A\*/\d{1,2}\z})
+      # "*/N" restarts at minute 0 of every hour: it is "every N minutes" only when N divides 60.
+      every = minute[%r{\A\*/(\d{1,2})\z}, 1].to_i
+      return t("triggers.cron.every_minute") if every == 1
+      return t("triggers.cron.every_minutes", n: every) if every > 1 && (60 % every).zero?
     end
-    return t("triggers.cron.custom") unless minute.match?(NUMBER) && hour.match?(NUMBER)
+    return t("triggers.cron.custom") unless minute.match?(NUMBER) && hour.match?(NUMBER) && hour.to_i < 24
 
     at = format("%02d:%02d", hour.to_i, minute.to_i)
     case weekday

@@ -169,6 +169,31 @@ class TriggersRouteTest < RouteTest
     end
   end
 
+  test "a missing or unknown agent re-renders with 422" do
+    sign_in_as users(:maintainer)
+    assert_no_difference -> { Trigger.count } do
+      post "/triggers", {"kind" => "webhook", "name" => "no-agent", "verifier" => "github"}, SAME_ORIGIN
+    end
+    assert_equal 422, last_response.status
+
+    patch "/triggers/#{linear.id}", {"name" => "linear-issues", "package_id" => "999999999"}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_equal packages(:support_triage).id, linear.reload.package_id
+  end
+
+  test "run now on a webhook uses the trigger's trust as it is now, not the delivery's" do
+    sign_in_as users(:operator)
+    trusted = Run.start!(version: package_versions(:triage_140), payload: {"issue" => "LIN-2"}, started_by: nil, source: "webhook", trigger: linear, trusted_input: true)
+    linear.deliveries.create!(status: "accepted", delivery_id: "d-10", run: trusted, received_at: Time.current)
+
+    post "/triggers/#{linear.id}/runs", {}, SAME_ORIGIN
+    assert_equal [{"issue" => "LIN-2"}, false], [Run.last.payload, Run.last.trusted_input], "the trigger is untrusted now"
+
+    linear.update_columns(trusted_input: true)
+    post "/triggers/#{linear.id}/runs", {}, SAME_ORIGIN
+    assert_equal true, Run.last.trusted_input
+  end
+
   test "viewer cannot run now" do
     sign_in_as users(:viewer)
     post "/triggers/#{daily.id}/runs", {}, SAME_ORIGIN

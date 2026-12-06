@@ -26,13 +26,17 @@ module Runtime
     end
 
     def run(_task)
-      loop do
-        tick
-      rescue => error
-        @log.error("cron.failed", error_class: error.class.name)
-      ensure
-        sleep pause
-      end
+      loop { sleep pass }
+    end
+
+    # One pass: fires what is due and answers the seconds to sleep. An error in either step is
+    # logged and answered with EVERY, so a database that fails both does not end the loop.
+    def pass(now = Time.current)
+      tick(now)
+      pause(now)
+    rescue => error
+      @log.error("cron.failed", error_class: error.class.name)
+      @every
     end
 
     # Fires every unpaused schedule due at `now`, oldest first, at most BATCH. Database work only

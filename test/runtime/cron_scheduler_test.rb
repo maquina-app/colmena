@@ -55,6 +55,18 @@ class CronSchedulerTest < ColmenaTest
     end
   end
 
+  test "a pass that fails is logged and answers every, so the loop goes on" do
+    io = StringIO.new
+    scheduler = Runtime::CronScheduler.new(broadcaster: Colmena::Broadcaster.new, log: Colmena::Log.new(io))
+    assert_in_delta Runtime::CronScheduler::EVERY, scheduler.pass, 0.01
+    assert_empty io.string
+
+    due!(daily).update_columns(time_zone: "Nowhere/Nope") # fugit can't parse it: fire! raises
+    assert_equal Runtime::CronScheduler::EVERY, scheduler.pass
+    assert_includes io.string, "cron.failed"
+    assert_includes io.string, "error_class="
+  end
+
   test "runs with the other runtime tasks" do
     assert_includes Runtime::TASKS, Runtime::CronScheduler
   end

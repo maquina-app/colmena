@@ -14,7 +14,7 @@ App.hash_branch(:hooks, "hooks") do |r|
     r.post do
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       trigger = Trigger.receiving(slug)
-      r.halt [404, {"cache-control" => "no-store"}, []] unless trigger
+      hook_not_found unless trigger
 
       body = hook_body(r)
       reception = body ? trigger.receive(headers: hook_headers(r.env), body:) : trigger.reject("too_large")
@@ -24,8 +24,9 @@ App.hash_branch(:hooks, "hooks") do |r|
       hook_log(trigger, reception, started)
       hook_answer(reception)
     end
+    hook_not_found # any other verb
   end
-  r.halt [404, {"cache-control" => "no-store"}, []]
+  hook_not_found
 end
 
 class App
@@ -34,13 +35,17 @@ class App
 
   private
 
+  # An empty 404. The body is [""], not []: Roda's not_found handler replaces an empty-array 404
+  # with the HTML "page not found" view, and a webhook answers JSON or nothing.
+  def hook_not_found = request.halt([404, {"cache-control" => "no-store"}, [""]])
+
   # The body as a String, or nil when it is over Trigger::MAX_BODY: refused from Content-Length
   # alone, or after reading one byte past the cap.
   def hook_body(r)
     length = r.env["CONTENT_LENGTH"].to_s
     return nil if length.match?(/\A\d+\z/) && length.to_i > Trigger::MAX_BODY
 
-    body = r.body&.read(Trigger::MAX_BODY + 1).to_s
+    body = r.body&.read(Trigger::MAX_BODY + 1) || +"" # read(n) is nil at EOF: an empty body
     (body.bytesize > Trigger::MAX_BODY) ? nil : body.force_encoding(Encoding::UTF_8)
   end
 
