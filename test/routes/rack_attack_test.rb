@@ -79,4 +79,23 @@ class RackAttackTest < RouteTest
   def sign_in(email, ip: "198.51.100.7")
     post "/session", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin"}
   end
+
+  test "the 61st post to one webhook in a minute is throttled" do
+    60.times { |i| post "/hooks/lin-0000000000", "{}", "REMOTE_ADDR" => "198.51.100.#{i}" }
+    refute_equal 429, last_response.status
+
+    post "/hooks/lin-0000000000", "{}", "REMOTE_ADDR" => "198.51.100.200"
+    assert_equal 429, last_response.status
+    assert last_response.headers["retry-after"].to_i.positive?
+
+    post "/hooks/brr-0000000000", "{}", "REMOTE_ADDR" => "198.51.100.201"
+    assert_equal 404, last_response.status, "another slug has its own budget"
+  end
+
+  test "one address gets 120 webhook posts a minute across slugs" do
+    120.times { |i| post "/hooks/s#{i}", "{}" }
+    refute_equal 429, last_response.status
+    post "/hooks/other", "{}"
+    assert_equal 429, last_response.status
+  end
 end

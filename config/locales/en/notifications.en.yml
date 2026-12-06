@@ -3,6 +3,7 @@ en:
     held:
       approval: "%{agent} is waiting for a decision: it wants to use %{tool}"
       input: "%{agent} has a question"
+    trigger_failed: "The trigger `%{name}` failed %{failures} times in a row"
     reminder: "Reminder: %{text}"
     open_inbox: "Open in the Inbox"
     test:

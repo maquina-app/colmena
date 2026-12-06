@@ -41,3 +41,4 @@ es:
       package_too_large: "El paquete pasa de %{count} MB."
       stdio_not_approved: "Quien administra aún no permite el comando de este servidor."
       owner_only: "Solo la persona Propietaria elige el proveedor del modelo."
+      invalid_cron: "Escribe cinco campos: minuto, hora, día, mes y día de la semana."

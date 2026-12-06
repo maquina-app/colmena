@@ -6,7 +6,8 @@ require_relative "../../lib/colmena/log"
 module Runtime
   # Hourly: when Setting#run_retention_days is set, purges the content of runs finished before
   # that many days ago (events, messages, payload, result, error), BATCH runs per short
-  # transaction. Run rows and usage records stay: they are the cost history.
+  # transaction. Run rows and usage records stay: they are the cost history. Webhook deliveries
+  # are pruned every hour too (Delivery.prune!), whatever the setting.
   class RetentionSweeper
     EVERY = 3600
     BATCH = 500
@@ -25,11 +26,19 @@ module Runtime
     def run(_task)
       loop do
         sweep
+        prune_deliveries
       rescue => error
         @log.error("retention.failed", error_class: error.class.name)
       ensure
         sleep @every
       end
+    end
+
+    # Returns how many deliveries were deleted.
+    def prune_deliveries(now: Time.current)
+      pruned = Delivery.prune!(now:)
+      @log.info("retention.deliveries_pruned", count: pruned) if pruned.positive?
+      pruned
     end
 
     # Returns how many runs were purged.

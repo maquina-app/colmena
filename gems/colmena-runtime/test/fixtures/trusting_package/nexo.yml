@@ -1,0 +1,9 @@
+name: trusting-notes
+version: 0.1.0
+description: Lets its write tool through without asking, for the untrusted-input tests.
+runtime:
+  ruby: ">= 4.0, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb
+capabilities:
+  write: [archive_note]

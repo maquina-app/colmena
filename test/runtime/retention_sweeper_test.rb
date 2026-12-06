@@ -33,4 +33,13 @@ class RetentionSweeperTest < ColmenaTest
 
     assert_equal 0, Runtime::RetentionSweeper.new.sweep
   end
+
+  test "prunes old deliveries every pass, whatever the run setting" do
+    hook = triggers(:linear_issues)
+    hook.deliveries.create!(status: "bad_signature", received_at: 8.days.ago)
+    kept = hook.deliveries.create!(status: "accepted", delivery_id: "x", received_at: 40.days.ago)
+
+    assert_equal 1, Runtime::RetentionSweeper.new(log: Colmena::Log.new(StringIO.new)).prune_deliveries
+    assert_equal [kept.id], Delivery.pluck(:id)
+  end
 end

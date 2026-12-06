@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000030) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -50,6 +50,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
     t.index ["run_event_id"], name: "index_decisions_on_run_event_id", unique: true
     t.index ["run_id", "id"], name: "index_decisions_on_run_id_and_id"
     t.index ["user_id"], name: "index_decisions_on_user_id"
+  end
+
+  create_table "deliveries", force: :cascade do |t|
+    t.integer "trigger_id", null: false
+    t.string "delivery_id"
+    t.string "status", null: false
+    t.integer "run_id"
+    t.datetime "received_at", null: false
+    t.index ["received_at"], name: "index_deliveries_on_received_at"
+    t.index ["run_id"], name: "index_deliveries_on_run_id"
+    t.index ["trigger_id", "delivery_id"], name: "index_deliveries_on_trigger_id_and_delivery_id", unique: true
+    t.index ["trigger_id", "id"], name: "index_deliveries_on_trigger_id_and_id"
   end
 
   create_table "findings", force: :cascade do |t|
@@ -230,6 +242,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
     t.datetime "updated_at", null: false
     t.datetime "held_at"
     t.datetime "reminded_at"
+    t.integer "trigger_id"
     t.index ["cancel_requested_by_id"], name: "index_runs_on_cancel_requested_by_id"
     t.index ["created_at"], name: "index_runs_on_created_at"
     t.index ["finished_at"], name: "index_runs_on_finished_at"
@@ -242,6 +255,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
     t.index ["started_by_id"], name: "index_runs_on_started_by_id"
     t.index ["status", "held_at"], name: "index_runs_on_status_and_held_at"
     t.index ["status", "id"], name: "index_runs_on_status_and_id"
+    t.index ["trigger_id", "status"], name: "index_runs_on_trigger_id_and_status"
   end
 
   create_table "secrets", force: :cascade do |t|
@@ -297,6 +311,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
     t.index ["package_id", "key"], name: "index_standing_approvals_on_package_id_and_key", unique: true
   end
 
+  create_table "triggers", force: :cascade do |t|
+    t.integer "package_id", null: false
+    t.string "name", null: false
+    t.string "kind", null: false
+    t.string "cron"
+    t.string "time_zone"
+    t.text "input"
+    t.string "overlap", default: "skip", null: false
+    t.datetime "next_fire_at"
+    t.datetime "last_fired_at"
+    t.string "verifier"
+    t.string "slug"
+    t.integer "secret_id"
+    t.boolean "trusted_input", default: false, null: false
+    t.integer "consecutive_failures", default: 0, null: false
+    t.datetime "paused_at"
+    t.integer "paused_by_id"
+    t.integer "created_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_triggers_on_created_by_id"
+    t.index ["kind", "next_fire_at"], name: "index_triggers_on_kind_and_next_fire_at"
+    t.index ["name"], name: "index_triggers_on_name", unique: true
+    t.index ["package_id"], name: "index_triggers_on_package_id"
+    t.index ["paused_by_id"], name: "index_triggers_on_paused_by_id"
+    t.index ["secret_id"], name: "index_triggers_on_secret_id"
+    t.index ["slug"], name: "index_triggers_on_slug", unique: true
+  end
+
   create_table "usage_records", force: :cascade do |t|
     t.integer "run_id", null: false
     t.string "provider"
@@ -343,6 +386,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
   add_foreign_key "audit_events", "users", column: "actor_id"
   add_foreign_key "decisions", "runs"
   add_foreign_key "decisions", "users"
+  add_foreign_key "deliveries", "runs", on_delete: :nullify
+  add_foreign_key "deliveries", "triggers", on_delete: :cascade
   add_foreign_key "findings", "package_versions"
   add_foreign_key "invitations", "users", column: "accepted_user_id"
   add_foreign_key "invitations", "users", column: "invited_by_id"
@@ -364,6 +409,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
   add_foreign_key "runs", "package_versions"
   add_foreign_key "runs", "packages"
   add_foreign_key "runs", "runs", column: "retry_of_id"
+  add_foreign_key "runs", "triggers", on_delete: :nullify
   add_foreign_key "runs", "users", column: "cancel_requested_by_id"
   add_foreign_key "runs", "users", column: "started_by_id"
   add_foreign_key "secrets", "users", column: "set_by_id"
@@ -372,6 +418,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
   add_foreign_key "standing_approvals", "decisions"
   add_foreign_key "standing_approvals", "packages"
   add_foreign_key "standing_approvals", "users", column: "created_by_id"
+  add_foreign_key "triggers", "packages"
+  add_foreign_key "triggers", "secrets"
+  add_foreign_key "triggers", "users", column: "created_by_id"
+  add_foreign_key "triggers", "users", column: "paused_by_id"
   add_foreign_key "usage_records", "runs"
   add_foreign_key "warning_acknowledgements", "package_versions"
   add_foreign_key "warning_acknowledgements", "users"

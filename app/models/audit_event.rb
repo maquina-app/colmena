@@ -44,12 +44,17 @@ class AuditEvent < ActiveRecord::Base
     decision.answered
     standing_approval.revoked
     notifications.updated
+    trigger.created
+    trigger.updated
+    trigger.paused
+    trigger.resumed
+    trigger.deleted
   ].freeze
   FAILURES = %w[
     sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
     secret.deleted provider.removed mcp_server.removed
     package.acknowledgement_refused package.activation_refused package.binding_refused
-    standing_approval.revoked
+    standing_approval.revoked trigger.deleted
   ].freeze
   PER_PAGE = 50
 
@@ -99,6 +104,7 @@ class AuditEvent < ActiveRecord::Base
     when "package.acknowledgement_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
     when "package.activation_refused" then values["reason"] && I18n.t("agents.versions.blockers.#{values["reason"]}")
     when "decision.declined" then (subject.is_a?(Decision) && subject.reason.present?) ? I18n.t("team.audit.quoted", text: subject.reason) : nil
+    when "trigger.updated" then Array(values["changed"]).map { I18n.t("triggers.fields.#{it}") }.join(", ").presence
     when "notifications.updated" then Array(values["changed"]).map { I18n.t("team.notifications.fields.#{it}") }.join(", ").presence
     end
   end
@@ -119,7 +125,7 @@ class AuditEvent < ActiveRecord::Base
     when ApiToken, Secret, McpServer then subject.name
     when ProviderConfig then subject.label
     when Decision then subject.tool
-    when Package then subject.name
+    when Package, Trigger then subject.name
     else data.to_h.stringify_keys.values_at("name", "label").compact.first
     end
   end

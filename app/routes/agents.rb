@@ -7,8 +7,8 @@ App.hash_branch("agents") do |r|
 
   # GET /agents.
   r.get(true) do
-    packages = Package.includes(active_version: :package).order(:name).limit(Package::PER_PAGE)
-    view "agents/index", locals: {packages:}
+    packages = Package.includes(active_version: :package).order(:name).limit(Package::PER_PAGE).to_a
+    view "agents/index", locals: {packages:, starts: Trigger.kinds_by_package(packages)}
   end
 
   # GET /agents/new: the upload page.

@@ -73,6 +73,31 @@ class DispatcherTest < ColmenaTest
     assert_equal "queued", run.reload.status
   end
 
+  test "an untrusted run is sent trusted false and no approvals" do
+    StandingApproval.create!(package: @version.package, tool: "linear.get_issue", key: "mcp:linear.get_issue:*", created_by: users(:owner))
+    trusted = Run.start!(version: @version, payload: {}, started_by: users(:operator), broadcaster: @broadcaster)
+    untrusted = Run.start!(version: @version, payload: {}, started_by: nil, source: "webhook", trusted_input: false, broadcaster: @broadcaster)
+    connection = Recorder.new([], true)
+    sent = dispatcher(@version.id => connection).tick.each { dispatcher({}).execute(it) }
+
+    assert_equal [trusted.id, untrusted.id], sent.map(&:id)
+    assert_equal [[trusted.id, true, {"mcp:linear.get_issue:*" => true}], [untrusted.id, false, {}]],
+      connection.calls.map { |id, options| [id, options[:trusted], options[:approvals]] }
+    refute Runtime::WorkerConnection.execute_message(untrusted.id, payload: {}, trusted: false, approvals: {}).key?("approvals")
+    assert_equal false, Runtime::WorkerConnection.execute_message(untrusted.id, payload: {}, trusted: false)["trusted"]
+  end
+
+  # A connection double that records what Dispatcher#execute hands WorkerConnection#execute.
+  Recorder = Struct.new(:calls, :free) do
+    def free? = free
+
+    def backend = "landlock"
+
+    def reserve(_id) = nil
+
+    def execute(id, **options) = calls << [id, options]
+  end
+
   private
 
   def dispatcher(connections) = Runtime::Dispatcher.new(supervisors: Supervisors.new(connections), broadcaster: @broadcaster)

@@ -19,6 +19,7 @@ require_relative "helpers/auth_helper"
 require_relative "helpers/agents_helper"
 require_relative "helpers/runs_helper"
 require_relative "helpers/inbox_helper"
+require_relative "helpers/triggers_helper"
 
 class App < Roda
   VIEWS_PATH = Colmena.root.join("app/views").to_s
@@ -76,6 +77,7 @@ class App < Roda
   include AgentsHelper
   include RunsHelper
   include InboxHelper
+  include TriggersHelper
 
   # Compiles every view at boot so a template that fails Herb's SecurityValidator stops the server.
   def self.precompile_views!
@@ -99,6 +101,9 @@ class App < Roda
     end
 
     check_host_authorization!
+
+    # Webhook triggers: signed by the sender, before the CSRF checks and the cookie (app/routes/hooks.rb).
+    r.hash_branches(:hooks)
 
     # Bearer tokens only, before the CSRF checks and the cookie: /api never reads the session.
     r.on "api" do

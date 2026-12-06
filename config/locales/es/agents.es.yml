@@ -12,6 +12,10 @@ es:
       hint: "Un objeto JSON, hasta 64 KB."
       submit: "Ejecutar"
     no_trigger: "Sin disparador"
+    starts:
+      schedule: "Horario"
+      webhook: "Webhook"
+      both: "Horario y webhook"
     never: "Nunca"
     from_terminal: "Desde la terminal:"
     with_token: "con un token de API de mantenimiento."

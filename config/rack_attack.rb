@@ -61,6 +61,18 @@ Rack::Attack.throttle("packages/ip", limit: 30, period: 3600) do |request|
   request.ip if request.post? && PACKAGE_UPLOAD_PATHS.include?(request.path)
 end
 
+# Webhooks, decided from the path only (never the body): 60 a minute per trigger URL, 120 a
+# minute per IP across them.
+HOOK_PATH = %r{\A/hooks/[^/]+\z}
+
+Rack::Attack.throttle("hooks/slug", limit: 60, period: 60) do |request|
+  request.path if request.path.match?(HOOK_PATH)
+end
+
+Rack::Attack.throttle("hooks/ip", limit: 120, period: 60) do |request|
+  request.ip if request.path.match?(HOOK_PATH)
+end
+
 Rack::Attack.throttled_response_retry_after_header = true
 
 # Scanners probing for PHP, WordPress and leaked config files.

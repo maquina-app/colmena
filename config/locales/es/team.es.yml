@@ -80,6 +80,12 @@ es:
         not_needed: "No necesitaba aprobación"
         provider_owner_only: "Solo la persona Propietaria elige el proveedor del modelo"
       actions:
+        trigger:
+          created: "%{actor} creó el disparador %{subject}"
+          updated: "%{actor} cambió el disparador %{subject}"
+          paused: "%{actor} pausó el disparador %{subject}"
+          resumed: "%{actor} reanudó el disparador %{subject}"
+          deleted: "%{actor} eliminó el disparador %{subject}"
         setup:
           completed: "%{actor} configuró esta instancia"
         sign_in:

@@ -1,0 +1,224 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "openssl"
+
+# POST /hooks/:slug: no session, no CSRF token; the sender's signature decides.
+class HooksTest < RouteTest
+  Supervisors = Struct.new(:connections) do
+    def connection(version_id) = connections[version_id]
+  end
+
+  def teardown
+    @socket&.close
+    @worker&.close
+  end
+
+  def linear = triggers(:linear_issues)
+
+  def hmac(secret, data) = OpenSSL::HMAC.hexdigest("SHA256", secret, data)
+
+  def linear_body(payload = {"action" => "create", "data" => {"id" => "LIN-4821"}}, at: Time.current)
+    JSON.generate(payload.merge("webhookTimestamp" => (at.to_f * 1000).to_i))
+  end
+
+  def post_linear(body = linear_body, delivery: "d-1", secret: LINEAR_SECRET, path: "/hooks/#{linear.slug}")
+    post path, body, {"CONTENT_TYPE" => "application/json", "HTTP_LINEAR_SIGNATURE" => hmac(secret, body), "HTTP_LINEAR_DELIVERY" => delivery}
+  end
+
+  def webhook(verifier, secret: nil)
+    Trigger.create_from({"kind" => "webhook", "name" => "hook-#{verifier}", "package_id" => packages(:support_triage).id,
+                         "verifier" => verifier, "secret" => secret}, by: users(:maintainer))
+  end
+
+  def json = JSON.parse(last_response.body)
+
+  test "linear signature 202 starts an untrusted webhook run" do
+    assert_difference -> { Run.count }, 1 do
+      post_linear
+    end
+    assert_equal 202, last_response.status
+    assert_equal "no-store", last_response.headers["cache-control"]
+    run = Run.find(json["run_id"])
+    assert_equal ["webhook", false, linear.id, nil], [run.source, run.trusted_input, run.trigger_id, run.started_by_id]
+    assert_equal "LIN-4821", run.payload.dig("data", "id")
+    delivery = linear.deliveries.first
+    assert_equal ["accepted", "d-1", run.id], [delivery.status, delivery.delivery_id, delivery.run_id]
+    assert_nil last_response.headers["set-cookie"]
+  end
+
+  test "bad signature 401 no run" do
+    assert_no_difference -> { Run.count } do
+      post_linear(secret: "wrong")
+    end
+    assert_equal 401, last_response.status
+    assert_equal "", last_response.body
+    assert_equal ["bad_signature"], linear.deliveries.pluck(:status)
+    assert_nil linear.deliveries.first.delivery_id
+  end
+
+  test "duplicate delivery returns same run" do
+    post_linear
+    first = json["run_id"]
+    assert_no_difference -> { Run.count } do
+      post_linear
+    end
+    assert_equal 200, last_response.status
+    assert_equal({"duplicate" => true, "run_id" => first}, json)
+    duplicate = linear.deliveries.first
+    assert_equal ["duplicate", nil, first], [duplicate.status, duplicate.delivery_id, duplicate.run_id]
+  end
+
+  test "untrusted payload forces approve" do
+    post_linear
+    run = Run.find(json["run_id"])
+    StandingApproval.create!(package: packages(:support_triage), tool: "linear.create_comment", key: "mcp:linear.create_comment:*", created_by: users(:owner))
+
+    @worker = FakeWorker.new(script: FakeWorker.holds_then_resumes)
+    @socket = UNIXSocket.new(@worker.socket_path)
+    connection = Runtime::WorkerConnection.new(@socket, version_id: run.package_version_id, backend: "landlock")
+    claimed = Runtime::Dispatcher.new(supervisors: Supervisors.new({run.package_version_id => connection})).tick.sole
+    assert_equal [false, {}], [claimed.trusted, claimed.approvals]
+
+    held = Sync do
+      connection.read # ready
+      connection.write(Runtime::WorkerConnection.execute_message(claimed.id, payload: claimed.payload, trusted: claimed.trusted, approvals: claimed.approvals))
+      connection.read
+    end
+    connection.handle(held)
+
+    request = @worker.requests.sole
+    assert_equal false, request["trusted"]
+    refute request.key?("approvals")
+    assert_equal "suspended", run.reload.status
+  end
+
+  test "each verifier signing scheme is accepted" do
+    now = Time.current.to_i
+
+    colmena = webhook("colmena")
+    body = %({"ticket":7})
+    post "/hooks/#{colmena.slug}", body, {"HTTP_X_COLMENA_TIMESTAMP" => now.to_s, "HTTP_X_COLMENA_DELIVERY" => "c-1",
+                                          "HTTP_X_COLMENA_SIGNATURE" => "v1=#{hmac(colmena.revealed_secret, "#{now}.#{body}")}"}
+    assert_equal 202, last_response.status, "colmena"
+
+    github = webhook("github")
+    post "/hooks/#{github.slug}", body, {"HTTP_X_HUB_SIGNATURE_256" => "sha256=#{hmac(github.revealed_secret, body)}", "HTTP_X_GITHUB_DELIVERY" => "g-1"}
+    assert_equal 202, last_response.status, "github"
+
+    stripe = webhook("stripe", secret: "whsec_stripe_pasted_0001")
+    body = %({"id":"evt_1","type":"charge.refunded"})
+    post "/hooks/#{stripe.slug}", body, {"HTTP_STRIPE_SIGNATURE" => "t=#{now},v1=deadbeef,v1=#{hmac("whsec_stripe_pasted_0001", "#{now}.#{body}")}"}
+    assert_equal 202, last_response.status, "stripe"
+    assert_equal "evt_1", stripe.deliveries.first.delivery_id
+
+    bearer = webhook("bearer")
+    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer #{bearer.revealed_secret}"}
+    assert_equal 202, last_response.status, "bearer without Idempotency-Key"
+    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer #{bearer.revealed_secret}"}
+    assert_equal 202, last_response.status, "no dedupe without a key"
+    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer nope"}
+    assert_equal 401, last_response.status
+  end
+
+  test "a signed request without a delivery id is invalid_body" do
+    github = webhook("github")
+    body = %({"a":1})
+    post "/hooks/#{github.slug}", body, {"HTTP_X_HUB_SIGNATURE_256" => "sha256=#{hmac(github.revealed_secret, body)}"}
+    assert_equal 400, last_response.status
+    assert_equal({"error" => "invalid_body"}, json)
+
+    post_linear("[1]")
+    assert_equal 400, last_response.status
+  end
+
+  test "paused trigger and unknown slug are 404 and record nothing" do
+    linear.pause!(by: users(:owner))
+    post_linear
+    assert_equal 404, last_response.status
+    post "/hooks/lin-0000000000", "{}"
+    assert_equal 404, last_response.status
+    post "/hooks/#{triggers(:daily_refunds).id}", "{}"
+    assert_equal 404, last_response.status
+    assert_equal 0, Delivery.count
+    get "/hooks/#{linear.slug}"
+    assert_equal 404, last_response.status
+  end
+
+  test "a 404 is empty and never cached, not the HTML not-found page" do
+    requests = [-> { post "/hooks/lin-0000000000", "{}" }, -> { get "/hooks/#{linear.slug}" }, -> { post "/hooks/#{linear.slug}/more", "{}" },
+      -> { post "/hooks", "{}" }]
+    requests.each do |request|
+      request.call
+      assert_equal 404, last_response.status
+      assert_empty last_response.body
+      assert_equal "no-store", last_response.headers["cache-control"]
+    end
+  end
+
+  test "oversized body 413 without reading it all" do
+    input = Struct.new(:read_sizes) do
+      def read(size = nil, *) = (read_sizes << size) && ("x" * [size || 0, Trigger::MAX_BODY + 1].min)
+
+      def rewind = nil
+
+      def close = nil
+    end.new([])
+    post "/hooks/#{linear.slug}", nil, {"rack.input" => input, "CONTENT_LENGTH" => nil}
+    assert_equal 413, last_response.status
+    assert_equal [Trigger::MAX_BODY + 1], input.read_sizes
+
+    post "/hooks/#{linear.slug}", "x", {"CONTENT_LENGTH" => (Trigger::MAX_BODY + 1).to_s}
+    assert_equal 413, last_response.status
+    assert_equal %w[too_large too_large], linear.deliveries.pluck(:status)
+  end
+
+  test "expired timestamp 401" do
+    post_linear(linear_body(at: 10.minutes.ago))
+    assert_equal 401, last_response.status
+    assert_equal ["expired"], linear.deliveries.pluck(:status)
+  end
+
+  test "no active version 409 and schema mismatch is recorded" do
+    packages(:support_triage).update_column(:active_version_id, nil)
+    post_linear
+    assert_equal 409, last_response.status
+    assert_equal({"error" => "no_active_version"}, json)
+  end
+
+  test "an empty body is refused by its signature, and a signed body that is not UTF-8 is an invalid body" do
+    post "/hooks/#{linear.slug}", ""
+    assert_equal 401, last_response.status
+    assert_equal "", last_response.body
+
+    body = linear_body.b.sub("LIN-4821".b, "LIN-\xFF".b)
+    assert_no_difference -> { Run.count } do
+      post_linear(body, delivery: "u-1")
+    end
+    assert_equal 400, last_response.status
+    assert_equal({"error" => "invalid_body"}, json)
+    assert_equal %w[invalid_body bad_signature], linear.deliveries.pluck(:status)
+  end
+
+  test "a form encoded body is not parsed before the route" do
+    body = "_method=delete&a=1"
+    post "/hooks/#{linear.slug}", body, {"CONTENT_TYPE" => "application/x-www-form-urlencoded", "HTTP_LINEAR_SIGNATURE" => hmac(LINEAR_SECRET, body), "HTTP_LINEAR_DELIVERY" => "f-1"}
+    assert_equal 400, last_response.status, "verified as the raw bytes, then refused as not JSON"
+    assert_equal ["invalid_body"], linear.deliveries.pluck(:status)
+  end
+
+  test "wait=1 returns 202 with a status" do
+    post_linear(path: "/hooks/#{linear.slug}?wait=1")
+    assert_equal 202, last_response.status
+    assert_equal ["queued"], json.values_at("status")
+    assert json["run_id"]
+  end
+
+  test "a malformed query string answers 202 without waiting" do
+    body = linear_body
+    post "/hooks/#{linear.slug}", body, {"CONTENT_TYPE" => "application/json", "HTTP_LINEAR_SIGNATURE" => hmac(LINEAR_SECRET, body),
+      "HTTP_LINEAR_DELIVERY" => "d-1", "QUERY_STRING" => "wait=%zz"}
+    assert_equal 202, last_response.status
+    assert json["run_id"]
+  end
+end

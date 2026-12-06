@@ -39,7 +39,7 @@ class ConnectionsPageTest < RouteTest
   end
 
   test "empty tabs keep the add action" do
-    [ProviderConfig, McpServer].each(&:delete_all)
+    [ProviderConfig, McpServer, Trigger].each(&:delete_all)
     Secret.delete_all
     sign_in_as users(:owner)
 

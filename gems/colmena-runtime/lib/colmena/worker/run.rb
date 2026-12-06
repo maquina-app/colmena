@@ -34,6 +34,12 @@ module Colmena
         @cancelled = false
       end
 
+      # False when the execute said `"trusted" => false` (a webhook's payload): every agent built
+      # during the run gets an :approve gate (Hooks::Agent) and no standing approvals.
+      attr_writer :trusted
+
+      def trusted? = @trusted != false
+
       def cancel! = (@cancelled = true)
 
       def cancelled? = @cancelled

@@ -16,7 +16,7 @@ module Runtime
     BATCH = 20
 
     # What execute needs, read before any socket call.
-    Claimed = Data.define(:id, :connection, :payload, :timeout, :approvals)
+    Claimed = Data.define(:id, :connection, :payload, :timeout, :trusted, :approvals)
 
     def self.default = @default ||= new
 
@@ -57,13 +57,14 @@ module Runtime
         connection.reserve(id)
         run = Run.includes(:package_version).find(id)
         @log.info("run.claimed", run_id: id, package_version_id: version_id)
-        Claimed.new(id:, connection:, payload: run.payload, timeout: run.package_version.limits["timeout"],
-          approvals: StandingApproval.approvals_for(run.package_id))
+        # Untrusted input never starts with standing approvals: every write asks (decisions.md).
+        Claimed.new(id:, connection:, payload: run.payload, timeout: run.package_version.limits["timeout"], trusted: run.trusted_input,
+          approvals: run.trusted_input ? StandingApproval.approvals_for(run.package_id) : {})
       end
     end
 
     def execute(claimed)
-      claimed.connection.execute(claimed.id, payload: claimed.payload, timeout: claimed.timeout, approvals: claimed.approvals)
+      claimed.connection.execute(claimed.id, payload: claimed.payload, timeout: claimed.timeout, trusted: claimed.trusted, approvals: claimed.approvals)
     end
   end
 end

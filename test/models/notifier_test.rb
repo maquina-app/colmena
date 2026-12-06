@@ -104,4 +104,16 @@ class NotifierTest < ColmenaTest
   ensure
     failing&.close
   end
+
+  test "a failing trigger is announced with a link to its edit page" do
+    trigger = triggers(:daily_refunds)
+    mails = []
+    setting(slack_webhook_url: "#{@http.url}/slack", email_enabled: true)
+      .announce_trigger(trigger, http: Colmena::Webhook.new(public_only: false), mailer: Colmena::Mailer.new(delivery: Delivery.new(mails)), log: Colmena::Log.new(@log))
+
+    text = JSON.parse(@http.requests.sole.body)["text"]
+    assert_equal "El disparador `daily-refunds` falló 3 veces seguidas\nhttps://colmena.example.com/triggers/#{trigger.id}/edit", text
+    assert_equal ["El disparador `daily-refunds` falló 3 veces seguidas"] * 3, mails.map(&:subject), "owner, maintainer and operator, each in their language"
+    assert_includes @log.string, "trigger_id=#{trigger.id}"
+  end
 end

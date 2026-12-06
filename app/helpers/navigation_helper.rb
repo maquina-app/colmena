@@ -6,6 +6,7 @@ module NavigationHelper
     {key: "inbox", path: "/inbox", permission: :read},
     {key: "runs", path: "/runs", permission: :read},
     {key: "agents", path: "/agents", permission: :read},
+    {key: "triggers", path: "/triggers", permission: :read},
     {key: "connections", path: "/connections", permission: :manage_connections}
   ].freeze
 

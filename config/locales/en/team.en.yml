@@ -80,6 +80,12 @@ en:
         not_needed: "It didn't need an approval"
         provider_owner_only: "Only the owner sets the model provider"
       actions:
+        trigger:
+          created: "%{actor} created the trigger %{subject}"
+          updated: "%{actor} changed the trigger %{subject}"
+          paused: "%{actor} paused the trigger %{subject}"
+          resumed: "%{actor} resumed the trigger %{subject}"
+          deleted: "%{actor} deleted the trigger %{subject}"
         setup:
           completed: "%{actor} set up this instance"
         sign_in:

@@ -12,6 +12,10 @@ en:
       hint: "A JSON object, up to 64 KB."
       submit: "Run"
     no_trigger: "No trigger"
+    starts:
+      schedule: "Schedule"
+      webhook: "Webhook"
+      both: "Schedule and webhook"
     never: "Never"
     from_terminal: "From a terminal:"
     with_token: "with a maintainer API token."

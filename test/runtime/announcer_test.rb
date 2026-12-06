@@ -40,4 +40,13 @@ class AnnouncerTest < ColmenaTest
     assert_equal 0, @announcer.remind
     assert_empty @announced
   end
+
+  test "a failing trigger is announced" do
+    announced = []
+    announcer = Runtime::Announcer.new(trigger_notifier: ->(trigger) { announced << trigger.id })
+
+    assert announcer.trigger_failing(triggers(:daily_refunds).id)
+    refute announcer.trigger_failing(0)
+    assert_equal [triggers(:daily_refunds).id], announced
+  end
 end

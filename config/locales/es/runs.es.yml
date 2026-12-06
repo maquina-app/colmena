@@ -2,6 +2,7 @@ es:
   runs:
     title: "Ejecuciones"
     someone: "alguien"
+    deleted_trigger: "un disparador eliminado"
     run_agent: "Ejecutar un agente"
     status:
       queued: "En cola"
@@ -13,6 +14,10 @@ es:
       cancelled: "Cancelada"
       interrupted: "Interrumpida"
     started_by:
+      schedule: "Horario %{trigger}"
+      webhook: "Webhook %{trigger}"
+      from_trigger: "%{line}, desde el disparador %{trigger}"
+      untrusted: "%{line}, entrada no confiable"
       manual: "A mano, %{name}"
       retry: "Reintento de %{run}, %{name}"
     duration:
@@ -47,6 +52,8 @@ es:
         any_source: "Cualquier origen"
         apply: "Filtrar"
       sources:
+        schedule: "Horarios"
+        webhook: "Webhooks"
         manual: "A mano"
         retry: "Reintentos"
       pages: "Páginas de ejecuciones"
@@ -61,9 +68,13 @@ es:
       conversation: "Conversación"
       input: "Entrada y resultado"
     show:
+      untrusted: ", entrada no confiable"
       on_date: "el %{date}"
       today_at: "hoy a las %{time}"
       lede:
+        schedule: "Versión %{version}, iniciada por el horario %{trigger} %{time}%{trust}."
+        webhook: "Versión %{version}, iniciada por el webhook %{trigger} %{time}%{trust}."
+        manual_trigger: "Versión %{version}, iniciada a mano por %{name} desde el disparador %{trigger} %{time}%{trust}."
         manual: "Versión %{version}, iniciada a mano por %{name} %{time}."
         retry: "Versión %{version}, reintento de %{run} iniciado por %{name} %{time}."
       cancel: "Cancelar ejecución"

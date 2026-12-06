@@ -17,8 +17,51 @@ module Colmena
         end
       end
 
+      # The gate for untrusted input (a webhook's payload): :approve allowing only read and glob,
+      # so write, shell, fetch, search, pay and every MCP tool hold unless this run's own
+      # decisions answer them. What the package's declared gate never allows (a :read_only
+      # package's write or an unlisted MCP tool) stays refused and out of the tool schema rather
+      # than becoming askable: it narrows the declared gate, never widens it. Plain :read_only
+      # would not do, since it lets pay through (test/verify/VERIFICATION.md in the app, Triggers).
+      class UntrustedPermissions < Nexo::Permissions
+        ALLOW = %i[read glob].freeze
+
+        def initialize(declared, decisions:)
+          super(mode: :approve, allow: ALLOW, mcp_allow: [], decisions:)
+          @declared = declared
+        end
+
+        def never_allows?(capability) = @declared.never_allows?(capability)
+
+        def never_allows_mcp?(tool_name) = @declared.never_allows_mcp?(tool_name)
+
+        def needs_approval?(capability, detail = nil, args = nil)
+          refused = (capability == :mcp) ? never_allows_mcp?(detail) : never_allows?(capability)
+          !refused && super
+        end
+
+        def authorize!(capability, detail = nil)
+          raise Denied, "#{capability} denied: the agent does not allow it" if never_allows?(capability)
+
+          super
+        end
+
+        def authorize_mcp!(tool_name, args = {})
+          raise Denied, "mcp tool #{tool_name} denied: the agent does not allow it" if never_allows_mcp?(tool_name)
+
+          super
+        end
+      end
+
       module Agent
         private
+
+        def resolve_permissions(value, decisions: nil)
+          run = Run.current
+          return super if run.nil? || run.trusted?
+
+          UntrustedPermissions.new(super(value), decisions:)
+        end
 
         def gated_mcp_tools(cfg, client) = super(cfg, McpTool::Client.new(client, server: cfg[:name]))
       end

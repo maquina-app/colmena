@@ -1,0 +1,53 @@
+<%# Locals: trigger (errors after a 422), packages, shown_secret (a signing secret just made: shown once). %>
+<% name = trigger.name_in_database %>
+<p data-page-part="crumbs"><a href="/triggers"><%= t("triggers.title") %></a> / <span><%= name %></span></p>
+<div data-page-part="head">
+  <div>
+    <h1><%= name %></h1>
+    <% variant, label = trigger_status(trigger) %>
+    <p data-page-part="lede"><%== render("components/status", locals: {variant:, label:}) %></p>
+  </div>
+</div>
+
+<% if shown_secret %>
+  <%== render("components/secret", locals: {title: t("triggers.form.secret_once"), value: shown_secret, label: t("triggers.form.secret")}) %>
+<% end %>
+
+<div data-agents-part="split">
+  <div data-triggers-part="main">
+    <%== render("triggers/_form", locals: {trigger:, packages:}) %>
+    <% if trigger.webhook? %>
+      <%# The Replace field lives in the form above, bound here by form=, so the two forms stay siblings. %>
+      <form id="trigger-secret-form" method="post" action="/triggers/<%= trigger.id %>/secret">
+        <%== csrf_tag("/triggers/#{trigger.id}/secret") %>
+      </form>
+    <% end %>
+
+    <div data-triggers-part="foot">
+      <%== render("components/button", locals: {label: t("triggers.form.cancel"), variant: "ghost", href: "/triggers"}) %>
+      <form method="post" action="/triggers/<%= trigger.id %>/pause" data-agents-part="inline">
+        <%== csrf_tag("/triggers/#{trigger.id}/pause", trigger.paused? ? "DELETE" : "PUT") %>
+        <input type="hidden" name="_method" value="<%= trigger.paused? ? "delete" : "put" %>">
+        <%== render("components/button", locals: {label: t(trigger.paused? ? "triggers.form.resume" : "triggers.form.pause"), variant: "outline", type: "submit"}) %>
+      </form>
+      <button type="button" data-component="button" data-variant="destructive" command="show-modal" commandfor="delete-trigger"><%= t("triggers.form.delete") %></button>
+      <button type="submit" form="trigger-form" data-component="button" data-variant="primary" data-triggers-part="save"><%= t("triggers.form.save") %></button>
+    </div>
+
+    <% footer = capture_erb do %>
+      <form method="post" action="/triggers/<%= trigger.id %>" data-agents-part="inline">
+        <%== csrf_tag("/triggers/#{trigger.id}", "DELETE") %>
+        <input type="hidden" name="_method" value="delete">
+        <%== render("components/button", locals: {label: t("triggers.form.delete"), variant: "destructive", type: "submit"}) %>
+      </form>
+    <% end %>
+    <% body = capture_erb do %>
+      <p><%= t("triggers.form.delete_body") %></p>
+    <% end %>
+    <%== render("components/dialog", locals: {id: "delete-trigger", title: t("triggers.form.delete_title", name:), body:, footer:, close_label: t("triggers.form.keep")}) %>
+  </div>
+
+  <% if trigger.webhook? %>
+    <%== render("triggers/_deliveries", locals: {deliveries: trigger.recent_deliveries}) %>
+  <% end %>
+</div>
