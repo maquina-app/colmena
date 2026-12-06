@@ -1,6 +1,6 @@
-<%# One waiting item: rosa dot, a one-line title, the agent and the age. Locals: href, title, meta,
-    at (Time, for the relative-time controller), current (bool). %>
-<a href="<%= href %>" data-queue-part="item" data-inbox-target="item" aria-current="<%= current ? "true" : "false" %>">
+<%# One waiting item: rosa dot, a one-line title, the agent and the age. Locals: id, href, title,
+    meta, at (Time, for the relative-time controller), current (bool). %>
+<a id="<%= id %>" href="<%= href %>" data-queue-part="item" data-inbox-target="item" aria-current="<%= current ? "true" : "false" %>">
   <span data-queue-part="dot" aria-hidden="true"></span>
   <span data-queue-part="title"><%= title %></span>
   <span data-queue-part="meta">

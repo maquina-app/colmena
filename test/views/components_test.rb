@@ -52,7 +52,7 @@ class ComponentsTest < ColmenaTest
     hold = run.pending_hold
     {es: ["Esperan tu decisión", "Mueve", "Por qué espera"], en: ["Waiting for you", "Moves", "Why it&#39;s waiting"]}.each do |locale, (title, moves, why)|
       I18n.with_locale(locale) do
-        item = view.render("components/queue/item", locals: {href: "/inbox/#{run.id}", title: "Usar x", meta: "support-triage", at: Time.current, current: true})
+        item = view.render("components/queue/item", locals: {id: "queue-item-#{run.id}", href: "/inbox/#{run.id}", title: "Usar x", meta: "support-triage", at: Time.current, current: true})
         queue = view.render("components/queue", locals: {title: I18n.t("inbox.queue.title"), decided: "0", body: item})
         assert_includes queue, title
         assert_includes queue, %(aria-current="true")

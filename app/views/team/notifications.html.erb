@@ -10,6 +10,8 @@
 
   <% error = errors[:email_enabled].first %>
   <div data-component="field">
+    <%# Always sent: "0" when unchecked, the stored value when the box is disabled (no SMTP). %>
+    <input type="hidden" name="email_enabled" value="<%= (!smtp && setting.email_enabled?) ? "1" : "0" %>">
     <label data-agents-part="choice">
       <input type="checkbox" name="email_enabled" value="1"<% if setting.email_enabled? %> checked<% end %><% unless smtp %> disabled aria-describedby="notify-email-hint"<% end %>>
       <span><%= t("notifications.page.email") %></span>
@@ -38,7 +40,7 @@
           </label>
         </div>
         <div data-reveal-target="field" hidden>
-          <input data-component="input" data-mono="true" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" aria-labelledby="<%= id %>-label" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>">
+          <input data-component="input" data-mono="true" data-reveal-target="input" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" aria-labelledby="<%= id %>-label" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>">
         </div>
       </div>
     <% else %>

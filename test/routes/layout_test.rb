@@ -54,7 +54,7 @@ class LayoutTest < RouteTest
     runs(:held_reply)
     runs(:question_digest)
     get "/runs"
-    assert_includes last_response.body, %(<span id="inbox-count" data-layout-part="count" class="text-attention" aria-label="2 waiting for you">2</span>)
+    assert_includes last_response.body, %(<span id="inbox-count" data-layout-part="count" class="text-attention"><span aria-hidden="true">2</span><span class="sr-only">2 waiting for you</span></span>)
     assert_includes last_response.body, %(id="inbox-count-mobile")
     assert_match %r{<a href="/inbox" aria-current="false">Inbox}, last_response.body
   end

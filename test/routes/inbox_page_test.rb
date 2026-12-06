@@ -16,7 +16,7 @@ class InboxPageTest < RouteTest
     assert_includes body, "$1,250.00 MXN"
     assert_includes body, "a Cafetería La Parroquia"
     assert_includes body, %(value="approve")
-    assert_includes body, "autofocus"
+    refute_includes body, "autofocus", "Enter after J/K must never approve"
   end
 
   test "mcp hold shows approve always" do
@@ -61,6 +61,7 @@ class InboxPageTest < RouteTest
       operator.update_column(:locale, locale)
       sign_in_as operator
       get "/inbox"
+      follow_redirect!
       assert_includes last_response.body, %(<html lang="#{locale}")
       texts.each { assert_includes last_response.body, it, locale }
     end
@@ -72,10 +73,23 @@ class InboxPageTest < RouteTest
     sign_in_as users(:viewer)
 
     get "/inbox"
+    assert_equal 302, last_response.status
+    assert_equal "/inbox/#{refund.id}", URI(last_response.location).path, "the newest by its own URL"
+    follow_redirect!
 
     body = last_response.body
     assert_operator body.index(%(href="/inbox/#{refund.id}")), :<, body.index(%(href="/inbox/#{reply.id}")), "held 5 min ago before 15 min ago"
-    assert_includes body, %(<a href="/inbox/#{refund.id}" data-queue-part="item" data-inbox-target="item" aria-current="true">)
+    assert_includes body, %(<a id="queue-item-#{refund.id}" href="/inbox/#{refund.id}" data-queue-part="item" data-inbox-target="item" aria-current="true">)
+  end
+
+  test "a viewer sees that a question waits, never its text" do
+    run = runs(:question_digest)
+    sign_in_as users(:viewer)
+
+    get "/inbox/#{run.id}"
+
+    assert_includes last_response.body, "The agent has a question"
+    refute_includes last_response.body, "repositorios"
   end
 
   test "viewer sees no args and no bar" do
@@ -100,6 +114,7 @@ class InboxPageTest < RouteTest
     sign_in_as users(:operator)
 
     get "/inbox"
+    follow_redirect!
 
     assert_includes last_response.body, "Decididas hoy: 1"
   ensure

@@ -545,6 +545,7 @@
 
   @media (max-width: 820px) {
     [data-component="queue"] { width: 100%; border-right: 0; }
+    [data-inbox-part="pane"] { order: -1; border-bottom: 1px solid var(--border); }
     [data-decision-part="body"] { padding: 28px 16px 24px; }
     [data-decision-part="bar"] { padding: 12px 16px; position: static; }
     [data-decision-part="note"] { margin-left: 0; width: 100%; }

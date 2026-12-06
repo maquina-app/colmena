@@ -15,4 +15,12 @@ document.addEventListener("turbo:before-cache", () => {
   application.controllers.forEach((controller) => controller.teardown?.())
 })
 
+// A refresh morph leaves an element marked data-refresh="keep" as it is (the Inbox's decision pane,
+// so a reason being typed survives), unless the incoming copy is marked "replace" (a refused
+// decision showing its errors). An element by another id is replaced as usual.
+document.addEventListener("turbo:before-morph-element", (event) => {
+  const incoming = event.detail?.newElement
+  if (event.target.dataset?.refresh && incoming?.dataset?.refresh === "keep") event.preventDefault()
+})
+
 window.Stimulus = application

@@ -3,20 +3,12 @@ import { Controller } from "@hotwired/stimulus"
 // The Inbox desk's keyboard: J/K move between waiting items, A approves, D starts a decline, and
 // Ctrl/Cmd+Enter sends an answer. Keys are ignored while typing in a field or with a modifier.
 //
-// <div data-controller="inbox"> … <a data-inbox-target="item" aria-current="true"> …
+// <div data-controller="inbox" data-action="keydown@document->inbox#keydown"> …
+//   <a data-inbox-target="item" aria-current="true"> …
 //   <button data-inbox-target="approve"> <button data-inbox-target="decline">
 //   <textarea data-action="keydown->inbox#submitAnswer">
 export default class extends Controller {
   static targets = ["item", "approve", "decline"]
-
-  connect() {
-    this.keydown = this.keydown.bind(this)
-    document.addEventListener("keydown", this.keydown)
-  }
-
-  disconnect() {
-    document.removeEventListener("keydown", this.keydown)
-  }
 
   keydown(event) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || this.typing(event.target)) return
