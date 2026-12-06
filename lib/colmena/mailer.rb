@@ -55,7 +55,7 @@ module Colmena
       user = uri.user && URI.decode_www_form_component(uri.user)
       settings = {address: uri.host, port: uri.port || 587, user_name: user, password: uri.password && URI.decode_www_form_component(uri.password),
                   authentication: (user ? :plain : nil), open_timeout: TIMEOUT, read_timeout: TIMEOUT}
-      settings[(uri.scheme == "smtps") ? :tls : :enable_starttls] = (uri.scheme == "smtps") ? true : :auto
+      settings.merge!((uri.scheme == "smtps") ? {tls: true} : {enable_starttls: :auto})
       Mail::SMTP.new(settings)
     end
 

@@ -13,8 +13,12 @@ App.hash_branch("inbox") do |r|
   # GET /inbox/count: the top bar's count, replaced on every "inbox" publish (never a refresh).
   r.get("count") { inbox_count_events }
 
-  # GET /inbox: the newest item selected.
-  r.get(true) { inbox_page }
+  # GET /inbox: the newest item, by its own URL, so a refresh never swaps the pane under the
+  # person reading it; the empty state when nothing waits.
+  r.get(true) do
+    newest = Run.waiting.pick(:id)
+    newest ? r.redirect("/inbox/#{newest}", 302) : inbox_page
+  end
 
   # GET /inbox/:run_id: that item; one that no longer waits goes back to /inbox, without a notice.
   r.get(Integer) do |run_id|

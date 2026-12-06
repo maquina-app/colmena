@@ -62,7 +62,7 @@ class Decision < ActiveRecord::Base
         reason: (reason if kind.to_s == "decline"), answer: (answer if kind.to_s == "answer"), decided_at: now)
       StandingApproval.grant!(decision) if decision.approve_always?
       AuditEvent.record!(actor: user, action: AUDIT_ACTIONS.fetch(decision.kind), subject: decision, data: {run_id: run.id, tool: decision.tool})
-      resumed = Run.where(id: run.id, status: "suspended").update_all(status: "running", held_at: nil, updated_at: now) == 1
+      resumed = Run.suspended.where(id: run.id).update_all(status: "running", held_at: nil, updated_at: now) == 1
       raise AlreadyDecided.new(run.decisions.last) unless resumed
 
       run.events.create!(kind: "decided", payload: {"decision_id" => decision.id}, occurred_at: now)
@@ -101,7 +101,7 @@ class Decision < ActiveRecord::Base
     allowed = KINDS_FOR.fetch(data["awaiting"].to_s, KINDS_FOR["approval"])
     return errors.add(:kind, :inclusion) unless allowed.include?(kind)
 
-    errors.add(:kind, :approve_always_mcp_only) if approve_always? && data["capability"] != "mcp"
+    errors.add(:kind, :approve_always_mcp_only) if approve_always? && (data["capability"] != "mcp" || !StandingApproval.key_for(data["tool"]).match?(StandingApproval::KEY))
   end
 
   def visible_text

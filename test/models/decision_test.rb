@@ -30,6 +30,15 @@ class DecisionTest < ColmenaTest
     assert run.reload.suspended?
   end
 
+  test "approve always refused for an mcp tool a key can't hold" do
+    hold = runs(:held_mcp).pending_hold
+    hold.update!(payload: hold.payload.merge("tool" => "linear:create_comment"))
+
+    error = assert_raises(ActiveRecord::RecordInvalid) { decide(runs(:held_mcp), "approve_always") }
+    assert error.record.is_a?(Decision)
+    assert_equal 0, StandingApproval.count
+  end
+
   test "approve always refused for package write tool" do
     assert_raises(ActiveRecord::RecordInvalid) { decide(runs(:held_reply), "approve_always") }
     assert_equal 0, StandingApproval.count

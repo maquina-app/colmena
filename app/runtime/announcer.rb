@@ -39,7 +39,7 @@ module Runtime
 
     # Announces a new hold, if the run still waits. True when announced.
     def held(run_id)
-      run = Run.find_by(id: run_id, status: "suspended") or return false
+      run = Run.suspended.find_by(id: run_id) or return false
       @notifier.call(run, reminder: false)
       true
     end
@@ -47,9 +47,9 @@ module Runtime
     # Claims and announces the reminders due at `now`. Returns how many.
     def remind(now: Time.current)
       minutes = NotificationSetting.current.reminder_minutes or return 0
-      due = Run.where(status: "suspended", reminded_at: nil).where(held_at: ..(now - minutes * 60)).pluck(:id)
+      due = Run.suspended.where(reminded_at: nil).where(held_at: ..(now - minutes * 60)).pluck(:id)
       due.count do |id|
-        next false unless Run.where(id:, status: "suspended", reminded_at: nil).update_all(reminded_at: now) == 1
+        next false unless Run.suspended.where(id:, reminded_at: nil).update_all(reminded_at: now) == 1
 
         @notifier.call(Run.find(id), reminder: true)
         true

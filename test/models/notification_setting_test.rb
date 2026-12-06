@@ -60,6 +60,16 @@ class NotificationSettingTest < ColmenaTest
     assert save({"email_enabled" => "1"}, mailer: Colmena::Mailer.new(env: {"COLMENA_SMTP_URL" => "smtp://u:p@mail.example.com:587"}))
   end
 
+  test "a save without email_enabled leaves email as it was" do
+    @setting = NotificationSetting.create!(id: 1)
+    @setting.update_column(:email_enabled, true)
+
+    assert save({"reminder_minutes" => "30"})
+    assert @setting.reload.email_enabled?
+    assert save({"email_enabled" => "0"})
+    refute @setting.reload.email_enabled?
+  end
+
   test "the mailer reads smtp settings from the url" do
     mailer = Colmena::Mailer.new(env: {"COLMENA_SMTP_URL" => "smtp://ana%40x.mx:p%40ss@mail.example.com:2525", "COLMENA_MAIL_FROM" => "bandeja@x.mx"})
     settings = mailer.send(:delivery).settings

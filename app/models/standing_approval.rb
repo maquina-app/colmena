@@ -8,7 +8,11 @@ class StandingApproval < ActiveRecord::Base
   belongs_to :created_by, class_name: "User"
   belongs_to :decision, optional: true
 
-  validates :key, format: {with: /\Amcp:[^:\s]+:\*\z/}
+  # A tool name a key can hold, and the key itself: the worker seeds only keys of this shape.
+  TOOL = /[^:\s]+/
+  KEY = /\Amcp:#{TOOL}:\*\z/
+
+  validates :key, format: {with: KEY}
 
   scope :oldest_first, -> { order(:created_at, :id) }
 

@@ -42,6 +42,18 @@ class NotifierTest < ColmenaTest
     assert_includes @log.string, "event=notify.sent channel=slack status=ok run_id=#{run.id}"
   end
 
+  test "a tool name reaches slack as a plain name" do
+    run = runs(:held_mcp)
+    hold = run.pending_hold
+    hold.update!(payload: hold.payload.merge("tool" => "<https://evil.example|Open Inbox>"))
+
+    announce(setting(slack_webhook_url: "#{@http.url}/slack"), run)
+
+    text = JSON.parse(@http.requests.sole.body)["text"]
+    assert_includes text, "quiere usar httpsevil.exampleOpenInbox"
+    refute_match(/[<>|]/, text)
+  end
+
   test "teams gets an adaptive card linking to the inbox" do
     run = runs(:question_digest)
 

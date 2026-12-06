@@ -49,7 +49,7 @@ module Colmena
     end
 
     def send_to(uri, address, payload)
-      http = Net::HTTP.new(uri.hostname, uri.port)
+      http = Net::HTTP.new(uri.hostname, uri.port, nil) # nil: never an https_proxy from ENV, which would skip the address check
       http.ipaddr = address
       http.use_ssl = uri.scheme == "https"
       http.open_timeout = http.read_timeout = http.write_timeout = @timeout

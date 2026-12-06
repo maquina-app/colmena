@@ -17,6 +17,9 @@ class NotificationSetting < ActiveRecord::Base
   EDITABLE = %w[email_enabled slack_webhook_url teams_webhook_url reminder_minutes].freeze
   MAX_URL = 2048
   HIDDEN = /[\p{Cc}\p{Cf}]/
+  # The package names its tools: nothing but a plain name reaches Slack, Teams or an email
+  # (no <link|text>, no markup, no control characters).
+  TOOL_UNSAFE = /[^\w.-]/
 
   belongs_to :updated_by, class_name: "User", optional: true
 
@@ -52,7 +55,7 @@ class NotificationSetting < ActiveRecord::Base
     self.resolver = resolver
     self.mailer = mailer
     params = params.to_h
-    self.email_enabled = params["email_enabled"] == "1"
+    self.email_enabled = params["email_enabled"] == "1" if params.key?("email_enabled")
     self.reminder_minutes = params["reminder_minutes"].presence&.then { it.to_s.match?(/\A\d+\z/) ? it.to_i : -1 }
     CHANNELS.each do |channel|
       url = params["#{channel}_webhook_url"].to_s.strip
@@ -91,8 +94,7 @@ class NotificationSetting < ActiveRecord::Base
     hold = run.events.where(kind: "held").reorder(id: :desc).first&.data.to_h
     enabled_channels.reject do |channel|
       status = deliver(channel, run, hold, link, reminder:, http:, mailer:)
-      sent = status == true || (status.is_a?(Integer) && status.between?(200, 299))
-      log.info(sent ? "notify.sent" : "notify.failed", channel:, status: sent ? "ok" : status.to_s, run_id: run.id)
+      sent = log_delivery(log, channel, status, run_id: run.id)
       sent
     end
   end
@@ -104,8 +106,7 @@ class NotificationSetting < ActiveRecord::Base
       when "email" then mailer.deliver(to: by.email_address, subject: I18n.t("notifications.test.subject"), body: I18n.t("notifications.test.body"))
       else http.post(webhook_url(channel), payload(channel, I18n.t("notifications.test.body"), nil))
       end
-      sent = status == true || (status.is_a?(Integer) && status.between?(200, 299))
-      log.info(sent ? "notify.sent" : "notify.failed", channel:, status: sent ? "ok" : status.to_s)
+      sent = log_delivery(log, channel, status)
       sent
     rescue => error
       log.error("notify.failed", channel:, error_class: error.class.name)
@@ -135,12 +136,20 @@ class NotificationSetting < ActiveRecord::Base
     error.class.name
   end
 
+  # Logs notify.sent (status=ok) or notify.failed with the status, never body or URL; answers
+  # whether it was sent (true from email, a 2xx from a webhook).
+  def log_delivery(log, channel, status, **fields)
+    sent = status == true || (status.is_a?(Integer) && status.between?(200, 299))
+    log.info(sent ? "notify.sent" : "notify.failed", channel:, status: sent ? "ok" : status.to_s, **fields)
+    sent
+  end
+
   # Active people who can decide (Policy :decide), each in their own language.
   def recipients = User.active.where(role: Policy::RULES.fetch(:decide))
 
   def message(run, hold, reminder)
     agent = run.package.name
-    text = (hold["awaiting"] == "input") ? I18n.t("notifications.held.input", agent:) : I18n.t("notifications.held.approval", agent:, tool: hold["tool"].to_s)
+    text = (hold["awaiting"] == "input") ? I18n.t("notifications.held.input", agent:) : I18n.t("notifications.held.approval", agent:, tool: hold["tool"].to_s.gsub(TOOL_UNSAFE, ""))
     reminder ? I18n.t("notifications.reminder", text:) : text
   end
 

@@ -19,10 +19,13 @@ module InboxHelper
 
   def question?(hold) = hold_data(hold)["awaiting"] == "input"
 
-  # "Usar reply_to_ticket", or the question itself.
+  # "Usar reply_to_ticket", or the question itself. A question carries real values, so only someone
+  # who decides reads it; everyone else sees that a question waits.
   def hold_title(hold)
     data = hold_data(hold)
-    question?(hold) ? data["message"].to_s.presence || t("inbox.decision.question") : t("inbox.decision.use", tool: data["tool"].to_s)
+    return t("inbox.decision.use", tool: data["tool"].to_s) unless question?(hold)
+
+    (can?(:decide) && data["message"].to_s.presence) || t("inbox.decision.question")
   end
 
   def hold_why(hold)
