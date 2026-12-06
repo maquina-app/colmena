@@ -97,6 +97,23 @@ class PipelineTest < ColmenaTest
     assert_equal %w[ok fail todo], version.step_states.values_at("unpack", "manifest", "code")
   end
 
+  test "a rejected version gives up its number to the fixed package" do
+    shell = {"stage" => "s3", "category" => "Nexo/NoShell", "severity" => "high", "path" => "tools/export.rb", "line" => 2, "message" => "system runs a process", "data" => {}}
+    rejected = upload
+    pipeline(rejected, manifest: FakeCell.manifest(version: "1.6.0", description: "Broken release."), findings: [shell]).call
+
+    assert_equal ["rejected", "1.6.0"], [rejected.reload.status, rejected.version]
+    assert_equal "Triages new Linear issues and drafts customer replies.", packages(:support_triage).reload.description, "a rejected version doesn't describe the package"
+
+    fixed = upload
+    status = pipeline(fixed, manifest: FakeCell.manifest(version: "1.6.0", description: "Fixed release.")).call
+
+    assert_equal "needs_review", status
+    assert_equal [packages(:support_triage), "1.6.0"], [fixed.reload.package, fixed.version]
+    assert_equal [nil, nil, "rejected"], [rejected.reload.package, rejected.version, rejected.status]
+    assert_equal "Fixed release.", packages(:support_triage).reload.description
+  end
+
   test "new capabilities since the active version are findings" do
     version = upload
 

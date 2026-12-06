@@ -68,7 +68,9 @@ module Intake
     end
 
     # Names the version from its manifest: its package (created on first sight), number and
-    # manifest. The same number with other bytes is a conflict and the version stays unnamed.
+    # manifest. The same number with other bytes is a conflict and the version stays unnamed,
+    # unless the one holding the number was rejected: that one gives it up, so a fixed package
+    # keeps its number.
     def identify(manifest)
       name = manifest["name"]
       number = manifest["version"]
@@ -79,10 +81,13 @@ module Intake
       end
 
       package = Package.find_or_create_by!(name:)
-      return conflict(number) if package.versions.where(version: number).where.not(id: @version.id).exists?
+      holder = package.versions.where(version: number).where.not(id: @version.id).first
+      return conflict(number) if holder && !holder.rejected?
 
-      @version.update!(package:, version: number, manifest:)
-      package.update!(description: manifest["description"].is_a?(String) ? manifest["description"][0, 500] : nil)
+      PackageVersion.transaction do
+        holder&.update!(package: nil, version: nil)
+        @version.update!(package:, version: number, manifest:)
+      end
       true
     rescue ActiveRecord::RecordNotUnique # the same number identified for another upload at once
       @version.reload
@@ -126,11 +131,18 @@ module Intake
     def finish(started)
       status = Review.verdict(@version.findings.reload)
       @version.update!(status:, checked_at: Time.current)
+      describe_package unless status == "rejected"
       @broadcaster.publish("package_version:#{@version.id}", {verdict: status})
       @broadcaster.publish("agents", {refresh: true})
       @log.info("intake.finished", package_version_id: @version.id, status:, count: @version.findings.size,
         duration_ms: ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round)
       status
+    end
+
+    # The agents list describes a package in the words of its latest version that passed.
+    def describe_package
+      description = @version.manifest.to_h["description"]
+      @version.package.update!(description: description.is_a?(String) ? description[0, 500] : nil)
     end
 
     def step(key, state)
