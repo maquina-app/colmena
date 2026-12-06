@@ -29,18 +29,23 @@ class SandboxVerifyTest < ColmenaTest
     assert_operator ticks, :>=, 10, "the ticker fiber stalled while the sandbox ran"
   end
 
+  # The grandchild proves it's alive by appending to a file: a pid read from inside the sandbox
+  # means nothing outside it on Bubblewrap, which gives the command its own PID namespace.
   test "a timeout stops the command and the grandchild it started" do
     Dir.mktmpdir("sandbox-verify") do |dir|
       home = File.realpath(dir)
-      script = "sleep 30 & echo $! > #{home}/grandchild.pid; sleep 30"
+      beat = File.join(home, "beat")
+      script = "(while :; do echo x >> #{beat}; sleep 0.05; done) & sleep 30"
       sandbox = Intake::Sandbox.new(writable: home, directory: home, timeout: 1)
 
       result = sandbox.run("sh", "-c", script) { nil }
-      pid = File.read(File.join(home, "grandchild.pid")).to_i
-      sleep 0.2
+      sleep 0.3
+      stopped_at = File.size(beat)
+      sleep 0.5
 
       assert_predicate result, :timed_out?
-      assert_raises(Errno::ESRCH) { Process.kill(0, pid) }
+      assert_operator stopped_at, :>, 0, "the grandchild never ran"
+      assert_equal stopped_at, File.size(beat), "the grandchild kept running after the timeout"
     end
   end
 

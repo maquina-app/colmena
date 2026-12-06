@@ -164,8 +164,10 @@ Linux and macOS.
   inside `Sync`, a ticker fiber (`sleep 0.02` per tick) kept ticking (≥ 10 asserted, about 25
   seen). Intake::Cell always passes a block, so it never uses the blocking form.
 - **A timeout stops the whole tree.** `sh -c "sleep 30 & …; sleep 30"` with `timeout 1` returned
-  `timed_out?` after about 1 s, and the backgrounded grandchild was gone (`Process.kill(0, pid)`
-  raises `ESRCH`).
+  `timed_out?` after about 1 s, and the backgrounded grandchild stopped (its heartbeat file
+  stops growing). A pid written from inside the sandbox can't prove it: on Bubblewrap the
+  command has its own PID namespace, so `$!` names an unrelated host process (GitHub Actions
+  failed on exactly that).
 - **Single-file readable grants work on Landlock.** The granted file reads; its neighbour in the
   same directory is "Permission denied". So the stored `.nexo` is granted in place, not copied.
 - The default sandbox can read system dirs (`/usr`, `/etc`) but not `/`'s listing, the app tree
