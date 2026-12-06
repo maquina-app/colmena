@@ -82,6 +82,20 @@ class WorkerServerTest < Minitest::Test
     assert(lines.any? { it["type"] == "event" && it["kind"] == "tool" && it["payload"]["name"] == "reply_to_ticket" })
   end
 
+  # Nexo rebuilds the chat from its saved transcript on resume: the host already has those
+  # messages, so only what comes after the decision is relayed, at the next positions.
+  def test_resume_relays_only_the_messages_after_the_hold
+    ColmenaRuntimeTest.held_service
+    stub_model(function_call("reply_to_ticket", ticket_id: 4821, body: "Hola Laura"), reply("Sent."))
+    messages = ->(lines) { lines.select { it["type"] == "message" }.map { it.values_at("position", "role") } }
+
+    before = messages.call(execute_until_held("run_transcript"))
+    after = messages.call(resume("run_transcript", {"approved" => true}))
+
+    assert_equal [[1, "system"], [2, "user"], [3, "assistant"]], before
+    assert_equal [[4, "tool"], [5, "assistant"]], after
+  end
+
   def test_execute_seeds_standing_approvals_so_the_mcp_tool_never_holds
     FindContact.received = nil
     FindContact.reply = "Ana, gold plan"

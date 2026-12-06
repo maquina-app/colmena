@@ -27,6 +27,8 @@ module Colmena
         @redactor = Redactor.new
         @position = 0
         @relayed = {}.compare_by_identity
+        # What the host already has, by signature (how many times): see #restored.
+        @sent = Hash.new(0)
         @tool_names = {}
         @lock = Mutex.new
         @cancelled = false
@@ -56,7 +58,36 @@ module Colmena
         chat.around_tool_call do |tool_call, &proceed|
           run.within { run.tool(tool_call, proceed.call) }
         end
-        chat.singleton_class.prepend(DeclineNote.for(run))
+        chat.singleton_class.prepend(DeclineNote.for(run), Restored.for(run))
+      end
+
+      # A resume rebuilds the chat from its saved transcript (Nexo sets `chat.messages = …`), so
+      # every earlier message comes back as a new object. Without this they would be relayed a
+      # second time and the host would store the conversation twice.
+      module Restored
+        def self.for(run)
+          Module.new do
+            define_method(:messages=) do |saved|
+              super(saved)
+              run.restored(self)
+            end
+          end
+        end
+      end
+
+      # Marks the messages of a chat just restored from a transcript as relayed, one for each
+      # copy the host was already sent; a message it never got is still relayed.
+      def restored(chat)
+        @lock.synchronize do
+          left = @sent.dup
+          chat.messages.each do |message|
+            signature = signature_of(message)
+            next unless left[signature].positive?
+
+            left[signature] -= 1
+            @relayed[message] = true
+          end
+        end
       end
 
       # The person's decline reason, as the model sees it. Nexo declines a gated call through the
@@ -91,6 +122,7 @@ module Colmena
         fresh = @lock.synchronize do
           chat.messages.reject { @relayed.key?(it) }.map do |message|
             @relayed[message] = true
+            @sent[signature_of(message)] += 1
             Array(message.tool_calls&.values).each { |call| @tool_names[call.id] = call.name }
             [message, @position += 1]
           end
@@ -195,6 +227,10 @@ module Colmena
         end
         [walk.call(value), cut]
       end
+
+      # What makes a restored message the one the host already has: its role, the call it
+      # answers and the text that was relayed.
+      def signature_of(message) = [message.role.to_s, message.tool_call_id.to_s, content_of(message)]
 
       def send_line(type, **fields) = @outbox.write({type:, run_id: id, **fields})
 
