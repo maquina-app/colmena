@@ -13,7 +13,8 @@ class InboxPageTest < RouteTest
     body = last_response.body
     refute_includes body, "Aprobar siempre"
     assert_includes body, "Los pagos no se pueden aprobar siempre."
-    assert_includes body, "$1,250.00 MXN"
+    assert_includes body, %(<span data-decision-part="amount">1,250.00 MXN</span>)
+    assert body.index(%(data-inbox-target="approve")) < body.index(%(data-queue-part="item")), "Tab reaches Aprobar before the queue rows"
     assert_includes body, "a Cafetería La Parroquia"
     assert_includes body, %(value="approve")
     refute_includes body, "autofocus", "Enter after J/K must never approve"
