@@ -1,0 +1,55 @@
+<%# What the held call would do (decide only). Locals: effect (InboxHelper::Effect), form_id (the
+    answer form's id), error (the answer's error, optional). %>
+<% values = effect.values %>
+<% case effect.kind %>
+<% when :amount %>
+  <div data-decision-part="effect">
+    <span data-decision-part="label"><%= t("inbox.effect.moves") %></span>
+    <span data-decision-part="amount"><%= values["figure"] %></span>
+    <% if values["recipient"] %>
+      <span data-decision-part="muted"><%= t("inbox.effect.to", recipient: values["recipient"]) %></span>
+    <% end %>
+  </div>
+<% when :message %>
+  <figure data-decision-part="effect">
+    <figcaption data-decision-part="label"><%= t("inbox.effect.message") %></figcaption>
+    <div data-decision-part="panel">
+      <% if values["to"] || values["subject"] %>
+        <div data-decision-part="panel-head">
+          <% if values["to"] %>
+            <span><%= t("inbox.effect.to_label") %></span><span><%= values["to"] %></span>
+          <% end %>
+          <% if values["subject"] %>
+            <span><%= t("inbox.effect.subject") %></span><span><%= values["subject"] %></span>
+          <% end %>
+        </div>
+      <% end %>
+      <div data-decision-part="panel-body">
+        <% paragraphs(values["body"]).each do |paragraph| %>
+          <p><%= paragraph %></p>
+        <% end %>
+      </div>
+    </div>
+  </figure>
+<% when :answer %>
+  <% error = locals[:error] %>
+  <% control = capture_erb do %>
+    <textarea data-component="textarea" id="<%= form_id %>-answer" name="answer" form="<%= form_id %>" rows="3" required maxlength="4000" autofocus data-action="keydown->inbox#submitAnswer"<% if values["hint"] || error %> aria-describedby="<%= [(values["hint"] ? "#{form_id}-answer-hint" : nil), (error ? "#{form_id}-answer-error" : nil)].compact.join(" ") %>"<% end %><% if error %> aria-invalid="true"<% end %>></textarea>
+  <% end %>
+  <div data-decision-part="effect">
+    <%== render("components/field", locals: {label: t("inbox.effect.answer"), id: "#{form_id}-answer", body: control, hint: (values["hint"] ? t("inbox.effect.answer_hint") : nil), error:}) %>
+  </div>
+<% else %>
+  <% if values.any? %>
+    <% items = capture_erb do %>
+      <% values.each do |name, text| %>
+        <% value = capture_erb do %><span data-mono="true"><%= text %></span><% end %>
+        <%== render("components/facts/item", locals: {term: name, body: value}) %>
+      <% end %>
+    <% end %>
+    <div data-decision-part="effect">
+      <span data-decision-part="label"><%= t("inbox.effect.arguments") %></span>
+      <%== render("components/facts", locals: {body: items}) %>
+    </div>
+  <% end %>
+<% end %>

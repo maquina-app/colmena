@@ -22,6 +22,12 @@ App.hash_branch("team") do |r|
     view "team/audit", locals: {events:, more:, page:}
   end
 
+  # GET /team/notifications: where the team hears about held runs (owner).
+  r.get "notifications" do
+    authorize! :manage_instance
+    team_notifications_page
+  end
+
   # GET /team/instance: instance settings (owner).
   r.get "instance" do
     authorize! :manage_instance
@@ -46,6 +52,11 @@ class App
     secret = flash["api_token"]
     view "team/tokens", locals: {api_tokens: ApiToken.active.manageable_by(current_user).includes(:user).order(:created_at), api_token:, secret:},
       layout_opts: {locals: {no_cache: secret.present?}}
+  end
+
+  def team_notifications_page(setting: NotificationSetting.current, status: 200)
+    response.status = status
+    view "team/notifications", locals: {setting:, smtp: Colmena::Mailer.default.configured?}
   end
 
   def team_instance_page(setting: Setting.current, status: 200)

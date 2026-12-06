@@ -28,6 +28,29 @@
         <p data-agents-part="note"><%= t("agents.overview.nothing") %></p>
       <% end %>
     <% end %>
+    <% approvals = package.standing_approvals.includes(:created_by).to_a %>
+    <% if approvals.any? %>
+      <h2 id="always-title" data-agents-part="subtitle"><%= t("agents.standing_approvals.title") %></h2>
+      <% body = capture_erb do %>
+        <% approvals.each do |approval| %>
+          <% cells = capture_erb do %>
+            <td data-mono="true"><%= approval.tool %></td>
+            <td class="text-muted-foreground"><%= t("agents.standing_approvals.by", name: approval.created_by&.display_name || t("team.former_member"), date: I18n.l(approval.created_at.in_time_zone.to_date, format: :day)) %></td>
+            <td data-row-list-part="end">
+              <% if can?(:decide) %>
+                <form method="post" action="/agents/<%= package.name %>/standing_approvals/<%= approval.id %>" data-agents-part="inline">
+                  <%== csrf_tag("/agents/#{package.name}/standing_approvals/#{approval.id}", "DELETE") %>
+                  <input type="hidden" name="_method" value="delete">
+                  <%== render("components/button", locals: {label: t("agents.standing_approvals.revoke"), variant: "ghost", size: "sm", type: "submit", aria_label: t("agents.standing_approvals.revoke_tool", tool: approval.tool)}) %>
+                </form>
+              <% end %>
+            </td>
+          <% end %>
+          <%== render("components/row_list/row", locals: {body: cells}) %>
+        <% end %>
+      <% end %>
+      <%== render("components/row_list", locals: {columns: [{label: t("agents.standing_approvals.columns.tool")}, {label: t("agents.standing_approvals.columns.approved")}, {label: "", end: true}], body:}) %>
+    <% end %>
   </section>
   <aside data-agents-part="aside">
     <% facts = capture_erb do %>

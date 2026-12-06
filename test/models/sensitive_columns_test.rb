@@ -31,7 +31,9 @@ class SensitiveColumnsTest < ColmenaTest
     "runs.input_tokens" => "a token count",
     "runs.output_tokens" => "a token count",
     "usage_records.input_tokens" => "a token count",
-    "usage_records.output_tokens" => "a token count"
+    "usage_records.output_tokens" => "a token count",
+    "notification_settings.email_enabled" => "a flag",
+    "standing_approvals.key" => "Nexo's approval key for a tool, mcp:<tool>:*, not a credential"
   }.freeze
 
   test "sensitive columns are encrypted" do

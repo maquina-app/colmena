@@ -15,6 +15,8 @@ Colmena::Worker::Hooks.install
 module ColmenaRuntimeTest
   ROOT = File.expand_path("..", __dir__)
   FIXTURE = File.expand_path("fixtures/support_package", __dir__)
+  # An agent under Nexo's :approve gate: its write tool and MCP tools hold for a person.
+  HELD_FIXTURE = File.expand_path("fixtures/held_package", __dir__)
   EXE = File.join(ROOT, "exe/colmena-worker")
   RESPONSES = "https://api.openai.com/v1/responses"
   CONFIGURE = {
@@ -83,6 +85,15 @@ module ColmenaRuntimeTest
     end
   end
 
+  # A second service on the same (configured) process, serving the held package. configure is
+  # process-wide and once, so the shared service configures first and this one only loads.
+  def self.held_service
+    @held_service ||= begin
+      service
+      Colmena::Worker::Service.new(package: Colmena::Worker::Package.new(HELD_FIXTURE).load("agent.rb"))
+    end
+  end
+
   def worker_env = {"BUNDLE_GEMFILE" => File.join(ROOT, "Gemfile")}
 
   # Scripted Responses API replies; answers the request bodies the provider received.
@@ -108,15 +119,35 @@ module ColmenaRuntimeTest
   end
 
   # Runs `payload` on the shared worker; answers every line up to its result.
-  def execute(payload, run_id:)
-    service = ColmenaRuntimeTest.service
+  def execute(payload, run_id:, service: ColmenaRuntimeTest.service, **extra)
+    send_message(service, {"type" => "execute", "run_id" => run_id, "payload" => payload, "trusted" => true, **extra}) do |line|
+      line["type"] == "result" && line["run_id"] == run_id
+    end
+  end
+
+  # Hands `message` to `service`; answers every line up to the first the block accepts.
+  def send_message(service, message, &done)
     lines = Lines.new
     service.outbox.attach(lines)
     Nexo::MCP.stub_client_factory(FakeMcp) do
-      service.handle("type" => "execute", "run_id" => run_id, "payload" => payload, "trusted" => true)
-      lines.until { it["type"] == "result" && it["run_id"] == run_id }
+      service.handle(message)
+      lines.until(&done)
     end
   ensure
     service.outbox.detach(lines)
+  end
+
+  # Executes on the held service until the run's held event; answers the lines.
+  def execute_until_held(run_id, **extra)
+    send_message(ColmenaRuntimeTest.held_service, {"type" => "execute", "run_id" => run_id, "payload" => {}, "trusted" => true, **extra}) do |line|
+      (line["type"] == "event" && line["kind"] == "held") || line["type"] == "result"
+    end
+  end
+
+  # Resumes a held run on the held service; answers the lines up to its result.
+  def resume(run_id, input)
+    send_message(ColmenaRuntimeTest.held_service, {"type" => "resume", "run_id" => run_id, "input" => input}) do |line|
+      %w[result error].include?(line["type"])
+    end
   end
 end

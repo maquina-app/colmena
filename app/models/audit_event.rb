@@ -38,11 +38,18 @@ class AuditEvent < ActiveRecord::Base
     package.acknowledgement_refused
     package.activation_refused
     package.binding_refused
+    decision.approved
+    decision.approved_always
+    decision.declined
+    decision.answered
+    standing_approval.revoked
+    notifications.updated
   ].freeze
   FAILURES = %w[
     sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
     secret.deleted provider.removed mcp_server.removed
     package.acknowledgement_refused package.activation_refused package.binding_refused
+    standing_approval.revoked
   ].freeze
   PER_PAGE = 50
 
@@ -75,7 +82,7 @@ class AuditEvent < ActiveRecord::Base
   def sentence
     values = data.to_h.stringify_keys
     I18n.t("team.audit.actions.#{action}", actor: actor&.display_name || I18n.t("team.former_member"),
-      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), **roles(values))
+      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), tool: values["tool"], **roles(values))
   end
 
   # The muted second line: codes left, the settings that changed, the version replaced, a
@@ -91,6 +98,8 @@ class AuditEvent < ActiveRecord::Base
     when "package.warnings_acknowledged" then (I18n.t("team.audit.self_approved") if values["self_approved"])
     when "package.acknowledgement_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
     when "package.activation_refused" then values["reason"] && I18n.t("agents.versions.blockers.#{values["reason"]}")
+    when "decision.declined" then (subject.is_a?(Decision) && subject.reason.present?) ? I18n.t("team.audit.quoted", text: subject.reason) : nil
+    when "notifications.updated" then Array(values["changed"]).map { I18n.t("team.notifications.fields.#{it}") }.join(", ").presence
     end
   end
 
@@ -109,6 +118,8 @@ class AuditEvent < ActiveRecord::Base
     when Invitation then subject.email_address
     when ApiToken, Secret, McpServer then subject.name
     when ProviderConfig then subject.label
+    when Decision then subject.tool
+    when Package then subject.name
     else data.to_h.stringify_keys.values_at("name", "label").compact.first
     end
   end

@@ -1,0 +1,122 @@
+# The Inbox, plus what it adds to the top bar, run pages, agent pages, the audit log and errors.
+en:
+  inbox:
+    queue:
+      title: "Waiting for you"
+      decided_today: "Decided today: %{count}"
+      foot: "to move between items"
+    decision:
+      wants: "wants to do this"
+      by_hand: "Run by hand by %{name}"
+      retry_of: "Retry of %{run}"
+      use: "Use %{tool}"
+      question: "The agent has a question"
+      why: "Why it's waiting"
+      before: "Before this"
+      nothing_before: "Nothing yet"
+      call: "Call"
+      show_call: "%{tool} (show full call)"
+      args_omitted: "The arguments were too large to show"
+      read_only: "Read only: Operators and Maintainers decide."
+    why:
+      write: "It writes outside Colmena, so a person checks it first."
+      pay: "It moves money. Payments always need a person."
+      shell: "It runs a command on the server, so a person checks it first."
+      fetch: "It connects to an internet address that needs approval."
+      mcp: "It uses an MCP server tool that needs approval."
+      tool: "This tool needs approval before it runs."
+      input: "The agent needs something that isn't in its configuration."
+    effect:
+      moves: "Moves"
+      to: "to %{recipient}"
+      message: "What will be sent"
+      to_label: "To"
+      subject: "Subject"
+      answer: "Your answer"
+      answer_hint: "The question includes a link: check it before you answer."
+      arguments: "Arguments"
+    number:
+      delimiter: ","
+      separator: "."
+    bar:
+      approve: "Approve"
+      approve_always: "Always approve"
+      decline: "Decline"
+      back: "Back"
+      reason_label: "Reason"
+      reason_placeholder: "Reason for the agent (optional)"
+      send_answer: "Send answer"
+      approval_note: "Nothing runs until you approve."
+      pay_note: "Payments can't be approved always."
+      mcp_note: "Always approve applies to %{tool} on this agent."
+      question_note: "The run continues as soon as you answer."
+    empty:
+      title: "Nothing is waiting for you"
+      body: "When an agent needs a decision it shows up here and the team gets a notification."
+      runs: "See runs"
+    notices:
+      approved: "Approved. The run continues."
+      approved_always: "Approved. %{tool} won't ask again on this agent."
+      declined_with_reason: "Declined. The agent got the reason."
+      declined: "Declined."
+      answered: "Answer sent. The run continues."
+      already_decided: "%{name} already decided this call."
+      no_longer_waiting: "This run is no longer waiting for a decision."
+  layout:
+    nav:
+      inbox: "Inbox"
+    inbox_count:
+      one: "1 waiting for you"
+      other: "%{count} waiting for you"
+  date:
+    formats:
+      day: "%b %-d"
+  runs:
+    show:
+      approve: "Approve"
+      open_inbox: "Open in the Inbox"
+    decisions:
+      approve: "%{name} approved at %{time}"
+      approve_always: "%{name} always approved at %{time}"
+      decline: "%{name} declined at %{time}"
+      answer: "%{name} answered at %{time}"
+      with_reason: "%{line}: “%{reason}”"
+    events:
+      held_question: "Asked a question"
+      decided:
+        approve: "%{name} approved; continued from the saved conversation"
+        approve_always: "%{name} always approved; continued from the saved conversation"
+        decline: "%{name} declined; continued from the saved conversation"
+        answer: "%{name} answered; continued from the saved conversation"
+  agents:
+    standing_approvals:
+      title: "Always approved"
+      columns:
+        tool: "Tool"
+        approved: "Approved"
+      by: "Approved by %{name} on %{date}"
+      revoke: "Revoke"
+      revoke_tool: "Stop always approving %{tool}"
+      revoked: "%{tool} is no longer always approved."
+  team:
+    audit:
+      quoted: "“%{text}”"
+      actions:
+        decision:
+          approved: "%{actor} approved %{subject}"
+          approved_always: "%{actor} always approved %{subject}"
+          declined: "%{actor} declined %{subject}"
+          answered: "%{actor} answered a question from %{subject}"
+        standing_approval:
+          revoked: "%{actor} stopped always approving %{tool} on %{subject}"
+        notifications:
+          updated: "%{actor} changed the notifications"
+  errors:
+    messages:
+      approve_always_mcp_only: "Only MCP tools can be approved always."
+      smtp_missing: "Set COLMENA_SMTP_URL on the server."
+      https_only: "Use an https address."
+  activerecord:
+    errors:
+      messages:
+        record_invalid: "Couldn't save: %{errors}"

@@ -1,0 +1,11 @@
+name: held-support
+version: 0.1.0
+description: Holds gated calls for the colmena-runtime tests.
+runtime:
+  ruby: ">= 4.0, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb
+capabilities:
+  write: [reply_to_ticket]
+mcp:
+  crm: { allow: [find_contact] }

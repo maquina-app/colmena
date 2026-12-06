@@ -170,6 +170,30 @@ class AgentPagesTest < RouteTest
     version.update!(status: "rejected")
     get "/package_versions/#{version.id}"
     assert_includes last_response.body, "The package is truncated"
-    refute_includes last_response.body, "turbo-stream-source"
+    refute_includes last_response.body, %(src="/package_versions/#{version.id}/events")
+  end
+
+  test "standing approvals listed and revoked by an operator, refused for a viewer" do
+    approval = StandingApproval.create!(package: packages(:support_triage), key: "mcp:linear.create_comment:*", tool: "linear.create_comment",
+      created_by: users(:owner), created_at: Time.utc(2026, 12, 3, 16))
+    sign_in_as users(:viewer)
+    get "/agents/support-triage"
+    assert_includes last_response.body, "Always approved"
+    assert_includes last_response.body, "Approved by Ana Owner on Dec 3"
+    refute_includes last_response.body, "/standing_approvals/"
+    delete "/agents/support-triage/standing_approvals/#{approval.id}", {}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+
+    sign_in_as users(:operator)
+    get "/agents/support-triage"
+    assert_includes last_response.body, "Aprobadas siempre"
+    assert_includes last_response.body, %(action="/agents/support-triage/standing_approvals/#{approval.id}")
+    delete "/agents/support-triage/standing_approvals/#{approval.id}", {}, SAME_ORIGIN
+
+    assert last_response.redirect?
+    assert_equal 0, StandingApproval.count
+    follow_redirect!
+    assert_includes last_response.body, "Ya no se aprueba siempre linear.create_comment."
+    refute_includes last_response.body, "Aprobadas siempre"
   end
 end

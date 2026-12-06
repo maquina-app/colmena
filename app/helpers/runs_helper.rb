@@ -9,7 +9,7 @@ module RunsHelper
                      "done" => "done", "failed" => "failed", "cancelled" => "cancelled", "interrupted" => "off"}.freeze
   TABS = %w[steps conversation input].freeze
   # The trace dot each event kind shows (a tool's depends on whether it worked).
-  EVENT_STATES = {"started" => "todo", "model_call" => "todo", "held" => "wait", "limit" => "fail", "cancelled" => "todo",
+  EVENT_STATES = {"started" => "todo", "model_call" => "todo", "held" => "wait", "decided" => "ok", "limit" => "fail", "cancelled" => "todo",
                   "interrupted" => "fail", "failed" => "fail", "finished" => "ok"}.freeze
 
   # [variant, label] for components/status.
@@ -79,6 +79,14 @@ module RunsHelper
 
   def pretty_json(value) = JSON.pretty_generate(value)
 
+  # The run's facts: "Itzel Moreno aprobó a las 10:42", "… rechazó a las 10:42: “reason”".
+  def decision_line(decision)
+    time = decision.decided_at.in_time_zone.strftime("%H:%M")
+    name = decision.user&.display_name || t("team.former_member")
+    line = t("runs.decisions.#{decision.kind}", name:, time:)
+    decision.reason.present? ? t("runs.decisions.with_reason", line:, reason: decision.reason) : line
+  end
+
   private
 
   def run_starter(run) = run.started_by&.display_name || t("runs.someone")
@@ -95,6 +103,7 @@ module RunsHelper
     when "model_call" then [t("runs.events.model_call"), model_call_sub(data)]
     when "tool" then [t("runs.events.tool", name: data["name"].to_s), data["summary"].to_s[0, 200].presence]
     when "held" then held_words(data)
+    when "decided" then decided_words(data)
     when "limit" then [limit_text(data), nil]
     when "cancelled" then [data["by"] ? t("runs.events.cancelled_by", name: data["by"]) : t("runs.events.cancelled"), nil]
     when "interrupted" then [t("runs.events.interrupted"), nil]
@@ -109,7 +118,15 @@ module RunsHelper
     ms.is_a?(Numeric) ? "#{tokens}, #{format("%.1f s", ms / 1000.0)}" : tokens
   end
 
+  def decided_words(data)
+    decision = Decision.includes(:user).find_by(id: data["decision_id"])
+    name = decision&.user&.display_name || t("team.former_member")
+    [t("runs.events.decided.#{decision&.kind || "approve"}", name:), nil]
+  end
+
   def held_words(data)
+    return [t("runs.events.held_question"), nil] if data["awaiting"] == "input"
+
     tool = data["tool"].to_s
     capability = data["capability"].to_s
     # A capability that isn't one of ours is shown as written, never used as a key's default.

@@ -1,0 +1,116 @@
+<%# The decision pane for one held run, by id decision-pane-<held event id> (decision-<id> is the
+    answer form's: fields outside a form join it by form="…", which needs a unique id). data-refresh="keep": a refresh
+    morph leaves it as it is, so a reason or answer being typed survives; a 422 renders it with
+    data-refresh="replace" so its errors show (application.js). Locals: run, hold (the held
+    RunEvent), decision (a refused Decision, optional). %>
+<%
+  decision = locals[:decision]
+  decide = can?(:decide)
+  question = question?(hold)
+  data = hold_data(hold)
+  effect = hold_effect(hold)
+  form_id = "decision-#{hold.id}"
+  reason_error = decision&.errors&.[](:reason)&.first
+  answer_error = decision&.errors&.[](:answer)&.first
+  kind_error = decision&.errors&.[](:kind)&.first
+  declining = decision&.kind == "decline"
+  before = hold_before(run, hold)
+%>
+<div id="decision-pane-<%= hold.id %>" data-component="decision" data-refresh="<%= decision ? "replace" : "keep" %>">
+  <div data-decision-part="body">
+    <div>
+      <p data-decision-part="meta">
+        <span><strong><%= run.package.name %></strong> <%= t("inbox.decision.wants") %></span>
+        <span><%= hold_source(run) %></span>
+        <a href="<%= run_path(run) %>" data-mono="true" data-decision-part="run"><%= run.label %></a>
+      </p>
+      <h2 data-decision-part="headline"><%= hold_title(hold) %></h2>
+    </div>
+    <% if decide %>
+      <%== render("components/decision/effect", locals: {effect:, form_id:, error: answer_error}) %>
+    <% end %>
+    <% facts = capture_erb do %>
+      <%== render("components/facts/item", locals: {term: t("inbox.decision.why"), value: hold_why(hold)}) %>
+      <% earlier = capture_erb do %>
+        <% if before.any? %>
+          <% before.each do |line| %>
+            <div><%= line %></div>
+          <% end %>
+        <% else %>
+          <%= t("inbox.decision.nothing_before") %>
+        <% end %>
+      <% end %>
+      <%== render("components/facts/item", locals: {term: t("inbox.decision.before"), body: earlier}) %>
+      <% if decide && !question %>
+        <% call = capture_erb do %>
+          <details data-decision-part="call">
+            <summary data-mono="true"><%= t("inbox.decision.show_call", tool: data["tool"].to_s) %></summary>
+            <% if data["args_omitted"] %>
+              <p data-decision-part="muted"><%= t("inbox.decision.args_omitted") %></p>
+            <% else %>
+              <pre data-decision-part="code"><%= pretty_args(data["args"]) %></pre>
+            <% end %>
+          </details>
+        <% end %>
+        <%== render("components/facts/item", locals: {term: t("inbox.decision.call"), body: call}) %>
+      <% end %>
+    <% end %>
+    <%== render("components/facts", locals: {body: facts}) %>
+    <% unless decide %>
+      <p data-decision-part="muted"><%= t("inbox.decision.read_only") %></p>
+    <% end %>
+  </div>
+  <% if decide %>
+    <% action = "/runs/#{run.id}/decisions" %>
+    <% token = csrf_tag(action) %>
+    <div data-decision-part="bar" data-controller="decline">
+      <% if question %>
+        <div data-decision-part="choices">
+          <form id="<%= form_id %>" method="post" action="<%= action %>" data-decision-part="form">
+            <%== token %>
+            <input type="hidden" name="kind" value="answer">
+            <input type="hidden" name="held_event_id" value="<%= hold.id %>">
+            <button type="submit" data-component="button" data-variant="primary" data-size="lg"><%= t("inbox.bar.send_answer") %> <kbd data-component="kbd">↵</kbd></button>
+          </form>
+          <span data-decision-part="note"><%= hold_note(hold) %></span>
+        </div>
+      <% else %>
+        <div data-decision-part="choices" data-decline-target="choices"<% if declining %> hidden<% end %>>
+          <form method="post" action="<%= action %>" data-decision-part="form">
+            <%== token %>
+            <input type="hidden" name="kind" value="approve">
+            <input type="hidden" name="held_event_id" value="<%= hold.id %>">
+            <button type="submit" data-component="button" data-variant="primary" data-size="lg" data-inbox-target="approve"><%= t("inbox.bar.approve") %> <kbd data-component="kbd">A</kbd></button>
+          </form>
+          <% if approve_always?(hold) %>
+            <form method="post" action="<%= action %>" data-decision-part="form">
+              <%== token %>
+              <input type="hidden" name="kind" value="approve_always">
+              <input type="hidden" name="held_event_id" value="<%= hold.id %>">
+              <button type="submit" data-component="button" data-variant="outline" data-size="lg"><%= t("inbox.bar.approve_always") %></button>
+            </form>
+          <% end %>
+          <button type="button" data-component="button" data-variant="destructive" data-size="lg" data-inbox-target="decline" data-decline-target="trigger" data-action="decline#start"><%= t("inbox.bar.decline") %> <kbd data-component="kbd">D</kbd></button>
+          <span data-decision-part="note"><%= hold_note(hold) %></span>
+        </div>
+        <div data-decision-part="choices" data-decline-target="reason"<% unless declining %> hidden<% end %>>
+          <label class="sr-only" for="<%= form_id %>-reason"><%= t("inbox.bar.reason_label") %></label>
+          <input data-component="input" data-decision-part="reason" data-decline-target="input" id="<%= form_id %>-reason" name="reason" form="<%= form_id %>-decline" maxlength="500" autocomplete="off" data-action="keydown.esc->decline#back" placeholder="<%= t("inbox.bar.reason_placeholder") %>" value="<%= decision&.reason %>"<% if reason_error %> aria-invalid="true" aria-describedby="<%= form_id %>-reason-error"<% end %><% if declining %> autofocus<% end %>>
+          <form id="<%= form_id %>-decline" method="post" action="<%= action %>" data-decision-part="form">
+            <%== token %>
+            <input type="hidden" name="kind" value="decline">
+            <input type="hidden" name="held_event_id" value="<%= hold.id %>">
+            <button type="submit" data-component="button" data-variant="destructive" data-size="lg"><%= t("inbox.bar.decline") %></button>
+          </form>
+          <button type="button" data-component="button" data-variant="ghost" data-size="lg" data-action="decline#back"><%= t("inbox.bar.back") %></button>
+          <% if reason_error %>
+            <p data-field-part="error" id="<%= form_id %>-reason-error"><%= reason_error %></p>
+          <% end %>
+        </div>
+      <% end %>
+      <% if kind_error %>
+        <p data-field-part="error"><%= kind_error %></p>
+      <% end %>
+    </div>
+  <% end %>
+</div>

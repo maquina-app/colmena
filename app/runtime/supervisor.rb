@@ -95,7 +95,7 @@ module Runtime
       @connection = connection
       @problem = nil
       @log.info("worker.started", package_version_id: @version_id, status: found.backend)
-      cancels = task.async { forward_cancels(connection) }
+      forwarder = task.async { forward(it, connection, limits) }
       pinger = task.async { ping(connection, process) }
       while (message = connection.read)
         connection.handle(message)
@@ -106,7 +106,7 @@ module Runtime
     ensure
       @problem = :starting
       @connection = nil
-      [output, cancels, pinger].compact.each(&:cancel)
+      [output, forwarder, pinger].compact.each(&:cancel)
       connection&.close
     end
 
@@ -135,11 +135,17 @@ module Runtime
       end
     end
 
-    # A run cancelled on its page (Run#cancel! publishes {cancel: id} on worker:<version_id>).
-    def forward_cancels(connection)
+    # What the app asks of this version's worker on "worker:<version_id>": a cancel from a run's
+    # page (Run#cancel!), or a resume after a person decided (Decision.record!), each resume in a
+    # child task since it waits for the run's result.
+    def forward(task, connection, limits)
       queue = @broadcaster.subscribe("worker:#{@version_id}")
       while (message = queue.pop)
-        connection.cancel(message[:cancel]) if message.is_a?(Hash) && message[:cancel]
+        next unless message.is_a?(Hash)
+
+        if message[:cancel] then connection.cancel(message[:cancel])
+        elsif message[:resume] then task.async { connection.resume(message[:resume], input: message[:input], timeout: limits["timeout"]) }
+        end
       end
     ensure
       @broadcaster.unsubscribe("worker:#{@version_id}", queue) if queue

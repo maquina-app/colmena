@@ -39,6 +39,7 @@ class Run < ActiveRecord::Base
   has_many :events, -> { order(:id) }, class_name: "RunEvent", dependent: :delete_all
   has_many :messages, -> { order(:position) }, class_name: "RunMessage", dependent: :delete_all
   has_many :usage_records, dependent: :delete_all
+  has_many :decisions, -> { order(:id) }, inverse_of: :run
 
   # serialize first: encryption wraps the JSON text (test/verify/VERIFICATION.md, Workers & runs).
   serialize :payload, coder: JSON
@@ -53,6 +54,8 @@ class Run < ActiveRecord::Base
   validates :cancel_reason, inclusion: {in: CANCEL_REASONS}, allow_nil: true
 
   scope :newest_first, -> { order(id: :desc) }
+  # The Inbox queue: held runs, newest hold first.
+  scope :waiting, -> { where(status: "suspended").order(held_at: :desc, id: :desc) }
 
   # POST /agents/:name/runs and #retry!: queues a run of `version` (the only place a run becomes
   # queued) and wakes the dispatcher and the runs list.
@@ -157,18 +160,24 @@ class Run < ActiveRecord::Base
     scope.to_a.reverse
   end
 
-  # A held call (the worker's `held` event): running → suspended, "Waiting for a person". Its
-  # timeout stops and its worker slot is freed (Runtime::WorkerConnection). Deciding and resuming
-  # are spec 07; until then it waits for a cancel or a worker restart (interrupted), with no
-  # expiry. True when it moved.
+  # A held call or question (the worker's `held` event): running → suspended, "Waiting for a
+  # person". Its timeout stops and its worker slot is freed (Runtime::WorkerConnection). It waits
+  # in the Inbox for a Decision, a cancel or a worker restart (interrupted), with no expiry; the
+  # team is told on "notifications" (Runtime::Announcer). True when it moved.
   def suspend!(broadcaster: Colmena::Broadcaster)
-    return false unless self.class.where(id:, status: "running").update_all(status: "suspended", updated_at: Time.current) == 1
+    now = Time.current
+    return false unless self.class.where(id:, status: "running").update_all(status: "suspended", held_at: now, reminded_at: nil, updated_at: now) == 1
 
     reload
     broadcaster.publish("run:#{id}", {status:})
     broadcaster.publish("runs", {run_id: id})
+    broadcaster.publish("inbox", {held: id})
+    broadcaster.publish("notifications", {held: id})
     true
   end
+
+  # The held event the run waits on: the last `held` one while suspended, else nil.
+  def pending_hold = suspended? ? events.where(kind: "held").reorder(id: :desc).first : nil
 
   # POST /runs/:id/cancellation, and the runtime's limits (reason timeout or max_cost, by nil).
   # Queued: cancelled at once. Running or suspended: cancelling, and the version's worker is told
@@ -187,6 +196,7 @@ class Run < ActiveRecord::Base
     reload
     broadcaster.publish("worker:#{package_version_id}", {cancel: id})
     broadcaster.publish("run:#{id}", {status:})
+    broadcaster.publish("inbox", {cancelled: id})
     true
   end
 
@@ -240,6 +250,7 @@ class Run < ActiveRecord::Base
     terminal_event(status, error)&.then { |kind, payload| record_event!(kind, payload, at: now, broadcaster:) }
     broadcaster.publish("run:#{id}", {status:})
     broadcaster.publish("runs", {run_id: id})
+    broadcaster.publish("inbox", {finished: id})
     true
   end
 

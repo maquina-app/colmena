@@ -1,0 +1,14 @@
+<%# The Inbox queue column. Locals: title, decided (the "Decididas hoy: N" text), body (captured
+    components/queue/item rows), foot (captured, optional). %>
+<section data-component="queue" aria-labelledby="queue-title">
+  <div data-queue-part="head">
+    <h1 id="queue-title"><%= title %></h1>
+    <span data-queue-part="decided"><%= decided %></span>
+  </div>
+  <nav data-queue-part="items" aria-labelledby="queue-title">
+    <%== body %>
+  </nav>
+  <% if locals[:foot] %>
+    <p data-queue-part="foot"><%== locals[:foot] %></p>
+  <% end %>
+</section>

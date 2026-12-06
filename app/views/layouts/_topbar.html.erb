@@ -1,6 +1,7 @@
 <%# Error pages may render with nobody signed in: the team link and the account menu need a user. %>
 <% user = current_user %>
 <% doctor = can?(:diagnose) %>
+<% inbox_count = user && can?(:read) ? Run.suspended.count : 0 %>
 <header data-layout-part="topbar">
   <a data-layout-part="brand" href="/">
     <svg data-layout-part="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">
@@ -12,7 +13,7 @@
   <% if navigation_items.any? %>
     <nav data-layout-part="nav" aria-label="<%= t("layout.nav.label") %>">
       <% navigation_items.each do |item| %>
-        <a href="<%= item[:path] %>" aria-current="<%= current_path?(item[:path]) ? "page" : "false" %>"><%= t("layout.nav.#{item[:key]}") %></a>
+        <a href="<%= item[:path] %>" aria-current="<%= current_path?(item[:path]) ? "page" : "false" %>"><%= t("layout.nav.#{item[:key]}") %><% if item[:key] == "inbox" %><%== render("layouts/_inbox_count", locals: {count: inbox_count}) %><% end %></a>
       <% end %>
     </nav>
   <% end %>
@@ -46,7 +47,7 @@
   </div>
   <nav id="mobile-nav" data-layout-part="mobile-nav" popover="auto" aria-label="<%= t("layout.nav.label") %>">
     <% navigation_items.each do |item| %>
-      <a href="<%= item[:path] %>"><%= t("layout.nav.#{item[:key]}") %></a>
+      <a href="<%= item[:path] %>"><%= t("layout.nav.#{item[:key]}") %><% if item[:key] == "inbox" %><%== render("layouts/_inbox_count", locals: {count: inbox_count, id: "inbox-count-mobile"}) %><% end %></a>
     <% end %>
     <a href="<%= team_path_for(user) %>"><%= t("team.topbar.team") %></a>
     <% if doctor %>

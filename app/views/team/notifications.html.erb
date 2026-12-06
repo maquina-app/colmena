@@ -1,0 +1,73 @@
+<%# Team → Avisos (owner). Locals: setting (NotificationSetting; errors after a 422), smtp (whether
+    the server can send email: COLMENA_SMTP_URL set). %>
+<%== render("team/_head", locals: {current: "notifications"}) %>
+
+<% errors = setting.errors %>
+<form id="notification-settings" method="post" action="/notification_settings" data-team-part="instance">
+  <%== csrf_tag("/notification_settings", "PATCH") %>
+  <input type="hidden" name="_method" value="patch">
+  <p data-team-part="intro"><%= t("notifications.page.intro") %></p>
+
+  <% error = errors[:email_enabled].first %>
+  <div data-component="field">
+    <%# Always sent: "0" when unchecked, the stored value when the box is disabled (no SMTP). %>
+    <input type="hidden" name="email_enabled" value="<%= (!smtp && setting.email_enabled?) ? "1" : "0" %>">
+    <label data-agents-part="choice">
+      <input type="checkbox" name="email_enabled" value="1"<% if setting.email_enabled? %> checked<% end %><% unless smtp %> disabled aria-describedby="notify-email-hint"<% end %>>
+      <span><%= t("notifications.page.email") %></span>
+    </label>
+    <% unless smtp %>
+      <p data-field-part="hint" id="notify-email-hint"><%= t("notifications.page.smtp_missing") %></p>
+    <% end %>
+    <% if error %>
+      <p data-field-part="error"><%= error %></p>
+    <% end %>
+  </div>
+
+  <% NotificationSetting::CHANNELS.each do |channel| %>
+    <% id = "notify-#{channel}" %>
+    <% error = errors[:"#{channel}_webhook_url"].first %>
+    <% hint = setting.webhook_hint(channel) %>
+    <% if hint && !error %>
+      <div data-component="field" data-controller="reveal">
+        <span data-team-part="field-label" id="<%= id %>-label"><%= t("notifications.page.webhook.#{channel}") %></span>
+        <div data-team-part="saved-webhook" data-reveal-target="saved">
+          <span data-mono="true"><%= hint %></span>
+          <button type="button" data-component="button" data-variant="link" data-action="reveal#show"><%= t("notifications.page.replace") %></button>
+          <label data-agents-part="choice">
+            <input type="checkbox" name="remove_<%= channel %>" value="1">
+            <span><%= t("notifications.page.remove") %></span>
+          </label>
+        </div>
+        <div data-reveal-target="field" hidden>
+          <input data-component="input" data-mono="true" data-reveal-target="input" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" aria-labelledby="<%= id %>-label" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>">
+        </div>
+      </div>
+    <% else %>
+      <% control = capture_erb do %>
+        <input data-component="input" data-mono="true" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>"<% if error %> aria-invalid="true" aria-describedby="<%= id %>-error"<% end %>>
+      <% end %>
+      <%== render("components/field", locals: {label: t("notifications.page.webhook.#{channel}"), id:, body: control, error:}) %>
+    <% end %>
+  <% end %>
+
+  <% error = errors[:reminder_minutes].first %>
+  <% control = capture_erb do %>
+    <select data-component="select" id="notify-reminder" name="reminder_minutes" data-team-part="narrow"<% if error %> aria-invalid="true" aria-describedby="notify-reminder-error"<% end %>>
+      <% NotificationSetting::REMINDERS.each do |minutes| %>
+        <option value="<%= minutes %>"<% if minutes == setting.reminder_minutes %> selected<% end %>><%= t("notifications.page.reminders.minutes_#{minutes}") %></option>
+      <% end %>
+      <option value=""<% if setting.reminder_minutes.nil? %> selected<% end %>><%= t("notifications.page.reminders.never") %></option>
+    </select>
+  <% end %>
+  <%== render("components/field", locals: {label: t("notifications.page.reminder"), id: "notify-reminder", body: control, error:}) %>
+</form>
+
+<%# Siblings, not nested forms: the test send posts on its own; Guardar submits the settings form. %>
+<div data-team-part="foot">
+  <form method="post" action="/notification_settings/tests" data-agents-part="inline">
+    <%== csrf_tag("/notification_settings/tests") %>
+    <%== render("components/button", locals: {label: t("notifications.page.test"), variant: "outline", type: "submit"}) %>
+  </form>
+  <button type="submit" form="notification-settings" data-component="button" data-variant="primary"><%= t("notifications.page.save") %></button>
+</div>

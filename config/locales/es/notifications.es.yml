@@ -1,0 +1,47 @@
+es:
+  notifications:
+    held:
+      approval: "%{agent} espera una decisión: quiere usar %{tool}"
+      input: "%{agent} tiene una pregunta"
+    reminder: "Recordatorio: %{text}"
+    open_inbox: "Abrir en la Bandeja"
+    test:
+      subject: "Aviso de prueba de Colmena"
+      body: "Este es un aviso de prueba de Colmena. Así llegarán los avisos de la Bandeja."
+    channels:
+      email: "Correo"
+      slack: "Slack"
+      teams: "Teams"
+    notices:
+      saved: "Guardado"
+      test_sent: "Aviso de prueba enviado"
+      test_failed: "No se pudo enviar a: %{channels}"
+      nothing_enabled: "Activa al menos un canal para enviar un aviso de prueba."
+    page:
+      intro: "Dónde avisa Colmena al equipo que una ejecución necesita a alguien. Los mensajes llevan a la Bandeja y nunca incluyen argumentos ni secretos."
+      email: "Correo, por el servidor SMTP configurado"
+      smtp_missing: "Configura COLMENA_SMTP_URL en el servidor"
+      webhook:
+        slack: "Webhook de Slack"
+        teams: "Webhook de Microsoft Teams"
+      placeholder:
+        slack: "https://hooks.slack.com/services/…"
+        teams: "https://…webhook.office.com/…"
+      replace: "Reemplazar"
+      remove: "Quitar"
+      reminder: "Recordar si nadie decide en"
+      reminders:
+        minutes_30: "30 minutos"
+        minutes_120: "2 horas"
+        never: "Nunca"
+      test: "Enviar aviso de prueba"
+      save: "Guardar"
+  team:
+    tabs:
+      notifications: "Avisos"
+    notifications:
+      fields:
+        email_enabled: "correo"
+        slack_webhook_url: "webhook de Slack"
+        teams_webhook_url: "webhook de Teams"
+        reminder_minutes: "recordatorio"

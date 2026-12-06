@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000027) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -34,6 +34,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
     t.index ["actor_id"], name: "index_audit_events_on_actor_id"
     t.index ["created_at"], name: "index_audit_events_on_created_at"
     t.index ["subject_type", "subject_id"], name: "index_audit_events_on_subject"
+  end
+
+  create_table "decisions", force: :cascade do |t|
+    t.integer "run_id", null: false
+    t.integer "run_event_id", null: false
+    t.integer "user_id", null: false
+    t.string "kind", null: false
+    t.string "tool", null: false
+    t.text "reason"
+    t.text "answer"
+    t.datetime "decided_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["decided_at"], name: "index_decisions_on_decided_at"
+    t.index ["run_event_id"], name: "index_decisions_on_run_event_id", unique: true
+    t.index ["run_id", "id"], name: "index_decisions_on_run_id_and_id"
+    t.index ["user_id"], name: "index_decisions_on_user_id"
   end
 
   create_table "findings", force: :cascade do |t|
@@ -83,6 +99,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
     t.index ["created_by_id"], name: "index_mcp_servers_on_created_by_id"
     t.index ["name"], name: "index_mcp_servers_on_name", unique: true
     t.index ["secret_id"], name: "index_mcp_servers_on_secret_id"
+  end
+
+  create_table "notification_settings", force: :cascade do |t|
+    t.boolean "email_enabled", default: false, null: false
+    t.text "slack_webhook_url"
+    t.string "slack_webhook_hint"
+    t.text "teams_webhook_url"
+    t.string "teams_webhook_hint"
+    t.integer "reminder_minutes"
+    t.integer "updated_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.check_constraint "id = 1", name: "notification_settings_single_row"
   end
 
   create_table "package_bindings", force: :cascade do |t|
@@ -199,6 +228,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
     t.datetime "content_purged_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "held_at"
+    t.datetime "reminded_at"
     t.index ["cancel_requested_by_id"], name: "index_runs_on_cancel_requested_by_id"
     t.index ["created_at"], name: "index_runs_on_created_at"
     t.index ["finished_at"], name: "index_runs_on_finished_at"
@@ -209,6 +240,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
     t.index ["retry_of_id"], name: "index_runs_on_retry_of_id"
     t.index ["source", "id"], name: "index_runs_on_source_and_id"
     t.index ["started_by_id"], name: "index_runs_on_started_by_id"
+    t.index ["status", "held_at"], name: "index_runs_on_status_and_held_at"
     t.index ["status", "id"], name: "index_runs_on_status_and_id"
   end
 
@@ -252,6 +284,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
     t.integer "key_backup_confirmed_by_id"
     t.index ["key_backup_confirmed_by_id"], name: "index_settings_on_key_backup_confirmed_by_id"
     t.check_constraint "id = 1", name: "settings_single_row"
+  end
+
+  create_table "standing_approvals", force: :cascade do |t|
+    t.integer "package_id", null: false
+    t.string "key", null: false
+    t.string "tool", null: false
+    t.integer "created_by_id", null: false
+    t.integer "decision_id"
+    t.datetime "created_at", null: false
+    t.index ["created_by_id"], name: "index_standing_approvals_on_created_by_id"
+    t.index ["package_id", "key"], name: "index_standing_approvals_on_package_id_and_key", unique: true
   end
 
   create_table "usage_records", force: :cascade do |t|
@@ -298,12 +341,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
 
   add_foreign_key "api_tokens", "users"
   add_foreign_key "audit_events", "users", column: "actor_id"
+  add_foreign_key "decisions", "runs"
+  add_foreign_key "decisions", "users"
   add_foreign_key "findings", "package_versions"
   add_foreign_key "invitations", "users", column: "accepted_user_id"
   add_foreign_key "invitations", "users", column: "invited_by_id"
   add_foreign_key "mcp_servers", "secrets"
   add_foreign_key "mcp_servers", "users", column: "approved_stdio_by_id"
   add_foreign_key "mcp_servers", "users", column: "created_by_id"
+  add_foreign_key "notification_settings", "users", column: "updated_by_id"
   add_foreign_key "package_bindings", "package_bindings", column: "copied_from_id", on_delete: :nullify
   add_foreign_key "package_bindings", "package_versions"
   add_foreign_key "package_bindings", "users", column: "bound_by_id"
@@ -323,6 +369,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
   add_foreign_key "secrets", "users", column: "set_by_id"
   add_foreign_key "sessions", "users"
   add_foreign_key "settings", "users", column: "key_backup_confirmed_by_id"
+  add_foreign_key "standing_approvals", "decisions"
+  add_foreign_key "standing_approvals", "packages"
+  add_foreign_key "standing_approvals", "users", column: "created_by_id"
   add_foreign_key "usage_records", "runs"
   add_foreign_key "warning_acknowledgements", "package_versions"
   add_foreign_key "warning_acknowledgements", "users"

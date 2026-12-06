@@ -1,0 +1,47 @@
+en:
+  notifications:
+    held:
+      approval: "%{agent} is waiting for a decision: it wants to use %{tool}"
+      input: "%{agent} has a question"
+    reminder: "Reminder: %{text}"
+    open_inbox: "Open in the Inbox"
+    test:
+      subject: "Colmena test notification"
+      body: "This is a test notification from Colmena. Inbox notifications will arrive like this."
+    channels:
+      email: "Email"
+      slack: "Slack"
+      teams: "Teams"
+    notices:
+      saved: "Saved"
+      test_sent: "Test sent"
+      test_failed: "Couldn't send to: %{channels}"
+      nothing_enabled: "Turn on at least one channel to send a test."
+    page:
+      intro: "Where Colmena tells the team a run needs a person. Messages link to the Inbox and never include tool arguments or secrets."
+      email: "Email, through the configured SMTP server"
+      smtp_missing: "Set COLMENA_SMTP_URL on the server"
+      webhook:
+        slack: "Slack webhook"
+        teams: "Microsoft Teams webhook"
+      placeholder:
+        slack: "https://hooks.slack.com/services/…"
+        teams: "https://…webhook.office.com/…"
+      replace: "Replace"
+      remove: "Remove"
+      reminder: "Remind again if nobody decides within"
+      reminders:
+        minutes_30: "30 minutes"
+        minutes_120: "2 hours"
+        never: "Never"
+      test: "Send test"
+      save: "Save"
+  team:
+    tabs:
+      notifications: "Notifications"
+    notifications:
+      fields:
+        email_enabled: "email"
+        slack_webhook_url: "Slack webhook"
+        teams_webhook_url: "Teams webhook"
+        reminder_minutes: "reminder"

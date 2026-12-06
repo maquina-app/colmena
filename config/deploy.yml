@@ -25,9 +25,11 @@ env:
   clear:
     COLMENA_DB: /colmena/storage/colmena.sqlite3
     COLMENA_HOSTS: colmena.example.com
+    COLMENA_MAIL_FROM: colmena@colmena.example.com
   secret:
     - COLMENA_KEY
     - COLMENA_SESSION_SECRET
+    - COLMENA_SMTP_URL
 
 volumes:
   - colmena_storage:/colmena/storage

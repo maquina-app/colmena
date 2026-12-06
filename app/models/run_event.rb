@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-# One step of a run, shown on its Steps tab: started, model_call, tool, held, limit, cancelled,
-# interrupted, failed, finished. The payload (JSON) is what the worker relayed, already redacted.
+# One step of a run, shown on its Steps tab: started, model_call, tool, held, decided, limit,
+# cancelled, interrupted, failed, finished. The payload (JSON) is what the worker relayed, already
+# redacted, except a held call's arguments: real values, for the Inbox's deciders only.
 class RunEvent < ActiveRecord::Base
-  KINDS = %w[started model_call tool held limit cancelled interrupted failed finished].freeze
+  KINDS = %w[started model_call tool held decided limit cancelled interrupted failed finished].freeze
 
   belongs_to :run
 

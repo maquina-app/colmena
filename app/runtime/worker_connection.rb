@@ -24,6 +24,10 @@ module Runtime
     # Event kinds a worker may report; the rest are the host's own.
     WORKER_EVENTS = %w[model_call tool held].freeze
     MAX_EVENT_BYTES = 8 * 1024
+    # A held event carries the call's real arguments for the Inbox. Over this, the arguments are
+    # dropped (args_omitted) but the run still suspends: a hold is never lost.
+    MAX_HELD_BYTES = 64 * 1024
+    HOLDS = %w[approval input].freeze
 
     class Closed < StandardError; end
 
@@ -43,7 +47,7 @@ module Runtime
       @inboxes = {}
       @sent = Set.new
       @cancelled = Set.new
-      # Held runs: out of their slot, still open in the worker until a cancel (or spec 07).
+      # Held runs: out of their slot, still open in the worker until a decision (#resume) or a cancel.
       @suspended = Set.new
       @last_pong = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
@@ -83,20 +87,24 @@ module Runtime
     # Runs one claimed run on the worker, in its own task: waits its turn, sends execute, then
     # waits for the result, the timeout or a cancel. A run cancelled before its turn is finished
     # here, never sent.
-    def execute(run_id, payload:, timeout:, trusted: true)
-      inbox = @inboxes[run_id] = Thread::Queue.new
-      @semaphore.acquire do
-        next give_up(run_id) if @cancelled.include?(run_id)
+    # `approvals` are the package's standing approvals ({"mcp:<tool>:*" => true}).
+    def execute(run_id, payload:, timeout:, trusted: true, approvals: {})
+      message = {"type" => "execute", "run_id" => run_id, "payload" => payload, "trusted" => trusted}
+      message["approvals"] = approvals if approvals.present?
+      converse(run_id, message, timeout)
+    end
 
-        write({"type" => "execute", "run_id" => run_id, "payload" => payload, "trusted" => trusted})
-        @sent << run_id
-        send_cancel(run_id) if @cancelled.include?(run_id)
-        await(run_id, inbox, timeout)
+    # A person decided a held run (Decision): the worker resumes it from its saved conversation.
+    # Like #execute: it takes a slot again, with a fresh timeout and the same cancel handling. A
+    # run this connection doesn't hold (the worker restarted meanwhile) is interrupted.
+    def resume(run_id, input:, timeout:)
+      unless @suspended.delete?(run_id)
+        Run.find_by(id: run_id, package_version_id: @version_id)&.finish!("interrupted", broadcaster: @broadcaster)
+        return
       end
-    rescue IOError, SystemCallError, Async::TimeoutError # the worker went away: its supervisor interrupts the run
-      nil
-    ensure
-      [@inboxes, @claimed, @sent, @cancelled].each { it.delete(run_id) }
+
+      @claimed << run_id
+      converse(run_id, {"type" => "resume", "run_id" => run_id, "input" => input}, timeout)
     end
 
     # Asks the worker to stop run_id at its next step (once), which starts the grace period; a
@@ -120,6 +128,24 @@ module Runtime
     end
 
     private
+
+    # Waits its turn, sends `message`, then waits for the result, the timeout or a cancel. A run
+    # cancelled before its turn is finished here, never sent.
+    def converse(run_id, message, timeout)
+      inbox = @inboxes[run_id] = Thread::Queue.new
+      @semaphore.acquire do
+        next give_up(run_id) if @cancelled.include?(run_id)
+
+        write(message)
+        @sent << run_id
+        send_cancel(run_id) if @cancelled.include?(run_id)
+        await(run_id, inbox, timeout)
+      end
+    rescue IOError, SystemCallError, Async::TimeoutError # the worker went away: its supervisor interrupts the run
+      nil
+    ensure
+      [@inboxes, @claimed, @sent, @cancelled].each { it.delete(run_id) }
+    end
 
     def send_cancel(run_id)
       write({"type" => "cancel", "run_id" => run_id})
@@ -189,10 +215,30 @@ module Runtime
     def event(run, message)
       kind = message["kind"].to_s
       payload = message["payload"].is_a?(Hash) ? message["payload"] : {}
-      return unless WORKER_EVENTS.include?(kind) && JSON.generate(payload).bytesize <= MAX_EVENT_BYTES
+      return unless WORKER_EVENTS.include?(kind)
+      return hold(run, payload) if kind == "held"
+      return unless JSON.generate(payload).bytesize <= MAX_EVENT_BYTES
 
       run.record_event!(kind, payload, broadcaster: @broadcaster)
-      suspend(run) if kind == "held"
+    end
+
+    # A held call or question, always recorded and always suspending.
+    def hold(run, payload)
+      run.record_event!("held", held_payload(payload), broadcaster: @broadcaster)
+      suspend(run)
+    end
+
+    # Only the fields the Inbox reads, strings capped. An unknown `awaiting` is an approval
+    # without arguments; arguments past MAX_HELD_BYTES are dropped (args_omitted).
+    def held_payload(payload)
+      known = HOLDS.include?(payload["awaiting"])
+      held = {"awaiting" => known ? payload["awaiting"] : "approval", "tool" => payload["tool"].to_s[0, 200],
+              "capability" => payload["capability"].to_s[0, 40].presence, "key" => payload["key"].to_s[0, 500].presence,
+              "pending" => (payload["pending"] if payload["pending"].is_a?(Integer)), "message" => payload["message"]&.to_s&.slice(0, 2000),
+              "args" => (payload["args"] if known), "truncated" => (true if payload["truncated"] == true)}.compact
+      return held if JSON.generate(held).bytesize <= MAX_HELD_BYTES
+
+      held.merge("args" => nil, "args_omitted" => true)
     end
 
     # A held call: the run waits for a person, so its execute ends (freeing the slot and stopping

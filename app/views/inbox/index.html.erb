@@ -1,0 +1,27 @@
+<%# GET /inbox and /inbox/:run_id: the desk. Locals: queue (waiting runs, agent_name selected),
+    holds (run id => held RunEvent), selected (the run in the pane, nil when nothing waits), hold
+    (its held event), decision (a refused Decision, optional), decided_today (count). %>
+<turbo-stream-source id="inbox-events" src="/inbox/events" data-turbo-permanent></turbo-stream-source>
+<div data-inbox-part="desk" data-controller="inbox" data-action="keydown@document->inbox#keydown">
+  <% items = capture_erb do %>
+    <% queue.each do |run| %>
+      <%== render("components/queue/item", locals: {id: "queue-item-#{run.id}", href: "/inbox/#{run.id}", title: hold_title(holds[run.id]), meta: run.agent_name, at: run.held_at || run.updated_at, current: run.id == selected&.id}) %>
+    <% end %>
+  <% end %>
+  <% foot = capture_erb do %>
+    <kbd data-component="kbd">J</kbd><kbd data-component="kbd">K</kbd> <span><%= t("inbox.queue.foot") %></span>
+  <% end %>
+  <main data-inbox-part="pane">
+    <% if selected && hold %>
+      <%== render("components/decision", locals: {run: selected, hold:, decision:}) %>
+    <% else %>
+      <% action = capture_erb do %>
+        <%== render("components/button", locals: {label: t("inbox.empty.runs"), variant: "outline", href: "/runs"}) %>
+      <% end %>
+      <%== render("components/empty", locals: {title: t("inbox.empty.title"), body: t("inbox.empty.body"), action:}) %>
+    <% end %>
+  </main>
+  <%# After the pane in the markup, so Tab reaches Aprobar before the queue rows; CSS puts the
+      queue on the left from 821px up, and below the pane on phones. %>
+  <%== render("components/queue", locals: {title: t("inbox.queue.title"), decided: t("inbox.queue.decided_today", count: decided_today), body: items, foot: (queue.any? ? foot : nil)}) %>
+</div>

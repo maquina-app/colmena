@@ -1,4 +1,5 @@
-<%# Locals: no_cache (true on a page that shows a secret once: Turbo must not keep a copy). %>
+<%# Locals: no_cache (true on a page that shows a secret once: Turbo must not keep a copy), desk
+    (true for the Inbox: full width, no page padding). %>
 <!DOCTYPE html>
 <html lang="<%= I18n.locale %>" data-theme="<%= theme_preference %>">
   <head>
@@ -23,8 +24,17 @@
         <p data-component="toast" role="status"><%= flash["notice"] %></p>
       <% end %>
     </div>
-    <div data-layout-part="page">
-      <%== yield %>
-    </div>
+    <% if current_user %>
+      <turbo-stream-source id="inbox-count-source" src="/inbox/count" data-turbo-permanent></turbo-stream-source>
+    <% end %>
+    <% if locals[:desk] %>
+      <div data-layout-part="desk">
+        <%== yield %>
+      </div>
+    <% else %>
+      <div data-layout-part="page">
+        <%== yield %>
+      </div>
+    <% end %>
   </body>
 </html>

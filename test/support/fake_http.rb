@@ -4,9 +4,9 @@ require "socket"
 
 # A real HTTP server on 127.0.0.1:<random port>, in a thread, for outbound calls in tests: it
 # answers each request with the next scripted status (the last one repeats) and records the
-# request line and headers.
+# request line, headers and body.
 class FakeHttp
-  Request = Struct.new(:line, :headers)
+  Request = Struct.new(:line, :headers, :body)
 
   attr_reader :requests
 
@@ -35,7 +35,8 @@ class FakeHttp
       name, value = header.split(":", 2)
       headers[name.downcase] = value.to_s.strip
     end
-    @requests << Request.new(line, headers)
+    length = headers["content-length"].to_i
+    @requests << Request.new(line, headers, length.positive? ? client.read(length).to_s.force_encoding(Encoding::UTF_8) : "")
     status = (@statuses.size > 1) ? @statuses.shift : @statuses.first
     if @stall
       client.write("HTTP/1.1 #{status} Scripted\r\ncontent-length: 1000000\r\n\r\n")

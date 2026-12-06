@@ -76,4 +76,63 @@ class LimitsTest < ColmenaTest
     connection.handle({"type" => "result", "run_id" => run.id, "status" => "cancelled"})
     assert_equal "cancelled", run.reload.status
   end
+
+  test "an oversized held event still suspends, without its arguments" do
+    broadcaster = Colmena::Broadcaster.new
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)
+    Run.claim(run.id, broadcaster:)
+    connection = Runtime::WorkerConnection.new(StringIO.new, version_id: run.package_version_id, broadcaster:)
+    payload = {"awaiting" => "approval", "tool" => "reply_to_ticket", "capability" => "write", "key" => "write:k", "pending" => 1, "args" => {"body" => "x" * 70_000}}
+
+    connection.handle({"type" => "event", "run_id" => run.id.to_s, "kind" => "held", "payload" => payload})
+
+    assert_equal "suspended", run.reload.status
+    assert_equal({"awaiting" => "approval", "tool" => "reply_to_ticket", "capability" => "write", "key" => "write:k", "pending" => 1, "args" => nil, "args_omitted" => true},
+      run.pending_hold.payload)
+  end
+
+  test "an unknown awaiting is recorded as an approval without arguments" do
+    broadcaster = Colmena::Broadcaster.new
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)
+    Run.claim(run.id, broadcaster:)
+    connection = Runtime::WorkerConnection.new(StringIO.new, version_id: run.package_version_id, broadcaster:)
+
+    connection.handle({"type" => "event", "run_id" => run.id, "kind" => "held", "payload" => {"awaiting" => "magic", "tool" => "t", "args" => {"a" => 1}}})
+
+    assert_equal({"awaiting" => "approval", "tool" => "t"}, run.reload.pending_hold.payload)
+  end
+
+  test "resume writes the message, waits for the result and frees the slot" do
+    broadcaster = Colmena::Broadcaster.new
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)
+    Run.claim(run.id, broadcaster:)
+    socket = StringIO.new
+    connection = Runtime::WorkerConnection.new(socket, version_id: run.package_version_id, broadcaster:)
+    connection.handle({"type" => "event", "run_id" => run.id, "kind" => "held", "payload" => {"awaiting" => "approval", "tool" => "t"}})
+
+    # Socket work only inside the reactor (the test database is per fiber): the result line's
+    # arrival is the inbox push #route makes.
+    busy = Sync do |task|
+      resuming = task.async { connection.resume(run.id, input: {approved: false, note: "No"}, timeout: 5) }
+      taken = !connection.free?
+      connection.instance_variable_get(:@inboxes).fetch(run.id).push(:result)
+      resuming.wait
+      taken
+    end
+
+    assert busy, "a resumed run takes a slot again"
+    assert connection.free?
+    assert_equal({"type" => "resume", "run_id" => run.id, "input" => {"approved" => false, "note" => "No"}}, JSON.parse(socket.string.lines.last))
+  end
+
+  test "a resume for a run the worker no longer holds interrupts it" do
+    broadcaster = Colmena::Broadcaster.new
+    run = runs(:held_reply)
+    run.update_column(:status, "running")
+    connection = Runtime::WorkerConnection.new(StringIO.new, version_id: run.package_version_id, broadcaster:)
+
+    connection.resume(run.id, input: {approved: true}, timeout: 5)
+
+    assert_equal "interrupted", run.reload.status
+  end
 end
