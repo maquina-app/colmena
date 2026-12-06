@@ -106,7 +106,7 @@ en:
         none: "None"
       uploaded: "%{name}, %{date}"
     findings:
-      header: "Version %{version}, uploaded %{date} by %{name}. Blocking findings stop activation; warnings need someone to acknowledge them."
+      header: "Version %{version}, uploaded %{date} by %{name}. Blocking findings stop activation; warnings and new capabilities need a second person's approval."
       none: "No findings in this version."
       words:
         blocks: "Blocks"
@@ -246,7 +246,7 @@ en:
     notices:
       activated: "%{version} is now active."
       rolled_back: "Rolled back to %{version}."
-      not_activatable: "%{version} can't be activated: %{reason}."
+      not_activatable: "%{version} can't be activated. %{reason}."
       bindings_saved: "Connections saved."
       acknowledged: "Approved."
       acknowledgement_refused: "Only a version with warnings or new capabilities takes an approval."

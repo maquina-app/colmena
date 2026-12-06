@@ -30,7 +30,7 @@ class AgentsRouteTest < RouteTest
     assert_equal "/agents/support-triage/versions", URI(last_response.location).path
     assert_equal package_versions(:triage_140), packages(:support_triage).reload.active_version
     follow_redirect!
-    assert_includes last_response.body, "No se puede activar 1.5.0: Faltan conexiones."
+    assert_includes last_response.body, "No se puede activar 1.5.0. Faltan conexiones."
   end
 
   test "bindings prefill from active version" do
@@ -164,6 +164,7 @@ class AgentsRouteTest < RouteTest
 
       assert_equal 422, last_response.status
       assert_includes last_response.body, %(<p data-field-part="error" id="binding-provider-error">#{text}</p>)
+      assert_equal 1, last_response.body.scan(text).size, "the error, not the hint too"
       assert_includes last_response.body, %(<option value="#{provider_configs(:openai).id}" selected>OpenAI</option>), "the kept provider, not the one sent"
     end
     assert_empty package_versions(:triage_150).bindings
@@ -218,7 +219,7 @@ class AgentsRouteTest < RouteTest
 
   test "activating a version that waits for a second person names the reason" do
     owner = users(:owner)
-    {"es" => "No se puede activar 1.5.0: Falta que otra persona la apruebe.", "en" => "1.5.0 can&#39;t be activated: Needs a second person&#39;s approval."}.each do |locale, text|
+    {"es" => "No se puede activar 1.5.0. Falta que otra persona la apruebe.", "en" => "1.5.0 can&#39;t be activated. Needs a second person&#39;s approval."}.each do |locale, text|
       owner.update_column(:locale, locale)
       sign_in_as owner
       put "/agents/support-triage/active_version", {"version" => "1.5.0"}, SAME_ORIGIN

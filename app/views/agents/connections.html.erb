@@ -25,7 +25,7 @@
   <div data-agents-part="grid">
     <%== render("connections/_select", locals: {id: "binding-provider", name: "provider_config_id", label: t("agents.connections.provider"),
       options: unset + providers.map { [it.id.to_s, it.label] }, selected: locked ? kept&.target_id.to_s : chosen.("provider", "model", "provider_config_id"),
-      disabled: locked, hint: (t("agents.connections.owner_sets_provider") if locked), error: errors["provider_config_id"]}) %>
+      disabled: locked, hint: (t("agents.connections.owner_sets_provider") if locked && !errors["provider_config_id"]), error: errors["provider_config_id"]}) %>
     <% model = if locked then kept&.model
             elsif failed then failed["model"].to_s
             else bound[%w[provider model]]&.model

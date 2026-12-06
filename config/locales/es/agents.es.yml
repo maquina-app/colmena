@@ -106,7 +106,7 @@ es:
         none: "Ninguna"
       uploaded: "%{name}, %{date}"
     findings:
-      header: "Versión %{version}, subida el %{date} por %{name}. Los hallazgos que bloquean impiden activarla; los avisos necesitan que alguien los acepte."
+      header: "Versión %{version}, subida el %{date} por %{name}. Los hallazgos que bloquean impiden activarla; los avisos y las capacidades nuevas necesitan que otra persona la apruebe."
       none: "Sin hallazgos en esta versión."
       words:
         blocks: "Bloquea"
@@ -246,7 +246,7 @@ es:
     notices:
       activated: "%{version} es la versión activa."
       rolled_back: "Se regresó a %{version}."
-      not_activatable: "No se puede activar %{version}: %{reason}."
+      not_activatable: "No se puede activar %{version}. %{reason}."
       bindings_saved: "Conexiones guardadas."
       acknowledged: "Aprobada."
       acknowledgement_refused: "Solo una versión con avisos o capacidades nuevas necesita aprobación."
