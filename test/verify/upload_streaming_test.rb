@@ -72,6 +72,8 @@ class UploadStreamingTest < ColmenaTest
   end
 
   test "a 24 MB file part is spooled to a Tempfile without holding it in memory" do
+    skip "measures RSS through /proc: Linux only" unless File.exist?("/proc/self/status")
+
     body = multipart_body
     input = TrackedInput.new(body)
     env = Rack::MockRequest.env_for("/packages", :method => "POST", :input => input,

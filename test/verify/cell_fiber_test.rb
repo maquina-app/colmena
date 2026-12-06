@@ -91,6 +91,8 @@ class CellFiberTest < ColmenaTest
   end
 
   test "spawn accepts the isolation options the worker uses" do
+    skip "reads /proc and sets an address-space limit: Linux only" unless File.exist?("/proc/self/environ")
+
     Dir.mktmpdir do |dir|
       reader, writer = IO.pipe
       env = {"PATH" => "/usr/bin:/bin", "COLMENA_CELL" => "1"}

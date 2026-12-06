@@ -8,14 +8,17 @@ require "tmpdir"
 module Intake
   # Unpacks and lints a stored package in a child process, never in the web process: runs
   # `nexo-pack intake <path>` in nexo_pack's own bundle with a scrubbed environment, rlimits, a
-  # fresh temp dir outside the app tree as its working directory and home, and a wall clock.
+  # fresh temp dir outside the app tree as its working directory, home and TMPDIR, and a wall clock.
   # No network isolation and the app's Unix user until a Hot Cell replaces this class.
   class Cell
     Result = Data.define(:manifest, :findings)
 
     TIMEOUT = 120
     OUTPUT_BYTES = 2 * 1024**2
-    LIMITS = {rlimit_cpu: 60, rlimit_as: 1024**3, rlimit_nofile: 256}.freeze
+    # macOS refuses an address-space limit (Errno::EINVAL from setrlimit), so development on a Mac
+    # runs without one; Linux, where Colmena is deployed, always sets it.
+    MEMORY_LIMIT = RbConfig::CONFIG["host_os"].include?("darwin") ? {} : {rlimit_as: 1024**3}
+    LIMITS = {rlimit_cpu: 60, rlimit_nofile: 256, **MEMORY_LIMIT}.freeze
     # Everything else is dropped (unsetenv_others): no COLMENA_KEY, no session secret.
     PASSED_ENV = %w[PATH LANG BUNDLE_PATH GEM_HOME GEM_PATH].freeze
     GEMFILE = Colmena.root.join("gems/nexo_pack/Gemfile").to_s
@@ -43,7 +46,7 @@ module Intake
     def run(path, home)
       reader, writer = IO.pipe
       pid = Process.spawn(child_env(home), *@command, path, in: File::NULL, out: writer, err: File::NULL,
-        chdir: home, unsetenv_others: true, **LIMITS)
+        chdir: home, unsetenv_others: true, pgroup: true, **LIMITS)
       writer.close
       Sync do |task|
         task.with_timeout(@timeout) do
@@ -63,10 +66,11 @@ module Intake
       reap(pid) if pid
     end
 
-    # Kills a child still running (timeout, too much output) and collects it by polling: waiting on
-    # the same pid through the scheduler a second time can hang (io-event 1.22, test/verify).
+    # Kills a child still running (timeout, too much output) with anything it started (it leads
+    # its own process group) and collects it by polling: waiting on the same pid through the
+    # scheduler a second time can hang (io-event 1.22, test/verify).
     def reap(pid)
-      Process.kill(:KILL, pid)
+      Process.kill(:KILL, -pid)
       Sync do |task|
         task.with_timeout(REAP_TIMEOUT) do
           sleep 0.01 until Process.wait2(pid, Process::WNOHANG)
@@ -78,8 +82,9 @@ module Intake
       nil
     end
 
+    # TMPDIR is the cell's home, so what a killed child leaves unpacked goes away with it.
     def child_env(home)
-      @env.to_h.slice(*PASSED_ENV).merge("HOME" => home, "BUNDLE_GEMFILE" => @gemfile)
+      @env.to_h.slice(*PASSED_ENV).merge("HOME" => home, "TMPDIR" => home, "BUNDLE_GEMFILE" => @gemfile)
     end
 
     def parse(output)
