@@ -206,6 +206,15 @@ class AgentsRouteTest < RouteTest
     refute_includes last_response.body, " disabled"
   end
 
+  test "a maintainer's read-only provider shows the one their save keeps" do
+    package_versions(:triage_150).bind!(binding_params.except("provider_config_id", "model"), by: users(:owner))
+    sign_in_as users(:maintainer)
+    get "/agents/support-triage/connections"
+
+    assert_includes last_response.body, %(<option value="#{provider_configs(:openai).id}" selected>OpenAI</option>), "the active version's provider, which a save copies"
+    assert_match(/id="binding-model" name="model" type="text" value="gpt-5-mini"[^>]* disabled/, last_response.body)
+  end
+
   test "activating a version that waits for a second person names the reason" do
     owner = users(:owner)
     {"es" => "No se puede activar 1.5.0: Falta que otra persona la apruebe.", "en" => "1.5.0 can&#39;t be activated: Needs a second person&#39;s approval."}.each do |locale, text|

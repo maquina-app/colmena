@@ -93,8 +93,10 @@ class PackageVersionTest < ColmenaTest
 
   test "a version that ran before activates again without an approval" do
     retired = package_versions(:triage_132)
+    retired.update!(status: "needs_review")
     refute retired.needs_second_person?
     assert retired.activatable?
+    assert packages(:support_triage).activate!(retired, by: users(:maintainer))
   end
 
   test "a maintainer can't change the provider" do
