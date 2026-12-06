@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000019) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000023) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -155,6 +155,63 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000019) do
     t.index ["user_id"], name: "index_recovery_codes_on_user_id"
   end
 
+  create_table "run_events", force: :cascade do |t|
+    t.integer "run_id", null: false
+    t.string "kind", null: false
+    t.text "payload"
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["run_id", "id"], name: "index_run_events_on_run_id_and_id"
+  end
+
+  create_table "run_messages", force: :cascade do |t|
+    t.integer "run_id", null: false
+    t.integer "position", null: false
+    t.string "role", null: false
+    t.text "content"
+    t.string "tool_name"
+    t.datetime "created_at", null: false
+    t.index ["run_id", "position"], name: "index_run_messages_on_run_id_and_position", unique: true
+  end
+
+  create_table "runs", force: :cascade do |t|
+    t.integer "package_id", null: false
+    t.integer "package_version_id", null: false
+    t.string "status", default: "queued", null: false
+    t.string "source", null: false
+    t.integer "started_by_id"
+    t.integer "retry_of_id"
+    t.text "payload"
+    t.text "result"
+    t.text "error_message"
+    t.boolean "trusted_input", default: true, null: false
+    t.string "provider"
+    t.string "model"
+    t.integer "input_tokens", default: 0, null: false
+    t.integer "output_tokens", default: 0, null: false
+    t.bigint "cost_micros", default: 0, null: false
+    t.string "sandbox_backend"
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.datetime "cancel_requested_at"
+    t.integer "cancel_requested_by_id"
+    t.string "cancel_reason"
+    t.datetime "content_purged_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cancel_requested_by_id"], name: "index_runs_on_cancel_requested_by_id"
+    t.index ["created_at"], name: "index_runs_on_created_at"
+    t.index ["finished_at"], name: "index_runs_on_finished_at"
+    t.index ["package_id", "id"], name: "index_runs_on_package_id_and_id"
+    t.index ["package_id"], name: "index_runs_on_package_id"
+    t.index ["package_version_id", "status"], name: "index_runs_on_package_version_id_and_status"
+    t.index ["package_version_id"], name: "index_runs_on_package_version_id"
+    t.index ["retry_of_id"], name: "index_runs_on_retry_of_id"
+    t.index ["source", "id"], name: "index_runs_on_source_and_id"
+    t.index ["started_by_id"], name: "index_runs_on_started_by_id"
+    t.index ["status", "id"], name: "index_runs_on_status_and_id"
+  end
+
   create_table "secrets", force: :cascade do |t|
     t.string "name", null: false
     t.string "scope", null: false
@@ -195,6 +252,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000019) do
     t.integer "key_backup_confirmed_by_id"
     t.index ["key_backup_confirmed_by_id"], name: "index_settings_on_key_backup_confirmed_by_id"
     t.check_constraint "id = 1", name: "settings_single_row"
+  end
+
+  create_table "usage_records", force: :cascade do |t|
+    t.integer "run_id", null: false
+    t.string "provider"
+    t.string "model"
+    t.integer "input_tokens", default: 0, null: false
+    t.integer "output_tokens", default: 0, null: false
+    t.bigint "cost_micros"
+    t.datetime "recorded_at", null: false
+    t.index ["recorded_at"], name: "index_usage_records_on_recorded_at"
+    t.index ["run_id"], name: "index_usage_records_on_run_id"
   end
 
   create_table "users", force: :cascade do |t|
@@ -244,9 +313,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000019) do
   add_foreign_key "provider_configs", "secrets"
   add_foreign_key "provider_configs", "users", column: "created_by_id"
   add_foreign_key "recovery_codes", "users"
+  add_foreign_key "run_events", "runs"
+  add_foreign_key "run_messages", "runs"
+  add_foreign_key "runs", "package_versions"
+  add_foreign_key "runs", "packages"
+  add_foreign_key "runs", "runs", column: "retry_of_id"
+  add_foreign_key "runs", "users", column: "cancel_requested_by_id"
+  add_foreign_key "runs", "users", column: "started_by_id"
   add_foreign_key "secrets", "users", column: "set_by_id"
   add_foreign_key "sessions", "users"
   add_foreign_key "settings", "users", column: "key_backup_confirmed_by_id"
+  add_foreign_key "usage_records", "runs"
   add_foreign_key "warning_acknowledgements", "package_versions"
   add_foreign_key "warning_acknowledgements", "users"
 end

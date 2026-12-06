@@ -3,7 +3,7 @@
 module Intake
   # The compare step and the verdict. S6: one finding per addition since the active version (a new
   # [capability, tool] pair is at least medium). The verdict: anything blocking rejects; a
-  # warning or a pending runtime needs review; otherwise ready.
+  # warning needs review; otherwise ready.
   class Review
     ADDITIONS = {
       added_capabilities: ["new_capability", "medium"],
@@ -39,7 +39,7 @@ module Intake
 
     def self.verdict(findings)
       if findings.any? { Finding::BLOCKING.include?(it.severity) } then "rejected"
-      elsif findings.any? { Finding::WARNING.include?(it.severity) || it.category == "pending_runtime" } then "needs_review"
+      elsif findings.any? { Finding::WARNING.include?(it.severity) } then "needs_review"
       else "ready"
       end
     end

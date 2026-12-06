@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
-# Colmena process image. The Technical Guide's final image ships Ruby 4.0 and 4.1 via mise
-# and a separate colmena-worker user for package workers; both arrive with the workers.
+# Colmena process image. The server runs as colmena (uid 1000) and starts each package's worker
+# as colmena-worker (uid 1001, group colmena-worker). The server is also in colmena-worker, so
+# both reach what Workers::Launch.share hands over (socket directory, the runtime's bundle and
+# tmp); the worker is not in colmena, so the server's own files stay out of its reach. The
+# Technical Guide's Ruby 4.1 line (via mise) is not in the image yet.
 
 ARG RUBY_VERSION=4.0.10
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
@@ -41,11 +44,26 @@ FROM base
 COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --from=build /colmena /colmena
 
+# storage is traversable but not listable by others; runtimes (installed packages) is readable
+# by the worker's group, and setgid so every runtime inherits that group.
 RUN groupadd --system --gid 1000 colmena && \
-    useradd colmena --uid 1000 --gid 1000 --create-home --shell /bin/bash && \
-    mkdir -p storage log tmp && \
-    chown -R colmena:colmena storage log tmp
-USER 1000:1000
+    groupadd --system --gid 1001 colmena-worker && \
+    useradd colmena --uid 1000 --gid 1000 --groups colmena-worker --create-home --shell /bin/bash && \
+    useradd colmena-worker --system --uid 1001 --gid 1001 --no-create-home --shell /usr/sbin/nologin && \
+    mkdir -p storage/runtimes log tmp && \
+    chown -R colmena:colmena storage log tmp && \
+    chown colmena:colmena-worker storage/runtimes && \
+    chmod 0711 storage && \
+    chmod 2750 storage/runtimes
 
+ENV COLMENA_WORKER_USER="colmena-worker"
+
+# The container starts as root only to hand the server, as uid 1000 with its groups, exactly
+# CAP_SETUID and CAP_SETGID (ambient): Workers::Launch needs them for `setpriv` to colmena-worker,
+# and the worker, started with --inh-caps=-all, keeps none (bin/colmena doctor shows the check).
+# noroot securebits: even a switch to uid 0 regains no capabilities. umask 027: nothing the
+# server writes (the database included) is readable by others. `kamal app exec` runs as root
+# unless given `--user colmena`.
 EXPOSE 80
-CMD ["bundle", "exec", "falcon", "host", "falcon.rb"]
+CMD ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--inh-caps=+setuid,+setgid", "--ambient-caps=+setuid,+setgid", \
+     "--securebits=+noroot,+noroot_locked", "--", "sh", "-c", "umask 027 && exec bundle exec falcon host falcon.rb"]

@@ -1,0 +1,199 @@
+# frozen_string_literal: true
+
+require "async"
+require "async/semaphore"
+require "json"
+require "socket"
+require_relative "../../lib/colmena/broadcaster"
+require_relative "../../lib/colmena/log"
+
+module Runtime
+  # The host's end of one worker's unix socket: NDJSON framing (lines capped like
+  # Intake::Reflector), a write timeout, the version's concurrency (an Async::Semaphore sized by
+  # limits.concurrency) and the routing of what the worker says to Run methods. Never holds a
+  # transaction across a socket call: each message is read, then handled.
+  #
+  # Each execute waits on its own inbox for the worker's result. limits.timeout bounds it; at
+  # the end the run is cancelled with cancel_reason "timeout" and a limit event. A cancel (user,
+  # timeout or max_cost) gives the worker GRACE seconds to answer; after that the host finishes
+  # the run as cancelled and ignores what the worker says about it later.
+  class WorkerConnection
+    MAX_LINE = 1024**2
+    WRITE_TIMEOUT = 10
+    GRACE = 30
+    # Event kinds a worker may report; the rest are the host's own.
+    WORKER_EVENTS = %w[model_call tool held].freeze
+    MAX_EVENT_BYTES = 8 * 1024
+
+    class Closed < StandardError; end
+
+    attr_reader :version_id, :backend
+
+    def initialize(socket, version_id:, concurrency: 1, backend: nil, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
+      write_timeout: WRITE_TIMEOUT, grace: GRACE)
+      @socket = socket
+      @version_id = version_id
+      @backend = backend
+      @broadcaster = broadcaster
+      @log = log
+      @write_timeout = write_timeout
+      @grace = grace
+      @semaphore = Async::Semaphore.new(concurrency)
+      @claimed = Set.new
+      @inboxes = {}
+      @sent = Set.new
+      @cancelled = Set.new
+      @last_pong = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
+
+    # One line from the worker, parsed (nil at end of stream). Raises Closed on an oversized line.
+    def read
+      line = @socket.gets("\n", MAX_LINE)
+      return if line.nil?
+      raise Closed, "line over #{MAX_LINE} bytes" unless line.end_with?("\n")
+
+      message = JSON.parse(line)
+      message.is_a?(Hash) ? message : {}
+    rescue JSON::ParserError
+      {}
+    end
+
+    # Writes one message as a line, within the write timeout.
+    def write(message)
+      line = "#{JSON.generate(message)}\n"
+      Async::Task.current.with_timeout(@write_timeout) { @socket.write(line) }
+    end
+
+    # Closes the socket and wakes every waiting execute: a dead worker answers nothing more.
+    def close
+      @socket.close
+      @inboxes.each_value { it.push(:closed) }
+    end
+
+    # Whether another run of this version may be claimed now.
+    def free? = @claimed.size < @semaphore.limit
+
+    def reserve(run_id) = @claimed << run_id
+
+    # Seconds since the last pong.
+    def silence = Process.clock_gettime(Process::CLOCK_MONOTONIC) - @last_pong
+
+    # Runs one claimed run on the worker, in its own task: waits its turn, sends execute, then
+    # waits for the result, the timeout or a cancel. A run cancelled before its turn is finished
+    # here, never sent.
+    def execute(run_id, payload:, timeout:, trusted: true)
+      inbox = @inboxes[run_id] = Thread::Queue.new
+      @semaphore.acquire do
+        next give_up(run_id) if @cancelled.include?(run_id)
+
+        write({"type" => "execute", "run_id" => run_id, "payload" => payload, "trusted" => trusted})
+        @sent << run_id
+        send_cancel(run_id) if @cancelled.include?(run_id)
+        await(run_id, inbox, timeout)
+      end
+    rescue IOError, SystemCallError, Async::TimeoutError # the worker went away: its supervisor interrupts the run
+      nil
+    ensure
+      [@inboxes, @claimed, @sent, @cancelled].each { it.delete(run_id) }
+    end
+
+    # Asks the worker to stop run_id at its next step (once), which starts the grace period; a
+    # run whose execute isn't sent yet is told right after it (or never sent: #execute).
+    def cancel(run_id)
+      return unless @claimed.include?(run_id) && @cancelled.add?(run_id)
+
+      send_cancel(run_id) if @sent.include?(run_id)
+    end
+
+    # Routes one worker message to its run. Synchronous: no socket, no reactor needed.
+    def handle(message)
+      case message["type"]
+      when "pong" then @last_pong = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      when "error" then @log.error("worker.error", package_version_id: @version_id)
+      when "event", "message", "usage", "result" then route(message)
+      end
+    end
+
+    private
+
+    def send_cancel(run_id)
+      write({"type" => "cancel", "run_id" => run_id})
+      @inboxes[run_id]&.push(:cancel)
+    end
+
+    def await(run_id, inbox, timeout)
+      deadline = clock + timeout
+      cancelling = false
+      loop do
+        case inbox.pop(timeout: [deadline - clock, 0].max)
+        when :result, :closed then return
+        when :cancel
+          deadline = clock + @grace unless cancelling
+          cancelling = true
+        when nil
+          return give_up(run_id) if cancelling
+
+          limit!(run_id, "timeout", "seconds" => timeout)
+          deadline = clock + @grace
+          cancelling = true
+        end
+      end
+    end
+
+    # The worker didn't answer a cancel in time (or never got the run): the host finishes it, and
+    # #route drops whatever the worker says about it later (it is no longer in a worker).
+    def give_up(run_id)
+      Run.find_by(id: run_id)&.finish!("cancelled", broadcaster: @broadcaster)
+      @log.info("run.finished", run_id:, status: "cancelled")
+    end
+
+    # A limit was reached: cancel with its reason and a limit event naming the cap.
+    def limit!(run_id, reason, cap)
+      run = Run.find_by(id: run_id)
+      return unless run&.cancel!(by: nil, reason:, broadcaster: @broadcaster)
+
+      run.record_event!("limit", {"reason" => reason, **cap}, broadcaster: @broadcaster)
+      cancel(run_id)
+    end
+
+    def route(message)
+      run_id = message["run_id"]
+      return unless run_id.is_a?(Integer)
+
+      run = Run.find_by(id: run_id, package_version_id: @version_id, status: Run::IN_WORKER)
+      return unless run
+
+      case message["type"]
+      when "event" then event(run, message)
+      when "message" then run.record_message!(position: message["position"], role: message["role"].to_s, content: message["content"]&.to_s,
+        tool_name: message["tool_name"]&.to_s&.slice(0, 100))
+      when "usage" then usage(run, message)
+      when "result" then result(run, message)
+      end
+    end
+
+    def event(run, message)
+      kind = message["kind"].to_s
+      payload = message["payload"].is_a?(Hash) ? message["payload"] : {}
+      return unless WORKER_EVENTS.include?(kind) && JSON.generate(payload).bytesize <= MAX_EVENT_BYTES
+
+      run.record_event!(kind, payload, broadcaster: @broadcaster)
+    end
+
+    def usage(run, message)
+      run.record_usage!(message, broadcaster: @broadcaster)
+      limit!(run.id, "max_cost", "usd" => run.package_version.limits["max_cost_usd"]) if run.over_cost_cap?
+    end
+
+    def result(run, message)
+      status = Run::WORKER_RESULTS.include?(message["status"]) ? message["status"] : "failed"
+      error = message["error"].is_a?(String) ? message["error"][0, 200] : nil
+      result = message["result"] if message["result"].is_a?(Hash) || message["result"].is_a?(Array)
+      finished = run.finish!(status, result:, error:, broadcaster: @broadcaster)
+      @log.info("run.finished", run_id: run.id, status:) if finished
+      @inboxes[run.id]&.push(:result)
+    end
+
+    def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+end

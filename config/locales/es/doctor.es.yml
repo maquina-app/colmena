@@ -37,3 +37,11 @@ es:
         fail: "La revisión de paquetes no puede correr aislada: los paquetes se rechazan hasta que se corrija"
         todo: "Aislamiento de la revisión sin revisar: el revisor de paquetes no ha arrancado"
         see_cli: "Corre bin/colmena doctor en el servidor para ver por qué."
+      workers:
+        ok: "Los agentes corren aislados (%{backend}) como %{user}"
+        fail: "Los agentes no pueden correr: ningún proceso arranca hasta que se arregle"
+        unconfigured:
+          one: "Una versión de agente no puede arrancar: sus conexiones ya no pasan la revisión"
+          other: "%{count} versiones de agente no pueden arrancar: sus conexiones ya no pasan la revisión"
+        same_user: "Los agentes corren aislados (%{backend}) pero como el usuario del servidor, %{user}: producción necesita COLMENA_WORKER_USER"
+        todo: "Los procesos de agentes aún no se revisan: los supervisores no han arrancado"

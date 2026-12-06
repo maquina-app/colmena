@@ -1,0 +1,13 @@
+<%# Cancel (queued, running, suspended) or retry (failed, interrupted, cancelled), for those who
+    run agents; by id run-actions (replaced by SSE frames). The cancel dialog it opens lives
+    outside, in runs/_cancel, so a frame never closes it mid-confirmation. Locals: run. %>
+<div id="run-actions" data-page-part="actions">
+  <% if can?(:run) && run.cancellable? %>
+    <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="cancel-dialog"><%= t("runs.show.cancel") %></button>
+  <% elsif can?(:run) && run.retryable? && !run.purged? %>
+    <form method="post" action="/runs/<%= run.id %>/retries" data-agents-part="inline">
+      <%== csrf_tag("/runs/#{run.id}/retries") %>
+      <%== render("components/button", locals: {label: t("runs.show.retry"), variant: "primary", type: "submit"}) %>
+    </form>
+  <% end %>
+</div>

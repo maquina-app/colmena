@@ -22,6 +22,9 @@ gem "bcrypt", "~> 3.1"
 gem "rotp", "~> 6.3"
 gem "rqrcode", "~> 3.1"
 
+# Run now: validates input against a package's inputs.schema (not a Nexo gem: the boundary holds)
+gem "json_schemer", "~> 2.5"
+
 # I18n and tasks
 gem "i18n", "~> 1.14"
 gem "rake", "~> 13.2"

@@ -9,20 +9,23 @@ module Colmena
   # harmless). Each message becomes frames through `update`; with no message for `heartbeat`
   # seconds it writes a comment and asks `update` with nil (re-reading state). Closes when the
   # snapshot or an update says it is done, when the client goes away, or after `lifetime`
-  # seconds: the browser then reconnects, and that request goes through sign-in again.
+  # seconds: the browser then reconnects, and that request goes through sign-in again. With
+  # `throttle`, messages are answered at most once per that many seconds: the ones that arrive
+  # meanwhile are folded into the next update (the runs list refreshes, it doesn't append).
   class EventStream
     HEARTBEAT = 15
     LIFETIME = 600
     CLIENT_GONE = [Errno::EPIPE, Errno::ECONNRESET, IOError].freeze
 
     # snapshot: -> { [frames, done] }; update: ->(message_or_nil) { [frames, done] }.
-    def initialize(channel, snapshot:, update:, broadcaster: Broadcaster, heartbeat: HEARTBEAT, lifetime: LIFETIME)
+    def initialize(channel, snapshot:, update:, broadcaster: Broadcaster, heartbeat: HEARTBEAT, lifetime: LIFETIME, throttle: nil)
       @channel = channel
       @snapshot = snapshot
       @update = update
       @broadcaster = broadcaster
       @heartbeat = heartbeat
       @lifetime = lifetime
+      @throttle = throttle
     end
 
     def call(stream)
@@ -33,6 +36,7 @@ module Colmena
       until done || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= closes_at
         message = queue.pop(timeout: @heartbeat)
         stream.write(": keep-alive\n\n") if message.nil?
+        message = fold(queue, message) if @throttle && message
         frames, done = @update.call(message)
         write(stream, frames)
       end
@@ -48,6 +52,17 @@ module Colmena
     def self.event(frame) = "#{frame.to_s.split(/\r\n|\r|\n/).map { "data: #{it}" }.join("\n")}\n\n"
 
     private
+
+    # Waits out the throttle since the last answered message, then takes whatever else queued up.
+    def fold(queue, message)
+      wait = @answered.to_f + @throttle - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      sleep wait if wait.positive?
+      while (later = queue.pop(timeout: 0))
+        message = later
+      end
+      @answered = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      message
+    end
 
     def write(stream, frames) = frames.each { stream.write(self.class.event(it)) }
   end

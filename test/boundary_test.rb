@@ -5,14 +5,14 @@ require "prism"
 
 # Package code and nexo_ai/ruby_llm run only in worker processes: nothing the web
 # process loads may require them or name their constants. The mxc sandbox is loaded only from
-# app/intake/ (and bin/colmena, which this scan doesn't cover).
+# app/intake/ and app/workers/ (and bin/colmena, which this scan doesn't cover).
 class BoundaryTest < ColmenaTest
   class Scanner < Prism::Visitor
     LIBRARIES = %w[nexo nexo_ai ruby_llm].freeze
     ROOTS = %w[Nexo RubyLLM].freeze
     SANDBOX_LIBRARY = "mxc"
     SANDBOX_ROOT = "MXC"
-    SANDBOX_HOME = %r{\Aapp/intake/}
+    SANDBOX_HOME = %r{\Aapp/(intake|workers)/}
 
     def self.scan(source, path: "(inline)")
       new(path).tap { |scanner| Prism.parse(source).value.accept(scanner) }.violations
@@ -79,6 +79,13 @@ class BoundaryTest < ColmenaTest
       "(inline):5: RubyLLM",
       "(inline):6: Colmena::Tool::Shell"
     ], Scanner.scan(source)
+  end
+
+  test "planted mxc in app/runtime is reported, and allowed in app/workers" do
+    source = %(require "mxc"\nMXC::Sandbox.new\n)
+
+    assert_equal [%(app/runtime/x.rb:1: require "mxc"), "app/runtime/x.rb:2: MXC::Sandbox"], Scanner.scan(source, path: "app/runtime/x.rb")
+    assert_empty Scanner.scan(source, path: "app/workers/sandbox.rb")
   end
 
   test "planted mxc outside app/intake is reported, and allowed inside it" do

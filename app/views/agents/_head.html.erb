@@ -1,5 +1,6 @@
-<%# An agent's crumbs, name and status, description and tabs (one URL each).
-    Locals: package, current (tab), version (the version the tabs carry, optional). %>
+<%# An agent's crumbs, name and status, description, actions and tabs (one URL each).
+    Locals: package, current (tab), version (the version the tabs carry, optional), run_input and
+    run_error (optional: the Run now dialog reopened with its error after a 422). %>
 <% version = locals[:version] %>
 <% variant, key = package.status %>
 <% label = package.active_version ? t("agents.active_version", version: package.active_version.version) : t("agents.status.#{key}") %>
@@ -11,11 +12,36 @@
       <p data-page-part="lede"><%= package.description %></p>
     <% end %>
   </div>
-  <% if can?(:manage_packages) %>
+  <%# Run now is the Overview's one primary; the other tabs have their own. %>
+  <% runnable = current == "overview" && can?(:run) && package.active_version %>
+  <% if can?(:manage_packages) || runnable %>
     <div data-page-part="actions">
-      <%== render("components/button", locals: {label: t("agents.upload_version"), variant: "outline", href: "/agents/new"}) %>
+      <% if can?(:manage_packages) %>
+        <%== render("components/button", locals: {label: t("agents.upload_version"), variant: "outline", href: "/agents/new"}) %>
+      <% end %>
+      <% if runnable %>
+        <button type="button" data-component="button" data-variant="primary" command="show-modal" commandfor="run-now-dialog"><%= t("agents.run_now.button") %></button>
+      <% end %>
     </div>
   <% end %>
 </div>
+<% if runnable %>
+  <% path = "/agents/#{package.name}/runs" %>
+  <% error = locals[:run_error] %>
+  <% body = capture_erb do %>
+    <p><%= t("agents.run_now.body", version: package.active_version.version) %></p>
+    <form id="run-now-form" method="post" action="<%= path %>" data-team-part="dialog-form">
+      <%== csrf_tag(path) %>
+      <% control = capture_erb do %>
+        <textarea data-component="textarea" id="run-now-input" name="input" rows="8" maxlength="65536" spellcheck="false" data-mono="true" placeholder="{}" aria-describedby="run-now-input-hint<% if error %> run-now-input-error<% end %>"<% if error %> aria-invalid="true"<% end %>><%= locals[:run_input] %></textarea>
+      <% end %>
+      <%== render("components/field", locals: {label: t("agents.run_now.input"), id: "run-now-input", body: control, hint: t("agents.run_now.hint"), error:}) %>
+    </form>
+  <% end %>
+  <% footer = capture_erb do %>
+    <button type="submit" form="run-now-form" data-component="button" data-variant="primary"><%= t("agents.run_now.submit") %></button>
+  <% end %>
+  <%== render("components/dialog", locals: {id: "run-now-dialog", title: t("agents.run_now.title", name: package.name), body:, footer:, open: error.present?}) %>
+<% end %>
 <% findings_count = (version || package.default_version)&.findings&.count %>
 <%== render("components/tabs", locals: {items: agent_tabs(package, current, version:, findings_count:)}) %>

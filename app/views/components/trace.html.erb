@@ -1,6 +1,3 @@
-<%# Locals: body (captured components/trace/step items), timed (default false: no time column). %>
-<% if locals[:timed] %>
-<ol data-component="trace" data-variant="timed"><%== body %></ol>
-<% else %>
-<ol data-component="trace" data-variant="untimed"><%== body %></ol>
-<% end %>
+<%# Locals: body (captured components/trace/step items), timed (default false: no time column),
+    id (optional, e.g. a live list's append target). %>
+<ol<% if locals[:id] %> id="<%= locals[:id] %>"<% end %> data-component="trace" data-variant="<%= locals[:timed] ? "timed" : "untimed" %>"><%== body %></ol>

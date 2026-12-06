@@ -1,0 +1,13 @@
+<%# The cancel confirmation for an unfinished run, for those who run agents. Locals: run. %>
+<% if can?(:run) && run.cancellable? %>
+  <% body = capture_erb do %>
+    <p><%= t("runs.show.cancel_body") %></p>
+  <% end %>
+  <% footer = capture_erb do %>
+    <form method="post" action="/runs/<%= run.id %>/cancellation" data-agents-part="inline">
+      <%== csrf_tag("/runs/#{run.id}/cancellation") %>
+      <button type="submit" data-component="button" data-variant="primary"><%= t("runs.show.cancel") %></button>
+    </form>
+  <% end %>
+  <%== render("components/dialog", locals: {id: "cancel-dialog", title: t("runs.show.cancel_title"), body:, footer:, close_label: t("runs.show.keep_running")}) %>
+<% end %>

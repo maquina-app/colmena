@@ -1,0 +1,166 @@
+# frozen_string_literal: true
+
+require "async"
+require "socket"
+require_relative "../../lib/colmena/broadcaster"
+require_relative "../../lib/colmena/log"
+require_relative "../workers/launch"
+require_relative "../workers/egress"
+require_relative "worker_connection"
+
+module Runtime
+  # Keeps one package version's worker alive: spawns it through Workers::Launch (with its own
+  # Workers::Egress), waits for `ready`, sends `configure` (secrets are decrypted only while
+  # building it, and MCP servers are checked again), then pings every PING seconds. A worker that
+  # exits or misses two pings is killed; mxc's own waiter thread reaps it, so the scheduler never
+  # waits on the pid twice (test/verify/VERIFICATION.md §0.1). After every death the version's
+  # running, cancelling and suspended runs become interrupted, and the worker restarts with
+  # backoff (1 s, 2, 4 … 60 s; reset after HEALTHY seconds up).
+  class Supervisor
+    PING = 15
+    BOOT_TIMEOUT = 30
+    MAX_BACKOFF = 60
+    HEALTHY = 300
+
+    # Why the worker isn't serving: nil while ready, :starting, :unavailable or :unconfigured.
+    attr_reader :problem, :version_id
+
+    def initialize(version_id, launch: Workers::Launch, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new, ping: PING)
+      @version_id = version_id
+      @launch = launch
+      @broadcaster = broadcaster
+      @log = log
+      @ping = ping
+      @problem = :starting
+    end
+
+    # The connection the dispatcher sends runs to, nil unless the worker is configured.
+    def connection = @problem.nil? ? @connection : nil
+
+    def run(task)
+      backoff = 1
+      loop do
+        started = clock
+        serve(task)
+        backoff = 1 if clock - started > HEALTHY
+        sleep backoff
+        backoff = [backoff * 2, MAX_BACKOFF].min
+      end
+    end
+
+    # After a worker death: only this version's in-worker runs become interrupted.
+    def died!(reason)
+      @connection = nil
+      @problem ||= :starting
+      ids = Run.interrupt_for!(PackageVersion.find(@version_id), broadcaster: @broadcaster)
+      @log.error("worker.died", package_version_id: @version_id, status: reason.to_s, count: ids.size)
+      ids
+    end
+
+    private
+
+    # One worker's life, from spawn to death.
+    def serve(task)
+      version = PackageVersion.find(@version_id)
+      Workers::Launch.socket_dir do |socket_dir|
+        launch = @launch.new(version.runtime_path, socket_dir:)
+        configuration, problem = version.worker_configuration
+        return unconfigured(problem) unless configuration
+
+        egress = Workers::Egress.new(launch.egress_path, allow: PackageVersion.egress_hosts(configuration),
+          trusted: PackageVersion.provider_hosts(configuration), log: @log)
+        broker = task.async { egress.run(it) }
+        socket = File.join(socket_dir, "worker.sock")
+        process, found = launch.worker(socket)
+        return unavailable unless process
+
+        reason = live(task, process, socket, configuration, found, version.limits)
+        died!(reason)
+      ensure
+        process&.kill
+        process&.wait
+        broker&.cancel
+      end
+    rescue => error
+      @log.error("worker.supervisor_failed", package_version_id: @version_id, error_class: error.class.name)
+      died!(:supervisor_failed) unless @problem == :unconfigured || @problem == :unavailable
+    end
+
+    def live(task, process, socket, configuration, found, limits)
+      output = task.async { log_output(process) }
+      connection = connect(socket, found, limits)
+      return :no_ready unless connection
+
+      connection.write({"type" => "configure", **configuration})
+      @connection = connection
+      @problem = nil
+      @log.info("worker.started", package_version_id: @version_id, status: found.backend)
+      cancels = task.async { forward_cancels(connection) }
+      pinger = task.async { ping(connection, process) }
+      while (message = connection.read)
+        connection.handle(message)
+      end
+      :exited
+    rescue WorkerConnection::Closed, SystemCallError, IOError, Async::TimeoutError
+      :broken
+    ensure
+      @problem = :starting
+      @connection = nil
+      [output, cancels, pinger].compact.each(&:cancel)
+      connection&.close
+    end
+
+    # Connects once the worker created its socket, and reads its `ready` line.
+    def connect(socket, found, limits)
+      Async::Task.current.with_timeout(BOOT_TIMEOUT) do
+        sleep 0.05 until File.socket?(socket)
+        connection = WorkerConnection.new(UNIXSocket.new(socket), version_id: @version_id, concurrency: limits["concurrency"],
+          backend: found.backend, broadcaster: @broadcaster, log: @log)
+        (connection.read.to_h["type"] == "ready") ? connection : nil
+      end
+    rescue Async::TimeoutError, SystemCallError
+      nil
+    end
+
+    # Every PING seconds; two missed pongs kill the worker (the read loop then ends).
+    def ping(connection, process)
+      loop do
+        sleep @ping
+        connection.write({"type" => "ping"})
+        next if connection.silence < 2 * @ping + 1
+
+        @log.error("worker.unresponsive", package_version_id: @version_id)
+        process.kill
+        break
+      end
+    end
+
+    # A run cancelled on its page (Run#cancel! publishes {cancel: id} on worker:<version_id>).
+    def forward_cancels(connection)
+      queue = @broadcaster.subscribe("worker:#{@version_id}")
+      while (message = queue.pop)
+        connection.cancel(message[:cancel]) if message.is_a?(Hash) && message[:cancel]
+      end
+    ensure
+      @broadcaster.unsubscribe("worker:#{@version_id}", queue) if queue
+    end
+
+    # Worker stdout and stderr, one log line each, through the scrubbing log.
+    # A package's output can carry prompts, completions or secrets: only its size is logged.
+    def log_output(process)
+      process.each { |chunk| @log.info("worker.output", package_version_id: @version_id, count: chunk.content.bytesize) }
+    end
+
+    def unconfigured(problem)
+      @problem = :unconfigured
+      @log.error("worker.unconfigured", package_version_id: @version_id, error_message: problem)
+    end
+
+    def unavailable
+      @problem = :unavailable
+      @log.error("worker.unavailable", package_version_id: @version_id)
+    end
+
+    def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+end

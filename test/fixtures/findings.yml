@@ -26,11 +26,3 @@ new_host:
   message: "New fetch host since 1.4.0: status.linear.app"
   data: <%= {"host" => "status.linear.app", "from" => "1.4.0", "key" => "capabilities.fetch"}.to_json %>
 
-pending_runtime:
-  package_version: triage_150
-  stage: s4
-  category: pending_runtime
-  severity: info
-  path: "nexo.yml"
-  message: "Install and reflection wait for the agent runtime"
-  data: {}

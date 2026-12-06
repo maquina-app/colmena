@@ -1,0 +1,27 @@
+<%# The Conversation tab: the redacted transcript, in order. Locals: run. %>
+<%== render("runs/_head", locals: {run:, current: "conversation", after: run.events.maximum(:id)}) %>
+<div data-agents-part="split" data-runs-part="split">
+  <section aria-label="<%= t("runs.tabs.conversation") %>">
+    <% if run.purged? %>
+      <%== render("runs/_purged", locals: {run:}) %>
+    <% else %>
+      <% messages = run.messages.limit(Run::EVENTS_SHOWN).to_a %>
+      <p data-runs-part="muted"><%= t("runs.conversation.note") %></p>
+      <% if messages.any? %>
+        <% rows = capture_erb do %>
+          <% messages.each do |message| %>
+            <% term = (message.role == "tool") ? t("runs.conversation.roles.tool", name: message.tool_name.to_s) : t("runs.conversation.roles.#{message.role}") %>
+            <% content = capture_erb do %>
+              <span data-runs-part="message"><%= message.content %></span>
+            <% end %>
+            <%== render("components/facts/item", locals: {term:, body: content}) %>
+          <% end %>
+        <% end %>
+        <%== render("components/facts", locals: {body: rows}) %>
+      <% else %>
+        <p data-runs-part="muted"><%= t("runs.conversation.empty") %></p>
+      <% end %>
+    <% end %>
+  </section>
+  <%== render("runs/_facts", locals: {run:}) %>
+</div>

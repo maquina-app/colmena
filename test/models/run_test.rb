@@ -1,0 +1,140 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class RunTest < ColmenaTest
+  def setup
+    @broadcaster = Colmena::Broadcaster.new
+    @version = package_versions(:triage_140)
+  end
+
+  test "only start writes queued" do
+    dispatcher = @broadcaster.subscribe("dispatcher")
+    run = start
+
+    assert_equal "queued", run.status
+    assert_equal({run_id: run.id}, dispatcher.pop(timeout: 0))
+    assert Run.claim(run.id, sandbox_backend: "landlock", broadcaster: @broadcaster)
+    refute Run.claim(run.id, broadcaster: @broadcaster), "claim is compare-and-set: a second claim loses"
+    assert_equal ["running", "landlock"], [run.reload.status, run.sandbox_backend]
+    assert_equal %w[started], run.events.map(&:kind)
+
+    writers = Colmena.root.glob("{app,lib}/**/*.rb").select { it.read.match?(/status: "queued"/) }
+    assert_equal [Colmena.root.join("app/models/run.rb")], writers
+    assert_equal 1, Colmena.root.join("app/models/run.rb").read.scan('status: "queued", source:').size
+  end
+
+  test "cancel queued run never reaches worker" do
+    run = start
+    worker = @broadcaster.subscribe("worker:#{@version.id}")
+
+    assert run.cancel!(by: users(:operator), broadcaster: @broadcaster)
+
+    assert_equal ["cancelled", "user", users(:operator).id], [run.reload.status, run.cancel_reason, run.cancel_requested_by_id]
+    assert run.finished_at
+    assert_equal [["cancelled", {"reason" => "user", "by" => "Olga Operator"}]], run.events.map { [it.kind, it.payload] }
+    assert_nil worker.pop(timeout: 0)
+    refute Run.claim(run.id, broadcaster: @broadcaster)
+    refute run.cancel!(by: users(:operator), broadcaster: @broadcaster), "already finished"
+  end
+
+  test "cancel a running run asks its worker" do
+    run = start
+    Run.claim(run.id, broadcaster: @broadcaster)
+    worker = @broadcaster.subscribe("worker:#{@version.id}")
+
+    assert run.reload.cancel!(by: users(:owner), broadcaster: @broadcaster)
+
+    assert_equal "cancelling", run.reload.status
+    assert_equal({cancel: run.id}, worker.pop(timeout: 0))
+    assert run.finish!("cancelled", broadcaster: @broadcaster)
+    assert_equal %w[started cancelled], run.events.map(&:kind)
+  end
+
+  test "retry starts the active version with the same input" do
+    run = start(payload: {"issue_id" => "LIN-1"})
+    Run.claim(run.id, broadcaster: @broadcaster)
+    run.reload.finish!("failed", error: "Faraday::TimeoutError", broadcaster: @broadcaster)
+
+    again = run.reload.retry!(by: users(:operator), broadcaster: @broadcaster)
+
+    assert_equal ["retry", run, {"issue_id" => "LIN-1"}, @version], [again.source, again.retry_of, again.payload, again.package_version]
+    refute again.retry!(by: users(:operator), broadcaster: @broadcaster), "a queued run isn't retried"
+    assert_equal ["failed", {"error" => "Faraday::TimeoutError"}], [run.status, run.events.last.payload]
+  end
+
+  test "retry without an active version is refused" do
+    run = start
+    Run.claim(run.id, broadcaster: @broadcaster)
+    run.reload.finish!("interrupted", broadcaster: @broadcaster)
+    packages(:support_triage).update_column(:active_version_id, nil)
+
+    refute run.reload.retry!(by: users(:owner), broadcaster: @broadcaster)
+  end
+
+  test "payload, result and error are encrypted" do
+    run = start(payload: {"email" => "maria@example.com"})
+    Run.claim(run.id, broadcaster: @broadcaster)
+    run.reload.finish!("done", result: {"reply" => "<EMAIL_1>"}, broadcaster: @broadcaster)
+
+    raw = Run.connection.select_one("SELECT payload, result FROM runs WHERE id = #{run.id}")
+    refute_includes raw["payload"], "maria@example.com"
+    refute_includes raw["result"], "EMAIL_1"
+    assert_equal({"reply" => "<EMAIL_1>"}, run.reload.result)
+  end
+
+  test "summary counts failed and interrupted and sums cost" do
+    [["done", 4_000], ["failed", 1_000], ["interrupted", 0]].each do |status, cost|
+      run = start
+      Run.claim(run.id, broadcaster: @broadcaster)
+      run.update_columns(cost_micros: cost)
+      run.reload.finish!(status, broadcaster: @broadcaster)
+    end
+    start.update_columns(created_at: 8.days.ago)
+
+    assert_equal Run::Summary.new(count: 3, failed: 2, cost_micros: 5_000), Run.summary
+  end
+
+  test "parse input" do
+    assert_equal [{}, nil, {}], Run.parse_input(" ", version: @version)
+    assert_equal [nil, :not_json, {}], Run.parse_input("{nope", version: @version)
+    assert_equal [nil, :not_object, {}], Run.parse_input("[1]", version: @version)
+    assert_equal [nil, :too_large, {}], Run.parse_input("x" * (64 * 1024 + 1), version: @version)
+    assert_equal [{"a" => 1}, nil, {}], Run.parse_input(%({"a": 1}), version: @version)
+  end
+
+  test "parse input checks the installed inputs schema" do
+    version = with_schema({"type" => "object", "required" => ["issue_id"], "properties" => {"issue_id" => {"type" => "string"}}})
+
+    assert_equal [nil, :schema, {pointer: "/issue_id"}], Run.parse_input(%({"issue_id": 4}), version:)
+    assert_equal [nil, :schema, {pointer: "/"}], Run.parse_input(%({}), version:)
+    assert_equal [{"issue_id" => "LIN-1"}, nil, {}], Run.parse_input(%({"issue_id": "LIN-1"}), version:)
+  end
+
+  test "a schema pattern that backtracks too long refuses the input" do
+    version = with_schema({"type" => "object", "properties" => {"text" => {"type" => "string", "pattern" => "^(a|aa)+\\1$"}}})
+
+    assert_equal [{"text" => "aaaa"}, nil, {}], Run.parse_input(%({"text": "aaaa"}), version:)
+    assert_equal [nil, :schema, {pointer: "/"}], Run.parse_input(%({"text": "#{"a" * 40}!"}), version:)
+  end
+
+  test "a schema outside the package refuses every input" do
+    version = with_schema({"type" => "object"}, name: "../outside.json")
+
+    assert_equal [nil, :schema, {pointer: "/"}], Run.parse_input(%({}), version:)
+  end
+
+  private
+
+  def start(payload: {}) = Run.start!(version: @version, payload:, started_by: users(:operator), broadcaster: @broadcaster)
+
+  def with_schema(schema, name: "schemas/input.json")
+    version = package_versions(:triage_150)
+    version.manifest = version.manifest.merge("inputs" => {"schema" => name})
+    app = version.runtime_path.join("app")
+    FileUtils.mkdir_p(app.join("schemas"))
+    File.write(app.join("schemas/input.json"), JSON.generate(schema))
+    File.write(version.runtime_path.join("outside.json"), JSON.generate(schema))
+    version
+  end
+end

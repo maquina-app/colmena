@@ -13,7 +13,9 @@ class ColmenaCliTest < ColmenaTest
 
     assert_equal 0, status.exitstatus, output
     assert_equal 6, output.lines.grep(/\Aok   /).size, output
-    assert_equal 1, output.lines.grep(/\Atodo /).size, output
+    # The key backup, and workers running as the server's own user (no COLMENA_WORKER_USER here).
+    assert_equal 2, output.lines.grep(/\Atodo /).size, output
+    assert_equal 1, output.lines.grep(/\Atodo Agents run confined/).size, output
   end
 
   test "doctor exits 1 and says FAIL with a short key" do

@@ -34,6 +34,7 @@ end
 require_relative "../config/boot"
 require_relative "../lib/colmena/doctor"
 require_relative "../app/intake/sandbox"
+require_relative "../app/workers/launch"
 
 I18n.locale = ENV["LANG"].to_s.start_with?("en") ? :en : :es
 
@@ -45,7 +46,13 @@ end
 
 LABELS = {ok: "ok  ", fail: "FAIL", todo: "todo"}.freeze
 
-checks = Colmena::Doctor.new(sandbox: Intake::Sandbox).checks
+# Whether workers may start here, probed now with an empty runtime (its reason included).
+workers = Dir.mktmpdir("colmena-probe") do |dir|
+  %w[app bundle tmp].each { FileUtils.mkdir_p(File.join(dir, it)) }
+  Struct.new(:availability, :unconfigured).new(Workers::Launch.new(dir).availability, [])
+end
+
+checks = Colmena::Doctor.new(sandbox: Intake::Sandbox, workers:, with_reason: true).checks
 checks.each do |check|
   puts "#{LABELS.fetch(check.state)} #{check.text}"
   puts "     #{check.detail}" if check.detail

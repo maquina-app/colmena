@@ -1,0 +1,20 @@
+<%# The Steps tab. Locals: run, events (the last Run::EVENTS_SHOWN, oldest first). %>
+<%== render("runs/_head", locals: {run:, current: "steps", after: events.last&.id}) %>
+<div data-agents-part="split" data-runs-part="split">
+  <section aria-label="<%= t("runs.tabs.steps") %>">
+    <% if run.purged? %>
+      <%== render("runs/_purged", locals: {run:}) %>
+    <% else %>
+      <% if events.size >= Run::EVENTS_SHOWN %>
+        <p data-runs-part="muted"><%= t("runs.show.earlier_steps", count: Run::EVENTS_SHOWN) %></p>
+      <% end %>
+      <% steps = capture_erb do %>
+        <% events.each do |event| %>
+          <%== render("runs/_event", locals: {event:}) %>
+        <% end %>
+      <% end %>
+      <%== render("components/trace", locals: {body: steps, timed: true, id: "run-events"}) %>
+    <% end %>
+  </section>
+  <%== render("runs/_facts", locals: {run:}) %>
+</div>

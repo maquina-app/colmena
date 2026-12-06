@@ -22,6 +22,7 @@ module NexoPack
         pack [DIR] [--out PATH]                           Write NAME-VERSION.nexo
         push [DIR|FILE.nexo] --to URL                     Upload to Colmena (token in COLMENA_TOKEN)
         intake FILE.nexo                                  Unpack and lint; print the manifest and findings as JSON
+        unpack FILE.nexo DIR                              Unpack into DIR (empty or missing); print {"findings": [...]} as JSON
     TEXT
     NAME = /\A[a-z][a-z0-9-]{1,62}\z/
     CODE_NAME = /\A[a-z][a-z0-9_]*\z/
@@ -55,6 +56,7 @@ module NexoPack
       when "pack" then pack(argv)
       when "push" then push(argv)
       when "intake" then intake(argv)
+      when "unpack" then unpack(argv)
       when nil, "help", "-h", "--help"
         @out.print USAGE
         command.nil? ? 2 : 0
@@ -174,6 +176,24 @@ module NexoPack
       raise UsageError, "#{file} is not a file" unless File.file?(file)
 
       @out.puts JSON.generate(intake_result(file))
+      0
+    end
+
+    # Colmena's installer: the package's files into DIR, or the refusal as one finding. Exit 0
+    # either way; the JSON says which.
+    def unpack(argv)
+      raise UsageError, "unpack takes FILE and DIR" unless argv.size == 2
+
+      file, dir = argv.map { path(it) }
+      raise UsageError, "#{file} is not a file" unless File.file?(file)
+
+      findings = begin
+        Archive.unpack(file, into: dir)
+        []
+      rescue Archive::Refused => refused
+        [refused.finding.to_h]
+      end
+      @out.puts JSON.generate({"findings" => findings})
       0
     end
 

@@ -79,6 +79,7 @@ Record non-obvious, likely-to-recur repo behaviour the moment you hit it, withou
 - `users.email_address` is deterministically encrypted, so raw SQL like `WHERE email_address = 'ana@example.com'` in a scratch database matches nothing: target users by `role` or `id`, or go through `User.find_by(email_address:)`.
 - `pkill -f "<falcon command>"` run from the Bash tool also matches the tool's own shell and ends it with exit 144; start the scratch server with `run_in_background` and stop it through that task.
 - Deterministic `encrypts` columns keep writing under the *oldest* key while `COLMENA_PREVIOUS_KEY` is set unless declared `deterministic: {fixed: false}` (AR 8.1 `serialize_with_oldest?`), so `bin/colmena rotate-key` would silently leave them on the old key.
+- A locale key named `on`, `off`, `yes` or `no` is parsed by YAML as a boolean, and the i18n parity test can't see it (both locales hold `true`), so `t("x.on")` renders "Translation missing" only at run time: name it `on_date` and so on. A run from an earlier day hit this (`runs.show.on_date`).
 
 ## Definition of done
 

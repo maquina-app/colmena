@@ -1,5 +1,6 @@
-<%# Locals: package, version (the active one, else the default; nil only for an empty package). %>
-<%== render("agents/_head", locals: {package:, current: "overview"}) %>
+<%# Locals: package, version (the active one, else the default; nil only for an empty package),
+    run_input and run_error (optional: the Run now dialog after a 422). %>
+<%== render("agents/_head", locals: {package:, current: "overview", run_input: locals[:run_input], run_error: locals[:run_error]}) %>
 
 <div data-agents-part="split">
   <section aria-labelledby="can-title">

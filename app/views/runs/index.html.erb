@@ -1,0 +1,77 @@
+<%# Locals: runs (a page, newest first), filters ({status:, agent:, source:}), page (runs_page),
+    summary (Run::Summary), packages (names for the agent filter). %>
+<div data-page-part="head">
+  <div>
+    <h1><%= t("runs.title") %></h1>
+    <p data-page-part="lede"><%= t("runs.index.lede", runs: t("runs.index.runs", count: summary.count), failed: t("runs.index.failed", count: summary.failed), cost: run_cost(summary.cost_micros)) %></p>
+  </div>
+  <div data-page-part="actions">
+    <%== render("components/button", locals: {label: t("runs.run_agent"), variant: "primary", href: "/agents"}) %>
+  </div>
+</div>
+
+<form method="get" action="/runs" data-runs-part="filters" data-controller="auto-submit" aria-label="<%= t("runs.index.filters.label") %>">
+  <label for="runs-status" class="sr-only"><%= t("runs.index.filters.status") %></label>
+  <select data-component="select" id="runs-status" name="status" data-action="auto-submit#submit">
+    <option value=""><%= t("runs.index.filters.any_status") %></option>
+    <% Run::STATUSES.each do |status| %>
+      <option value="<%= status %>"<% if filters[:status] == status %> selected<% end %>><%= t("runs.status.#{status}") %></option>
+    <% end %>
+  </select>
+  <label for="runs-agent" class="sr-only"><%= t("runs.index.filters.agent") %></label>
+  <select data-component="select" id="runs-agent" name="agent" data-action="auto-submit#submit">
+    <option value=""><%= t("runs.index.filters.any_agent") %></option>
+    <% packages.each do |name| %>
+      <option value="<%= name %>"<% if filters[:agent] == name %> selected<% end %>><%= name %></option>
+    <% end %>
+  </select>
+  <label for="runs-source" class="sr-only"><%= t("runs.index.filters.source") %></label>
+  <select data-component="select" id="runs-source" name="source" data-action="auto-submit#submit">
+    <option value=""><%= t("runs.index.filters.any_source") %></option>
+    <% Run::SOURCES.each do |source| %>
+      <option value="<%= source %>"<% if filters[:source] == source %> selected<% end %>><%= t("runs.index.sources.#{source}") %></option>
+    <% end %>
+  </select>
+  <noscript><%== render("components/button", locals: {label: t("runs.index.filters.apply"), type: "submit", size: "sm"}) %></noscript>
+</form>
+
+<% if runs.any? %>
+  <% rows = capture_erb do %>
+    <% runs.each do |run| %>
+      <% variant, label = run_status(run) %>
+      <% cells = capture_erb do %>
+        <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
+        <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+        <td><span data-row-list-part="title"><%= run.package.name %></span> <span data-muted="true" data-runs-part="small"><%= run.package_version.version %></span></td>
+        <td data-muted="true"><%= run_started_by(run) %></td>
+        <td data-muted="true" data-agents-part="nowrap"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time></td>
+        <td data-row-list-part="end" data-runs-part="num"><%= run_duration(run.duration) %></td>
+        <td data-row-list-part="end" data-runs-part="num"><%= run_tokens(run) %></td>
+        <td data-row-list-part="end" data-runs-part="num"><%= run_cost_shown(run) %></td>
+      <% end %>
+      <%== render("components/row_list/row", locals: {body: cells}) %>
+    <% end %>
+  <% end %>
+  <% columns = %w[id status agent started_by when].map { {label: t("runs.index.columns.#{it}")} } + %w[duration tokens cost].map { {label: t("runs.index.columns.#{it}"), end: true} } %>
+  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <nav data-runs-part="pager" aria-label="<%= t("runs.index.pages") %>">
+    <span><%= t("runs.index.page", first: delimited(page[:first]), last: delimited(page[:last]), total: delimited(page[:total])) %></span>
+    <% if page[:newer] || page[:older] %>
+      <span data-runs-part="pager-buttons">
+        <% if page[:newer] %>
+          <% newer = (page[:newer] == :first) ? filters.compact : filters.compact.merge(before: page[:newer]) %>
+          <%== render("components/button", locals: {label: t("runs.index.newer"), variant: "outline", size: "sm", href: "/runs?#{Rack::Utils.build_query(newer)}"}) %>
+        <% end %>
+        <% if page[:older] %>
+          <%== render("components/button", locals: {label: t("runs.index.older"), variant: "outline", size: "sm", href: "/runs?#{Rack::Utils.build_query(filters.compact.merge(before: page[:older]))}"}) %>
+        <% end %>
+      </span>
+    <% end %>
+  </nav>
+<% elsif filters.values.any? %>
+  <%== render("components/empty", locals: {title: t("runs.index.empty_title"), body: t("runs.index.empty_filtered")}) %>
+<% else %>
+  <%== render("components/empty", locals: {title: t("runs.index.empty_title"), body: t("runs.index.empty_body")}) %>
+<% end %>
+
+<turbo-stream-source id="runs-stream" src="/runs/events"></turbo-stream-source>

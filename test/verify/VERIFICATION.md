@@ -183,3 +183,159 @@ Linux and macOS.
    and the class policy keeps only `Gem.path`/`BUNDLE_PATH` entries that exist.
 3. The sandbox's environment starts empty, and nothing outside system dirs is readable unless
    granted: Ruby's install prefix has to be in `readable` for `ruby` to start.
+
+## Workers & runs: Nexo and ruby_llm (gem)
+
+Proved with a probe script against `gems/colmena-runtime`'s own bundle (nexo_ai 0.17.0, ruby_llm
+2.2.3, WebMock 3.42) and then by the gem's suite (`bin/gem-suite gems/colmena-runtime`, 18 runs).
+The probe stubbed `POST https://api.openai.com/v1/responses` (ruby_llm's OpenAI provider speaks the
+Responses API by default) with a `function_call` reply and then a `message` reply.
+
+**APIs (read in the installed source):**
+
+- Run store: `Nexo::RunStore::Memory` (`lib/nexo/run_store.rb`). `RunStore.default` answers
+  `Nexo.config.run_store` when set, else ActiveRecord only when `::ActiveRecord::Base` *and*
+  `Nexo::WorkflowRun` are defined, else `Memory.new`. The worker sets
+  `Nexo.config.run_store = Nexo::RunStore::Memory.new` explicitly. `Memory#create(workflow_class:,
+  payload:)` returns a `Memory::Run` Struct (`id` UUIDv7, `status`, `result`, `error`, `events`,
+  `state`); `request_cancel!`/`cancel_requested?` keep a process-wide Set.
+- Execution: `Nexo::Workflow.execute(run, payload:, buffer_events:, resume_input: {})`
+  (`lib/nexo/workflow.rb`). Payload is symbol-keyed at the top. Outcomes: `"done"` (returns the
+  run), `"suspended"` (an `:approve` gate raised `Nexo::ApprovalRequired`; `run_agent` stores the
+  held call under `state["__approval__"]` = `{capability, tool, args}` and returns), `"cancelled"`
+  (`Workflow::Cancelled` or `RubyLLM::CancelledError`, not re-raised), and failure: the run is
+  `"failed"` and the exception is **re-raised**. `execute` returns immediately for a run already
+  `"cancelled"`. `Nexo::Workflow.cancel(run_id)` cancels a pending/suspended run directly and
+  requests a running one; `run_agent` passes `cancel: -> { cancel_requested? }` to the loop, which
+  checks it before and after every tool call.
+- Nexo's own events (`Workflow#emit` → `run.push_event`, plus `ActiveSupport::Notifications`
+  `nexo.workflow.event` only when ActiveSupport is loaded) exist only for agents driven by
+  `run_agent`: `agent_tool_call {name, args}`, `agent_tool_result {ok, content}`,
+  `agent_tool_declined`, `agent_tool_progress`, `agent_fallback`, `agent_done {content}`,
+  `agent_usage {tokens, cost}` (once per **prompt**, not per model call), `checkpoint`,
+  `artifact_skipped`. They carry raw tool results (the probe's `agent_tool_result` held the raw
+  email), so the worker does not relay them.
+- ruby_llm `RubyLLM::Chat` callbacks (`lib/ruby_llm/chat.rb`), all additive:
+  `before_request { |payload| }` gets the fully rendered provider payload (a deep copy, Symbol
+  keys) after every formatting step and **may mutate it in place**
+  (`Protocol#apply_before_request_hooks`); `after_message { |message| }` gets each assistant
+  response and tool-result message; `around_tool_call { |tool_call, &run| }` wraps each local tool
+  and `run.call` returns the tool's result (the callback's own return value is ignored, so it can
+  observe but not rewrite the result); `before_tool_call`, `after_tool_result` (notification only).
+  The user prompt and instructions never reach `after_message`, so the worker relays them from
+  `chat.messages` in `before_request`.
+- Per model call: `Message#tokens.input/.output`, `Message#cost.total` (Float USD, `nil` when the
+  model has no price), `Message#model_id`, `Message#provider`.
+- Agent class macros for reflection (`lib/nexo/agent.rb`): `tools` → Array of
+  `{tool:, capability:, defer:, detail:}` (tool is a `RubyLLM::Tool` class, instance or lambda);
+  `mcp` → Array of the macro's keywords plus `name:`; `mcp_allow` (agent-wide, not per server);
+  `fetch_allow`; `sandbox` (Symbol, `{type:, …}` Hash or instance; default `:virtual`);
+  `permissions` (Symbol or `Nexo::Permissions`, which has `#mode`; default `:read_only`). A tool
+  class's name is `RubyLLM::Tool.tool_name`: the underscored class name without a `_tool` suffix,
+  so `SearchTickets` → `search_tickets` (a namespaced class keeps its namespace: `A::FindContact`
+  is not `find_contact`).
+- The `mcp` macro (`Nexo::MCP.build`/`settings`) takes `transport:` (`:stdio`, `:http`, `:sse`,
+  `:streamable`), `url:`, `command:` (String or argv Array, plus `args:`), `env:`, `headers:`,
+  `timeout:`, and Nexo's own `token:` (bearer), `oauth:`, `defer:`, `resources:`, `tasks:`; any
+  other key reaches `RubyLLM.mcp` and raises. Nothing connects until the agent builds its chat, so
+  a reflect-mode stub URL is never contacted. `Nexo::MCP.stub_client_factory(factory) { }` is
+  Nexo's own offline seam.
+- Nexo's MCP decoration hook is `Agent#wrap_mcp_tool(tool)` (documented), but it receives the tool
+  **above** the permission gate (`Nexo::MCP::GatedTool`).
+
+**Results:**
+
+1. **Pre-request hook exists:** ruby_llm's `Chat#before_request`. The worker prepends
+   `RubyLLM::Chat#initialize` so every chat built during a run registers the run's hooks; a chat
+   built outside a run still gets redaction. In the probe the rewritten payload reached WebMock
+   (`<EMAIL_1>` present, the raw address absent from both requests). The model's reply put
+   `<EMAIL_1>` in the tool call, which reached the tool as written, so arguments are restored by the
+   worker, not by ruby_llm.
+2. **No post-tool hook can rewrite a result** (`after_tool_result` and `around_tool_call` only
+   observe). Fallback: MCP tools are wrapped **below** Nexo's gate by prepending a private Nexo
+   method, `Nexo::Agent#gated_mcp_tools(cfg, client)`, to hand it a client whose `tools` come
+   wrapped in `Colmena::McpTool` (restores placeholders in the arguments, redacts the result).
+   Below the gate matters: approval keys and `held` events stay on placeholders, and only the
+   server sees real values. `wrap_mcp_tool` was rejected because it sits above the gate.
+   `Colmena::Tool#call` restores arguments the same way. Every tool result is redacted again in the
+   next `before_request`, so the MCP resource tools (`resources: true`), whose results bypass the
+   wrapper, still reach the model redacted.
+3. **Stack loads** on Ruby 4.0.10 and 4.0.9 (`bin/gem-test 4.0`, and the suite under
+   `mise exec ruby@4.0.9`). **Ruby 4.1 is not available**: `mise ls-remote ruby` offers only
+   `4.1.0-preview1`/`4.1-dev`, so `bin/gem-test 4.1` can't run yet.
+4. Run context crosses threads through **fiber storage** (`Fiber[:colmena_run]`), which
+   `Thread.new` inherits; `around_tool_call` sets it again on the tool's own thread.
+5. **Egress (sandbox network off):** every TCP connection in this stack goes through
+   `TCPSocket.open`/`.new` (net-http 0.10 `timeouted_connect`, RubyGems' vendored
+   `Gem::Net::HTTP#connect` used by bundler, Faraday's `:net_http` adapter, which is ruby_llm's
+   default `faraday_adapter`) or `Socket.tcp` (ruby_llm's websocket transport).
+   `colmena/egress.rb` (no gem dependencies; `ruby -r<gem>/lib/colmena/egress`) prepends both on
+   their singleton classes when `COLMENA_EGRESS` is set. Handshake on the unix socket:
+   `CONNECT host:port HTTP/1.1\r\nHost: host:port\r\n\r\n` (IPv6 as `[addr]:port`); the reply is
+   read byte by byte up to the blank line (8 KiB cap) so no tunnelled byte is consumed; status 200
+   returns the socket (TLS end to end over it); anything else raises `Errno::ECONNREFUSED`
+   ("egress refused host:port (403)"), which net-http re-raises as "Failed to open TCP connection".
+   The socket answers `setsockopt(IPPROTO_TCP, …)` as a no-op (net-http sets `TCP_NODELAY`);
+   nothing in net-http, Faraday's adapter or ruby_llm's MCP transport reads
+   `peeraddr`/`remote_address`. `EgressTest` proves a Net::HTTP GET through a real broker and a 403.
+
+**Surprises:**
+
+1. `RubyLLM::TestHelper#stub_replies` answers at `Provider#complete` and skips rendering, so
+   `before_request` hooks never run under it: the redaction tests stub HTTP with WebMock instead.
+2. `"~> 0.17"` is RubyGems-pessimistic on two segments: it admits 0.18 and refuses only < 0.17
+   and >= 1.0.
+3. Closing a unix socket with unread input resets it: the worker's "line over 1 MiB" error was
+   lost to `ECONNRESET` until the server half-closed and drained before closing.
+4. `bundler/setup` puts gem paths after `-I` paths (`Gem.add_to_load_path` inserts at
+   `Gem.load_path_insert_index`, just before `sitelibdir`), so `-I<gem>/lib` wins over a
+   `colmena-runtime` the package's own bundle may carry (the fixture `good_package` lists it).
+5. Path-based `File.chmod` fails inside Landlock, so the socket is created under `File.umask(0o007)`
+   (0770) instead.
+
+## Workers & runs: the host side (sandbox, user switch, socket, models)
+
+Proved on this host (Linux 7.2, mxc 0.4.1 on **Landlock**, async 2.46, Ruby 4.0.10, running as
+root in a container) with probe scripts, then by `test/workers/`, `test/runtime/` and
+`test/integration/run_flow_test.rb`. Ruby 4.1 isn't installed here (only a preview exists), so
+`bin/gem-test 4.1` was not run. No Docker on this host: the Dockerfile change is unproven by
+`docker build`.
+
+**APIs (read in the installed source):** `MXC::Sandbox#spawn(*argv)` returns an `MXC::Process`
+(`each` yields output chunks from mxc's reader threads, `kill`, `wait` → `Result`); mxc's own
+waiter thread reaps the child, so a long-lived worker needs no `Process.wait` in the reactor and
+never blocks it. `network true` is a class macro like the others.
+
+**Results:**
+
+- **`network true` is refused on Landlock**: `MXC::UnsupportedError`, "Network access is not
+  supported on Landlock". With `:auto`, a networked policy needs Bubblewrap plus slirp4netns and
+  iptables, which Docker's default seccomp profile blocks. So the worker sandbox has **no
+  network** and every TCP connection goes through `Workers::Egress`, a CONNECT broker on a unix
+  socket (`COLMENA_EGRESS`) that splices only the version's own hosts (provider base URL, MCP
+  http/sse URLs, `capabilities.fetch` on 443 and 80; for `bundle install`, the lockfile's gem
+  sources). The spec said "Network: on"; this is the deviation (`test/workers/egress_test.rb`).
+- **The user switch**: from uid 1000 holding only ambient CAP_SETUID/CAP_SETGID (started with
+  `setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=+setuid,+setgid
+  --ambient-caps=+setuid,+setgid`), `setpriv --reuid=65534 --regid=… --clear-groups
+  --inh-caps=-all --` inside the Landlock sandbox gave a process with uid 65534, `CapEff` 0,
+  that couldn't `setuid` back. That is the Dockerfile's CMD and `Workers::Launch#wrap`.
+- **Ambient caps are inherited by every child**, so the intake cell starts through
+  `setpriv --inh-caps=-all --` too (`Intake::Cell::DROP_CAPS`): lowering the inheritable set
+  clears the ambient one, and the child ran with `CapPrm`/`CapEff`/`CapAmb` all 0.
+- **The worker's socket**: `Dir.mktmpdir("cw")` (a short path: a unix socket path is capped near
+  104 bytes) then `File.chmod(0o2770)` by the server. Inside Landlock the worker can't
+  `chmod` its own socket by path (EPERM, see 0.5), which left it 0755 and the server's connect
+  failed with EACCES; `File.umask(0o007)` before `UNIXServer.new` makes it 0770. Workers start
+  through `Workers::Launch::LIMITS`, which sets that umask for everything they write, so the
+  server's group can remove a runtime the worker installed into.
+- **Encrypted JSON columns** (`runs.payload`, `runs.result`, `run_events.payload`): declare
+  `serialize :x, coder: JSON` **before** `encrypts :x`, so encryption wraps the JSON text; the
+  other order raised on read in tests.
+- **SSE reused**: `Colmena::EventStream` serves run pages unchanged (subscribe, snapshot, update)
+  and gained only `throttle:` for the runs list, which folds queued messages into one refresh at
+  most every 2 s (`test/routes/run_pages_test.rb`).
+- **json_schemer 2.5**: `JSONSchemer.schema(hash)` uses the configuration's default
+  `ref_resolver`, `proc { |uri| raise UnknownRef, uri.to_s }`: it never fetches a remote or file
+  `$ref` (only a `Pathname` schema gets the file resolver). `PackageVersion#input_schema_error`
+  parses the file itself, passes the Hash, and treats `UnknownRef` as a refusal at "/".

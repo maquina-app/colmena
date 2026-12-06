@@ -3,8 +3,9 @@
 require "test_helper"
 
 class PipelineTest < ColmenaTest
-  Installer = Struct.new(:result) do
-    def call(_version) = result
+  # The install step's seam: answers the scripted findings ([] when installed).
+  Installer = Struct.new(:findings) do
+    def call(_version) = findings
   end
 
   def setup
@@ -15,12 +16,12 @@ class PipelineTest < ColmenaTest
     @closing.each(&:close)
   end
 
-  test "good package ends ready" do
+  test "clean version comes out ready" do
     manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
     worker = fake_worker(FakeWorker.reflection_for(manifest))
     version = upload
 
-    status = pipeline(version, manifest:, installer: Installer.new(:ok), reflector: worker.reflector).call
+    status = pipeline(version, manifest:, reflector: worker.reflector).call
 
     assert_equal "ready", status
     version.reload
@@ -41,7 +42,7 @@ class PipelineTest < ColmenaTest
     reflection["agents"][0]["tools"] << {"name" => "delete_ticket", "capability" => "write"}
     version = upload
 
-    status = pipeline(version, manifest:, installer: Installer.new(:ok), reflector: fake_worker(reflection).reflector).call
+    status = pipeline(version, manifest:, reflector: fake_worker(reflection).reflector).call
 
     assert_equal "rejected", status
     assert version.findings.exists?(stage: "s5", category: "undeclared_tool", severity: "high")
@@ -64,22 +65,54 @@ class PipelineTest < ColmenaTest
     assert_equal packages(:support_triage), version.package, "identified, so it shows under the agent"
   end
 
-  test "pending runtime caps at needs review" do
+  test "steps and the verdict are broadcast" do
+    manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
     version = upload
     broadcaster = Colmena::Broadcaster.new
     events = broadcaster.subscribe("package_version:#{version.id}")
     agents = broadcaster.subscribe("agents")
 
-    status = Intake::Pipeline.new(version, cell: fake_cell(FakeCell.manifest(name: "release-notes", version: "1.0.0")).cell, broadcaster:).call
+    status = Intake::Pipeline.new(version, cell: fake_cell(manifest).cell, installer: Installer.new([]),
+      reflector: fake_worker(FakeWorker.reflection_for(manifest)).reflector, broadcaster:).call
 
-    assert_equal "needs_review", status
-    assert_equal %w[ok ok ok wait wait ok], version.reload.step_states.values_at(*PackageVersion::STEPS)
-    assert_equal [%w[s4 pending_runtime info]], version.findings.pluck(:stage, :category, :severity)
-    assert_nil version.reflection
+    assert_equal "ready", status
     messages = Array.new(events.size) { events.pop }
     assert_equal({step: "unpack", state: "run"}, messages.first)
-    assert_equal({verdict: "needs_review"}, messages.last)
+    assert_equal({verdict: "ready"}, messages.last)
     assert_equal [{refresh: true}], [agents.pop]
+  end
+
+  test "a blocking install finding stops before reflect" do
+    unsupported = {"stage" => "s4", "category" => "unsupported_nexo", "severity" => "high", "path" => "Gemfile.lock", "message" => "nexo_ai 0.12.0"}
+    version = upload
+
+    status = pipeline(version, manifest: FakeCell.manifest(version: "1.6.0"), installer: Installer.new([unsupported])).call
+
+    assert_equal "rejected", status
+    assert_equal %w[fail todo todo], version.reload.step_states.values_at("install", "reflect", "compare")
+  end
+
+  test "a worker that can't reflect rejects the version" do
+    version = upload
+    reflector = Struct.new(:error).new(nil)
+    def reflector.call(_version) = raise(Intake::Reflector::Error, "no answer")
+
+    status = pipeline(version, manifest: FakeCell.manifest(version: "1.6.0"), reflector:).call
+
+    assert_equal "rejected", status
+    assert version.findings.exists?(stage: "s5", category: "reflect_failed", severity: "high")
+    assert_equal "fail", version.reload.step_state("reflect")
+  end
+
+  test "a host that can't run the worker sandbox rejects at reflect, and a re-upload re-checks it" do
+    version = upload
+    reflector = Struct.new(:error).new(nil)
+    def reflector.call(_version) = raise(Intake::WorkerReflector::Unavailable)
+
+    pipeline(version, manifest: FakeCell.manifest(version: "1.6.0"), reflector:).call
+
+    assert version.findings.exists?(stage: "s0", category: "sandbox_unavailable")
+    assert version.reload.recheck!
   end
 
   test "same version different digest is rejected" do
@@ -149,7 +182,7 @@ class PipelineTest < ColmenaTest
 
   test "a failing collaborator rejects with an internal error and runs again cleanly" do
     version = upload
-    broken = Installer.new(nil)
+    broken = Installer.new([])
     def broken.call(_version) = raise(IOError, "secret detail")
     log = StringIO.new
 
@@ -177,7 +210,9 @@ class PipelineTest < ColmenaTest
 
   def fake_worker(reflection) = FakeWorker.new(reflection).tap { @closing << it }
 
-  def pipeline(version, manifest:, findings: [], **collaborators)
-    Intake::Pipeline.new(version, cell: fake_cell(manifest, findings:).cell, broadcaster: Colmena::Broadcaster.new, **collaborators)
+  # The cell, installer and reflector at their seams: a reflection that matches the manifest.
+  def pipeline(version, manifest:, findings: [], installer: Installer.new([]), reflector: nil)
+    reflector ||= fake_worker(FakeWorker.reflection_for(manifest || {})).reflector
+    Intake::Pipeline.new(version, cell: fake_cell(manifest, findings:).cell, installer:, reflector:, broadcaster: Colmena::Broadcaster.new)
   end
 end

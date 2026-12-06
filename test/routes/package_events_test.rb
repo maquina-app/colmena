@@ -18,7 +18,7 @@ class PackageEventsTest < RouteTest
     targets = events.map { it[/target="([^"]+)"/, 1] }
     assert_equal PackageVersion::STEPS.map { "intake-step-#{it}" } + %w[intake-name intake-status intake-foot intake-source], targets
     assert_includes events[3], %(data-state="wait")
-    assert_includes events[3], "Waits for the agent runtime"
+    assert_includes events[3], "Skipped: checked before the agent runtime existed"
     assert_includes events.last, %(action="remove")
     assert events.first.start_with?(%(<turbo-stream action="replace" target="intake-step-unpack"><template>))
   end

@@ -9,6 +9,7 @@ class DoctorTest < ColmenaTest
   ENV_OK = {"COLMENA_KEY" => KEY, "COLMENA_SESSION_SECRET" => "s" * 64}.freeze
   BootProbe = Struct.new(:confinement)
   Confinement = Struct.new(:supported, :backend)
+  WorkersProbe = Struct.new(:availability, :unconfigured)
   RUNTIME_TEXT = /\ARuby #{Regexp.escape(RUBY_VERSION)}, Falcon \d+\.\d+\.\d+, SQLite 3\.\d+\.\d+ \(WAL\)\z/
 
   def setup
@@ -106,6 +107,30 @@ class DoctorTest < ColmenaTest
     assert_match(/\ALa revisión de paquetes no puede correr aislada/, I18n.with_locale(:es) { broken.text })
   end
 
+  test "the workers check: to do before the probe, then ok, same user, unconfigured or failing" do
+    availability = ->(supported: true, same_user: false, reason: nil) {
+      Workers::Launch::Availability.new(supported:, backend: "landlock", user: "colmena-worker", same_user:, reason:)
+    }
+    refute_includes doctor.checks.map(&:key), :workers
+    assert_equal :todo, workers_check(nil).state
+
+    ok = workers_check(availability.call)
+    assert_equal :ok, ok.state
+    assert_equal "Agents run confined (landlock) as colmena-worker", I18n.with_locale(:en) { ok.text }
+
+    same = workers_check(availability.call(same_user: true))
+    assert_equal :todo, same.state
+    assert_match(/production needs COLMENA_WORKER_USER\z/, I18n.with_locale(:en) { same.text })
+
+    stale = workers_check(availability.call, unconfigured: ["support-triage 1.4.0"])
+    assert_equal [:fail, "support-triage 1.4.0"], [stale.state, stale.detail]
+    assert_equal "One agent version can't start: its connections no longer pass", I18n.with_locale(:en) { stale.text }
+
+    broken = workers_check(availability.call(supported: false, reason: "no user colmena-worker"))
+    assert_equal :fail, broken.state
+    assert_equal "Agents can't run: no worker starts until this is fixed", I18n.with_locale(:en) { broken.text }
+  end
+
   test "the page's sandbox check shows the boot probe, never mxc's reason" do
     confined = Confinement
 
@@ -130,6 +155,10 @@ class DoctorTest < ColmenaTest
 
   def sandbox_check(availability)
     Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.last
+  end
+
+  def workers_check(availability, unconfigured: [])
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: WorkersProbe.new(availability, unconfigured), with_reason: true).checks.last
   end
 
   def boot_check(boot_probe)

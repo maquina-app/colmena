@@ -103,4 +103,31 @@ class CliTest < Minitest::Test
     end
     assert_equal 2, nexo_pack("intake", "/no/such/file.nexo").first
   end
+
+  def test_unpack_writes_the_package_into_dir
+    with_fixture("good_package") do |dir|
+      packed = NexoPack::Pack.call(dir)
+      Dir.mktmpdir do |tmp|
+        into = File.join(tmp, "app")
+        status, out, = nexo_pack("unpack", packed.path, into)
+
+        assert_equal 0, status
+        assert_equal({"findings" => []}, JSON.parse(out))
+        assert File.file?(File.join(into, "nexo.yml"))
+        assert File.file?(File.join(into, "Gemfile.lock"))
+      end
+    end
+  end
+
+  def test_unpack_reports_refused_archive
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "broken.nexo")
+      File.binwrite(file, "\x28\xB5\x2F\xFDnot a frame".b)
+      status, out, = nexo_pack("unpack", file, File.join(dir, "app"))
+
+      assert_equal 0, status
+      assert_equal [%w[s0 archive critical]], JSON.parse(out)["findings"].map { it.values_at("stage", "category", "severity") }
+    end
+    assert_equal 2, nexo_pack("unpack", "/no/such/file.nexo", "/tmp/x").first
+  end
 end
