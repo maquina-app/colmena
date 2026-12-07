@@ -31,7 +31,8 @@ env:
   secret:
     - COLMENA_KEY
     - COLMENA_SESSION_SECRET
-    - COLMENA_SMTP_URL
+    # Optional: Inbox email notifications. Uncomment here and in .kamal/secrets to send them.
+    # - COLMENA_SMTP_URL
 
 volumes:
   - colmena_storage:/colmena/storage

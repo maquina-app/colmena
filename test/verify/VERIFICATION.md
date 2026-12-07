@@ -624,7 +624,7 @@ time with `sleep 0` between batches (`sleep 0.05` on BUSY/LOCKED).
 ### Kamal (`bin/kamal config`, kamal 2.12.0)
 
 No test: it needs no network but does need the secrets' variables set. Run by hand:
-`KAMAL_REGISTRY_PASSWORD=x COLMENA_KEY=x COLMENA_SESSION_SECRET=x COLMENA_SMTP_URL=x mise exec -- bin/kamal config`
+`KAMAL_REGISTRY_PASSWORD=x COLMENA_KEY=x COLMENA_SESSION_SECRET=x mise exec -- bin/kamal config`
 parses and lists both volumes (`colmena_storage`, `colmena_backups`). The same file with the
 `litestream` accessory uncommented parses too. `kamal accessory details` needs SSH, so it can't
 run offline. Kamal 2.12.0 sets `KAMAL_VERSION` in the app container
