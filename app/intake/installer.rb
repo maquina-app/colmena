@@ -85,7 +85,9 @@ module Intake
     # the app, the Ruby prefix) shortened, at most TAIL_BYTES. nil when there is none.
     def self.tail(output, runtime)
       text = output.to_s.encode("UTF-8", invalid: :replace, undef: :replace).scrub
-      { runtime.to_s => "<runtime>", Colmena.root.to_s => "<colmena>", RbConfig::CONFIG["prefix"] => "<ruby>" }.each { |path, name| text = text.gsub(path, name) }
+      {runtime.to_s => "<runtime>", Colmena.root.to_s => "<colmena>", RbConfig::CONFIG["prefix"] => "<ruby>"}.each do |path, name|
+        text = text.gsub(/#{Regexp.escape(path)}(?![\w.-])/, name)
+      end
       text = text.lines.map(&:rstrip).reject(&:empty?).last(TAIL_LINES).join("\n")
       text.empty? ? nil : text[-TAIL_BYTES..] || text
     end

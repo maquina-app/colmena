@@ -76,6 +76,8 @@ class InstallerTest < ColmenaTest
     assert_includes tail, "<ruby>/bin/ruby extconf.rb"
     assert_nil Intake::Installer.tail(" \n", runtime)
     assert_equal 800, Intake::Installer.tail("x" * 2000, runtime).size
+    assert_equal "<colmena>/gems/colmena-runtime/lib/colmena/fd_chmod.rb:32",
+      Intake::Installer.tail("#{Colmena.root}/gems/colmena-runtime/lib/colmena/fd_chmod.rb:32", runtime), "only whole path prefixes"
 
     finding = package_versions(:triage_150).findings.build(stage: "s4", category: "install_failed", severity: "high", path: "Gemfile.lock",
       message: "bundle install exited with 5", data: {"reason" => "output", "detail" => "Gem::Ext::BuildError"})
