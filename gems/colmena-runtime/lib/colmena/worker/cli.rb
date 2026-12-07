@@ -14,8 +14,10 @@ module Colmena
     class CLI
       EXIT_USAGE = 64
 
-      def initialize(argv, out: $stdout, err: $stderr, env: ENV)
+      # bundle_error: what loading the package's bundle raised, when the executable loaded it first.
+      def initialize(argv, out: $stdout, err: $stderr, env: ENV, bundle_error: nil)
         @argv = argv
+        @bundle_error = bundle_error
         @out = out
         @err = err
         @env = env
@@ -51,12 +53,16 @@ module Colmena
         nil
       end
 
-      # The package's own bundle; answers the refusal, or nil.
+      # The package's own bundle; answers the refusal, or nil. Bundler's message names the gem and
+      # version that failed, which the package's author needs.
       def load_bundle
-        require "bundler/setup"
+        raise @bundle_error if @bundle_error
+
+        require "bundler"
+        Bundler.setup
         nil
       rescue LoadError, StandardError => e
-        "the package bundle can't be loaded (#{e.class})"
+        "the package bundle can't be loaded (#{e.class}: #{e.message.lines.first.to_s.strip[0, 240]})"
       end
 
       def nexo_version

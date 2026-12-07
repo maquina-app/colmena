@@ -2,8 +2,17 @@
 # frozen_string_literal: true
 
 # The Colmena worker: runs one package version's code for the host over a unix socket.
-# BUNDLE_GEMFILE names the package's own Gemfile; see Colmena::Worker::CLI.
+# BUNDLE_GEMFILE names the package's own Gemfile; see Colmena::Worker::CLI. The package's bundle
+# loads before anything else: a default gem required first (json, optparse) would be activated at
+# this Ruby's version, and a lockfile pinning another version would then fail to load.
 require_relative "../lib/colmena/egress"
+bundle_error = begin
+  require "bundler"
+  Bundler.setup # not bundler/setup, which prints the error and exits
+  nil
+rescue LoadError, StandardError => e
+  e
+end
 require_relative "../lib/colmena/worker/cli"
 
-exit Colmena::Worker::CLI.new(ARGV).call
+exit Colmena::Worker::CLI.new(ARGV, bundle_error:).call
