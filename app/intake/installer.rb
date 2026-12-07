@@ -6,6 +6,7 @@ require "rbconfig"
 require_relative "../workers/launch"
 require_relative "../workers/egress"
 require_relative "cell"
+require_relative "server_paths"
 
 module Intake
   # The install step: makes <runtimes>/<digest> the version's runtime. Checks the manifest's
@@ -15,11 +16,15 @@ module Intake
   # to the lockfile's gem sources. Answers the findings to record ([] when installed).
   class Installer
     TIMEOUT = 600
+    TAIL_LINES = 8
+    TAIL_BYTES = 800
     NEXO_REQUIREMENT = Gem::Requirement.new("~> 0.17")
     # Hosts a rubygems.org source also downloads from.
     RUBYGEMS_HOSTS = %w[https://rubygems.org https://index.rubygems.org].freeze
-    # The worker gem's egress client, loaded before Bundler so its downloads use the broker.
-    BUNDLE = [RbConfig.ruby, "-r#{Workers::Launch::RUNTIME_GEM}/lib/colmena/egress", Gem.bin_path("bundler", "bundle"), "install"].freeze
+    # The worker gem's egress client, loaded before Bundler so its downloads use the broker, and
+    # its chmod retry (Colmena::FdChmod) so RubyGems can mark executables under Landlock.
+    BUNDLE = [RbConfig.ruby, *%w[egress fd_chmod].map { "-r#{Workers::Launch::RUNTIME_GEM}/lib/colmena/#{it}" },
+      Gem.bin_path("bundler", "bundle"), "install"].freeze
 
     def initialize(cell: Cell.new, launch: Workers::Launch, timeout: TIMEOUT, ruby_version: RUBY_VERSION, command: BUNDLE)
       @cell = cell
@@ -77,6 +82,13 @@ module Intake
       remotes.flat_map { (it.chomp("/") == "https://rubygems.org") ? RUBYGEMS_HOSTS : [it] }.uniq
     end
 
+    # The last lines of Bundler's output, for the package's author (Intake::ServerPaths), at most
+    # TAIL_BYTES. nil when there is none.
+    def self.tail(output, runtime)
+      text = ServerPaths.shorten(output, runtime).lines.map(&:rstrip).reject(&:empty?).last(TAIL_LINES).join("\n")
+      text.empty? ? nil : text[-TAIL_BYTES..] || text
+    end
+
     # A fresh <digest>/{app,bundle,tmp}. bundle and tmp are shared with the worker user
     # (Workers::Launch.share), like the socket directory.
     def prepare(runtime)
@@ -102,7 +114,8 @@ module Intake
         return [] if result.success?
 
         why = result.timed_out? ? "ran for more than #{@timeout} seconds" : "exited with #{result.exit_code.inspect}"
-        [finding("install_failed", "Gemfile.lock", "bundle install #{why} (#{found.backend})")]
+        output = self.class.tail(result.stderr.to_s.strip.empty? ? result.stdout : result.stderr, runtime)
+        [finding("install_failed", "Gemfile.lock", "bundle install #{why} (#{found.backend})", output ? {"reason" => "output", "detail" => output} : {})]
       end
     end
 

@@ -34,8 +34,10 @@ module Workers
     RUBY = [RbConfig.ruby, *MXC_LOAD_PATH, "-I#{RUNTIME_GEM}/lib"].freeze
     WORKER = [*RUBY, "#{RUNTIME_GEM}/exe/colmena-worker"].freeze
     SETPRIV = Intake::Cell::SETPRIV
-    # CAP_SETUID (7) and CAP_SETGID (6) in the effective set: what setpriv needs to switch.
-    SWITCH_CAPS = (1 << 7) | (1 << 6)
+    # CAP_SETUID (7) and CAP_SETGID (6) in the effective set, what setpriv needs to switch, and
+    # CAP_KILL (5): without it the server can't signal a process of the worker user, so stopping a
+    # worker (after a reflect, a restart) waits forever on one that never got the signal.
+    SWITCH_CAPS = (1 << 7) | (1 << 6) | (1 << 5)
     # 256 open files, and umask 007: what the worker user writes (its bundle, tmp, socket) the
     # server's group can read and remove, and nobody else can.
     LIMITS = [RbConfig.ruby, "-e", "Process.setrlimit(:NOFILE, 256); File.umask(0o007); exec(*ARGV)"].freeze
@@ -157,7 +159,7 @@ module Workers
     end
 
     def confine(backend: :auto, timeout: nil)
-      readable = [@runtime, RUNTIME_GEM].map(&:to_s).select { File.exist?(it) }
+      readable = [@runtime, RUNTIME_GEM].map(&:to_s).select { File.exist?(it) } + (@install ? @sandbox.build_tools : [])
       writable = [tmp_dir, (bundle_dir if @install), @socket_dir].compact.map(&:to_s).select { File.directory?(it) }
       @sandbox.new(readable:, writable:, directory: tmp_dir.directory? ? tmp_dir.to_s : nil, env: child_env(backend:),
         backend:, timeout:)

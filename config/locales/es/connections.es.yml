@@ -40,6 +40,7 @@ es:
       test_and_save: "Probar y guardar"
       edit_key_hint: "Solo hace falta si cambias la dirección de la URL base; la llave guardada no se envía a ningún lugar nuevo."
       label_hint: "Opcional. Si lo dejas vacío, usa el nombre del proveedor."
+      base_url_hint: "Opcional, salvo para OpenAI-compatible. Incluye la ruta de versión: http://localhost:11434/v1 para Ollama (si falta, se agrega /v1), https://ollama.com/v1 con una llave de API para Ollama Cloud."
       edit_title: "Editar %{name}"
       replace_key_title: "Reemplazar la llave de %{name}"
       empty_title: "Aún no hay proveedores"

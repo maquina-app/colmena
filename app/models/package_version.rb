@@ -419,10 +419,12 @@ class PackageVersion < ActiveRecord::Base
   # provider: for anyone else it stays as #kept_provider_binding has it, and sending a different
   # one is refused (package.binding_refused). False, saving nothing, with #binding_errors by field
   # when refused, a target is invalid, a provider has no model or a model has no provider.
-  def bind!(params, by:)
+  # A save that changed any row restarts this version's worker (a worker is configured once).
+  def bind!(params, by:, broadcaster: Colmena::Broadcaster)
     params = params.to_h
     @binding_errors = {}
     @provider_copied_from = nil
+    changed = false
     # One transaction (BEGIN IMMEDIATE) from check to write: the owner's row a copy points at
     # can't change in between.
     saved = transaction do
@@ -435,11 +437,12 @@ class PackageVersion < ActiveRecord::Base
       end
       next false if @binding_errors.any?
 
-      replace_bindings(rows)
+      changed = replace_bindings(rows)
       AuditEvent.record!(actor: by, action: "package.bindings_updated", subject: self, data: {count: rows.size, provider_copied_from: @provider_copied_from}.compact)
       true
     end
     bindings.reset
+    broadcaster.publish("supervisors", {reconfigure: [id]}) if saved && changed
     saved
   end
 
@@ -514,16 +517,18 @@ class PackageVersion < ActiveRecord::Base
 
   # Writes only what changed: an unchanged row stays, with who bound it and the copies that point
   # at it; a changed or dropped row is deleted, which unlinks its copies (they stop counting).
+  # Whether any row changed.
   def replace_bindings(rows)
     existing = bindings.reload.index_by { [it.kind, it.requirement] }
-    rows.each do |row|
+    written = rows.count do |row|
       old = existing.delete([row.kind, row.requirement])
-      next if old && old.attributes.slice(*PackageBinding::KEPT) == row.attributes.slice(*PackageBinding::KEPT)
+      next false if old && old.attributes.slice(*PackageBinding::KEPT) == row.attributes.slice(*PackageBinding::KEPT)
 
       old&.delete
       row.save!
     end
     existing.each_value(&:delete)
+    written.positive? || existing.any?
   end
 
   def refuse_provider_change(by)

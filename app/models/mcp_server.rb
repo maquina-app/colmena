@@ -114,7 +114,10 @@ class McpServer < ActiveRecord::Base
     return errors.add(:token, :blank) && false if secret.nil? || new_token.to_s.strip.empty?
     return errors.add(:token, :invalid) && false if new_token.to_s.strip.match?(/\p{Cc}/)
 
-    secret.replace!(new_token, by:) || (errors.add(:token, :invalid) && false)
+    return errors.add(:token, :invalid) && false unless secret.replace!(new_token, by:)
+
+    reconfigure_workers!
+    true
   end
 
   # PUT /mcp_servers/:id/stdio_approval: approves the command only if it is still the one the
@@ -149,11 +152,7 @@ class McpServer < ActiveRecord::Base
   # Restarts the workers of the versions bound to this server (Runtime::Supervisors), so a
   # changed command, URL, approval, removal or first OAuth connection takes effect now. Answers
   # their ids.
-  def reconfigure_workers!(broadcaster: Colmena::Broadcaster)
-    ids = PackageBinding.where(kind: "mcp", target_type: self.class.name, target_id: id).distinct.pluck(:package_version_id).sort
-    broadcaster.publish("supervisors", {reconfigure: ids}) if ids.any?
-    ids
-  end
+  def reconfigure_workers!(broadcaster: Colmena::Broadcaster) = PackageBinding.reconfigure_workers!(self, broadcaster:)
 
   private
 

@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 require "async"
+require "json"
 require_relative "../workers/launch"
 require_relative "reflector"
 
 module Intake
   # The reflect step's worker: starts the version's installed runtime as `colmena-worker
   # --reflect` in Workers::Sandbox (no Workers::Egress: reflection needs no network), asks it
-  # through Intake::Reflector and stops it. Raises Reflector::Error when it can't run or answer,
+  # through Intake::Reflector and stops it. Raises Reflector::Error when it can't run or answer
+  # (with the worker's own refusal when it wrote one),
   # Unavailable when the sandbox can't run on this host.
   class WorkerReflector
     BOOT_TIMEOUT = 30
@@ -29,14 +31,31 @@ module Intake
         begin
           wait_for(socket)
           Reflector.new(socket_path: socket, timeout: @timeout).call(version)
+        rescue Reflector::Error => error
+          stopped = stop(process)
+          raise Reflector::Error, refusal(stopped) || error.message
         ensure
-          process.kill
-          process.wait
+          stop(process) unless stopped
         end
       end
     end
 
     private
+
+    # Kills the worker and answers its result.
+    def stop(process)
+      process.kill
+      process.wait
+    end
+
+    # The `error` line a worker that refused to boot wrote on stdout (Colmena::Worker::Boot), or nil.
+    def refusal(result)
+      line = result.stdout.to_s.lines.rfind { it.start_with?("{") }
+      reply = line && JSON.parse(line)
+      reply["message"].to_s[0, 300] if reply.is_a?(Hash) && reply["type"] == "error"
+    rescue JSON::ParserError
+      nil
+    end
 
     # The worker creates its socket once it has loaded the package; it may also die first.
     def wait_for(socket)

@@ -16,7 +16,7 @@ class Finding < ActiveRecord::Base
   UNFINISHED = %w[internal_error cell_timeout cell_output cell_failed sandbox_unavailable].freeze
   PER_PAGE = 50
   # Data keys a localized headline or detail may name.
-  INTERPOLATED = %i[tool host mcp secret version name from].freeze
+  INTERPOLATED = %i[tool host mcp secret version name from detail].freeze
 
   belongs_to :package_version
 

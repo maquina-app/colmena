@@ -10,8 +10,10 @@ FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 WORKDIR /colmena
 
+# build-essential stays in the runtime image: a package's `bundle install` builds native
+# extensions (json, through faraday, in every package that uses ruby_llm).
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libsqlite3-0 && \
+    apt-get install --no-install-recommends -y build-essential curl libsqlite3-0 && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 ENV RACK_ENV="production" \
@@ -22,7 +24,7 @@ ENV RACK_ENV="production" \
 FROM base AS build
 
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libssl-dev libyaml-dev pkg-config && \
+    apt-get install --no-install-recommends -y git libssl-dev libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # The Tailwind standalone CLI lives in the development group: install it to build the
@@ -63,12 +65,15 @@ RUN groupadd --system --gid 1000 colmena && \
 ENV COLMENA_WORKER_USER="colmena-worker"
 
 # The container starts as root only to hand the server, as uid 1000 with its groups, exactly
-# CAP_SETUID and CAP_SETGID (ambient): Workers::Launch needs them for `setpriv` to colmena-worker,
-# and the worker, started with --inh-caps=-all, keeps none (bin/colmena doctor shows the check).
+# CAP_SETUID, CAP_SETGID and CAP_KILL (ambient): Workers::Launch needs the first two for `setpriv`
+# to colmena-worker and the third to stop a worker, a process of another user. The worker,
+# started with --inh-caps=-all, keeps none (bin/colmena doctor shows the check).
 # noroot securebits: even a switch to uid 0 regains no capabilities. umask 027: nothing the
 # server writes (the database included) is readable by others. `kamal app exec` runs as root
 # (Kamal 2.12 has no --user): start the command with `setpriv --reuid=1000 --regid=1000
-# --init-groups` when it writes files the server must own (README, Backups).
+# --init-groups` when it writes files the server must own (README, Backups). Before Falcon,
+# `bin/colmena prepare` creates and migrates the database as that same user (a no-op when nothing
+# is pending), so a fresh volume or a deploy with new migrations is ready before /up is asked.
 EXPOSE 80
-CMD ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--inh-caps=+setuid,+setgid", "--ambient-caps=+setuid,+setgid", \
-     "--securebits=+noroot,+noroot_locked", "--", "sh", "-c", "umask 027 && exec bundle exec falcon host falcon.rb"]
+CMD ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--inh-caps=+setuid,+setgid,+kill", "--ambient-caps=+setuid,+setgid,+kill", \
+     "--securebits=+noroot,+noroot_locked", "--", "sh", "-c", "umask 027 && bin/colmena prepare && exec bundle exec falcon host falcon.rb"]

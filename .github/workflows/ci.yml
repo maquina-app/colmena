@@ -34,7 +34,7 @@ jobs:
         run: bin/ci
 
   # Req 21's proof: Kamal builds from a git clone, so build exactly what `git archive` holds, then
-  # run Doctor in the image the way production starts (uid 1000 with CAP_SETUID/CAP_SETGID ambient,
+  # run Doctor in the image the way production starts (uid 1000 with CAP_SETUID/CAP_SETGID/CAP_KILL ambient,
   # noroot securebits) against a database loaded from db/schema.rb. Throwaway secrets only.
   docker:
     runs-on: ubuntu-latest
@@ -53,5 +53,5 @@ jobs:
             -e LANG=en_US.UTF-8 \
             colmena:check sh -c 'umask 027 &&
               setpriv --reuid=1000 --regid=1000 --init-groups bin/rake db:schema:load &&
-              exec setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=+setuid,+setgid --ambient-caps=+setuid,+setgid \
+              exec setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=+setuid,+setgid,+kill --ambient-caps=+setuid,+setgid,+kill \
                 --securebits=+noroot,+noroot_locked -- bin/colmena doctor'

@@ -106,6 +106,8 @@ Each request uses the `Accept-Language` header if it names Spanish or English, a
 | `COLMENA_SESSION_SECRET` | yes | At least 64 bytes. Signs and encrypts the session cookie |
 | `COLMENA_DB` | no | SQLite path, default `storage/colmena.sqlite3` |
 | `COLMENA_BACKUPS` | no | Where nightly backups go, default `backups/` (see Deploy, Backups) |
+| `COLMENA_SMTP_URL` | no | `smtp://user:pass@host:port` for Inbox email notifications; without it no email is sent |
+| `COLMENA_MAIL_FROM` | no | Sender of those emails |
 | `COLMENA_LITESTREAM_URL` | no | Set when the optional Litestream accessory streams the database; Doctor reports it |
 | `PORT` | no | Port for `falcon host`, default 80 |
 
@@ -116,13 +118,13 @@ In development these come from `.env`. In production they come from the environm
 
 ## Backstage / ops
 
-There are no ops dashboards. Colmena doesn't use Solid Queue, Mission Control or Solid Errors, so there is nothing to mount and no backstage credentials. `/up` answers `200 OK` when the process is up and SQLite responds, and `503` otherwise. kamal-proxy uses it as the health check. The Technical Guide plans a `bin/colmena doctor` command for deeper checks.
+There are no ops dashboards. Colmena doesn't use Solid Queue, Mission Control or Solid Errors, so there is nothing to mount and no backstage credentials. `/up` answers `200 OK` when the process is up, SQLite responds and every migration has run; otherwise `503` with `Migrations pending` or `Database unavailable`. kamal-proxy uses it as the health check. `bin/colmena doctor` runs the deeper checks.
 
 ## Deploy
 
-Kamal 2, configured in `config/deploy.yml`, with secrets read from the environment through `.kamal/secrets`. The image is built from `Dockerfile` (one Ruby, 4.0.10: the Installer refuses packages that need another) and starts with `falcon host falcon.rb` on port 80. SQLite and the uploaded packages live on the `colmena_storage` volume at `/colmena/storage`; backups go to the `colmena_backups` volume at `/colmena/backups`.
+Kamal 2, configured in `config/deploy.yml`, with secrets read from the environment through `.kamal/secrets`. The image is built from `Dockerfile` (one Ruby, 4.0.10: the Installer refuses packages that need another) and starts with `falcon host falcon.rb` on port 80. Before Falcon, every boot runs `bin/colmena prepare`, which creates the database on a new volume and runs any pending migrations (a no-op when there are none), so neither the first deploy nor one that adds migrations needs a separate step. SQLite and the uploaded packages live on the `colmena_storage` volume at `/colmena/storage`; backups go to the `colmena_backups` volume at `/colmena/backups`.
 
-Before the first deploy, replace the placeholders in `config/deploy.yml` (image, host, proxy host, registry user) and export `KAMAL_REGISTRY_PASSWORD`, `COLMENA_KEY` and `COLMENA_SESSION_SECRET`. Then:
+Before the first deploy, replace the placeholders in `config/deploy.yml` (image, host, proxy host, registry user) and export `KAMAL_REGISTRY_PASSWORD`, `COLMENA_KEY` and `COLMENA_SESSION_SECRET`. `COLMENA_SMTP_URL` is optional: to send Inbox emails, uncomment it in `.kamal/secrets` and under `env.secret` in `config/deploy.yml`, and export it. Then:
 
     bin/kamal setup     # first deploy
     bin/kamal deploy    # later deploys
@@ -132,7 +134,7 @@ Before the first deploy, replace the placeholders in `config/deploy.yml` (image,
 
 Everything that runs package code runs in an [mxc](https://crmne.github.io/mxc/) OS sandbox inside the one Colmena container: the intake cell (`nexo-pack intake`, `app/intake/sandbox.rb`), each package's worker (`app/workers/sandbox.rb`, as the `colmena-worker` user) and, nested in the worker, each shell command a model runs. Intake reads only the Ruby toolchain, nexo_pack's bundle and the one uploaded file, and writes only its own temp dir. A worker reads its own runtime and writes its own workspace. A shell command gets the run's workspace and no network. No package runs in a container of its own: there is no Docker socket in the container, and intake refuses a package that declares `isolation: container`.
 
-In Docker's default container mxc runs on **Landlock**, under Docker's default seccomp profile, with no extra `security-opt`, capabilities or devices. That needs a host kernel with Landlock enabled and its TCP rules (Linux 6.7 or newer, `landlock` in `/sys/kernel/security/lsm`): on an older kernel Landlock runs but can't stop a connection, so the sandbox's live network probe marks it unavailable. Landlock can't stop UDP on any kernel, so on Landlock sandboxed code can still send datagrams (DNS included). That is accepted on purpose: packages are the team's own agents, uploaded by signed-in owners and maintainers, not third-party code; the sandbox guards against a mistake or a compromised dependency reaching the app's files, secrets or TCP services. Closing UDP too would need Bubblewrap, which means relaxing seccomp for the whole web container, a larger risk than the one it removes. Check it in the container after deploying:
+In Docker's default container mxc runs on **Landlock**, under Docker's default seccomp profile, with no extra `security-opt`, capabilities or devices. That needs a host kernel with Landlock enabled and its TCP rules (Linux 6.7 or newer, with `landlock` listed when you run `cat /sys/kernel/security/lsm` on the host; the container can't read that file): on an older kernel Landlock runs but can't stop a connection, so the sandbox's live network probe marks it unavailable. Landlock can't stop UDP on any kernel, so on Landlock sandboxed code can still send datagrams (DNS included). That is accepted on purpose: packages are the team's own agents, uploaded by signed-in owners and maintainers, not third-party code; the sandbox guards against a mistake or a compromised dependency reaching the app's files, secrets or TCP services. Closing UDP too would need Bubblewrap, which means relaxing seccomp for the whole web container, a larger risk than the one it removes. Check it in the container after deploying:
 
     bin/kamal app exec "bin/colmena doctor"
 

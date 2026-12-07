@@ -57,6 +57,40 @@ class EgressTest < ColmenaTest
     upstream&.close
   end
 
+  test "tries every address of a public host, IPv4 first, until one answers" do
+    upstream = TCPServer.new("127.0.0.1", 0)
+    echo = Thread.new do
+      peer = upstream.accept
+      peer.write(peer.gets.upcase)
+      peer.close
+    end
+    # rubygems.org answers AAAA first; on a host without IPv6 that address is unreachable.
+    resolver = Struct.new(:addresses) { def getaddrinfo(*) = addresses.map { Addrinfo.tcp(it, 443) } }
+      .new(["2606:4700::6810:1", "151.101.1.1", "151.101.65.1"])
+    tried = []
+    connector = Struct.new(:tried, :port) do
+      def tcp(address, _port)
+        tried << address
+        raise Errno::EHOSTUNREACH if address.include?(":") || address == "151.101.1.1"
+
+        TCPSocket.new("127.0.0.1", port)
+      end
+    end.new(tried, upstream.addr[1])
+    egress = Workers::Egress.new(File.join(@dir, "egress.sock"), allow: ["rubygems.org"], log: Colmena::Log.new(@log), resolver:, connector:)
+
+    reply = Sync do |task|
+      server = task.async { egress.run(it) }
+      sleep 0.01 until File.socket?(egress.path)
+      ask(egress.path, "CONNECT rubygems.org:443 HTTP/1.1\r\n\r\nhello\n", lines: 3).tap { server.stop }
+    end
+    echo.join(2)
+
+    assert_equal "HTTP/1.1 200 Connection Established\r\n\r\nHELLO\n", reply
+    assert_equal ["151.101.1.1", "151.101.65.1"], tried
+  ensure
+    upstream&.close
+  end
+
   private
 
   def ask(path, request, lines: nil)

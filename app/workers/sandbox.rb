@@ -23,6 +23,29 @@ module Workers
       paths.compact.select { File.exist?(it) }.map { File.realpath(it) }.uniq
     end
 
+    # What `bundle install` reads to build a gem's native extension (json, through faraday, in
+    # every package): the compiler and its headers, assembler and linker. On Linux all of /usr
+    # (cc1 under libexec, `as` and `ld` in bin, headers in include) and the loader's paths; on
+    # macOS the developer directory `xcode-select -p` names (xcrun loads libxcrun from it).
+    # System software only: no grant reaches the app (#exposed still checks).
+    def self.build_tools(platform: RUBY_PLATFORM)
+      paths = if platform.include?("darwin")
+        [developer_dir, "/Library/Developer/CommandLineTools"]
+      else
+        %w[/usr /bin /lib /lib64 /etc/ld.so.cache /etc/alternatives]
+      end
+      paths.compact.select { File.exist?(it) }.map { File.realpath(it) }.uniq
+    end
+
+    # Xcode's whole Contents (its developer tools load frameworks from SharedFrameworks), or the
+    # Command Line Tools.
+    def self.developer_dir
+      path = IO.popen(["xcode-select", "-p"], err: File::NULL, &:read).strip
+      path.empty? ? nil : path.delete_suffix("/Developer")
+    rescue SystemCallError
+      nil
+    end
+
     # The fixed policy's answer for this host (Doctor, the supervisors' boot probe).
     def self.availability = new.availability
 

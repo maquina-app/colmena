@@ -1,0 +1,20 @@
+name: hello
+version: 0.1.0
+description: Greets whoever asks and answers in one short paragraph.
+runtime:
+  ruby: ">= 4.0, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb        # Hello < Nexo::Workflow
+model:
+  needs: [tools]
+capabilities:
+  read: []
+  write: []
+  fetch: []
+mcp: {}
+secrets: []
+inputs:
+  schema: schemas/input.json
+limits: { timeout: 300, concurrency: 1, max_cost_usd: 0.50 }
+intent: >
+  Say what this agent does and what it never does.

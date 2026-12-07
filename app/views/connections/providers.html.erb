@@ -54,7 +54,7 @@
       <%== render("connections/_select", locals: {id: "provider-provider", name: "provider", label: t("connections.fields.provider"), options: ProviderConfig::PROVIDERS.map { |key, spec| [key, spec[:name]] }, selected: added&.provider, error: error.(added, :provider)}) %>
       <%== render("connections/_field", locals: {id: "provider-label", name: "label", label: t("connections.fields.label"), value: added&.label, maxlength: 80, hint: t("connections.providers.label_hint"), error: error.(added, :label)}) %>
       <%== render("connections/_field", locals: {id: "provider-api-key", name: "api_key", label: t("connections.fields.api_key"), type: "password", mono: true, error: error.(added, :api_key)}) %>
-      <%== render("connections/_field", locals: {id: "provider-base-url", name: "base_url", label: t("connections.fields.base_url"), type: "url", mono: true, value: added&.base_url, placeholder: "https://api.openai.com/v1", hint: t("connections.optional"), error: error.(added, :base_url)}) %>
+      <%== render("connections/_field", locals: {id: "provider-base-url", name: "base_url", label: t("connections.fields.base_url"), type: "url", mono: true, value: added&.base_url, placeholder: "https://api.openai.com/v1", hint: t("connections.providers.base_url_hint"), error: error.(added, :base_url)}) %>
       <%== render("connections/_field", locals: {id: "provider-default-model", name: "default_model", label: t("connections.fields.default_model"), mono: true, value: added&.default_model, maxlength: 200, hint: t("connections.optional"), error: error.(added, :default_model)}) %>
     </form>
   <% end %>
@@ -70,7 +70,7 @@
       <form id="provider-<%= config.id %>-edit-form" method="post" action="<%= path %>" data-team-part="dialog-form">
         <%== csrf_tag(path, "PATCH") %>
         <input type="hidden" name="_method" value="patch">
-        <%== render("connections/_field", locals: {id: "provider-#{config.id}-base-url", name: "base_url", label: t("connections.fields.base_url"), type: "url", mono: true, value: shown.base_url, placeholder: config.effective_base_url, hint: t("connections.optional"), error: error.(shown, :base_url)}) %>
+        <%== render("connections/_field", locals: {id: "provider-#{config.id}-base-url", name: "base_url", label: t("connections.fields.base_url"), type: "url", mono: true, value: shown.base_url, placeholder: config.effective_base_url, hint: t("connections.providers.base_url_hint"), error: error.(shown, :base_url)}) %>
         <% if config.secret %>
           <%== render("connections/_field", locals: {id: "provider-#{config.id}-edit-api-key", name: "api_key", label: t("connections.fields.api_key"), type: "password", mono: true, hint: t("connections.providers.edit_key_hint"), error: error.(shown, :api_key)}) %>
         <% end %>

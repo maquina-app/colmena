@@ -10,7 +10,7 @@ class ProviderConfig < ActiveRecord::Base
     "openai" => {name: "OpenAI", base_url: "https://api.openai.com/v1", path: "/models", auth: :bearer, key_required: true},
     "anthropic" => {name: "Anthropic", base_url: "https://api.anthropic.com/v1", path: "/models", auth: :anthropic, key_required: true},
     "gemini" => {name: "Gemini", base_url: "https://generativelanguage.googleapis.com/v1beta", path: "/models", auth: :google, key_required: true},
-    "ollama" => {name: "Ollama", base_url: "http://localhost:11434", path: "/api/tags", auth: :bearer, key_required: false},
+    "ollama" => {name: "Ollama", base_url: "http://localhost:11434/v1", path: "/models", auth: :bearer, key_required: false},
     "openai_compatible" => {name: "OpenAI-compatible", base_url: nil, path: "/models", auth: :bearer, key_required: false}
   }.freeze
   EDITABLE = %w[base_url default_model].freeze
@@ -63,15 +63,23 @@ class ProviderConfig < ActiveRecord::Base
 
   def key_required? = PROVIDERS.dig(provider, :key_required) || false
 
-  def effective_base_url = base_url || PROVIDERS.dig(provider, :base_url)
+  # The base URL the test call and the worker use. RubyLLM 2.2.3 talks to Ollama through its
+  # OpenAI-compatible API, so ollama_api_base must end in /v1 (`http://localhost:11434/v1`): an
+  # Ollama address with no path gets /v1, so one saved as `http://localhost:11434` still works.
+  def effective_base_url
+    url = base_url || PROVIDERS.dig(provider, :base_url)
+    (provider == "ollama" && url.to_s.match?(%r{\Ahttps?://[^/]+/?\z}i)) ? "#{url.chomp("/")}/v1" : url
+  end
 
   # PUT /providers/:id/key: tests the new key, then replaces it (secret.replaced). False with errors.
   def replace_key!(new_key, by:)
     self.api_key = new_key.to_s.strip.presence
     return errors.add(:api_key, :blank) && false if api_key.nil? || secret.nil?
     return false unless valid? && answers?(api_key)
+    return errors.add(:api_key, :invalid) && false unless secret.replace!(api_key, by:)
 
-    secret.replace!(api_key, by:) || (errors.add(:api_key, :invalid) && false)
+    PackageBinding.reconfigure_workers!(self)
+    true
   end
 
   # PATCH /providers/:id: base URL, default model and optionally a new key (provider.updated
@@ -94,7 +102,11 @@ class ProviderConfig < ActiveRecord::Base
       AuditEvent.record!(actor: by, action: "provider.updated", subject: self, data: {changed: changed_keys})
       true
     end
-    saved || (errors.add(:api_key, :invalid) && false)
+    return errors.add(:api_key, :invalid) && false unless saved
+
+    # The default model only prefills the binding form: workers never read it.
+    PackageBinding.reconfigure_workers!(self) if (changed_keys - ["default_model"]).any?
+    true
   end
 
   # DELETE /providers/:id: the config and its secret.
@@ -104,6 +116,7 @@ class ProviderConfig < ActiveRecord::Base
       secret&.destroy!
       AuditEvent.record!(actor: by, action: "provider.removed", subject: self, data: {label:})
     end
+    PackageBinding.reconfigure_workers!(self)
   end
 
   # Whether the provider answers the test request with 2xx for key; adds the error otherwise.

@@ -51,6 +51,23 @@ class PipelineTest < ColmenaTest
     assert_equal "Undeclared tool: delete_ticket", I18n.with_locale(:en) { version.findings.find_by!(category: "undeclared_tool").headline }
   end
 
+  test "a worker that can't load the package shows its own error" do
+    manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
+    version = upload
+    worker = fake_worker({"type" => "error", "message" => "ArgumentError: unknown keyword: :desc"})
+
+    assert_equal "rejected", pipeline(version, manifest:, reflector: worker.reflector).call
+
+    finding = version.findings.find_by!(category: "reflect_failed")
+    assert_equal "The agent's worker answered: ArgumentError: unknown keyword: :desc", I18n.with_locale(:en) { finding.detail }
+    assert_equal "El proceso del agente respondió: ArgumentError: unknown keyword: :desc", I18n.with_locale(:es) { finding.detail }
+
+    other = upload
+    runtime_error = fake_worker({"type" => "error", "message" => "LoadError: cannot load such file -- #{other.runtime_path}/app/tools/x.rb"})
+    pipeline(other, manifest:, reflector: runtime_error.reflector).call
+    assert_equal "LoadError: cannot load such file -- <runtime>/app/tools/x.rb", other.findings.find_by!(category: "reflect_failed").data["detail"]
+  end
+
   test "a container or remote sandbox in the code is rejected at reflect" do
     manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
     reflection = FakeWorker.reflection_for(manifest)

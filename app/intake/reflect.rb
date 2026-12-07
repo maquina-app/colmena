@@ -16,7 +16,9 @@ module Intake
         @reflector.call(version)
       rescue WorkerReflector::Unavailable
         return ["fail", [{"stage" => "s0", "category" => "sandbox_unavailable", "severity" => "high", "path" => ".", "message" => Cell::UNAVAILABLE}]]
-      rescue Reflector::Error, SystemCallError, IOError, Async::TimeoutError => error
+      rescue Reflector::Error => error
+        return ["fail", [self.class.finding("reflect_failed", "high", "The worker couldn't reflect the package (#{error.class})", "reason" => "worker", "detail" => ServerPaths.shorten(error.message, version.runtime_path))]]
+      rescue SystemCallError, IOError, Async::TimeoutError => error
         return ["fail", [self.class.finding("reflect_failed", "high", "The worker couldn't reflect the package (#{error.class})", {})]]
       end
 

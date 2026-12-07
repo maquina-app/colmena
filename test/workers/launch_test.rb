@@ -12,6 +12,8 @@ class LaunchTest < ColmenaTest
 
     class << self
       attr_accessor :supported, :built
+
+      def build_tools = ["/build-tools"]
     end
 
     attr_reader :options
@@ -63,10 +65,21 @@ class LaunchTest < ColmenaTest
     assert_includes options[:readable], @runtime.to_s
     assert_equal [:landlock, 5], options.values_at(:backend, :timeout)
 
+    assert_includes options[:readable], "/build-tools", "bundle install can build native extensions"
+
     launch(socket_dir:).run("ruby", timeout: 5)
     refute_includes Sandbox.built.options[:writable], @runtime.join("bundle").to_s, "a running worker can't change its bundle"
+    refute_includes Sandbox.built.options[:readable], "/build-tools", "a running worker reads no compiler"
   ensure
     FileUtils.remove_entry(socket_dir)
+  end
+
+  test "build tools are system software: all of /usr on Linux, never the app" do
+    tools = Workers::Sandbox.build_tools(platform: "x86_64-linux")
+
+    assert_includes tools, File.realpath("/usr")
+    refute tools.any? { Colmena.root.to_s.start_with?("#{it}/") || it == Colmena.root.to_s }
+    assert Workers::Sandbox.new(readable: tools).exposed.empty?
   end
 
   test "production without the worker user starts nothing" do
@@ -93,11 +106,13 @@ class LaunchTest < ColmenaTest
     assert_match(/Landlock is off/, found.reason)
   end
 
-  test "switching needs CAP_SETUID and CAP_SETGID in the effective set" do
+  test "switching needs CAP_SETUID, CAP_SETGID and CAP_KILL in the effective set" do
     Tempfile.create("status") do |file|
-      file.write("Name:\tx\nCapEff:\t00000000000000c0\n")
+      file.write("Name:\tx\nCapEff:\t00000000000000e0\n")
       file.flush
       assert Workers::Launch.switch_caps?(file.path)
+      File.write(file.path, "CapEff:\t00000000000000c0\n")
+      refute Workers::Launch.switch_caps?(file.path), "a worker it can start but not stop"
       File.write(file.path, "CapEff:\t0000000000000080\n")
       refute Workers::Launch.switch_caps?(file.path)
     end
