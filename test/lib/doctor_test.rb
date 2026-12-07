@@ -131,6 +131,20 @@ class DoctorTest < ColmenaTest
     assert_equal "Agents can't run: no worker starts until this is fixed", I18n.with_locale(:en) { broken.text }
   end
 
+  test "workers blocked only by this command's missing capabilities: to do naming the server's command, else fail" do
+    capless = Workers::Launch::Availability.new(supported: false, backend: "landlock", user: "colmena", same_user: true,
+      reason: "Can't switch to the worker user colmena-worker#{Workers::Launch::CAPS_REASON}", missing_caps: true)
+    command = "setpriv --reuid=1000 … -- bin/colmena doctor"
+
+    cli = workers_check(capless, server_command: command)
+    assert_equal [:todo, command], [cli.state, cli.detail]
+    assert_match(/lacks the server's capabilities \(CAP_SETUID, CAP_SETGID, CAP_KILL\)\. Run doctor with them\z/, I18n.with_locale(:en) { cli.text })
+    assert_match(/\ALos procesos de agentes no se revisaron/, I18n.with_locale(:es) { cli.text })
+
+    server = workers_check(capless)
+    assert_equal [:fail, capless.reason], [server.state, server.detail], "the server itself, missing them, can't start workers"
+  end
+
   test "the page's sandbox check shows the boot probe, never mxc's reason" do
     confined = Confinement
 
@@ -215,8 +229,9 @@ class DoctorTest < ColmenaTest
     Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.last
   end
 
-  def workers_check(availability, unconfigured: [])
-    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: WorkersProbe.new(availability, unconfigured), with_reason: true).checks.last
+  def workers_check(availability, unconfigured: [], server_command: nil)
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: WorkersProbe.new(availability, unconfigured), with_reason: true,
+      server_command:).checks.last
   end
 
   def boot_check(boot_probe)

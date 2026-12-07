@@ -121,7 +121,10 @@ workers = Dir.mktmpdir("colmena-probe") do |dir|
     .new(availability, [], shell, active_versions(availability.supported? ? availability.backend : nil))
 end
 
-checks = Colmena::Doctor.new(sandbox: Intake::Sandbox, workers:, with_reason: true, backups: Colmena::Backup.directory).checks
+# This doctor as the server runs (Dockerfile's CMD): its user, with CAP_SETUID, CAP_SETGID and CAP_KILL.
+server_command = "setpriv --reuid=#{Process.uid} --regid=#{Process.gid} --init-groups --inh-caps=+setuid,+setgid,+kill " \
+  "--ambient-caps=+setuid,+setgid,+kill --securebits=+noroot,+noroot_locked -- bin/colmena doctor"
+checks = Colmena::Doctor.new(sandbox: Intake::Sandbox, workers:, with_reason: true, backups: Colmena::Backup.directory, server_command:).checks
 checks.each do |check|
   puts "#{LABELS.fetch(check.state)} #{check.text}"
   puts "     #{check.detail}" if check.detail
