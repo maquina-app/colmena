@@ -110,9 +110,11 @@ es:
       nothing: "No declara herramientas ni sitios web."
       runs: "Se ejecuta"
       asks: "Pide a una persona"
+      never: "Nunca se ejecuta"
       columns:
         tool: "Herramienta"
         capability: "Permiso"
+        trusted: "Con entrada confiable"
         untrusted: "Con entrada no confiable"
       facts:
         active_version: "Versión activa"

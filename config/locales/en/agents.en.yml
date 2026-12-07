@@ -110,9 +110,11 @@ en:
       nothing: "It declares no tools or web hosts."
       runs: "Runs"
       asks: "Asks a person"
+      never: "Never runs"
       columns:
         tool: "Tool"
         capability: "Capability"
+        trusted: "With trusted input"
         untrusted: "With untrusted input"
       facts:
         active_version: "Active version"
