@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "securerandom"
 require "shellwords"
 require "nexo"
 require_relative "runtime/version"
@@ -11,6 +12,10 @@ module Colmena
   class UnboundMcp < StandardError; end
 
   class UnboundSecret < StandardError; end
+
+  # An MCP server the run can't reach for want of a sign-in: the host has no token for it, or
+  # didn't answer. Its message names the server ("mcp linear: sign-in expired").
+  class McpUnavailable < StandardError; end
 
   # Process-wide worker state package code reads: what `configure` bound (nil until then, and
   # always nil in reflect mode) and the redactor of the run on this fiber.
@@ -35,6 +40,8 @@ module Colmena
 
       if server["transport"] == "stdio"
         {transport: :stdio, command: Shellwords.split(server["command"].to_s)}
+      elsif server["auth"] == "oauth"
+        {transport: server["transport"].to_sym, url: server["url"], token: -> { Host.token(name.to_s) }}
       else
         {transport: server["transport"].to_sym, url: server["url"], token: server["token"]}.compact
       end
@@ -48,6 +55,7 @@ module Colmena
   end
 end
 
+require_relative "host"
 require_relative "tool"
 require_relative "mcp_tool"
 require_relative "agent_run"

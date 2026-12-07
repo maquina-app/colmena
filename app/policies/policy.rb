@@ -8,6 +8,7 @@ module Policy
     manage_providers: %w[owner],
     approve_stdio: %w[owner],
     manage_connections: %w[owner maintainer],
+    connect_mcp: %w[owner maintainer operator],
     manage_api_tokens: %w[owner maintainer],
     manage_packages: %w[owner maintainer],
     manage_triggers: %w[owner maintainer],

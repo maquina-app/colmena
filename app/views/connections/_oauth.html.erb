@@ -1,0 +1,13 @@
+<%# Connect, Reconnect or Sign in again for an OAuth MCP server: a one-button form. Turbo can't follow the cross-origin 303, so it is off. Locals: server, enabled (false without an https public URL). %>
+<%
+  connection = server.connection
+  label, variant = if connection.nil? then ["connect", "outline"]
+  elsif connection.expired? then ["sign_in_again", "outline"]
+  else ["reconnect", "ghost"]
+  end
+  path = "/mcp_servers/#{server.id}/oauth"
+%>
+<form method="post" action="<%= path %>" data-turbo="false">
+  <%== csrf_tag(path) %>
+  <button type="submit" data-component="button" data-variant="<%= variant %>" data-size="sm"<% unless enabled %> disabled<% end %>><%= t("connections.oauth.#{label}") %></button>
+</form>

@@ -42,11 +42,11 @@ module Colmena
         config.public_send(base, binding["base_url"]) if binding["base_url"] && config.respond_to?(base)
       end
 
-      # Every bound credential, to keep them out of error messages.
+      # Every bound credential and every MCP access token the host handed out, to keep them out
+      # of error messages.
       def credentials(settings)
-        return [] unless settings
-
-        values = settings.providers.map { it["api_key"] } + settings.mcp.values.map { it["token"] } + settings.secrets.values
+        values = Host.tokens
+        values += settings.providers.map { it["api_key"] } + settings.mcp.values.map { it["token"] } + settings.secrets.values if settings
         values.compact.map(&:to_s).reject { it.length < 4 }
       end
 

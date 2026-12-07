@@ -29,6 +29,8 @@ class AuditEvent < ActiveRecord::Base
     mcp_server.updated
     mcp_server.removed
     mcp_server.stdio_approved
+    mcp_server.connected
+    mcp_server.sign_in_expired
     key.rotated
     package.uploaded
     package.warnings_acknowledged
@@ -52,7 +54,7 @@ class AuditEvent < ActiveRecord::Base
   ].freeze
   FAILURES = %w[
     sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
-    secret.deleted provider.removed mcp_server.removed
+    secret.deleted provider.removed mcp_server.removed mcp_server.sign_in_expired
     package.acknowledgement_refused package.activation_refused package.binding_refused
     standing_approval.revoked trigger.deleted
   ].freeze

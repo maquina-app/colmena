@@ -5,7 +5,7 @@ require "delegate"
 module Colmena
   # One MCP server tool, below Nexo's permission gate: refuses a tool the binding doesn't allow,
   # restores placeholders in the arguments just before the call, and redacts the result before it
-  # reaches the model.
+  # reaches the model. A server the run can't sign in to answers the model with why.
   class McpTool < SimpleDelegator
     # An MCP client whose tools come wrapped.
     class Client < SimpleDelegator
@@ -26,6 +26,8 @@ module Colmena
       return {error: "#{name} is not allowed on the #{@server} MCP server"} unless allowed?
 
       redact(__getobj__.call(tool_call:, **Runtime.redactor.restore(arguments)))
+    rescue McpUnavailable => e
+      {error: e.message}
     end
 
     def execute(**arguments) = call(**arguments)

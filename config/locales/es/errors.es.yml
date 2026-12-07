@@ -40,5 +40,6 @@ es:
       not_a_package: "No es un paquete .nexo: créalo con nexo-pack pack."
       package_too_large: "El paquete pasa de %{count} MB."
       stdio_not_approved: "Quien administra aún no permite el comando de este servidor."
+      mcp_not_connected: "Nadie ha entrado aún a este servidor: conéctalo en Conexiones → Servidores MCP."
       owner_only: "Solo la persona Propietaria elige el proveedor del modelo."
       invalid_cron: "Escribe cinco campos: minuto, hora, día, mes y día de la semana."

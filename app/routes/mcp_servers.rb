@@ -1,7 +1,39 @@
 # frozen_string_literal: true
 
-# /mcp_servers: MCP servers (owner, maintainer). Only the owner allows a local stdio command.
+# /mcp_servers: MCP servers (owner, maintainer). Only the owner allows a local stdio command;
+# operators may also sign in to an OAuth server.
 App.hash_branch("mcp_servers") do |r|
+  authorize! :connect_mcp
+
+  r.on Integer, "oauth" do |id|
+    server = McpServer.find_by(id:)
+    next unless server&.oauth?
+
+    # POST /mcp_servers/:id/oauth: starts the sign-in (an http or sse server with OAuth access
+    # only), then 303 to the same-origin page below: CSP form-action 'self' would block a
+    # redirect from the form's POST to another origin.
+    r.post true do
+      McpAuthorization.start!(server, user: current_user, session: current_session)
+      r.redirect "/mcp_servers/#{server.id}/oauth/continue"
+    rescue Colmena::OAuth::Failure => failure
+      flash.now["notice"] = t("connections.oauth.failures.#{failure.reason}")
+      connections_mcp_page(status: 422)
+    end
+
+    # GET /mcp_servers/:id/oauth/continue: the session's started sign-in, once, moving on to the
+    # authorization server by itself (meta refresh) or through its link. A cross-site visit can't
+    # use it up.
+    r.get "continue" do
+      url = McpAuthorization.forward!(server, session: current_session) if %w[same-origin none].include?(env.fetch("HTTP_SEC_FETCH_SITE", "none"))
+      unless url
+        flash["notice"] = t("connections.oauth.failed")
+        next r.redirect("/connections/mcp")
+      end
+
+      view "connections/oauth_redirect", locals: {server:, url:}, layout: "layouts/auth", layout_opts: {locals: {refresh_to: url, no_cache: true}}
+    end
+  end
+
   authorize! :manage_connections
 
   # POST /mcp_servers with name, transport, url, command, auth_kind, token.

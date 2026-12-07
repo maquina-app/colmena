@@ -15,7 +15,8 @@ module Runtime
   # exits or misses two pings is killed; mxc's own waiter thread reaps it, so the scheduler never
   # waits on the pid twice (test/verify/VERIFICATION.md §0.1). After every death the version's
   # running, cancelling and suspended runs become interrupted, and the worker restarts with
-  # backoff (1 s, 2, 4 … 60 s; reset after HEALTHY seconds up).
+  # backoff (1 s, 2, 4 … 60 s; reset after HEALTHY seconds up). #restart! (an MCP server's
+  # runnable config changed) kills a live worker, or ends the backoff wait, and starts again now.
   class Supervisor
     PING = 15
     BOOT_TIMEOUT = 30
@@ -32,6 +33,7 @@ module Runtime
       @log = log
       @ping = ping
       @problem = :starting
+      @wake = Thread::Queue.new
     end
 
     # The connection the dispatcher sends runs to, nil unless the worker is configured.
@@ -43,9 +45,20 @@ module Runtime
         started = clock
         serve(task)
         backoff = 1 if clock - started > HEALTHY
-        sleep backoff
-        backoff = [backoff * 2, MAX_BACKOFF].min
+        if @wake.pop(timeout: backoff)
+          @wake.clear
+          backoff = 1
+        else
+          backoff = [backoff * 2, MAX_BACKOFF].min
+        end
       end
+    end
+
+    # Starts the worker again with what the database says now: a live one is killed (its runs
+    # become interrupted through #died!), one waiting in backoff starts at once.
+    def restart!
+      @wake << true
+      @process&.kill
     end
 
     # After a worker death: only this version's in-worker runs become interrupted.
@@ -74,9 +87,12 @@ module Runtime
         process, found = launch.worker(socket)
         return unavailable unless process
 
+        @process = process
+
         reason = live(task, process, socket, configuration, found, version.limits)
         died!(reason)
       ensure
+        @process = nil
         process&.kill
         process&.wait
         broker&.cancel
@@ -90,6 +106,8 @@ module Runtime
       output = task.async { log_output(process) }
       connection = connect(socket, found, limits)
       return :no_ready unless connection
+      # A restart asked for while this worker started: its configuration may be stale.
+      return :restarted unless @wake.empty?
 
       connection.write({"type" => "configure", **configuration})
       @connection = connection

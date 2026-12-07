@@ -1,10 +1,8 @@
-<%# The "Conexiones" head and its tabs, one URL each. Locals: current (providers|mcp|secrets). %>
+<%# The "Conexiones" head and its tabs, one URL each (operators: MCP servers only). Locals: current (providers|mcp|secrets). %>
 <%
-  items = [
-    ["providers", "/connections"],
-    ["mcp", "/connections/mcp"],
-    ["secrets", "/connections/secrets"]
-  ].map { |key, href| {label: t("connections.tabs.#{key}"), href:, current: key == current} }
+  tabs = [["providers", "/connections", :manage_connections], ["mcp", "/connections/mcp", :connect_mcp],
+    ["secrets", "/connections/secrets", :manage_connections]]
+  items = tabs.select { |_, _, permission| can?(permission) }.map { |key, href, _| {label: t("connections.tabs.#{key}"), href:, current: key == current} }
 %>
 <div data-page-part="head">
   <div>

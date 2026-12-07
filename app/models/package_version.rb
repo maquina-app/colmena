@@ -204,7 +204,7 @@ class PackageVersion < ActiveRecord::Base
   def worker_configuration(resolver: Addrinfo)
     saved = bindings.to_a.index_by { [it.kind, it.requirement] }
     missing = requirements.find { |requirement| !saved[[requirement.kind, requirement.name]]&.valid? }
-    return [nil, "#{missing.kind} #{missing.name} isn't bound"] if missing
+    return [nil, "#{missing.kind} #{missing.name} #{unbound(saved[[missing.kind, missing.name]])}"] if missing
 
     servers = {}
     requirements.select { it.kind == "mcp" }.each do |requirement|
@@ -445,20 +445,35 @@ class PackageVersion < ActiveRecord::Base
 
   private
 
+  # Why a saved binding (validated) doesn't count: an MCP server waiting for the owner's approval
+  # or for a sign-in, or anything else.
+  def unbound(binding)
+    if binding&.errors&.added?(:target, :stdio_not_approved) then "isn't approved"
+    elsif binding&.errors&.added?(:target, :mcp_not_connected) then "isn't connected"
+    else "isn't bound"
+    end
+  end
+
   # One MCP server, read in one query with its approval (a stdio command counts only while
   # approved: the command and approved_stdio_at come from the same row), and an http/sse URL
-  # checked again for a public address (DNS can change after binding).
+  # checked again for a public address (DNS can change after binding). An OAuth server needs a
+  # connection (an expired one still configures: its token requests answer "sign-in expired").
   def mcp_configuration(id, name, resolver)
-    transport, url, command, approved_at, secret_id = McpServer.where(id:).pick(:transport, :url, :command, :approved_stdio_at, :secret_id)
+    transport, url, command, approved_at, secret_id, auth_kind = McpServer.where(id:).pick(:transport, :url, :command, :approved_stdio_at, :secret_id, :auth_kind)
     return [nil, "mcp #{name} is gone"] unless transport
     return [nil, "mcp #{name} isn't approved"] if transport == "stdio" && approved_at.nil?
+    oauth = transport != "stdio" && auth_kind == "oauth"
+    return [nil, "mcp #{name} isn't connected"] if oauth && !McpConnection.exists?(mcp_server_id: id)
     if transport != "stdio" && (problem = Colmena::PublicAddress.check(url, resolver:))
       return [nil, "mcp #{name} #{problem}"]
     end
 
-    allow = manifest.to_h.dig("mcp", name, "allow")
+    allow = self.class.strings(manifest.to_h.dig("mcp", name, "allow"))
+    # An OAuth server's token is asked for per request (Runtime::TokenBroker), never sent here.
+    return [{"transport" => transport, "url" => url, "auth" => "oauth", "allow" => allow}, nil] if oauth
+
     [{"transport" => transport, "url" => url, "command" => command, "token" => secret_id && Secret.find_by(id: secret_id)&.value,
-      "allow" => self.class.strings(allow)}.compact, nil]
+      "allow" => allow}.compact, nil]
   end
 
   # The schema from the installed package, never from outside its app directory. $refs to other

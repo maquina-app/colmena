@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require_relative "../../lib/colmena/broadcaster"
 require_relative "secret"
 
 # An MCP server an agent can use once bound: remote (http/sse, https only, public addresses
@@ -18,11 +19,17 @@ class McpServer < ActiveRecord::Base
   belongs_to :secret, optional: true
   belongs_to :created_by, class_name: "User"
   belongs_to :approved_stdio_by, class_name: "User", optional: true
+  # The team's OAuth grant (auth_kind oauth only).
+  has_one :connection, class_name: "McpConnection", dependent: :delete
+  has_many :authorizations, class_name: "McpAuthorization", dependent: :delete_all
 
   # The bearer token typed into the form; stored only in the Secret.
   attr_accessor :token
   # Name resolution for the SSRF check (a Struct double in tests).
   attr_writer :resolver
+
+  # http and sse servers signed in to with OAuth.
+  scope :oauth, -> { where(auth_kind: "oauth").where.not(transport: "stdio") }
 
   normalizes :name, :url, :command, with: -> { it.strip.presence }
 
@@ -67,13 +74,16 @@ class McpServer < ActiveRecord::Base
 
   def stdio_approved? = approved_stdio_at.present?
 
+  # An http or sse server signed in to with OAuth (POST /mcp_servers/:id/oauth).
+  def oauth? = auth_kind == "oauth" && !stdio?
+
   # SHA-256 of the command the owner was shown in the approval dialog.
   def command_digest = Digest::SHA256.hexdigest(command.to_s)
 
   # [status variant, label key] for the MCP tab.
   def status
     if stdio? then stdio_approved? ? %w[done allowed] : %w[waiting awaiting_approval]
-    elsif auth_kind == "oauth" then %w[off not_connected]
+    elsif oauth? then oauth_status
     else %w[done ready]
     end
   end
@@ -87,8 +97,15 @@ class McpServer < ActiveRecord::Base
 
     transaction do
       save!
+      # An OAuth grant belongs to the URL it was issued for: a new URL needs a new sign-in.
+      if changed_keys.include?("url")
+        connection&.destroy!
+        authorizations.delete_all
+        association(:connection).reset
+      end
       AuditEvent.record!(actor: by, action: "mcp_server.updated", subject: self, data: {changed: changed_keys})
     end
+    reconfigure_workers! if changed_keys.any?
     true
   end
 
@@ -112,20 +129,41 @@ class McpServer < ActiveRecord::Base
       AuditEvent.record!(actor: by, action: "mcp_server.stdio_approved", subject: self) if claimed
       claimed
     end
-    reload if approved
+    if approved
+      reload
+      reconfigure_workers!
+    end
     approved
   end
 
-  # DELETE /mcp_servers/:id: the server and its secret.
+  # DELETE /mcp_servers/:id: the server, its secret, its OAuth grant and pending sign-ins.
   def remove!(by:)
     transaction do
       destroy!
       secret&.destroy!
       AuditEvent.record!(actor: by, action: "mcp_server.removed", subject: self, data: {name:})
     end
+    reconfigure_workers!
+  end
+
+  # Restarts the workers of the versions bound to this server (Runtime::Supervisors), so a
+  # changed command, URL, approval, removal or first OAuth connection takes effect now. Answers
+  # their ids.
+  def reconfigure_workers!(broadcaster: Colmena::Broadcaster)
+    ids = PackageBinding.where(kind: "mcp", target_type: self.class.name, target_id: id).distinct.pluck(:package_version_id).sort
+    broadcaster.publish("supervisors", {reconfigure: ids}) if ids.any?
+    ids
   end
 
   private
+
+  # Not connected, connected, or connected but the sign-in expired.
+  def oauth_status
+    if connection.nil? then %w[off not_connected]
+    elsif connection.expired? then %w[failed sign_in_expired]
+    else %w[done connected]
+    end
+  end
 
   def url_is_public_https
     uri = URI.parse(url)

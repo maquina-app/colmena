@@ -1,0 +1,4 @@
+<%# GET /mcp_servers/:id/oauth/continue: the step to the authorization server. CSP form-action 'self' blocks a form's redirect to another origin, so the start answers 303 to this same-origin page, which moves on by itself (meta refresh in the layout) or through the link. Locals: server, url. %>
+<h1><%= t("connections.oauth.redirect.title", name: server.name) %></h1>
+<p data-auth-part="lede"><%= t("connections.oauth.redirect.body") %></p>
+<%== render("components/button", locals: {label: t("connections.oauth.redirect.continue"), variant: "primary", href: url}) %>

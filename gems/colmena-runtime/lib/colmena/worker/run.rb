@@ -167,7 +167,15 @@ module Colmena
         end
       end
 
-      def fail(error) = cancelled? ? result("cancelled") : result("failed", error: error.class.name)
+      # The error's class only, since its message may carry anything; an MCP server the run
+      # couldn't sign in to or start (McpUnavailable, also as a cause) is named by its message.
+      def fail(error)
+        return result("cancelled") if cancelled?
+
+        unavailable = error
+        unavailable = unavailable.cause until unavailable.nil? || unavailable.is_a?(McpUnavailable)
+        result("failed", error: unavailable ? redactor.redact(unavailable.message[0, SUMMARY]) : error.class.name)
+      end
 
       def result(status, result: nil, error: nil)
         send_line("result", status:, result: redactor.redact_deep(result), error:)

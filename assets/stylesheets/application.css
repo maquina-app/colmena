@@ -400,6 +400,7 @@
 
   /* Connections. */
   [data-team-part="key-backup"] { max-width: 640px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+  [data-connections-part="note"] { margin: 0 0 12px; color: var(--muted-foreground); }
   [data-connections-part="command"] { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); white-space: pre-wrap; word-break: break-all; }
 
   /* Invitation acceptance (auth layout). */
