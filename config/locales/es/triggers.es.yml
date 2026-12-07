@@ -52,14 +52,42 @@ es:
     preview:
       next: "Siguientes: %{times}."
       both_zones: "%{there} (%{here} tu hora)"
+    calling:
+      title: "Cómo llamarlo"
+      lede:
+        colmena: "Envía un POST a la URL con un cuerpo JSON y estos encabezados, firmados con el secreto."
+        github: "GitHub envía estos encabezados. En la configuración de webhooks del repositorio, pega la URL y el secreto y elige application/json."
+        stripe: "Stripe envía este encabezado. Agrega la URL como endpoint en Stripe; el secreto es su secreto de firma."
+        linear: "Linear envía estos encabezados. Agrega la URL como webhook en Linear; el secreto es el que muestra Linear."
+        bearer: "Envía un POST a la URL con un cuerpo JSON y estos encabezados."
+      headers:
+        colmena:
+          X-Colmena-Signature: "v1= y el HMAC-SHA256 en hexadecimal de «<timestamp>.<cuerpo>», con el secreto como clave."
+          X-Colmena-Timestamp: "Hora Unix en segundos. Se rechaza si difiere más de 5 minutos."
+          X-Colmena-Delivery: "Obligatorio: un ID único por entrega, de hasta 255 caracteres y sin espacios. Un ID repetido no inicia nada."
+        github:
+          X-Hub-Signature-256: "sha256= y el HMAC-SHA256 en hexadecimal del cuerpo."
+          X-GitHub-Delivery: "El ID de la entrega. Un ID repetido no inicia nada."
+        stripe:
+          Stripe-Signature: "t=<timestamp>,v1=<HMAC-SHA256 en hexadecimal de «<t>.<cuerpo>»>. Se rechaza si difiere más de 5 minutos; el id del evento evita duplicados."
+        linear:
+          Linear-Signature: "El HMAC-SHA256 en hexadecimal del cuerpo. El webhookTimestamp del cuerpo debe estar dentro de 5 minutos."
+          Linear-Delivery: "El ID de la entrega. Un ID repetido no inicia nada."
+        bearer:
+          Authorization: "Bearer y el token."
+          Idempotency-Key: "Opcional: un ID único por entrega. Una clave repetida no inicia nada; sin ella, cada solicitud es una ejecución nueva."
+      body: "Cuerpo"
+      body_text: "Un objeto JSON de hasta 1 MB que coincida con la entrada del agente."
+      wait_text: "Opcional, de 1 a 30 segundos: responde 200 con el resultado de la ejecución si termina a tiempo; si no, 202 con su estado."
+      answers: "Respuestas"
+      answers_text: "202 con el ID de la ejecución; 200 para una entrega repetida; 401 por firma inválida o timestamp viejo; 413 si pasa de 1 MB; 422 si el cuerpo no coincide con la entrada; 409 si el agente no tiene versión activa."
+      example: "Ejemplo con curl"
     deliveries:
       title: "Entregas recientes"
       none: "Aún no llega ninguna entrega."
       received: "Recibida"
       status: "Estado"
       run: "Ejecución"
-      wait_before: "Agrega"
-      wait_after: "para recibir el resultado en la respuesta, hasta 30 segundos. Si no, la respuesta es 202 con el ID de la ejecución."
       statuses:
         accepted: "Aceptada"
         duplicate: "Duplicada, ignorada"
@@ -76,6 +104,7 @@ es:
       paused: "Disparador %{name} en pausa."
       resumed: "Disparador %{name} reanudado."
       secret_replaced: "Secreto de firma reemplazado."
+      token_replaced: "Token bearer reemplazado."
       no_active_version: "El agente no tiene una versión activa: no se inició nada."
       no_delivery: "Aún no llega ninguna entrega que repetir"
     fields:
@@ -91,6 +120,8 @@ es:
       name: "Nombre"
       name_hint: "Minúsculas, números y guiones."
       agent: "Agente"
+      agent_inactive: "%{name} (sin versión activa)"
+      agent_none: "Ningún agente tiene una versión activa todavía: activa una en Agentes primero."
       starts: "Se activa"
       kinds:
         schedule: "Con un horario"
@@ -108,10 +139,11 @@ es:
       url: "URL del webhook"
       url_later: "La URL aparece al crear el disparador."
       secret: "Secreto de firma"
+      token: "Token bearer"
       secret_once: "Cópialo ahora: no se volverá a mostrar"
       secret_shown_once: "Se mostró una vez al crearlo."
       secret_pasted_hint: "Pega el secreto que te dio el servicio que envía."
-      secret_generated_hint: "Colmena genera el secreto y lo muestra una vez al crear el disparador."
+      secret_generated_hint: "Colmena genera el secreto o token y lo muestra una vez al crear el disparador."
       replace: "Reemplazar"
       replace_generated: "El secreto actual deja de servir en cuanto generes uno nuevo."
       generate_secret: "Generar uno nuevo"

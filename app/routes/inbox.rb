@@ -41,7 +41,7 @@ class App
     queue = Run.waiting.joins(:package).select("runs.*", "packages.name AS agent_name").limit(INBOX_SIZE).to_a
     hold_ids = RunEvent.where(run_id: queue.map(&:id), kind: "held").group(:run_id).maximum(:id)
     holds = RunEvent.where(id: hold_ids.values).index_by(&:run_id)
-    selected = run_id ? Run.includes(:package, :started_by).find_by(id: run_id) : queue.first
+    selected = run_id ? Run.includes(:package, :started_by, :trigger).find_by(id: run_id) : queue.first
     view "inbox/index", locals: {queue:, holds:, selected:, hold: selected && (holds[selected.id] || selected.pending_hold), decision:,
                                  decided_today: Decision.since(Time.zone.now.beginning_of_day).count},
       layout_opts: {locals: {desk: true}}

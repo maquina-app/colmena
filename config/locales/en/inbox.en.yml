@@ -7,8 +7,6 @@ en:
       foot: "to move between items"
     decision:
       wants: "wants to do this"
-      by_hand: "Run by hand by %{name}"
-      retry_of: "Retry of %{run}"
       use: "Use %{tool}"
       question: "The agent has a question"
       why: "Why it's waiting"

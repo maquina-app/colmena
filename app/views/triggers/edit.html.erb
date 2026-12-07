@@ -10,7 +10,7 @@
 </div>
 
 <% if shown_secret %>
-  <%== render("components/secret", locals: {title: t("triggers.form.secret_once"), value: shown_secret, label: t("triggers.form.secret")}) %>
+  <%== render("components/secret", locals: {title: t("triggers.form.secret_once"), value: shown_secret, label: trigger_secret_label(trigger)}) %>
 <% end %>
 
 <div data-agents-part="split">

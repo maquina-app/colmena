@@ -16,11 +16,16 @@ class Package < ActiveRecord::Base
   has_many :standing_approvals, -> { oldest_first }, dependent: :delete_all
   belongs_to :active_version, class_name: "PackageVersion", optional: true
 
+  scope :runnable, -> { where.not(active_version_id: nil) }
+
   validates :name, presence: true, uniqueness: true, format: {with: NAME_FORMAT, allow_blank: true}, exclusion: {in: RESERVED_NAMES}
 
   def self.valid_name?(name) = name.is_a?(String) && name.match?(NAME_FORMAT) && !RESERVED_NAMES.include?(name)
 
   def to_param = name
+
+  # It has a version that runs: triggers and Run now can start it.
+  def runnable? = active_version_id.present?
 
   # PUT /agents/:name/active_version: makes `version` the one that runs, in one transaction with
   # its audit event (package.rolled_back when it was active before, else package.activated).
