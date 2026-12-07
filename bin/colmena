@@ -95,6 +95,9 @@ end
 
 workers = Dir.mktmpdir("colmena-probe") do |dir|
   %w[app bundle tmp].each { FileUtils.mkdir_p(File.join(dir, it)) }
+  # Shared with the worker's group like an installed runtime (Intake::Installer): run as
+  # colmena-worker, the probe couldn't enter a folder only the server may, nor write its tmp.
+  [dir, File.join(dir, "bundle"), File.join(dir, "tmp")].each { Workers::Launch.share(it) }
   launch = Workers::Launch.new(dir)
   availability = launch.availability
   shell = availability.supported? ? shell_probe(launch) : nil
