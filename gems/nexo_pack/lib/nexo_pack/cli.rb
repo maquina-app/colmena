@@ -79,7 +79,7 @@ module NexoPack
 
       class_name = camelize(name.tr("-", "_"))
       render_tree("new", target, name:, class_name:, ruby_version: RUBY_VERSION)
-      @out.puts "Created #{name}/", "", "Next steps:", "  cd #{name}", "  bundle lock", "  nexo-pack lint", "  nexo-pack test", "  nexo-pack pack"
+      @out.puts "Created #{name}/", "", "Next steps:", "  cd #{name}", "  bundle install", "  nexo-pack lint", "  nexo-pack test", "  nexo-pack pack"
       0
     end
 

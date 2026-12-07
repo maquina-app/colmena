@@ -38,13 +38,18 @@ module Workers
     # CAP_KILL (5): without it the server can't signal a process of the worker user, so stopping a
     # worker (after a reflect, a restart) waits forever on one that never got the signal.
     SWITCH_CAPS = (1 << 7) | (1 << 6) | (1 << 5)
+    CAPS_REASON = ": this process lacks CAP_SETUID, CAP_SETGID or CAP_KILL"
     # 256 open files, and umask 007: what the worker user writes (its bundle, tmp, socket) the
     # server's group can read and remove, and nobody else can.
     LIMITS = [RbConfig.ruby, "-e", "Process.setrlimit(:NOFILE, 256); File.umask(0o007); exec(*ARGV)"].freeze
 
     # What the probe found: whether workers may start, on which backend, whether they run as the
-    # worker user, and why not (operators only: it can name server paths).
-    Availability = Data.define(:supported, :backend, :user, :same_user, :reason) do
+    # worker user, and why not (operators only: it can name server paths). missing_caps: the only
+    # thing in the way is that this process lacks SWITCH_CAPS (a one-off command started without
+    # the server's capabilities: bin/colmena doctor names the command that has them).
+    Availability = Data.define(:supported, :backend, :user, :same_user, :reason, :missing_caps) do
+      def initialize(missing_caps: false, **) = super
+
       def supported? = supported
 
       def runs_on = backend
@@ -80,6 +85,14 @@ module Workers
       end
     end
 
+    # Whether this process could switch to the worker user but for SWITCH_CAPS: not root, not the
+    # worker user itself, setpriv present.
+    def self.missing_caps?(user = self.user, status: "/proc/self/status", setpriv: SETPRIV)
+      Etc.getpwnam(user).uid != ::Process.uid && File.executable?(setpriv) && !::Process.euid.zero? && !switch_caps?(status)
+    rescue ArgumentError # no such user
+      false
+    end
+
     def self.switch_caps?(status)
       effective = File.read(status)[/^CapEff:\s*(\h+)/, 1]
       effective ? (effective.to_i(16) & SWITCH_CAPS) == SWITCH_CAPS : false
@@ -110,12 +123,15 @@ module Workers
 
     # Whether this host may start a worker for this runtime, and how.
     def availability
-      target = self.class.switch_target(self.class.user(@env))
+      worker = self.class.user(@env)
+      target = self.class.switch_target(worker)
       proven = confine.availability
-      user = target ? self.class.user(@env) : Etc.getpwuid(::Process.uid).name
+      user = target ? worker : Etc.getpwuid(::Process.uid).name
+      missing_caps = @production && target.nil? && self.class.missing_caps?(worker)
       reason = proven.supported? ? nil : Colmena::Doctor.explain(proven)
-      reason ||= "Can't switch to the worker user #{self.class.user(@env)}" if @production && target.nil?
-      Availability.new(supported: reason.nil?, backend: proven.runs_on.to_s, user:, same_user: target.nil? || target.first == ::Process.uid, reason:)
+      reason ||= "Can't switch to the worker user #{worker}#{CAPS_REASON if missing_caps}" if @production && target.nil?
+      Availability.new(supported: reason.nil?, backend: proven.runs_on.to_s, user:, same_user: target.nil? || target.first == ::Process.uid,
+        reason:, missing_caps: missing_caps && proven.supported?)
     end
 
     # Starts the worker listening on socket_path (`--reflect` for intake, `--review` for its LLM

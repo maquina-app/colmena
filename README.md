@@ -136,7 +136,9 @@ Everything that runs package code runs in an [mxc](https://crmne.github.io/mxc/)
 
 In Docker's default container mxc runs on **Landlock**, under Docker's default seccomp profile, with no extra `security-opt`, capabilities or devices. That needs a host kernel with Landlock enabled and its TCP rules (Linux 6.7 or newer, with `landlock` listed when you run `cat /sys/kernel/security/lsm` on the host; the container can't read that file): on an older kernel Landlock runs but can't stop a connection, so the sandbox's live network probe marks it unavailable. Landlock can't stop UDP on any kernel, so on Landlock sandboxed code can still send datagrams (DNS included). That is accepted on purpose: packages are the team's own agents, uploaded by signed-in owners and maintainers, not third-party code; the sandbox guards against a mistake or a compromised dependency reaching the app's files, secrets or TCP services. Closing UDP too would need Bubblewrap, which means relaxing seccomp for the whole web container, a larger risk than the one it removes. Check it in the container after deploying:
 
-    bin/kamal app exec "bin/colmena doctor"
+    bin/kamal app exec "setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=+setuid,+setgid,+kill --ambient-caps=+setuid,+setgid,+kill --securebits=+noroot,+noroot_locked -- bin/colmena doctor"
+
+`kamal app exec` runs as root, so `setpriv` starts doctor the way the image's `CMD` starts the server: as uid 1000, with exactly `CAP_SETUID`, `CAP_SETGID` and `CAP_KILL`, the capabilities it needs to start and stop workers as `colmena-worker`. Run as root, doctor checks root's view instead; run as uid 1000 without those capabilities (`setpriv --reuid=1000 --regid=1000 --init-groups bin/colmena doctor`), it can't switch to the worker user, so the workers row is a to do that prints this command instead of a verdict. Doctor prints English; for Spanish, start the command with `env COLMENA_LOCALE=es` (it also follows `LC_ALL`, `LC_MESSAGES` and `LANG`).
 
 A host that can't run the sandbox never runs package code unconfined: boot prints the reason on stderr, `bin/colmena doctor` fails its checks, every upload is rejected with "The check couldn't run safely", and a shell command answers the model "sandbox unavailable". Once the host is fixed, uploading the same file again re-runs its intake.
 
@@ -162,5 +164,5 @@ To restore:
 - Set `COLMENA_HOSTS` (in `config/deploy.yml`) to the host names the app answers on. Boot refuses to start without it in production.
 - Confirm kamal-proxy forwards the `Host` header: otherwise every page answers 403 while `/up` stays green, and the logs show `event=host.refused`.
 - Over HTTPS, confirm the response carries `Strict-Transport-Security` and the `__Host-colmena` cookie arrives with `Secure`.
-- Run `bin/kamal app exec "bin/colmena doctor"` and fix every FAIL.
+- Run `bin/kamal app exec "setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=+setuid,+setgid,+kill --ambient-caps=+setuid,+setgid,+kill --securebits=+noroot,+noroot_locked -- bin/colmena doctor"` (see Isolation) and fix every FAIL.
 - Save a copy of `COLMENA_KEY` outside the server and confirm it in Team, Instance.

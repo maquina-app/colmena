@@ -30,6 +30,20 @@ class ColmenaCliTest < ColmenaTest
     assert_includes output, "FAIL COLMENA_KEY must be 64 hex characters"
   end
 
+  test "doctor speaks English unless COLMENA_LOCALE, or else LC_ALL or LANG, names Spanish" do
+    english = "FAIL COLMENA_KEY must be 64 hex characters"
+    spanish = "FAIL COLMENA_KEY debe tener 64 caracteres hexadecimales"
+    {
+      {"LANG" => nil} => english,
+      {"LANG" => "es_MX.UTF-8"} => spanish,
+      {"LANG" => "es_MX.UTF-8", "LC_ALL" => "C.UTF-8"} => english,
+      {"LANG" => "en_US.UTF-8", "COLMENA_LOCALE" => "es"} => spanish
+    }.each do |env, expected|
+      output, = colmena("doctor", "COLMENA_KEY" => "short", "LC_ALL" => nil, "LC_MESSAGES" => nil, "COLMENA_LOCALE" => nil, **env)
+      assert_includes output, expected, env.inspect
+    end
+  end
+
   test "prepare migrates a new database, then is a no-op, and never writes db/schema.rb" do
     schema = File.read(Colmena::Database::SCHEMA_PATH)
     latest = Dir[File.join(Colmena::Database::MIGRATIONS_PATH, "*.rb")].map { File.basename(it)[/\A\d+/].to_i }.max
