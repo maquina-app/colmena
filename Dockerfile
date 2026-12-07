@@ -10,8 +10,10 @@ FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 WORKDIR /colmena
 
+# build-essential stays in the runtime image: a package's `bundle install` builds native
+# extensions (json, through faraday, in every package that uses ruby_llm).
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libsqlite3-0 && \
+    apt-get install --no-install-recommends -y build-essential curl libsqlite3-0 && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 ENV RACK_ENV="production" \
@@ -22,7 +24,7 @@ ENV RACK_ENV="production" \
 FROM base AS build
 
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libssl-dev libyaml-dev pkg-config && \
+    apt-get install --no-install-recommends -y git libssl-dev libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # The Tailwind standalone CLI lives in the development group: install it to build the

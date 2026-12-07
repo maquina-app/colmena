@@ -12,6 +12,8 @@ class LaunchTest < ColmenaTest
 
     class << self
       attr_accessor :supported, :built
+
+      def build_tools = ["/build-tools"]
     end
 
     attr_reader :options
@@ -63,10 +65,21 @@ class LaunchTest < ColmenaTest
     assert_includes options[:readable], @runtime.to_s
     assert_equal [:landlock, 5], options.values_at(:backend, :timeout)
 
+    assert_includes options[:readable], "/build-tools", "bundle install can build native extensions"
+
     launch(socket_dir:).run("ruby", timeout: 5)
     refute_includes Sandbox.built.options[:writable], @runtime.join("bundle").to_s, "a running worker can't change its bundle"
+    refute_includes Sandbox.built.options[:readable], "/build-tools", "a running worker reads no compiler"
   ensure
     FileUtils.remove_entry(socket_dir)
+  end
+
+  test "build tools are system software: all of /usr on Linux, never the app" do
+    tools = Workers::Sandbox.build_tools(platform: "x86_64-linux")
+
+    assert_includes tools, File.realpath("/usr")
+    refute tools.any? { Colmena.root.to_s.start_with?("#{it}/") || it == Colmena.root.to_s }
+    assert Workers::Sandbox.new(readable: tools).exposed.empty?
   end
 
   test "production without the worker user starts nothing" do

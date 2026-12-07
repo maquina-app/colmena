@@ -157,7 +157,7 @@ module Workers
     end
 
     def confine(backend: :auto, timeout: nil)
-      readable = [@runtime, RUNTIME_GEM].map(&:to_s).select { File.exist?(it) }
+      readable = [@runtime, RUNTIME_GEM].map(&:to_s).select { File.exist?(it) } + (@install ? @sandbox.build_tools : [])
       writable = [tmp_dir, (bundle_dir if @install), @socket_dir].compact.map(&:to_s).select { File.directory?(it) }
       @sandbox.new(readable:, writable:, directory: tmp_dir.directory? ? tmp_dir.to_s : nil, env: child_env(backend:),
         backend:, timeout:)
