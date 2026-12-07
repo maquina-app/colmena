@@ -1,4 +1,4 @@
-<%# Locals: setting (the row; errors after a 422). %>
+<%# Locals: setting (the row; errors after a 422), provider_configs (the LLM review choices). %>
 <%== render("team/_head", locals: {current: "instance"}) %>
 
 <% errors = setting.errors %>
@@ -38,6 +38,17 @@
       </select>
     <% end %>
     <%== render("components/field", locals: {label: t("team.instance.fields.run_retention_days"), id: "setting-retention", body: control, error:}) %>
+
+    <% error = errors[:llm_review_provider_config_id].first %>
+    <% control = capture_erb do %>
+      <select data-component="select" id="setting-llm-review" name="llm_review_provider_config_id" aria-describedby="<%= error ? "setting-llm-review-hint setting-llm-review-error" : "setting-llm-review-hint" %>"<% if error %> aria-invalid="true"<% end %>>
+        <option value=""<% if setting.llm_review_provider_config_id.nil? %> selected<% end %>><%= t("team.instance.llm_review.disabled") %></option>
+        <% provider_configs.each do |config| %>
+          <option value="<%= config.id %>"<% if config.id == setting.llm_review_provider_config_id %> selected<% end %>><%= config.default_model ? t("team.instance.llm_review.option", label: config.label, model: config.default_model) : config.label %></option>
+        <% end %>
+      </select>
+    <% end %>
+    <%== render("components/field", locals: {label: t("team.instance.fields.llm_review"), id: "setting-llm-review", body: control, hint: t(provider_configs.empty? ? "team.instance.llm_review.no_providers" : "team.instance.llm_review.hint"), error:}) %>
   </div>
 
   <p data-team-part="note"><%== icon_for("key-round") %><span><%= t("team.instance.key_note") %></span></p>

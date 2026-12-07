@@ -30,8 +30,8 @@ module Intake
     end
 
     def call(version)
-      ruby = unsupported_ruby(version)
-      return [ruby] if ruby
+      refused = [unsupported_ruby(version), unsupported_isolation(version)].compact
+      return refused if refused.any?
 
       runtime = prepare(version.runtime_path)
       refused = @cell.unpack(version.path, into: runtime.join("app"))
@@ -52,6 +52,16 @@ module Intake
         "version" => @ruby_version.to_s, "key" => "runtime.ruby")
     end
 
+    # isolation: container: workers here are confined processes, never containers (a container
+    # per package would need the Docker socket). Missing or `process` passes.
+    def unsupported_isolation(version)
+      isolation = version.manifest.to_h["isolation"]
+      return if isolation.nil? || isolation == "process"
+
+      finding("unsupported_isolation", "nexo.yml", "isolation #{isolation.to_s[0, 40].inspect} isn't supported: this server runs agents as processes",
+        "key" => "isolation")
+    end
+
     # The lockfile's nexo_ai is outside NEXO_REQUIREMENT (or missing).
     def unsupported_nexo(lockfile)
       locked = File.file?(lockfile) ? File.read(lockfile)[/^    nexo_ai \(([^)\s]+)\)$/, 1] : nil
@@ -67,14 +77,6 @@ module Intake
       remotes.flat_map { (it.chomp("/") == "https://rubygems.org") ? RUBYGEMS_HOSTS : [it] }.uniq
     end
 
-    private
-
-    def requirement(text)
-      Gem::Requirement.new(*text.split(","))
-    rescue Gem::Requirement::BadRequirementError
-      nil
-    end
-
     # A fresh <digest>/{app,bundle,tmp}. bundle and tmp are shared with the worker user
     # (Workers::Launch.share), like the socket directory.
     def prepare(runtime)
@@ -84,6 +86,8 @@ module Intake
       runtime
     end
 
+    # A frozen `bundle install` of runtime/app's Gemfile.lock into runtime/bundle, as the worker
+    # user in Workers::Sandbox, reaching only the lockfile's gem sources. The findings ([] when installed).
     def bundle(runtime)
       Workers::Launch.socket_dir do |socket_dir|
         launch = @launch.new(runtime, socket_dir:, install: true)
@@ -100,6 +104,14 @@ module Intake
         why = result.timed_out? ? "ran for more than #{@timeout} seconds" : "exited with #{result.exit_code.inspect}"
         [finding("install_failed", "Gemfile.lock", "bundle install #{why} (#{found.backend})")]
       end
+    end
+
+    private
+
+    def requirement(text)
+      Gem::Requirement.new(*text.split(","))
+    rescue Gem::Requirement::BadRequirementError
+      nil
     end
 
     def unavailable

@@ -45,6 +45,25 @@ module Runtime
       PackageVersion.includes(:package).where(id: ids).map { "#{it.package&.name} #{it.version}" }
     end
 
+    # Every running worker's shell sandbox, from its latest pong (Doctor): nil before any pinged,
+    # unsupported when one says so, else supported on the first backend reported.
+    def shell
+      reports = @running.values.filter_map { |supervisor, _task| supervisor.shell }
+      return if reports.empty?
+
+      reports.find { !it[:supported] } || reports.first
+    end
+
+    # How each active version runs, sorted by package name (Doctor): always a process, confined
+    # on the backend the boot probe proved.
+    def isolation
+      backend = @availability&.supported? ? @availability.backend : nil
+      Package.where.not(active_version_id: nil).includes(:active_version).order(:name)
+        .map { Isolation.new(name: it.name, version: it.active_version.version, backend:) }
+    end
+
+    Isolation = Data.define(:name, :version, :backend)
+
     # The ready connection for a version, nil when its worker isn't ready.
     def connection(version_id) = @running[version_id]&.first&.connection
 

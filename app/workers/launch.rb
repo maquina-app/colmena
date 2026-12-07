@@ -18,10 +18,16 @@ module Workers
   # runs, and #availability says so (Doctor shows it as a warning).
   class Launch
     # COLMENA_EGRESS names Workers::Egress's socket: the sandbox has no network of its own.
-    ENV_KEYS = %w[PATH LANG BUNDLE_GEMFILE BUNDLE_PATH BUNDLE_FROZEN HOME TMPDIR COLMENA_EGRESS].freeze
+    # COLMENA_SHELL_BACKEND pins Colmena::ShellRunner to the backend this worker's probe proved.
+    ENV_KEYS = %w[PATH LANG BUNDLE_GEMFILE BUNDLE_PATH BUNDLE_FROZEN HOME TMPDIR COLMENA_EGRESS COLMENA_SHELL_BACKEND].freeze
     EGRESS_SOCKET = "egress.sock"
     RUNTIME_GEM = Sandbox::RUNTIME_GEM
-    WORKER = [RbConfig.ruby, "-I#{RUNTIME_GEM}/lib", "#{RUNTIME_GEM}/exe/colmena-worker"].freeze
+    # The app bundle's mxc, for Colmena::ShellRunner: packages never need it in their lockfile.
+    # The worker sandbox already reads Gem.path (Sandbox.toolchain).
+    MXC_LOAD_PATH = Gem.loaded_specs["mxc"].full_require_paths.map { "-I#{it}" }.freeze
+    # Ruby with colmena-runtime and mxc on its load path (a worker, or bin/colmena's shell probe).
+    RUBY = [RbConfig.ruby, *MXC_LOAD_PATH, "-I#{RUNTIME_GEM}/lib"].freeze
+    WORKER = [*RUBY, "#{RUNTIME_GEM}/exe/colmena-worker"].freeze
     SETPRIV = Intake::Cell::SETPRIV
     # CAP_SETUID (7) and CAP_SETGID (6) in the effective set: what setpriv needs to switch.
     SWITCH_CAPS = (1 << 7) | (1 << 6)
@@ -105,10 +111,10 @@ module Workers
       Availability.new(supported: reason.nil?, backend: proven.runs_on.to_s, user:, same_user: target.nil? || target.first == ::Process.uid, reason:)
     end
 
-    # Starts the worker listening on socket_path (`--reflect` for intake). Returns
-    # [MXC::Process, Availability], or [nil, Availability] when it can't start.
-    def worker(socket_path, reflect: false)
-      spawn(*WORKER, "--socket", socket_path.to_s, *(reflect ? ["--reflect"] : []))
+    # Starts the worker listening on socket_path (`--reflect` for intake, `--review` for its LLM
+    # review). Returns [MXC::Process, Availability], or [nil, Availability] when it can't start.
+    def worker(socket_path, reflect: false, review: false)
+      spawn(*WORKER, "--socket", socket_path.to_s, *(reflect ? ["--reflect"] : []), *(review ? ["--review"] : []))
     end
 
     # Runs a command to the end in the runtime (bundle install), confined the same way.
@@ -128,10 +134,11 @@ module Workers
     end
 
     # Only ENV_KEYS, with HOME and TMPDIR in the runtime's tmp and the package's own bundle.
-    def child_env
+    def child_env(backend: nil)
       @env.to_h.slice("PATH", "LANG").merge(
         "BUNDLE_GEMFILE" => app_dir.join("Gemfile").to_s, "BUNDLE_PATH" => bundle_dir.to_s, "BUNDLE_FROZEN" => "true",
-        "HOME" => tmp_dir.to_s, "TMPDIR" => tmp_dir.to_s, "COLMENA_EGRESS" => egress_path&.to_s
+        "HOME" => tmp_dir.to_s, "TMPDIR" => tmp_dir.to_s, "COLMENA_EGRESS" => egress_path&.to_s,
+        "COLMENA_SHELL_BACKEND" => (backend.to_s if backend && backend != :auto)
       ).compact.slice(*ENV_KEYS)
     end
 
@@ -147,7 +154,7 @@ module Workers
     def confine(backend: :auto, timeout: nil)
       readable = [@runtime, RUNTIME_GEM].map(&:to_s).select { File.exist?(it) }
       writable = [tmp_dir, (bundle_dir if @install), @socket_dir].compact.map(&:to_s).select { File.directory?(it) }
-      @sandbox.new(readable:, writable:, directory: tmp_dir.directory? ? tmp_dir.to_s : nil, env: child_env,
+      @sandbox.new(readable:, writable:, directory: tmp_dir.directory? ? tmp_dir.to_s : nil, env: child_env(backend:),
         backend:, timeout:)
     end
   end

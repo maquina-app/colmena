@@ -61,6 +61,6 @@ class App
 
   def team_instance_page(setting: Setting.current, status: 200)
     response.status = status
-    view "team/instance", locals: {setting:}
+    view "team/instance", locals: {setting:, provider_configs: ProviderConfig.order(:label).to_a}
   end
 end

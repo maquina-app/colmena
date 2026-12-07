@@ -15,6 +15,8 @@ class PackageVersion < ActiveRecord::Base
   STATUSES = %w[uploaded checking ready needs_review rejected].freeze
   FINISHED = %w[ready needs_review rejected].freeze
   STEPS = %w[unpack manifest code install reflect compare].freeze
+  # The opt-in LLM review, after compare: only in step_states when it ran (Intake::Pipeline#review).
+  REVIEW_STEP = "review"
   STEP_STATES = %w[todo run ok wait fail].freeze
   # zstd's frame magic: every .nexo starts with it.
   MAGIC = "\x28\xB5\x2F\xFD".b
@@ -301,9 +303,16 @@ class PackageVersion < ActiveRecord::Base
     )
   end
 
+  # The steps this version shows: STEPS, plus review once it ran, or while it still may (checking
+  # with the review on).
+  def steps
+    review = step_states.to_h.key?(REVIEW_STEP) || (!finished? && Setting.current&.llm_review_provider_config_id.present?)
+    review ? [*STEPS, REVIEW_STEP] : STEPS
+  end
+
   # The steps a live frame redraws for a step message: just that one while checking, all of them
   # once finished (the run can end before the stream reads its queued step messages).
-  def steps_to_show(step) = finished? ? STEPS : [step.to_s] & STEPS
+  def steps_to_show(step) = finished? ? steps : [step.to_s] & steps
 
   # The version uploaded before this one, for the Versions tab's "Changes".
   def previous_version = package && package.versions.where(created_at: ...created_at).newest_first.first

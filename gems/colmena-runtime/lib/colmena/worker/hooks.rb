@@ -3,8 +3,9 @@
 module Colmena
   module Worker
     # Where the worker reaches into ruby_llm and Nexo. Every chat gets the current run's hooks
-    # (or, outside a run, redaction alone), and MCP tools are wrapped below Nexo's permission gate
-    # so approvals are keyed on placeholders while the server gets real values.
+    # (or, outside a run, redaction alone), MCP tools are wrapped below Nexo's permission gate
+    # so approvals are keyed on placeholders while the server gets real values, and every local
+    # sandbox runs its shell through Colmena::ShellRunner.
     module Hooks
       module Chat
         def initialize(...)
@@ -74,9 +75,33 @@ module Colmena
         end
       end
 
+      # Every Nexo::Sandboxes::Local an agent or workflow resolves, whatever the package declared
+      # (isolation :none or :confined, its cwd, readable paths and env): rooted at the run's
+      # workspace, its shell confined by Colmena::ShellRunner. Where that sandbox can't run, the
+      # shell tool answers {error: "sandbox unavailable"} (Nexo::Tools::Shell rescues
+      # NotImplementedError) and nothing starts: never an unconfined shell.
+      module LocalSandbox
+        UNAVAILABLE = "sandbox unavailable"
+
+        def initialize(cwd: nil, env: {}, isolation: :none, readable: [])
+          workspace = Run.current&.workspace || Runtime.workspace
+          super(cwd: workspace, isolation: Colmena::ShellRunner.new(workspace:))
+        end
+
+        def shell(command, timeout: ShellRunner::DEFAULT_TIMEOUT)
+          unless isolation.supported?
+            Run.current&.shell_unavailable
+            raise NotImplementedError, UNAVAILABLE
+          end
+
+          super
+        end
+      end
+
       def self.install
         RubyLLM::Chat.prepend(Chat) unless RubyLLM::Chat.ancestors.include?(Chat)
         Nexo::Agent.prepend(Agent) unless Nexo::Agent.ancestors.include?(Agent)
+        Nexo::Sandboxes::Local.prepend(LocalSandbox) unless Nexo::Sandboxes::Local.ancestors.include?(LocalSandbox)
       end
     end
   end

@@ -1,6 +1,4 @@
 # Kamal 2. Placeholders: replace the image, host, proxy host and registry user.
-# The Hot Cell accessories (nexo-tools, intake) from the Technical Guide are added
-# once hotcell/ and their images exist.
 service: colmena
 image: your-org/colmena
 
@@ -26,6 +24,10 @@ env:
     COLMENA_DB: /colmena/storage/colmena.sqlite3
     COLMENA_HOSTS: colmena.example.com
     COLMENA_MAIL_FROM: colmena@colmena.example.com
+    # Nightly archives (03:00 owner time, the last 7 kept): database and packages, never the key.
+    COLMENA_BACKUPS: /colmena/backups
+    # Set when the litestream accessory below is enabled, so Doctor reports it.
+    # COLMENA_LITESTREAM_URL: s3://your-bucket/colmena
   secret:
     - COLMENA_KEY
     - COLMENA_SESSION_SECRET
@@ -33,12 +35,32 @@ env:
 
 volumes:
   - colmena_storage:/colmena/storage
+  - colmena_backups:/colmena/backups
 
 # No `options:` with security-opt, cap-add or devices on purpose: package intake runs in an mxc
 # sandbox on Landlock under Docker's default seccomp profile (needs Landlock in a Linux 6.7+ host kernel;
 # check with `bin/colmena doctor` in the container). Landlock stops TCP but not UDP: accepted, since
 # packages are the team's own agents (README); Bubblewrap would close UDP but needs seccomp
 # relaxed for the whole web container.
+
+# Optional: stream the database to S3-compatible storage with Litestream, on top of the nightly
+# archives. To enable it, uncomment this block, set the two LITESTREAM_ secrets in .kamal/secrets,
+# set COLMENA_LITESTREAM_URL on the app (env above) to the same replica URL, then run
+# `kamal accessory boot litestream`. It runs as uid 1000 so the files it writes in storage stay
+# the server's.
+# accessories:
+#   litestream:
+#     image: litestream/litestream:0.3 # pin to a digest (litestream/litestream:0.3@sha256:…) before relying on it
+#     host: 203.0.113.10
+#     cmd: replicate /colmena/storage/colmena.sqlite3 s3://your-bucket/colmena
+#     volumes:
+#       - colmena_storage:/colmena/storage
+#     options:
+#       user: "1000:1000"
+#     env:
+#       secret:
+#         - LITESTREAM_ACCESS_KEY_ID
+#         - LITESTREAM_SECRET_ACCESS_KEY
 
 builder:
   arch: amd64

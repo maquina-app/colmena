@@ -3,7 +3,8 @@
 module Intake
   # The reflect step: stores what the worker says the code does and compares it with nexo.yml
   # (S5). A reflected tool, MCP tool or host that isn't declared is high; a declared tool or MCP
-  # tool nothing uses is low. A worker that can't answer is high (reflect_failed); a host that can't run its
+  # tool nothing uses is low; a container or remote sandbox (which this server can't run: shell
+  # commands run only in Colmena::ShellRunner) is high. A worker that can't answer is high (reflect_failed); a host that can't run its
   # sandbox is s0 sandbox_unavailable. Answers the step state and the findings to record.
   class Reflect
     def initialize(reflector)
@@ -20,7 +21,7 @@ module Intake
       end
 
       version.update!(reflection:)
-      findings = self.class.compare(version.declared_surface, version.reflected_surface)
+      findings = self.class.compare(version.declared_surface, version.reflected_surface) + self.class.unsupported_sandboxes(reflection)
       [(findings.any? { it["severity"] == "high" }) ? "fail" : "ok", findings]
     end
 
@@ -54,6 +55,30 @@ module Intake
       # A declared host isn't flagged: tools reach hosts through ctx.http at run time, which a
       # reflection can't see (the worker reports only Nexo's own fetch_allow).
       tools + mcp
+    end
+
+    # Container (:docker, :apple) and remote sandboxes, as the worker reports them: the symbol or
+    # the Hash form's type, or a pre-built instance's class name. Local and virtual are fine.
+    UNSUPPORTED_SANDBOXES = %w[docker apple Nexo::Sandboxes::Container Nexo::Sandboxes::Remote].freeze
+
+    def self.unsupported_sandboxes(reflection)
+      declared = %w[agents workflows].flat_map { Array(reflection.to_h[it]) }.grep(Hash)
+      kinds = declared.map { |entry| entry["sandbox"].is_a?(Hash) ? entry["sandbox"]["type"] : entry["sandbox"] }
+      kinds.grep(String).select { UNSUPPORTED_SANDBOXES.include?(it) }.uniq.map do |kind|
+        name = kind.delete_prefix("Nexo::Sandboxes::").downcase
+        finding("unsupported_sandbox", "high", "sandbox #{name} can't run on this server", "name" => name, "key" => "sandbox")
+      end + shared_sandboxes(kinds)
+    end
+
+    # A Nexo::Sandboxes::Local built when the package loads (`sandbox Nexo::Sandboxes::Local.new`)
+    # is made outside any run, so every run in the worker would share its one workspace; `sandbox
+    # :local` gets a fresh workspace per run (Worker::Hooks::LocalSandbox).
+    SHARED_SANDBOX = "Nexo::Sandboxes::Local"
+
+    def self.shared_sandboxes(kinds)
+      return [] unless kinds.include?(SHARED_SANDBOX)
+
+      [finding("shared_sandbox", "high", "a prebuilt local sandbox would be shared by every run", "key" => "sandbox")]
     end
 
     def self.finding(category, severity, message, data)

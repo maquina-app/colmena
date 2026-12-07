@@ -16,7 +16,10 @@ class DoctorRouteTest < RouteTest
       assert_includes last_response.body, "<h1>#{title}</h1>"
       assert_includes last_response.body, "<code>bin/colmena doctor</code>"
       assert_includes last_response.body, %(data-component="trace")
-      assert_equal 8, last_response.body.scan(%(data-trace-part="dot")).size
+      # Plus shell commands (no worker pinged), the active version's isolation and backups.
+      assert_equal 11, last_response.body.scan(%(data-trace-part="dot")).size
+      assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.shell.todo", locale:))
+      assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.isolation.pending", name: "support-triage", version: "1.4.0", locale:))
       # The intake runner never starts in tests: its boot probe hasn't run, and nothing probes per request.
       assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.sandbox.todo", locale:))
     end

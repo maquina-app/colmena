@@ -140,7 +140,13 @@ en:
         public_url: "Public URL"
         default_locale: "Default language"
         run_retention_days: "Keep run history for"
+        llm_review: "LLM review"
       public_url_hint: "Used in webhook URLs and invitation links."
+      llm_review:
+        disabled: "Off"
+        option: "%{label} (%{model})"
+        hint: "Sends each uploaded package's nexo.yml, intent and tool files to this provider."
+        no_providers: "Add a model provider under Connections to turn this on."
       retention:
         days_90: "90 days"
         days_365: "1 year"

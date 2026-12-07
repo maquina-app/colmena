@@ -4,13 +4,14 @@
 class Setting < ActiveRecord::Base
   LOCALES = %w[es en].freeze
   RETENTION_DAYS = [90, 365].freeze
-  EDITABLE = %w[team_name public_url default_locale run_retention_days].freeze
+  EDITABLE = %w[team_name public_url default_locale run_retention_days llm_review_provider_config_id].freeze
 
   validates :team_name, presence: true, length: {maximum: 80}
   validates :default_locale, inclusion: {in: LOCALES}
   validates :public_url, length: {maximum: 2048}
   validates :run_retention_days, inclusion: {in: RETENTION_DAYS}, allow_nil: true
   validate :public_url_is_http, if: -> { public_url.present? }
+  validate :llm_review_provider_exists, if: -> { llm_review_provider_config_id.present? }
 
   before_validation { self.id = 1 if new_record? }
   before_validation { self.public_url = public_url.to_s.strip.presence }
@@ -33,6 +34,9 @@ class Setting < ActiveRecord::Base
   end
 
   belongs_to :key_backup_confirmed_by, class_name: "User", optional: true
+  # The provider the opt-in intake review sends packages to (Intake::LlmReviewer); nil is off.
+  # Deleting the config nullifies it (foreign key).
+  belongs_to :llm_review_provider_config, class_name: "ProviderConfig", optional: true
 
   def key_backup_confirmed? = key_backup_confirmed_at.present?
 
@@ -45,6 +49,10 @@ class Setting < ActiveRecord::Base
   end
 
   private
+
+  def llm_review_provider_exists
+    errors.add(:llm_review_provider_config_id, :invalid) unless ProviderConfig.exists?(llm_review_provider_config_id)
+  end
 
   def public_url_is_http
     uri = URI.parse(public_url)

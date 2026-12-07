@@ -6,11 +6,13 @@
 # config/boot, not config/environment, so a missing secret is reported instead of raised.
 # `bin/colmena rotate-key` re-encrypts every row under COLMENA_KEY while COLMENA_PREVIOUS_KEY
 # still reads the old ones; it prints only counts and, on failure, the exception class.
+# `bin/colmena backup` writes one archive (Colmena::Backup) and prints only its name and size;
+# on failure it prints only the exception class and exits 1.
 
-COMMANDS = [["doctor"], ["rotate-key"]].freeze
+COMMANDS = [["doctor"], ["rotate-key"], ["backup"]].freeze
 
 unless COMMANDS.include?(ARGV)
-  $stderr.puts "Usage: bin/colmena doctor | bin/colmena rotate-key"
+  $stderr.puts "Usage: bin/colmena doctor | bin/colmena rotate-key | bin/colmena backup"
   exit 64
 end
 
@@ -32,9 +34,23 @@ if ARGV == ["rotate-key"]
 end
 
 require_relative "../config/boot"
+
+if ARGV == ["backup"]
+  require_relative "../lib/colmena/backup"
+  begin
+    archive = Colmena::Backup.new.call
+  rescue => error
+    $stderr.write("#{error.class.name}\n")
+    exit 1
+  end
+  puts "#{archive.name} #{Colmena::Backup.human_size(archive.bytes)}"
+  exit 0
+end
+
 require_relative "../lib/colmena/doctor"
 require_relative "../app/intake/sandbox"
 require_relative "../app/workers/launch"
+require "json"
 
 I18n.locale = ENV["LANG"].to_s.start_with?("en") ? :en : :es
 
@@ -46,13 +62,47 @@ end
 
 LABELS = {ok: "ok  ", fail: "FAIL", todo: "todo"}.freeze
 
-# Whether workers may start here, probed now with an empty runtime (its reason included).
-workers = Dir.mktmpdir("colmena-probe") do |dir|
-  %w[app bundle tmp].each { FileUtils.mkdir_p(File.join(dir, it)) }
-  Struct.new(:availability, :unconfigured).new(Workers::Launch.new(dir).availability, [])
+# Whether workers may start here, probed now with an empty runtime (its reason included), and
+# whether a shell command inside a worker gets its own sandbox: a script loading
+# colmena/shell_runner, run through Workers::Launch#run like a worker, answers its live probe.
+SHELL_PROBE = <<~RUBY
+  require "json"
+  require "colmena/shell_runner"
+  probe = Colmena::ShellRunner.new(workspace: nil).probe
+  puts JSON.generate(supported: probe.supported?, backend: probe.backend.to_s, reason: probe.reason)
+RUBY
+Isolation = Data.define(:name, :version, :backend)
+
+def shell_probe(launch)
+  result, found = launch.run(*Workers::Launch::RUBY, "-e", SHELL_PROBE, timeout: 60) { nil }
+  return {supported: false, backend: found.backend, reason: found.reason} unless result
+
+  answer = JSON.parse(result.stdout.lines.last.to_s, symbolize_names: true)
+  answer.is_a?(Hash) ? answer : {supported: false, backend: found.backend, reason: "the probe answered nothing"}
+rescue JSON::ParserError, MXC::Error, SystemCallError => error
+  {supported: false, backend: "", reason: "the probe failed (#{error.class})"}
 end
 
-checks = Colmena::Doctor.new(sandbox: Intake::Sandbox, workers:, with_reason: true).checks
+# Active versions, read with SQL (bin/colmena loads no models): none when the database can't answer.
+def active_versions(backend)
+  ActiveRecord::Base.connection_pool.with_connection do |connection|
+    connection.select_rows("SELECT packages.name, package_versions.version FROM packages " \
+      "JOIN package_versions ON package_versions.id = packages.active_version_id ORDER BY packages.name")
+  end.map { |name, version| Isolation.new(name:, version:, backend:) }
+rescue
+  []
+end
+
+workers = Dir.mktmpdir("colmena-probe") do |dir|
+  %w[app bundle tmp].each { FileUtils.mkdir_p(File.join(dir, it)) }
+  launch = Workers::Launch.new(dir)
+  availability = launch.availability
+  shell = availability.supported? ? shell_probe(launch) : nil
+  Struct.new(:availability, :unconfigured, :shell, :isolation)
+    .new(availability, [], shell, active_versions(availability.supported? ? availability.backend : nil))
+end
+
+checks = Colmena::Doctor.new(sandbox: Intake::Sandbox, workers:, with_reason: true, backups: Colmena::Backup.directory).checks
 checks.each do |check|
   puts "#{LABELS.fetch(check.state)} #{check.text}"
   puts "     #{check.detail}" if check.detail

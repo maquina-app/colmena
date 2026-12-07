@@ -140,7 +140,13 @@ es:
         public_url: "URL pública"
         default_locale: "Idioma predeterminado"
         run_retention_days: "Conservar historial por"
+        llm_review: "Revisión con LLM"
       public_url_hint: "Se usa en las URLs de webhooks y los enlaces de invitación."
+      llm_review:
+        disabled: "Desactivada"
+        option: "%{label} (%{model})"
+        hint: "Envía a este proveedor el nexo.yml, la intención y los archivos de herramientas de cada paquete subido."
+        no_providers: "Agrega un proveedor de modelos en Conexiones para activarla."
       retention:
         days_90: "90 días"
         days_365: "1 año"

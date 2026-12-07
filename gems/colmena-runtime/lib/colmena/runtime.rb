@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 require "json"
+require "fileutils"
 require "securerandom"
 require "shellwords"
+require "tmpdir"
 require "nexo"
 require_relative "runtime/version"
 require_relative "redactor"
@@ -29,6 +31,12 @@ module Colmena
 
       # The current run's redactor; outside a run, a process-wide one, so redaction is never off.
       def redactor = Fiber[:colmena_run]&.redactor || (@redactor ||= Redactor.new)
+
+      # Where a local sandbox built outside any run (at class load) is rooted: one directory under
+      # the worker's TMPDIR for the whole process, removed when it exits.
+      def workspace
+        @workspace ||= Dir.mktmpdir("shell").tap { |dir| at_exit { FileUtils.rm_rf(dir) } }
+      end
     end
   end
 

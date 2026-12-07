@@ -101,4 +101,29 @@ class SupervisorTest < ColmenaTest
     assert process.killed
     assert supervisor.instance_variable_get(:@wake).pop(timeout: 0), "the next wait ends at once"
   end
+
+  test "a pong's shell report is kept per worker, and the worker logs a shell with no sandbox" do
+    log = StringIO.new
+    version = package_versions(:triage_140)
+    connection = Runtime::WorkerConnection.new(StringIO.new, version_id: version.id, log: Colmena::Log.new(log))
+    connection.handle({"type" => "pong", "shell" => {"supported" => true, "backend" => "landlock", "reason" => "/srv/colmena"}})
+    connection.handle({"type" => "shell_unavailable", "run_id" => "42"})
+
+    assert_equal({supported: true, backend: "landlock"}, connection.shell)
+    assert_match(/event=shell.unavailable package_version_id=#{version.id} run_id=42/, log.string)
+    connection.handle({"type" => "pong", "shell" => {"supported" => "yes"}})
+    assert_equal({supported: true, backend: "landlock"}, connection.shell, "a malformed report is ignored")
+  end
+
+  test "supervisors report the shell sandbox (unsupported wins) and each active version's isolation" do
+    fake = Struct.new(:version_id, :shell) { def run(_task) = nil }
+    shells = {package_versions(:triage_140).id => {supported: true, backend: "landlock"}}
+    task = Struct.new(:tasks) { def async = Struct.new(:cancel).new(nil) }.new
+    supervisors = Runtime::Supervisors.new(supervisor: ->(id) { fake.new(id, shells[id]) }, log: Colmena::Log.new(StringIO.new))
+
+    assert_nil supervisors.shell, "nothing pinged yet"
+    supervisors.reconcile(task)
+    assert_equal({supported: true, backend: "landlock"}, supervisors.shell)
+    assert_equal [["support-triage", "1.4.0", nil]], supervisors.isolation.map { [it.name, it.version, it.backend] }
+  end
 end

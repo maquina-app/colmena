@@ -1,5 +1,5 @@
 <%# One intake step, by id intake-step-<key>, for the first render and every SSE frame.
-    Locals: version, key (one of PackageVersion::STEPS). %>
+    Locals: version, key (one of PackageVersion#steps). %>
 <%
   state = version.step_state(key)
   active = version.package&.active_version
@@ -8,6 +8,9 @@
   text = (key == "compare" && active) ? t("agents.intake.steps.compare.text", version: active.version) : t("agents.intake.steps.#{key}.#{key == "compare" ? "text_first" : "text"}")
   sub = if state == "wait" then t("agents.intake.waits_for_runtime")
   elsif key == "compare" then (active ? nil : t("agents.intake.steps.compare.sub_first"))
+  elsif key == PackageVersion::REVIEW_STEP
+    provider = Setting.current&.llm_review_provider_config
+    provider ? t("agents.intake.steps.review.sub", provider: provider.label) : nil
   else t("agents.intake.steps.#{key}.sub")
   end
 %>

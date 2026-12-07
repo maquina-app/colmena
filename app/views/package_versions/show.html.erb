@@ -1,4 +1,4 @@
-<%# The intake page: the six checks of one upload, live over SSE until the verdict. Locals: version. %>
+<%# The intake page: the checks of one upload (six, plus the LLM review when on), live over SSE until the verdict. Locals: version. %>
 <div data-layout-part="narrow">
   <p data-page-part="crumbs"><a href="/agents"><%= t("agents.title") %></a> / <% if version.package %><a href="<%= agent_path(version.package) %>"><%= version.package.name %></a><% else %><span><%= t("agents.new.crumb") %></span><% end %></p>
   <div data-intake-part="head">
@@ -6,7 +6,7 @@
     <%== render("agents/_intake_status", locals: {version:}) %>
   </div>
   <% steps = capture_erb do %>
-    <% PackageVersion::STEPS.each do |key| %>
+    <% version.steps.each do |key| %>
       <%== render("agents/_intake_step", locals: {version:, key:}) %>
     <% end %>
   <% end %>

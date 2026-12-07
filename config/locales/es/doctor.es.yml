@@ -45,3 +45,16 @@ es:
           other: "%{count} versiones de agente no pueden arrancar: sus conexiones ya no pasan la revisión"
         same_user: "Los agentes corren aislados (%{backend}) pero como el usuario del servidor, %{user}: producción necesita COLMENA_WORKER_USER"
         todo: "Los procesos de agentes aún no se revisan: los supervisores no han arrancado"
+      shell:
+        ok: "Los comandos de shell corren en su propio sandbox, sin red (mxc en %{backend})"
+        fail: "Los comandos de shell no pueden correr aislados: los agentes reciben un error en lugar de una shell"
+        todo: "El sandbox de shell aún no se revisa: ningún proceso de agente ha respondido"
+      isolation:
+        ok: "%{name} %{version}: proceso, mxc en %{backend}"
+        pending: "%{name} %{version}: proceso, su sandbox aún no se revisa"
+        todo: "Todavía no hay agentes activos"
+      backups:
+        ok: "Respaldos: última copia %{time} (%{size})"
+        ok_litestream: "Respaldos: última copia %{time} (%{size}), Litestream configurado"
+        fail: "Respaldos: la última copia es del %{time}; busca backup.failed en los logs"
+        todo: "Aún no hay respaldos: el primero corre esta noche a las 03:00, o ahora con bin/colmena backup"

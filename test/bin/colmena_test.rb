@@ -12,9 +12,11 @@ class ColmenaCliTest < ColmenaTest
     output, status = colmena("doctor")
 
     assert_equal 0, status.exitstatus, output
-    assert_equal 6, output.lines.grep(/\Aok   /).size, output
-    # The key backup, and workers running as the server's own user (no COLMENA_WORKER_USER here).
-    assert_equal 2, output.lines.grep(/\Atodo /).size, output
+    assert_equal 7, output.lines.grep(/\Aok   /).size, output
+    assert_equal 1, output.lines.grep(/\Aok   Shell commands run in their own sandbox, without network \(mxc on \w+\)/).size, output
+    # The key backup, workers running as the server's own user (no COLMENA_WORKER_USER here), no
+    # active agents and no backups yet.
+    assert_equal 4, output.lines.grep(/\Atodo /).size, output
     assert_equal 1, output.lines.grep(/\Atodo Agents run confined/).size, output
   end
 
@@ -39,6 +41,19 @@ class ColmenaCliTest < ColmenaTest
     assert_includes output, "Set COLMENA_PREVIOUS_KEY to the old key and deploy first."
   end
 
+  test "backup prints only the archive name and size, or only the error class" do
+    output, status = colmena("backup", "COLMENA_DB" => File.join(Dir.tmpdir, "colmena-missing-#{Process.pid}.sqlite3"))
+    assert_equal [1, "Colmena::Backup::Failed\n"], [status.exitstatus, output]
+
+    Dir.mktmpdir do |dir|
+      SQLite3::Database.new(File.join(dir, "colmena.sqlite3")).tap { it.execute("CREATE TABLE t (x)") }.close
+      output, status = colmena("backup", "COLMENA_DB" => File.join(dir, "colmena.sqlite3"))
+
+      assert_equal 0, status.exitstatus, output
+      assert_match(/\Acolmena-\d{8}T\d{6}Z\.tar\.gz \d+(\.\d)? (B|KB)\n\z/, output)
+    end
+  end
+
   private
 
   def colmena(*args, **env)
@@ -47,6 +62,8 @@ class ColmenaCliTest < ColmenaTest
         "RACK_ENV" => "test",
         "LANG" => "en_US.UTF-8",
         "COLMENA_DB" => File.join(dir, "cli.sqlite3"),
+        "COLMENA_BACKUPS" => File.join(dir, "backups"),
+        "COLMENA_PACKAGES" => File.join(dir, "packages"),
         "COLMENA_KEY" => "c" * 64,
         "COLMENA_SESSION_SECRET" => "s" * 64
       }.merge(env)

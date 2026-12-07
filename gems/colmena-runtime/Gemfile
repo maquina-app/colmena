@@ -5,5 +5,8 @@ source "https://rubygems.org"
 gemspec
 
 gem "minitest", "~> 5.25"
+# Colmena::ShellRunner's sandbox. In a package's worker it comes from the app's bundle through
+# Workers::Launch::WORKER's -I, never from the package's lockfile.
+gem "mxc", "~> 0.4", ">= 0.4.1"
 gem "rake", "~> 13.2"
 gem "webmock", "~> 3.25"

@@ -540,3 +540,98 @@ synchronously in tests.
   (`Sec-Fetch-Site: cross-site`) can't use the forward up.
 - **Tokens:** sent as `Authorization: Bearer` on every request; public clients get rotated
   refresh tokens, so a refresh keeps the new `refresh_token` when one is returned.
+
+## Hardening & deploy, Group 0: shell commands and the review worker (2026-12-07)
+
+mxc 0.4.1 (x86_64-linux), nexo_ai 0.17.0, ruby_llm 2.2.3, Ruby 4.0.10, Linux 7.2 (Landlock).
+
+### Nested mxc inside the worker sandbox (`nested_shell_test.rb`)
+
+**API:** `MXC::Sandbox.new(backend:)` plus `with_readable`/`with_writable`/`with_directory`/
+`with_env`/`with_network(false)`/`with_timeout`, then `#run(*command)` (no block: a blocking
+native call that answers `MXC::Result#stdout/stderr/exit_code/timed_out?`). Run from a script
+started through `Workers::Launch#run`, i.e. inside `Workers::Sandbox` as a worker is.
+
+**Results:** a Landlock domain stacks inside the worker's: `MXC::Sandbox#availability` answers
+supported on `:landlock` from inside it. The nested command can't reach a loopback TCP listener
+the test holds open, can't connect to the egress broker's unix socket (its path is outside every
+grant), writes its workspace but not the worker's `TMPDIR`, and can't open
+`/proc/<worker pid>/mem` or `environ`. Inside the worker the probe's own `TCPServer.new` fails
+(the worker's domain has no TCP), so `ShellRunner#probe` treats a failed listen as contained: a
+nested domain only narrows the outer one.
+
+**Surprise:** mxc's Landlock backend gives every command a private `TMPDIR`
+(`/tmp/mxc-landlock-XXXXXX`), writable and removed with the run. So "writes only the workspace"
+means the workspace plus that per-command scratch directory, never the worker's own `TMPDIR`.
+
+### ruby_llm 2.2.3 sandbox contract and Nexo 0.17 `Sandboxes::Local` (`gems/colmena-runtime/test/verify_shell_seam_test.rb`)
+
+**API (read in `ruby_llm-2.2.3/lib/ruby_llm/sandbox.rb`):** an object answering `supported?` and
+`run(*command, timeout:, readable: [], writable: [], denied: [], directory: nil, env: {},
+network: nil)` returning `stdout`, `stderr`, `exit_code`, `timed_out?`; `reason` is optional.
+`Nexo::Sandboxes::Local.new(isolation: <that object>)` calls it as
+`run("sh", "-c", command, timeout:, directory:, readable: [cwd, *readable], writable: [cwd],
+env:, network: nil)`.
+
+**Results:** with `supported? == false` Nexo raises `Nexo::ConfigurationError` ("the shell
+sandbox cannot run on this machine. <reason>") on the first `#shell`, which `Tools::Shell` does
+not rescue: the run would fail. `Tools::Shell` rescues `NotImplementedError` (and
+`Permissions::Denied`, `Timeout::Error`) as `{error: message}`, so the seam raises
+`NotImplementedError, "sandbox unavailable"` before Nexo's runner is reached.
+
+### The seam that forces `isolation:` (same test file)
+
+`Nexo::Sandboxes.resolve(:local)`, the Hash form `{type: :local, ...}` and a package's own
+`Nexo::Sandboxes::Local.new(...)` all go through `Local#initialize`, so
+`Colmena::Worker::Hooks::LocalSandbox` is prepended on `Nexo::Sandboxes::Local` (as
+`Hooks::Chat` is on `RubyLLM::Chat`). Its `initialize` ignores the package's `cwd`, `env`,
+`isolation` and `readable` and roots the sandbox at the run's workspace with a
+`Colmena::ShellRunner`; its `shell` answers the error above when the runner is unsupported.
+`Sandboxes::Virtual` has no shell and is left alone; `:docker`, `:apple` and `Remote` are
+refused at reflection (`s5/unsupported_sandbox`). Workflows' sandboxes are reflected too
+(`Reflection.call(agents, workflows)` adds `workflows: [{class, sandbox}]`).
+
+### mxc on a package's load path
+
+`bundler/setup` keeps a `-I` path outside the bundle, so `Workers::Launch::WORKER`'s
+`-I<mxc lib>` (`Gem.loaded_specs["mxc"].full_require_paths`) survives a package's
+`require "bundler/setup"` and `require "mxc"` works in the worker without mxc in the package's
+lockfile. mxc has no runtime dependencies and loads every file eagerly.
+
+## Hardening & deploy, Group 3: backups and Kamal (2026-12-07)
+
+### SQLite online backup (`sqlite_backup_test.rb`)
+
+**API** (sqlite3 2.10.2, SQLite 3.54.1, read in `ext/sqlite3/backup.c`):
+`SQLite3::Backup.new(dst_db, "main", src_db, "main")`, `#step(pages)` (negative copies all),
+`#remaining` and `#pagecount` (valid only after the first `step`), `#finish`. `step` returns an
+error code instead of raising: `SQLite3::Constants::ErrorCode::OK` (more to copy), `DONE`, or
+`BUSY`/`LOCKED` (retry later); anything else is an error. `Colmena::Backup` steps 256 pages at a
+time with `sleep 0` between batches (`sleep 0.05` on BUSY/LOCKED).
+
+**Results:**
+
+- Inside `Sync { }`, a ticker fiber ran between every pair of steps (2,000 rows of 1 KB, steps of
+  50 pages): each `step` is one short C call, and `sleep 0` hands the reactor over.
+- **Surprise:** the copy keeps the source's WAL header, so it opens in `journal_mode=wal`; that is
+  what a restored `storage/colmena.sqlite3` should be anyway.
+- A source opened with `readonly: true` backs up fine even with no `-shm` file present (the last
+  writer closed), so `bin/colmena backup` never creates WAL files under another user.
+- `tar -czhf` (GNU tar 1.35; `-h` is in bsdtar too) follows the staging symlinks, so the packages
+  are read once, straight into the archive. `Process.wait2` on tar yields through the scheduler
+  (see 0.1 above).
+
+### Kamal (`bin/kamal config`, kamal 2.12.0)
+
+No test: it needs no network but does need the secrets' variables set. Run by hand:
+`KAMAL_REGISTRY_PASSWORD=x COLMENA_KEY=x COLMENA_SESSION_SECRET=x COLMENA_SMTP_URL=x mise exec -- bin/kamal config`
+parses and lists both volumes (`colmena_storage`, `colmena_backups`). The same file with the
+`litestream` accessory uncommented parses too. `kamal accessory details` needs SSH, so it can't
+run offline. Kamal 2.12.0 sets `KAMAL_VERSION` in the app container
+(`lib/kamal/commands/app.rb:24`), which `BACKUP.txt` records, and `kamal app exec` has no
+`--user` option: it runs as the image's root unless the command starts with `setpriv`.
+
+### Docker build
+
+Not run: Docker isn't installed on the machine that built this group. Still to prove:
+`git archive HEAD | docker build -t colmena:check -` and `bin/colmena doctor` in that container.

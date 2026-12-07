@@ -9,10 +9,11 @@ ENV["COLMENA_LOG"] ||= File::NULL # tests that read the log pass their own IO
 require "tmpdir"
 ENV["COLMENA_PACKAGES"] = Dir.mktmpdir("colmena-packages") # uploaded .nexo files, never storage/
 ENV["COLMENA_RUNTIMES"] = Dir.mktmpdir("colmena-runtimes") # installed package runtimes
+ENV["COLMENA_BACKUPS"] = Dir.mktmpdir("colmena-backups") # Doctor's backups check, never backups/
 
 require_relative "../config/environment"
 require "minitest/autorun"
-Minitest.after_run { FileUtils.rm_rf([ENV["COLMENA_PACKAGES"], ENV["COLMENA_RUNTIMES"]]) }
+Minitest.after_run { FileUtils.rm_rf([ENV["COLMENA_PACKAGES"], ENV["COLMENA_RUNTIMES"], ENV["COLMENA_BACKUPS"]]) }
 require "rack/test"
 require "active_support/testing/time_helpers"
 require "active_support/testing/assertions"

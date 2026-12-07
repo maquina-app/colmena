@@ -83,6 +83,8 @@ Record non-obvious, likely-to-recur repo behaviour the moment you hit it, withou
 - `bin/rake test TEST=` takes one file or one plain glob: a brace list (`test/{a,b}_test.rb`) or several space-separated files aborts with `File does not exist: …`. To run a handful, `mise exec -- ruby -Itest -e 'require "./test/a_test.rb"; require "./test/b_test.rb"'`.
 - A locale key named `on`, `off`, `yes` or `no` is parsed by YAML as a boolean, and the i18n parity test can't see it (both locales hold `true`), so `t("x.on")` renders "Translation missing" only at run time: name it `on_date` and so on. A run from an earlier day hit this (`runs.show.on_date`).
 - Rack::Test parses the path with `URI`, so `post "/x?wait=%zz"` raises `URI::InvalidURIError: invalid percent escape` before the app sees it: to test a malformed query, pass `"QUERY_STRING" => "wait=%zz"` in the env hash (the app then gets `Rack::Utils::InvalidParameterError` from `parse_query`). fugit ignores the zone of the `from` time, so a cron in a user zone must carry it in the string (`"0 9 * * * America/Mexico_City"`; see `test/verify/fugit_dst_test.rb`).
+- `colmena/worker` requires `mxc` (for `Colmena::ShellRunner`), so a sibling gem whose tests load the worker needs `mxc` in its own Gemfile's test group, or they fail with `LoadError: cannot load such file -- mxc`. mxc's Landlock backend gives each command its own private `TMPDIR` (`/tmp/mxc-landlock-…`), so a test of a sandboxed command's environment must allow `TMPDIR`.
+- `kamal app exec` runs as root and Kamal 2.12 has no `--user`, so a one-off command that writes app files (`bin/colmena backup`) must run as `setpriv --reuid=1000 --regid=1000 --init-groups bin/colmena …`, or it leaves root-owned files the app can't read.
 
 ## Definition of done
 
