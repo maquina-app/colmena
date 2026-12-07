@@ -47,6 +47,25 @@ class InboxPageTest < RouteTest
     refute_includes last_response.body, "Rechazar"
   end
 
+  test "the pane says where the run came from, as the runs list does" do
+    manual = runs(:held_reply)
+    webhook = runs(:held_refund)
+    webhook.update_columns(source: "webhook", trigger_id: triggers(:linear_issues).id, started_by_id: nil, trusted_input: false)
+    operator = users(:operator)
+    sign_in_as operator
+
+    get "/inbox/#{manual.id}"
+    assert_includes last_response.body, "A mano, Mario Maintainer"
+
+    get "/inbox/#{webhook.id}"
+    assert_includes last_response.body, "Webhook linear-issues, entrada no confiable"
+    refute_includes last_response.body, "alguien"
+
+    operator.update_column(:locale, "en")
+    get "/inbox/#{webhook.id}"
+    assert_includes last_response.body, "Webhook linear-issues, untrusted input"
+  end
+
   test "empty state" do
     sign_in_as users(:operator)
 

@@ -21,7 +21,7 @@
     <div>
       <p data-decision-part="meta">
         <span><strong><%= run.package.name %></strong> <%= t("inbox.decision.wants") %></span>
-        <span><%= hold_source(run) %></span>
+        <span><%= run_started_by(run) %></span>
         <a href="<%= run_path(run) %>" data-mono="true" data-decision-part="run"><%= run.label %></a>
       </p>
       <h2 data-decision-part="headline"><%= hold_title(hold) %></h2>
