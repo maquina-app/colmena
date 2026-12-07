@@ -42,7 +42,7 @@ module Colmena
     module Mkmf
       def try_do(...)
         super.tap do |ok|
-          exe = "#{MakeMakefile::CONFTEST}#{$EXEEXT}" if defined?(MakeMakefile::CONFTEST)
+          exe = "#{MakeMakefile::CONFTEST}#{RbConfig::CONFIG["EXEEXT"]}" if defined?(MakeMakefile::CONFTEST)
           File.open(exe) { it.chmod(0o777 & ~File.umask) } if ok && exe && File.file?(exe) && !File.executable?(exe)
         end
       end

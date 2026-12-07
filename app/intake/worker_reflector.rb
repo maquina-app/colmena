@@ -50,7 +50,7 @@ module Intake
 
     # The `error` line a worker that refused to boot wrote on stdout (Colmena::Worker::Boot), or nil.
     def refusal(result)
-      line = result.stdout.to_s.lines.reverse.find { it.start_with?("{") }
+      line = result.stdout.to_s.lines.rfind { it.start_with?("{") }
       reply = line && JSON.parse(line)
       reply["message"].to_s[0, 300] if reply.is_a?(Hash) && reply["type"] == "error"
     rescue JSON::ParserError
