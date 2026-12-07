@@ -33,6 +33,19 @@ class ProviderConfigTest < ColmenaTest
     end
   end
 
+  test "Ollama is tested and run at its /v1 API, which an address without a path gets" do
+    @fake = FakeHttp.new(200, 200)
+    bare = ProviderConfig.add({"provider" => "ollama", "base_url" => @fake.url}, by: users(:owner))
+    cloud = ProviderConfig.add({"provider" => "ollama", "label" => "Ollama Cloud", "api_key" => "ollama-key-1234", "base_url" => "#{@fake.url}/v1/"}, by: users(:owner))
+
+    assert_equal "#{@fake.url}/v1", bare.effective_base_url
+    assert_equal "#{@fake.url}/v1/", cloud.effective_base_url, "a path given is kept"
+    assert_equal ["GET /v1/models HTTP/1.1"] * 2, @fake.requests.map(&:line)
+    assert_nil @fake.requests.first.headers["authorization"]
+    assert_equal "Bearer ollama-key-1234", @fake.requests.last.headers["authorization"]
+    assert_equal "http://localhost:11434/v1", ProviderConfig.new(provider: "ollama").effective_base_url
+  end
+
   test "an unreachable host adds unreachable without the exception message" do
     port = TCPServer.open("127.0.0.1", 0) { it.addr[1] }
     config = ProviderConfig.add({"provider" => "ollama", "base_url" => "http://127.0.0.1:#{port}"}, by: users(:owner))

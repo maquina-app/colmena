@@ -40,6 +40,7 @@ en:
       test_and_save: "Test and save"
       edit_key_hint: "Needed only if you change the base URL's address; the saved key isn't sent anywhere new."
       label_hint: "Optional. Defaults to the provider's name."
+      base_url_hint: "Optional, except for OpenAI-compatible. Include the version path: http://localhost:11434/v1 for Ollama (/v1 is added if missing), https://ollama.com/v1 with an API key for Ollama Cloud."
       edit_title: "Edit %{name}"
       replace_key_title: "Replace the key for %{name}"
       empty_title: "No providers yet"

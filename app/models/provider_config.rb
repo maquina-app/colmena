@@ -10,7 +10,7 @@ class ProviderConfig < ActiveRecord::Base
     "openai" => {name: "OpenAI", base_url: "https://api.openai.com/v1", path: "/models", auth: :bearer, key_required: true},
     "anthropic" => {name: "Anthropic", base_url: "https://api.anthropic.com/v1", path: "/models", auth: :anthropic, key_required: true},
     "gemini" => {name: "Gemini", base_url: "https://generativelanguage.googleapis.com/v1beta", path: "/models", auth: :google, key_required: true},
-    "ollama" => {name: "Ollama", base_url: "http://localhost:11434", path: "/api/tags", auth: :bearer, key_required: false},
+    "ollama" => {name: "Ollama", base_url: "http://localhost:11434/v1", path: "/models", auth: :bearer, key_required: false},
     "openai_compatible" => {name: "OpenAI-compatible", base_url: nil, path: "/models", auth: :bearer, key_required: false}
   }.freeze
   EDITABLE = %w[base_url default_model].freeze
@@ -63,7 +63,13 @@ class ProviderConfig < ActiveRecord::Base
 
   def key_required? = PROVIDERS.dig(provider, :key_required) || false
 
-  def effective_base_url = base_url || PROVIDERS.dig(provider, :base_url)
+  # The base URL the test call and the worker use. RubyLLM 2.2.3 talks to Ollama through its
+  # OpenAI-compatible API, so ollama_api_base must end in /v1 (`http://localhost:11434/v1`): an
+  # Ollama address with no path gets /v1, so one saved as `http://localhost:11434` still works.
+  def effective_base_url
+    url = base_url || PROVIDERS.dig(provider, :base_url)
+    (provider == "ollama" && url.to_s.match?(%r{\Ahttps?://[^/]+/?\z}i)) ? "#{url.chomp("/")}/v1" : url
+  end
 
   # PUT /providers/:id/key: tests the new key, then replaces it (secret.replaced). False with errors.
   def replace_key!(new_key, by:)
