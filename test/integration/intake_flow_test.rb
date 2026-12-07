@@ -35,6 +35,7 @@ class IntakeFlowTest < RouteTest
     assert_equal "needs_review", version.status
     assert_equal "1.5.0", version.version
     assert version.findings.exists?(category: "new_capability", severity: "medium")
+    assert version.bindings_complete?, "it needs what 1.4.0 needs, so it takes 1.4.0's connections"
 
     get "/package_versions/#{version.id}"
     assert_includes last_response.body, "Ver hallazgos"
@@ -62,8 +63,8 @@ class IntakeFlowTest < RouteTest
     assert_equal package_versions(:triage_140), packages(:support_triage).reload.active_version
 
     events = AuditEvent.where(action: %w[package.uploaded package.acknowledgement_refused package.warnings_acknowledged package.bindings_updated package.activated package.rolled_back]).order(:id)
-    assert_equal %w[package.uploaded package.acknowledgement_refused package.warnings_acknowledged package.bindings_updated package.activated package.rolled_back], events.pluck(:action)
+    assert_equal %w[package.uploaded package.bindings_updated package.acknowledgement_refused package.warnings_acknowledged package.bindings_updated package.activated package.rolled_back], events.pluck(:action)
     assert_equal [{"version" => "1.5.0", "from" => "1.4.0"}, {"version" => "1.4.0", "from" => "1.5.0"}], events.last(2).map(&:data)
-    assert_equal %i[maintainer maintainer owner owner maintainer maintainer].map { users(it) }, events.map(&:actor)
+    assert_equal %i[maintainer maintainer maintainer owner owner maintainer maintainer].map { users(it) }, events.map(&:actor)
   end
 end

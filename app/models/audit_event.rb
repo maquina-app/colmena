@@ -101,7 +101,7 @@ class AuditEvent < ActiveRecord::Base
     when "settings.updated" then Array(values["changed"]).map { I18n.t("team.instance.fields.#{it}") }.join(", ").presence
     when "provider.updated", "mcp_server.updated" then Array(values["changed"]).map { I18n.t("connections.fields.#{it}") }.join(", ").presence
     when "package.activated", "package.rolled_back" then values["from"] && I18n.t("team.audit.replaced_version", version: values["from"])
-    when "package.bindings_updated" then values["provider_copied_from"] && I18n.t("team.audit.provider_copied", version: values["provider_copied_from"])
+    when "package.bindings_updated" then bindings_detail(values)
     when "package.warnings_acknowledged" then (I18n.t("team.audit.self_approved") if values["self_approved"])
     when "package.acknowledgement_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
     when "package.activation_refused" then values["reason"] && I18n.t("agents.versions.blockers.#{values["reason"]}")
@@ -112,6 +112,13 @@ class AuditEvent < ActiveRecord::Base
   end
 
   private
+
+  # Connections carried over at intake from the active version, or a provider copied by a save.
+  def bindings_detail(values)
+    if values["carried_from"] then I18n.t("team.audit.carried_from", version: values["carried_from"])
+    elsif values["provider_copied_from"] then I18n.t("team.audit.provider_copied", version: values["provider_copied_from"])
+    end
+  end
 
   # Role names for role, from and to (user.role_changed, invitation.created). Package events keep
   # their own from (a version number) out of the sentence.

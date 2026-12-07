@@ -317,6 +317,36 @@ class PackageVersionTest < ColmenaTest
     assert version.bindings_complete?
   end
 
+  test "a new version with the active version's requirements carries its bindings over" do
+    version = package_versions(:triage_150)
+
+    assert version.carry_bindings_over!
+    assert version.bindings_complete?
+    provider = version.bindings.find_by!(kind: "provider")
+    assert_equal [provider_configs(:openai), "gpt-5-mini", users(:maintainer), package_bindings(:triage_140_model)],
+      [provider.target, provider.model, provider.bound_by, provider.copied_from]
+    assert_equal [mcp_servers(:github), secrets(:slack_bot)], version.bindings.where.not(kind: "provider").order(:kind).map(&:target)
+    event = AuditEvent.where(action: "package.bindings_updated").last
+    assert_equal [users(:maintainer), {"count" => 3, "carried_from" => "1.4.0"}], [event.actor, event.data]
+    assert_equal "Connections carried over from 1.4.0, which asks for the same ones", I18n.with_locale(:en) { event.detail }
+    assert_equal "Conexiones copiadas de 1.4.0, que pide las mismas", I18n.with_locale(:es) { event.detail }
+
+    refute version.carry_bindings_over!, "it has bindings now"
+    package_versions(:triage_140).bind!(bound_params, by: users(:owner))
+    refute version.reload.bindings_complete?, "the copied provider stops counting once the owner's row changes"
+  end
+
+  test "a new version whose requirements changed isn't bound for it" do
+    version = package_versions(:triage_150)
+    version.update!(manifest: version.manifest.merge("secrets" => %w[HELPDESK_TOKEN SLACK_TOKEN]))
+
+    assert_no_difference -> { PackageBinding.count } do
+      refute version.carry_bindings_over!
+      refute package_versions(:triage_140).carry_bindings_over!, "the active version itself"
+    end
+    refute version.bindings_complete?
+  end
+
   test "a change to a bound provider, MCP token or secret restarts the workers bound to it" do
     broadcaster = Colmena::Broadcaster.new
     supervisors = broadcaster.subscribe("supervisors")

@@ -456,6 +456,37 @@ class PackageVersion < ActiveRecord::Base
     saved
   end
 
+  # After intake: a version with no bindings whose requirements are the active version's takes
+  # that version's valid bindings, saved as its uploader's (package.bindings_updated with
+  # carried_from). A provider row is a copy pointing at the owner's row (as in #bind!), so it
+  # counts only while it matches. Different requirements leave it unbound. Whether any was carried.
+  def carry_bindings_over!
+    active = package&.active_version
+    return false if active.nil? || active == self || requirements.to_set != active.requirements.to_set
+
+    # One transaction (BEGIN IMMEDIATE): no save of this version's connections lands in between.
+    transaction do
+      next false if bindings.exists?
+
+      rows = active.bindings.includes(:target, :copied_from).map do |source|
+        source.dup.tap do |row|
+          row.package_version = self
+          row.bound_by = uploaded_by
+          row.copied_from = source.copied_from || source if source.provider?
+        end
+      end.select(&:valid?)
+      next false if rows.empty?
+
+      rows.each(&:save!)
+      AuditEvent.record!(actor: uploaded_by, action: "package.bindings_updated", subject: self, data: {count: rows.size, carried_from: active.version})
+      true
+    end
+  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid # a race: the version stays unbound, never rejected
+    false
+  ensure
+    bindings.reset
+  end
+
   # The provider binding a non-owner's save keeps: this version's own, else a copy of the active
   # version's (same target and model, saved as theirs with copied_from), else none. One that is no
   # longer valid (not chosen by the owner, its config deleted) isn't kept: the owner binds it again.
