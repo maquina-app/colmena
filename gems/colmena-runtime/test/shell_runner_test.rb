@@ -23,9 +23,12 @@ class ShellRunnerTest < Minitest::Test
       assert_equal "hola\n", File.read(File.join(dir, "note.txt"))
       assert_equal File.realpath(dir), written.stdout.lines.first.chomp
       refute_match(/COLMENA_EGRESS/, written.stdout)
-      outside = runner.run("sh", "-c", "echo x > #{Dir.tmpdir}/shell-runner-escape-#{Process.pid}", timeout: 10)
-      refute_equal 0, outside.exit_code
-      refute File.exist?("#{Dir.tmpdir}/shell-runner-escape-#{Process.pid}")
+      # Only the host side proves it: Bubblewrap mounts a private /tmp for each command, so a
+      # write there can succeed (exit 0) and still never reach the host.
+      Dir.mktmpdir("shell-runner-outside") do |outside|
+        runner.run("sh", "-c", "echo x > #{outside}/escape", timeout: 10)
+        refute File.exist?(File.join(outside, "escape")), "a sandboxed command wrote outside its workspace"
+      end
     ensure
       server&.close
     end
@@ -73,8 +76,9 @@ class ShellRunnerTest < Minitest::Test
     first.within { prebuilt.write("note.txt", "uno") }
     second.within { prebuilt.write("note.txt", "dos") }
 
-    assert_equal File.realpath(Colmena::Runtime.workspace), prebuilt.cwd, "outside a run it keeps the worker-wide folder"
-    assert_equal File.realpath(first.workspace), first.within { prebuilt.cwd }
+    # Resolved on both sides: macOS's temp folder, /var/folders, is a symlink into /private/var.
+    assert_equal File.realpath(Colmena::Runtime.workspace), File.realpath(prebuilt.cwd), "outside a run it keeps the worker-wide folder"
+    assert_equal File.realpath(first.workspace), File.realpath(first.within { prebuilt.cwd })
     assert_equal ["uno", "dos"], [first, second].map { |run| File.read(File.join(run.workspace, "note.txt")) }
     assert_equal ["note.txt"], second.within { prebuilt.files }
     assert_empty Dir.children(Colmena::Runtime.workspace), "nothing written to the shared folder"
@@ -92,7 +96,7 @@ class ShellRunnerTest < Minitest::Test
     sandbox = run.within { Nexo::Sandboxes.resolve({type: :local, cwd: "/", isolation: :none, readable: [:ruby], env: {"X" => "1"}}) }
     workspace = run.workspace
 
-    assert_equal File.realpath(workspace), sandbox.cwd
+    assert_equal File.realpath(workspace), File.realpath(sandbox.cwd)
     assert_instance_of Colmena::ShellRunner, sandbox.isolation
     assert_predicate sandbox, :confined?
     run.result("done")
