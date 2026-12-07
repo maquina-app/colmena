@@ -4,6 +4,14 @@ es:
     someone: "alguien"
     deleted_trigger: "un disparador eliminado"
     run_agent: "Ejecutar un agente"
+    at_stake:
+      waiting:
+        one: "1 ejecución que espera a una persona"
+        other: "%{count} ejecuciones que esperan a una persona"
+      running:
+        one: "1 ejecución en curso"
+        other: "%{count} ejecuciones en curso"
+      and: "y"
     status:
       queued: "En cola"
       running: "En curso"

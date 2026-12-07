@@ -114,3 +114,4 @@ es:
       mcp_removed: "Servidor MCP %{name} eliminado"
       command_allowed: "Comando permitido"
       command_changed: "El comando cambió; revísalo de nuevo"
+      with_interruptions: "%{notice}. Los agentes que lo usan se reiniciaron e interrumpieron %{list}"

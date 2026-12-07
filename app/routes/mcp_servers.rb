@@ -53,7 +53,7 @@ App.hash_branch("mcp_servers") do |r|
     r.put "token" do
       next connections_mcp_page(failed: server, open: "mcp-#{server.id}-token", status: 422) unless server.replace_token!(r.params["token"], by: current_user)
 
-      flash["notice"] = t("connections.notices.mcp_saved")
+      flash["notice"] = restart_notice(t("connections.notices.mcp_saved"), server)
       r.redirect "/connections/mcp"
     end
 
@@ -66,7 +66,7 @@ App.hash_branch("mcp_servers") do |r|
         next connections_mcp_page(open: "stdio-#{server.id}-dialog", status: 422)
       end
 
-      flash["notice"] = t("connections.notices.command_allowed")
+      flash["notice"] = restart_notice(t("connections.notices.command_allowed"), server)
       r.redirect "/connections/mcp"
     end
 
@@ -75,14 +75,14 @@ App.hash_branch("mcp_servers") do |r|
       r.patch do
         next connections_mcp_page(failed: server, open: "mcp-#{server.id}-edit", status: 422) unless server.update_by(r.params, by: current_user)
 
-        flash["notice"] = t("connections.notices.mcp_saved")
+        flash["notice"] = restart_notice(t("connections.notices.mcp_saved"), server)
         r.redirect "/connections/mcp"
       end
 
       # DELETE /mcp_servers/:id.
       r.delete do
         server.remove!(by: current_user)
-        flash["notice"] = t("connections.notices.mcp_removed", name: server.name)
+        flash["notice"] = restart_notice(t("connections.notices.mcp_removed", name: server.name), server)
         r.redirect "/connections/mcp"
       end
     end

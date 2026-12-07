@@ -42,6 +42,21 @@ class ConnectionsRouteTest < RouteTest
     assert AuditEvent.exists?(action: "secret.deleted")
   end
 
+  test "replacing a bound secret names the runs its restart interrupted" do
+    runs(:held_refund)
+    runs(:held_reply)
+    sign_in_as users(:owner)
+
+    put "/secrets/#{secrets(:slack_bot).id}", {"value" => "x" * 20}, SAME_ORIGIN
+    follow_redirect!
+    assert_includes last_response.body, "Secreto guardado. Los agentes que lo usan se reiniciaron e interrumpieron 2 ejecuciones que esperan a una persona"
+
+    users(:owner).update_column(:locale, "en")
+    delete "/secrets/#{secrets(:slack_bot).id}", {}, SAME_ORIGIN
+    follow_redirect!
+    assert_includes last_response.body, "Secret slack-bot deleted. The agents using it restarted, interrupting 2 runs waiting for a person"
+  end
+
   test "maintainer cannot approve stdio" do
     sign_in_as users(:maintainer)
     server = mcp_servers(:files)

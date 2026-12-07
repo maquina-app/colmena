@@ -230,6 +230,18 @@ class PipelineTest < ColmenaTest
     assert_equal "needs_review", version.reload.status
   end
 
+  test "a version that needs what the active one needs comes out bound; one that needs more doesn't" do
+    version = upload
+    pipeline(version, manifest: FakeCell.manifest(version: "1.6.0")).call
+    assert version.reload.bindings_complete?
+    assert_equal package_bindings(:triage_140_model), version.bindings.find_by!(kind: "provider").copied_from
+
+    other = upload
+    pipeline(other, manifest: FakeCell.manifest(version: "1.7.0", secrets: %w[HELPDESK_TOKEN SLACK_TOKEN])).call
+    assert_equal "needs_review", other.reload.status
+    assert_empty other.bindings
+  end
+
   test "a cell that hangs is stopped and the version rejected" do
     version = upload
     require_sandbox!

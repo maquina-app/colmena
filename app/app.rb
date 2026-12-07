@@ -11,6 +11,7 @@ require_relative "../lib/colmena/session_cookie"
 require_relative "../lib/colmena/upload_limit"
 require_relative "models/concerns/token_digestible"
 require_relative "models/concerns/counted"
+require_relative "models/concerns/binding_target"
 Dir[File.expand_path("models/*.rb", __dir__)].sort.each { |file| require file }
 require_relative "policies/policy"
 require_relative "helpers/application_helper"

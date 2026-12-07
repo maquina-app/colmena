@@ -241,6 +241,8 @@ es:
       unset: "Sin asignar"
       owner_sets_provider: "Solo la persona Propietaria elige el proveedor del modelo."
       save: "Guardar conexiones"
+      restart_warning: "Guardar reinicia el proceso del agente de la versión %{version} e interrumpe %{list}. Las ejecuciones interrumpidas no se reanudan: vuelve a iniciarlas si las necesitas."
+      save_and_interrupt: "Guardar e interrumpir"
       version: "Conexiones de la versión %{version}."
       needs_words:
         tools: "herramientas"
