@@ -6,6 +6,8 @@ require "net/http"
 # 2xx; the key lives in a provider-scope Secret. The test call runs outside any transaction,
 # never reads the response body into memory and never logs the exception message.
 class ProviderConfig < ActiveRecord::Base
+  include BindingTarget
+
   PROVIDERS = {
     "openai" => {name: "OpenAI", base_url: "https://api.openai.com/v1", path: "/models", auth: :bearer, key_required: true},
     "anthropic" => {name: "Anthropic", base_url: "https://api.anthropic.com/v1", path: "/models", auth: :anthropic, key_required: true},
@@ -78,7 +80,7 @@ class ProviderConfig < ActiveRecord::Base
     return false unless valid? && answers?(api_key)
     return errors.add(:api_key, :invalid) && false unless secret.replace!(api_key, by:)
 
-    PackageBinding.reconfigure_workers!(self)
+    reconfigure_workers!
     true
   end
 
@@ -105,7 +107,7 @@ class ProviderConfig < ActiveRecord::Base
     return errors.add(:api_key, :invalid) && false unless saved
 
     # The default model only prefills the binding form: workers never read it.
-    PackageBinding.reconfigure_workers!(self) if (changed_keys - ["default_model"]).any?
+    reconfigure_workers! if (changed_keys - ["default_model"]).any?
     true
   end
 
@@ -116,7 +118,7 @@ class ProviderConfig < ActiveRecord::Base
       secret&.destroy!
       AuditEvent.record!(actor: by, action: "provider.removed", subject: self, data: {label:})
     end
-    PackageBinding.reconfigure_workers!(self)
+    reconfigure_workers!
   end
 
   # Whether the provider answers the test request with 2xx for key; adds the error otherwise.

@@ -25,6 +25,12 @@ module RunsHelper
     parts.map { |key, count| t("runs.at_stake.#{key}", count:) }.join(" #{t("runs.at_stake.and")} ")
   end
 
+  # A connection change's notice, naming the runs its worker restart interrupted (BindingTarget).
+  def restart_notice(notice, record)
+    stake = record.interrupted
+    stake&.any? ? t("connections.notices.with_interruptions", notice:, list: runs_at_stake(stake)) : notice
+  end
+
   # "$0.007" under a dollar, "$4.82" from one up, "—" without a price.
   def run_cost(micros)
     return "—" if micros.nil?

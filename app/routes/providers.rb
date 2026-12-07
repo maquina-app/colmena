@@ -22,7 +22,7 @@ App.hash_branch("providers") do |r|
     r.put "key" do
       next connections_providers_page(failed: config, open: "provider-#{config.id}-key", status: 422) unless config.replace_key!(r.params["api_key"], by: current_user)
 
-      flash["notice"] = t("connections.notices.provider_saved")
+      flash["notice"] = restart_notice(t("connections.notices.provider_saved"), config)
       r.redirect "/connections"
     end
 
@@ -31,14 +31,14 @@ App.hash_branch("providers") do |r|
       r.patch do
         next connections_providers_page(failed: config, open: "provider-#{config.id}-edit", status: 422) unless config.update_by(r.params, by: current_user)
 
-        flash["notice"] = t("connections.notices.provider_saved")
+        flash["notice"] = restart_notice(t("connections.notices.provider_saved"), config)
         r.redirect "/connections"
       end
 
       # DELETE /providers/:id.
       r.delete do
         config.remove!(by: current_user)
-        flash["notice"] = t("connections.notices.provider_removed", name: config.label)
+        flash["notice"] = restart_notice(t("connections.notices.provider_removed", name: config.label), config)
         r.redirect "/connections"
       end
     end

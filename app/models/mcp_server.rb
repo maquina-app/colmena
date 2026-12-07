@@ -7,6 +7,8 @@ require_relative "secret"
 # An MCP server an agent can use once bound: remote (http/sse, https only, public addresses
 # only) or a local stdio command the owner must approve. Editing the command withdraws approval.
 class McpServer < ActiveRecord::Base
+  include BindingTarget
+
   TRANSPORTS = %w[http sse stdio].freeze
   AUTH_KINDS = %w[none bearer oauth].freeze
   EDITABLE = %w[url command].freeze
@@ -148,11 +150,6 @@ class McpServer < ActiveRecord::Base
     end
     reconfigure_workers!
   end
-
-  # Restarts the workers of the versions bound to this server (Runtime::Supervisors), so a
-  # changed command, URL, approval, removal or first OAuth connection takes effect now. Answers
-  # their ids.
-  def reconfigure_workers!(broadcaster: Colmena::Broadcaster) = PackageBinding.reconfigure_workers!(self, broadcaster:)
 
   private
 
