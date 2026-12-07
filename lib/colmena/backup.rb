@@ -14,12 +14,12 @@ module Colmena
   #
   # Reactor-friendly: the SQLite copy is stepped PAGES at a time with a yield between batches,
   # and tar runs as a subprocess awaited through the fiber scheduler. A write from another
-  # connection restarts a stepped copy, so after RESTARTS restarts the rest is copied in one step
-  # (in WAL a reader never blocks writers): a busy database can't keep the backup going forever.
+  # connection restarts a stepped copy, so a copy still running after DEADLINE fails (Failed,
+  # logged as backup.failed) and the next night tries again; Doctor flags a copy over 26 h old.
   class Backup
     KEEP = 7
     PAGES = 256
-    RESTARTS = 3
+    DEADLINE = 15 * 60 # seconds
     NAME = /\Acolmena-(\d{8}T\d{6}Z)\.tar\.gz\z/
     STAMP = "%Y%m%dT%H%M%SZ"
     UNITS = %w[B KB MB GB TB].freeze
@@ -56,8 +56,9 @@ module Colmena
     # database: the SQLite file (Colmena::Database.path). version: what BACKUP.txt names as the
     # Colmena release (Kamal sets KAMAL_VERSION in the app container).
     def initialize(database: Colmena::Database.path, packages: self.class.packages, directory: self.class.directory,
-      clock: -> { Time.now }, keep: KEEP, version: ENV.fetch("KAMAL_VERSION", "unknown"))
+      clock: -> { Time.now }, keep: KEEP, version: ENV.fetch("KAMAL_VERSION", "unknown"), deadline: DEADLINE)
       @database = database.to_s
+      @deadline = deadline
       @packages = Pathname(packages)
       @directory = Pathname(directory)
       @clock = clock
@@ -99,12 +100,11 @@ module Colmena
       source.busy_timeout = 5_000
       copy = SQLite3::Database.new(target)
       backup = SQLite3::Backup.new(copy, "main", source, "main")
-      restarts = 0
-      remaining = nil
+      ends = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @deadline
       loop do
-        code = backup.step((restarts < RESTARTS) ? PAGES : -1)
-        restarts += 1 if remaining && backup.remaining > remaining
-        remaining = backup.remaining
+        code = backup.step(PAGES)
+        raise Failed, "sqlite backup deadline" if code != SQLite3::Constants::ErrorCode::DONE && Process.clock_gettime(Process::CLOCK_MONOTONIC) > ends
+
         case code
         when SQLite3::Constants::ErrorCode::DONE then break
         when SQLite3::Constants::ErrorCode::OK then sleep 0

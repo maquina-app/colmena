@@ -67,18 +67,7 @@ module Intake
       kinds.grep(String).select { UNSUPPORTED_SANDBOXES.include?(it) }.uniq.map do |kind|
         name = kind.delete_prefix("Nexo::Sandboxes::").downcase
         finding("unsupported_sandbox", "high", "sandbox #{name} can't run on this server", "name" => name, "key" => "sandbox")
-      end + shared_sandboxes(kinds)
-    end
-
-    # A Nexo::Sandboxes::Local built when the package loads (`sandbox Nexo::Sandboxes::Local.new`)
-    # is made outside any run, so every run in the worker would share its one workspace; `sandbox
-    # :local` gets a fresh workspace per run (Worker::Hooks::LocalSandbox).
-    SHARED_SANDBOX = "Nexo::Sandboxes::Local"
-
-    def self.shared_sandboxes(kinds)
-      return [] unless kinds.include?(SHARED_SANDBOX)
-
-      [finding("shared_sandbox", "high", "a prebuilt local sandbox would be shared by every run", "key" => "sandbox")]
+      end
     end
 
     def self.finding(category, severity, message, data)

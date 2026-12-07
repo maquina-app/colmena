@@ -142,7 +142,6 @@ es:
       categories:
         unsupported_isolation: "Este servidor ejecuta los agentes como procesos, no en contenedores"
         unsupported_sandbox: "Pide un sandbox que este servidor no puede correr: %{name}"
-        shared_sandbox: "Crea su sandbox local una sola vez, compartido por todas las ejecuciones"
         intent_mismatch: "La intención y el código no coinciden"
         suspicious: "Algo en el código parece sospechoso"
         review_unavailable: "No se pudo hacer la revisión con LLM"
@@ -168,8 +167,8 @@ es:
       details:
         unsupported_isolation: "Quita isolation: container de nexo.yml para ejecutarlo aquí."
         unsupported_sandbox: "Aquí los comandos de shell corren como procesos aislados. Usa sandbox :local o :virtual."
-        shared_sandbox: "Un sandbox creado al cargar el paquete usa la misma carpeta en todas las ejecuciones, así que una podría leer lo que dejó otra. Usa sandbox :local."
         review_unavailable: "El veredicto sale solo de las demás revisiones. Revisa el proveedor de la revisión en Equipo, Instancia."
+        review_unavailable_no_default_model: "El proveedor de la revisión no tiene modelo predeterminado. Ponle uno en Conexiones o elige otro proveedor en Equipo, Instancia."
         internal_error: "Colmena registró el error. Sube el paquete otra vez o revisa el registro del servidor."
         cell_timeout: "La celda se detuvo tras dos minutos."
         sandbox_unavailable: "Este servidor todavía no puede aislar la revisión. Un operador debe correr bin/colmena doctor; después sube el paquete otra vez."

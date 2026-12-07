@@ -17,6 +17,7 @@ es:
       not_removable: "No puedes quitar a la persona propietaria ni a ti."
     # Validation messages (ActiveModel looks them up as errors.messages.<type>).
     messages:
+      no_default_model: "Ese proveedor no tiene modelo predeterminado. Ponle uno en Conexiones primero."
       blank: "No puede quedar vacío."
       required: "No puede quedar vacío."
       invalid: "No es válido."

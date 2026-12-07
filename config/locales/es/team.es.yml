@@ -145,7 +145,8 @@ es:
       llm_review:
         disabled: "Desactivada"
         option: "%{label} (%{model})"
-        hint: "Envía nexo.yml, su intención y los archivos de herramientas a este proveedor en cada subida."
+        no_model: "%{label} (sin modelo predeterminado)"
+        hint: "Envía a este proveedor el nexo.yml, la intención y los archivos de herramientas de cada paquete subido."
         no_providers: "Agrega un proveedor de modelos en Conexiones para activarla."
       retention:
         days_90: "90 días"

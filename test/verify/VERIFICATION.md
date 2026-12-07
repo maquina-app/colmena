@@ -633,5 +633,10 @@ run offline. Kamal 2.12.0 sets `KAMAL_VERSION` in the app container
 
 ### Docker build
 
-Not run: Docker isn't installed on the machine that built this group. Still to prove:
-`git archive HEAD | docker build -t colmena:check -` and `bin/colmena doctor` in that container.
+Docker isn't installed on the machines that built and reviewed this group, so the proof runs in
+GitHub Actions: the `docker` job in `.github/workflows/ci.yml` runs
+`git archive HEAD | docker build -t colmena:check -` on every push and PR. In the image it loads
+`db/schema.rb` as uid 1000 and runs `bin/colmena doctor` the way the CMD starts the server (uid 1000,
+CAP_SETUID/CAP_SETGID ambient, noroot securebits, umask 027), with throwaway secrets. A failed check
+fails the job. It has not been seen green yet: the first push of this branch is its first run.
+The image has no migrate step: nothing runs `db:migrate` on deploy (a gap from before this spec).

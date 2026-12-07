@@ -142,7 +142,6 @@ en:
       categories:
         unsupported_isolation: "This server runs agents as processes, not containers"
         unsupported_sandbox: "Asks for a sandbox this server can't run: %{name}"
-        shared_sandbox: "Builds its local sandbox once, shared by every run"
         intent_mismatch: "The intent and the code don't match"
         suspicious: "Something in the code looks suspicious"
         review_unavailable: "The LLM review couldn't run"
@@ -168,8 +167,8 @@ en:
       details:
         unsupported_isolation: "Remove isolation: container from nexo.yml to run it here."
         unsupported_sandbox: "Here shell commands run as confined processes. Use sandbox :local or :virtual."
-        shared_sandbox: "A sandbox built when the package loads keeps one folder for every run, so one run could read what another left. Use sandbox :local."
         review_unavailable: "The verdict comes from the other checks alone. Check the review's provider in Team, Instance."
+        review_unavailable_no_default_model: "The review's provider has no default model. Set one in Connections, or pick another provider in Team, Instance."
         internal_error: "Colmena recorded the error. Upload the package again or check the server log."
         cell_timeout: "The cell was stopped after two minutes."
         sandbox_unavailable: "This server can't confine intake yet. An operator must run bin/colmena doctor; then upload the package again."

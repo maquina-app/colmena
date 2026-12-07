@@ -62,7 +62,7 @@ class PipelineTest < ColmenaTest
 
     assert_equal "rejected", status
     assert_equal [%w[docker high], %w[remote high]], version.findings.where(stage: "s5", category: "unsupported_sandbox").order(:id).map { [it.data["name"], it.severity] }
-    assert version.findings.exists?(stage: "s5", category: "shared_sandbox", severity: "high"), "a prebuilt Local is shared by every run"
+    assert_equal ["unsupported_sandbox"], version.findings.where(stage: "s5").distinct.pluck(:category), "a Local, prebuilt or not, is accepted"
     assert_equal "fail", version.reload.step_state("reflect")
     assert_equal "Asks for a sandbox this server can't run: docker", I18n.with_locale(:en) { version.findings.find_by!(category: "unsupported_sandbox").headline }
   end

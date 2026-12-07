@@ -85,6 +85,7 @@ Record non-obvious, likely-to-recur repo behaviour the moment you hit it, withou
 - Rack::Test parses the path with `URI`, so `post "/x?wait=%zz"` raises `URI::InvalidURIError: invalid percent escape` before the app sees it: to test a malformed query, pass `"QUERY_STRING" => "wait=%zz"` in the env hash (the app then gets `Rack::Utils::InvalidParameterError` from `parse_query`). fugit ignores the zone of the `from` time, so a cron in a user zone must carry it in the string (`"0 9 * * * America/Mexico_City"`; see `test/verify/fugit_dst_test.rb`).
 - `colmena/worker` requires `mxc` (for `Colmena::ShellRunner`), so a sibling gem whose tests load the worker needs `mxc` in its own Gemfile's test group, or they fail with `LoadError: cannot load such file -- mxc`. mxc's Landlock backend gives each command its own private `TMPDIR` (`/tmp/mxc-landlock-…`), so a test of a sandboxed command's environment must allow `TMPDIR`.
 - `kamal app exec` runs as root and Kamal 2.12 has no `--user`, so a one-off command that writes app files (`bin/colmena backup`) must run as `setpriv --reuid=1000 --regid=1000 --init-groups bin/colmena …`, or it leaves root-owned files the app can't read.
+- `agent-browser screenshot <relative path>` resolves the path against the cwd of the agent-browser daemon (where its first command ran), not the shell's: shots meant for `/tmp` landed in the repo root. Always pass an absolute path, and `git status` for stray `*.png` before finishing.
 
 ## Definition of done
 

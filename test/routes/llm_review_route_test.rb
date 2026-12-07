@@ -10,6 +10,13 @@ class LlmReviewRouteTest < RouteTest
     sign_in_as owner
 
     patch "/settings", {"team_name" => "Equipo Maquina", "default_locale" => "es", "llm_review_provider_config_id" => config.id.to_s}, SAME_ORIGIN
+    assert_equal 422, last_response.status, "a provider with no default model can't review"
+    assert_includes last_response.body, "Ese proveedor no tiene modelo predeterminado"
+    assert_nil Setting.current.reload.llm_review_provider_config_id
+
+    config.update_column(:default_model, "gpt-4.1-mini")
+
+    patch "/settings", {"team_name" => "Equipo Maquina", "default_locale" => "es", "llm_review_provider_config_id" => config.id.to_s}, SAME_ORIGIN
 
     assert_predicate last_response, :redirect?
     assert_equal config, Setting.current.llm_review_provider_config
@@ -20,6 +27,13 @@ class LlmReviewRouteTest < RouteTest
     assert_equal 422, last_response.status
     assert_equal config, Setting.current.reload.llm_review_provider_config
 
+    config.update_column(:default_model, nil)
+    patch "/settings", {"team_name" => "Colmena", "default_locale" => "es", "llm_review_provider_config_id" => config.id.to_s}, SAME_ORIGIN
+    assert_predicate last_response, :redirect?, "a provider that lost its model doesn't block the other settings"
+    assert_equal "Colmena", Setting.current.reload.team_name
+    get "/team/instance"
+    assert_includes last_response.body, "Ese proveedor no tiene modelo predeterminado", "the field says reviews can't run"
+
     sign_in_as users(:maintainer)
     patch "/settings", {"llm_review_provider_config_id" => ""}, SAME_ORIGIN
     assert_equal 403, last_response.status
@@ -28,10 +42,15 @@ class LlmReviewRouteTest < RouteTest
 
   test "the instance page offers Off and each provider, in es and en" do
     owner = users(:owner)
-    provider_configs(:openai).update_column(:default_model, "gpt-4.1-mini")
     sign_in_as owner
+    {"es" => "OpenAI (sin modelo predeterminado)", "en" => "OpenAI (no default model)"}.each do |locale, label|
+      owner.update_column(:locale, locale)
+      get "/team/instance"
+      assert_includes last_response.body, %(<option value="#{provider_configs(:openai).id}" disabled>#{label}</option>), "a provider with no default model can't be picked"
+    end
+    provider_configs(:openai).update_column(:default_model, "gpt-4.1-mini")
 
-    {"es" => ["Revisión con LLM", "Desactivada", "Envía nexo.yml, su intención"], "en" => ["LLM review", "Off", "its intent and the tool files to this provider"]}.each do |locale, texts|
+    {"es" => ["Revisión con LLM", "Desactivada", "Envía a este proveedor el nexo.yml"], "en" => ["LLM review", "Off", "nexo.yml, intent and tool files to this provider"]}.each do |locale, texts|
       owner.update_column(:locale, locale)
       get "/team/instance"
 
@@ -44,6 +63,7 @@ class LlmReviewRouteTest < RouteTest
 
   test "deleting the provider config turns the review off" do
     config = provider_configs(:openai)
+    config.update_column(:default_model, "gpt-4.1-mini")
     Setting.current.update!(llm_review_provider_config: config)
 
     config.remove!(by: users(:owner))
@@ -74,6 +94,7 @@ class LlmReviewRouteTest < RouteTest
   test "the intake trace shows the review step only when the version has it, in es and en" do
     viewer = users(:viewer)
     version = findings(:new_write).package_version
+    provider_configs(:openai).update_column(:default_model, "gpt-4.1-mini")
     Setting.current.update!(llm_review_provider_config: provider_configs(:openai))
     sign_in_as viewer
 

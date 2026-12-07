@@ -45,14 +45,18 @@ class Finding < ActiveRecord::Base
   def detail
     return "#{message} #{I18n.t("agents.findings.llm_review")}" if from_llm?
 
-    key = "agents.findings.details.#{category}"
-    I18n.t(key, **interpolations).presence if I18n.exists?(key)
+    reason = data.to_h["reason"]
+    key = [*("agents.findings.details.#{category}_#{reason}" if reason), "agents.findings.details.#{category}"].find { I18n.exists?(it) }
+    I18n.t(key, **interpolations).presence if key
   end
 
   def from_llm? = data.to_h["source"] == "llm"
 
-  # "tools/export.rb:6", or "nexo.yml capabilities.write" for a manifest key.
+  # "tools/export.rb:6", or "nexo.yml capabilities.write" for a manifest key; nil for a finding
+  # about the whole package (path ".") with no key.
   def where
+    return if path == "." && data.to_h["key"].blank?
+
     location = line ? "#{path}:#{line}" : path
     [location, data.to_h["key"]].compact.join(" ")
   end

@@ -20,6 +20,7 @@ en:
       blank: "Can't be empty."
       required: "Can't be empty."
       invalid: "Isn't valid."
+      no_default_model: "That provider has no default model. Set one in Connections first."
       inclusion: "Isn't one of the options."
       taken: "Is already in use."
       too_long: "Use at most %{count} characters."

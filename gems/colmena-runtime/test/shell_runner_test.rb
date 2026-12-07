@@ -64,6 +64,28 @@ class ShellRunnerTest < Minitest::Test
     run&.result("done")
   end
 
+  # `sandbox Nexo::Sandboxes::Local.new` when the package loads: built outside any run, it would
+  # share Runtime.workspace, so inside a run every call goes to that run's own workspace.
+  def test_a_local_built_outside_a_run_uses_each_runs_workspace
+    prebuilt = Nexo::Sandboxes::Local.new(cwd: "/", isolation: :none)
+    first, second = %w[r-pre-1 r-pre-2].map { Colmena::Worker::Run.new(it, outbox: Colmena::Worker::Outbox.new) }
+
+    first.within { prebuilt.write("note.txt", "uno") }
+    second.within { prebuilt.write("note.txt", "dos") }
+
+    assert_equal File.realpath(Colmena::Runtime.workspace), prebuilt.cwd, "outside a run it keeps the worker-wide folder"
+    assert_equal File.realpath(first.workspace), first.within { prebuilt.cwd }
+    assert_equal ["uno", "dos"], [first, second].map { |run| File.read(File.join(run.workspace, "note.txt")) }
+    assert_equal ["note.txt"], second.within { prebuilt.files }
+    assert_empty Dir.children(Colmena::Runtime.workspace), "nothing written to the shared folder"
+    refute first.within { prebuilt.files }.empty?
+    if Colmena::ShellRunner.probe.supported?
+      assert_equal File.realpath(second.workspace), second.within { prebuilt.shell("pwd", timeout: 10) }[:stdout].chomp
+    end
+  ensure
+    [first, second].compact.each { it.result("done") }
+  end
+
   # Whatever the package declared (isolation :none, its own cwd, readable paths and env).
   def test_every_local_sandbox_is_rooted_at_the_run_workspace_and_confined
     run = Colmena::Worker::Run.new("r-root", outbox: Colmena::Worker::Outbox.new)

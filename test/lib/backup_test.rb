@@ -26,8 +26,8 @@ class BackupTest < ColmenaTest
 
   def teardown = FileUtils.remove_entry(@dir)
 
-  def backup(at: NOW, directory: File.join(@dir, "backups"))
-    Colmena::Backup.new(database: @database, packages: @packages, directory:, clock: -> { at }, version: "test")
+  def backup(at: NOW, directory: File.join(@dir, "backups"), deadline: Colmena::Backup::DEADLINE)
+    Colmena::Backup.new(database: @database, packages: @packages, directory:, clock: -> { at }, version: "test", deadline:)
   end
 
   test "backup excludes key" do
@@ -72,5 +72,19 @@ class BackupTest < ColmenaTest
 
     assert_raises(Colmena::Backup::Failed) { backup.call }
     assert_empty Colmena::Backup.archives(File.join(@dir, "backups"))
+  end
+
+  # More than one batch of pages: the copy always steps PAGES at a time and gives up past the
+  # deadline rather than copying the rest in one call that wouldn't yield.
+  test "a copy longer than its deadline fails and leaves no archive" do
+    SQLite3::Database.new(@database) do |db|
+      db.execute("CREATE TABLE ballast (b BLOB)")
+      db.execute("INSERT INTO ballast VALUES (zeroblob(4 * 1024 * 1024))")
+    end
+
+    assert_raises(Colmena::Backup::Failed) { backup(deadline: 0).call }
+    assert_empty Colmena::Backup.archives(File.join(@dir, "backups"))
+    assert_empty Dir.children(File.join(@dir, "backups")), "no partial or staging left"
+    assert_operator backup.call.bytes, :>, 0, "with time to finish, the batches complete"
   end
 end

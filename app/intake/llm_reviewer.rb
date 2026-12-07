@@ -47,6 +47,11 @@ module Intake
 
     class Error < StandardError; end
 
+    # The chosen provider has no default model (removed after it was chosen): nothing to ask.
+    class NoModel < Unavailable
+      def reason = "no_default_model"
+    end
+
     # The checked findings (Pipeline#record hashes) and the worker's usage lines.
     Answer = Data.define(:findings, :usage)
 
@@ -59,6 +64,8 @@ module Intake
 
     # Reviews version with provider_config's default model, its findings written in locale.
     def call(version, provider_config, locale:)
+      raise NoModel if provider_config.default_model.blank?
+
       request = self.class.request(version, locale:)
       configure = {"type" => "configure", "providers" => [{"provider" => provider_config.provider, "api_key" => provider_config.secret&.value,
                                                            "base_url" => provider_config.effective_base_url, "model" => provider_config.default_model}.compact]}

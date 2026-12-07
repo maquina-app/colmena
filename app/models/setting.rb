@@ -50,8 +50,14 @@ class Setting < ActiveRecord::Base
 
   private
 
+  # The review asks the provider's default model: a provider without one can't be chosen. Checked
+  # only when the choice changes, so a provider that loses its model later doesn't block saving
+  # the other settings (the upload's review note says why instead).
   def llm_review_provider_exists
-    errors.add(:llm_review_provider_config_id, :invalid) unless ProviderConfig.exists?(llm_review_provider_config_id)
+    provider = llm_review_provider_config
+    return errors.add(:llm_review_provider_config_id, :invalid) unless provider
+
+    errors.add(:llm_review_provider_config_id, :no_default_model) if provider.default_model.blank? && will_save_change_to_llm_review_provider_config_id?
   end
 
   def public_url_is_http

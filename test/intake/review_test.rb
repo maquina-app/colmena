@@ -101,6 +101,23 @@ class ReviewTest < ColmenaTest
     refute_match(/RubyLLM|ServerError/, log.string)
   end
 
+  test "a provider that lost its default model gets a note saying why, and no worker starts" do
+    turn_on!
+    provider_configs(:openai).update_column(:default_model, nil)
+    version = upload
+    log = StringIO.new
+
+    assert_equal "ready", pipeline(version, log: Colmena::Log.new(log)).call
+    assert_equal "fail", version.reload.step_state("review")
+    assert_empty FakeLaunch.started, "no review worker started"
+    note = version.findings.find_by!(stage: "s7")
+    assert_equal ["review_unavailable", {"reason" => "no_default_model"}], [note.category, note.data]
+    assert_equal "The review's provider has no default model. Set one in Connections, or pick another provider in Team, Instance.",
+      I18n.with_locale(:en) { note.detail }
+    assert_nil note.where, "a note about the whole package names no file"
+    assert_match(/event=intake.review_failed package_version_id=#{version.id} error_class=Intake::LlmReviewer::NoModel/, log.string)
+  end
+
   test "the request holds the intent, the file list and the tool sources within the caps" do
     version = upload
     app = version.runtime_path.join("app")
@@ -138,7 +155,10 @@ class ReviewTest < ColmenaTest
 
   private
 
-  def turn_on! = Setting.current.update!(llm_review_provider_config: provider_configs(:openai))
+  def turn_on!
+    provider_configs(:openai).update_column(:default_model, "gpt-4.1-mini")
+    Setting.current.update!(llm_review_provider_config: provider_configs(:openai))
+  end
 
   def reviewing(**script)
     FakeLaunch.worker = FakeWorker.new(script: FakeWorker.reviews(**script)).tap { @closing << it }

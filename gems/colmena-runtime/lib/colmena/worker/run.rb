@@ -48,6 +48,10 @@ module Colmena
       # the only place its shell commands may write. Made on first use, removed with the result.
       def workspace = @lock.synchronize { @workspace ||= Dir.mktmpdir("run") }
 
+      # This run's own Nexo::Sandboxes::Local, for a Local the package built outside any run
+      # (Hooks::LocalSandbox forwards to it, while this run is Run.current): rooted at #workspace.
+      def local_sandbox = @local_sandbox ||= Nexo::Sandboxes::Local.new
+
       # A shell command found no sandbox to run in: the host logs it (ids only).
       def shell_unavailable = @outbox.write({type: "shell_unavailable", run_id: id})
 
@@ -193,6 +197,7 @@ module Colmena
       end
 
       def remove_workspace
+        @local_sandbox = nil
         dir = @lock.synchronize { @workspace.tap { @workspace = nil } }
         FileUtils.rm_rf(dir) if dir
       end

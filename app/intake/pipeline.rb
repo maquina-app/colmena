@@ -143,7 +143,9 @@ module Intake
       step(PackageVersion::REVIEW_STEP, "ok")
     rescue => error # whatever went wrong, a review never rejects
       @log.error("intake.review_failed", package_version_id: @version.id, error_class: error.class.name)
-      record("stage" => "s7", "category" => "review_unavailable", "severity" => "info", "path" => ".", "message" => "The LLM review couldn't run (#{error.class.name.split("::").last})")
+      reason = error.respond_to?(:reason) ? {"reason" => error.reason} : {}
+      record("stage" => "s7", "category" => "review_unavailable", "severity" => "info", "path" => ".",
+        "message" => "The LLM review couldn't run (#{error.class.name.split("::").last})", "data" => reason)
       step(PackageVersion::REVIEW_STEP, "fail")
     end
 
