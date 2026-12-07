@@ -66,7 +66,7 @@ class ConfigurationTest < Minitest::Test
 
     error, result = lines.all
     assert_equal({"type" => "error", "message" => "ArgumentError: unknown provider mystery"}, error)
-    assert_equal "not_configured: ArgumentError: unknown provider mystery", result["error"]
+    assert_equal "not_configured: ArgumentError", result["error"]
   end
 
   private

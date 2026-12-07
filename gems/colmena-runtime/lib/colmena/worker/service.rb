@@ -71,6 +71,7 @@ module Colmena
         return error("already configured") if Runtime.settings
 
         @configure_error = nil
+        @configure_error_class = nil
         settings = Configuration.settings(message)
         Configuration.apply(settings)
         Runtime.settings = settings
@@ -78,11 +79,14 @@ module Colmena
         @package.load(settings.entry)
       rescue Package::Error, StandardError, ScriptError => e
         @configure_error = describe(e, settings)
+        @configure_error_class = e.class.name
         error(@configure_error)
       end
 
-      # Why a run can't start: "not_configured", with the configure error when there was one.
-      def not_configured = ["not_configured", @configure_error].compact.join(": ")
+      # Why a run can't start: "not_configured", with the configure error's class when there was
+      # one. The message goes only to the host's log (the `error` line): a run page shows no text
+      # that could quote part of a bound credential.
+      def not_configured = ["not_configured", @configure_error_class].compact.join(": ")
 
       def execute(message)
         run = Run.new(message["run_id"].to_s, outbox:)
