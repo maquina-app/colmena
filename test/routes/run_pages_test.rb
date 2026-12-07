@@ -67,6 +67,32 @@ class RunPagesTest < RouteTest
     assert_includes last_response.body, "&quot;reply&quot;: &quot;hola&quot;"
   end
 
+  test "a model with no price never reads as free, in es and en" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    run = run.reload
+    run.record_usage!({"provider" => "ollama", "model" => "llama3.2", "input_tokens" => 900, "output_tokens" => 40, "cost" => nil})
+    run.finish!("done", result: {})
+    words = {"es" => {price: "Sin precio", lede: "los modelos usados no tienen precio"}, "en" => {price: "No price", lede: "the models used have no price"}}
+    sign_in_as users(:owner)
+    words.each do |locale, text|
+      users(:owner).update_column(:locale, locale)
+      get "/runs"
+      assert_includes last_response.body, %(data-runs-part="num">#{text[:price]}</td>), locale
+      assert_includes last_response.body, text[:lede]
+      refute_includes last_response.body, "$0.000"
+      get "/runs/#{run.id}"
+      assert_includes last_response.body, %(<span data-runs-part="num">#{text[:price]}</span>)
+    end
+
+    run.record_usage!({"provider" => "openai", "model" => "gpt-5", "input_tokens" => 10, "output_tokens" => 5, "cost" => "0.0071"})
+    get "/runs"
+    assert_includes last_response.body, %(data-runs-part="num">$0.007+</td>), "part priced: at least that much"
+    assert_includes last_response.body, "$0.007+ USD in model costs"
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, "$0.007+ USD"
+  end
+
   test "a run from another day names its date" do
     run = finished_run
     run.update_columns(created_at: 3.days.ago)

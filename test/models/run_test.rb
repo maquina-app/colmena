@@ -117,7 +117,7 @@ class RunTest < ColmenaTest
     end
     start.update_columns(created_at: 8.days.ago)
 
-    assert_equal Run::Summary.new(count: 3, failed: 2, cost_micros: 5_000), Run.summary
+    assert_equal Run::Summary.new(count: 3, failed: 2, cost_micros: 5_000, unpriced: false), Run.summary
   end
 
   test "parse input" do
