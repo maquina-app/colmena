@@ -65,8 +65,9 @@ RUN groupadd --system --gid 1000 colmena && \
 ENV COLMENA_WORKER_USER="colmena-worker"
 
 # The container starts as root only to hand the server, as uid 1000 with its groups, exactly
-# CAP_SETUID and CAP_SETGID (ambient): Workers::Launch needs them for `setpriv` to colmena-worker,
-# and the worker, started with --inh-caps=-all, keeps none (bin/colmena doctor shows the check).
+# CAP_SETUID, CAP_SETGID and CAP_KILL (ambient): Workers::Launch needs the first two for `setpriv`
+# to colmena-worker and the third to stop a worker, a process of another user. The worker,
+# started with --inh-caps=-all, keeps none (bin/colmena doctor shows the check).
 # noroot securebits: even a switch to uid 0 regains no capabilities. umask 027: nothing the
 # server writes (the database included) is readable by others. `kamal app exec` runs as root
 # (Kamal 2.12 has no --user): start the command with `setpriv --reuid=1000 --regid=1000
@@ -74,5 +75,5 @@ ENV COLMENA_WORKER_USER="colmena-worker"
 # `bin/colmena prepare` creates and migrates the database as that same user (a no-op when nothing
 # is pending), so a fresh volume or a deploy with new migrations is ready before /up is asked.
 EXPOSE 80
-CMD ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--inh-caps=+setuid,+setgid", "--ambient-caps=+setuid,+setgid", \
+CMD ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--inh-caps=+setuid,+setgid,+kill", "--ambient-caps=+setuid,+setgid,+kill", \
      "--securebits=+noroot,+noroot_locked", "--", "sh", "-c", "umask 027 && bin/colmena prepare && exec bundle exec falcon host falcon.rb"]

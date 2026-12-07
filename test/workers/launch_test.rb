@@ -106,11 +106,13 @@ class LaunchTest < ColmenaTest
     assert_match(/Landlock is off/, found.reason)
   end
 
-  test "switching needs CAP_SETUID and CAP_SETGID in the effective set" do
+  test "switching needs CAP_SETUID, CAP_SETGID and CAP_KILL in the effective set" do
     Tempfile.create("status") do |file|
-      file.write("Name:\tx\nCapEff:\t00000000000000c0\n")
+      file.write("Name:\tx\nCapEff:\t00000000000000e0\n")
       file.flush
       assert Workers::Launch.switch_caps?(file.path)
+      File.write(file.path, "CapEff:\t00000000000000c0\n")
+      refute Workers::Launch.switch_caps?(file.path), "a worker it can start but not stop"
       File.write(file.path, "CapEff:\t0000000000000080\n")
       refute Workers::Launch.switch_caps?(file.path)
     end

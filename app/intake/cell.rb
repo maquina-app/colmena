@@ -28,7 +28,7 @@ module Intake
     UNPACK_COMMAND = [*NEXO_PACK, "unpack"].freeze
     # mxc has no open-files limit: every command starts through this, which sets one and execs it.
     FILE_LIMIT = [RbConfig.ruby, "-e", "Process.setrlimit(:NOFILE, 256); exec(*ARGV)"].freeze
-    # The server may hold CAP_SETUID/CAP_SETGID as ambient capabilities (the Dockerfile's CMD, for
+    # The server may hold CAP_SETUID/CAP_SETGID/CAP_KILL as ambient capabilities (the Dockerfile's CMD, for
     # Workers::Launch); a child inherits them unless the inheritable set is cleared first.
     SETPRIV = "/usr/bin/setpriv"
     DROP_CAPS = File.executable?(SETPRIV) ? [SETPRIV, "--inh-caps=-all", "--"].freeze : [].freeze
