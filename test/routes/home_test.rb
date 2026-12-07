@@ -16,9 +16,9 @@ class HomeTest < RouteTest
 
     assert_equal 200, last_response.status
     assert_includes last_response.body, %(<html lang="es" )
-    assert_includes last_response.body, "Los agentes de tu equipo, en casa."
+    assert_includes last_response.body, "Ejecuciones recientes"
     assert_equal "no-store", last_response.headers["cache-control"]
-    assert_includes last_response.body, %(<div data-component="empty">), "layout must output the view unescaped"
+    assert_includes last_response.body, %(<table data-component="row_list">), "layout must output the view unescaped"
   end
 
   test "renders in English for a user who chose it" do
@@ -26,7 +26,39 @@ class HomeTest < RouteTest
     get "/"
 
     assert_includes last_response.body, %(<html lang="en" )
-    assert_includes last_response.body, "Your team&#39;s agents, at home."
+    assert_includes last_response.body, "Recent runs"
+  end
+
+  test "home shows what waits for a person, the latest runs and the agents, in es and en" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    owner = users(:owner)
+    sign_in_as owner
+    {"es" => {nothing: "Nada espera a una persona.", waiting: "1 ejecución espera a una persona", open: "Abrir la bandeja"},
+     "en" => {nothing: "Nothing waits for a person.", waiting: "1 run waits for a person", open: "Open the Inbox"}}.each do |locale, text|
+      owner.update_column(:locale, locale)
+      run.update_columns(status: "queued")
+      get "/"
+      body = last_response.body
+      assert_includes body, text[:nothing], locale
+      assert_includes body, %(href="/runs/#{run.id}")
+      assert_includes body, %(href="/agents/support-triage" data-row-list-part="title">support-triage</a>)
+      refute_includes body, "next changes"
+
+      run.update_columns(status: "suspended")
+      get "/"
+      assert_includes last_response.body, %(<span data-component="status" data-variant="waiting">#{text[:waiting]}</span>)
+      assert_includes last_response.body, %(<a href="/inbox" data-component="button" data-variant="primary" data-size="sm">#{text[:open]}</a>)
+    end
+  end
+
+  test "an empty instance says how to add the first agent" do
+    Package.update_all(active_version_id: nil)
+    [Trigger, PackageBinding, Finding, PackageVersion, Package].each(&:delete_all)
+    sign_in_as users(:owner)
+    get "/"
+    assert_includes last_response.body, "Aún no hay agentes en la colmena"
+    assert_includes last_response.body, "Aún no hay ejecuciones."
+    assert_includes last_response.body, %(href="/agents/new")
   end
 
   test "renders the generated import map tags" do

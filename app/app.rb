@@ -86,6 +86,8 @@ class App < Roda
   end
 
   IMMUTABLE = "public, max-age=31536000, immutable"
+  # The home page's recent runs and agents.
+  HOME_ROWS = 5
 
   route do |r|
     r.public
@@ -133,7 +135,9 @@ class App < Roda
       Time.use_zone(current_user.time_zone) do
         r.root do
           authorize! :read
-          view "home/show"
+          view "home/show", locals: {waiting: Run.suspended.count, summary: Run.summary,
+                                     runs: Run.newest_first.limit(HOME_ROWS).includes(:package, :package_version).to_a,
+                                     packages: Package.includes(:active_version).order(:name).limit(HOME_ROWS).to_a}
         end
         r.hash_branches
       end

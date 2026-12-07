@@ -3,9 +3,18 @@ es:
     name: "Colmena"
     tagline: "Los agentes de tu equipo, en casa."
   home:
-    title: "Colmena está en marcha"
-    status_title: "Aún no hay agentes en la colmena"
-    status_body: "Esta instancia responde y su base de datos está lista. Agentes, ejecuciones y disparadores llegan en los siguientes cambios."
+    inbox: "Bandeja"
+    waiting:
+      one: "1 ejecución espera a una persona"
+      other: "%{count} ejecuciones esperan a una persona"
+    open_inbox: "Abrir la bandeja"
+    nothing_waiting: "Nada espera a una persona."
+    runs: "Ejecuciones recientes"
+    all_runs: "Todas las ejecuciones"
+    no_runs: "Aún no hay ejecuciones."
+    all_agents: "Todos los agentes"
+    no_agents: "Aún no hay agentes en la colmena"
+    no_agents_body: "Sube un paquete .nexo para agregar el primero."
   components:
     dialog:
       close: "Cerrar"

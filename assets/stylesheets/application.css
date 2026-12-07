@@ -415,6 +415,16 @@
   }
 }
 
+/* Home */
+@layer components {
+  [data-home-part="section"] + [data-home-part="section"] { margin-top: 32px; }
+  [data-home-part="section"] h2 { margin-bottom: 2px; }
+  [data-home-part="title"] { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  [data-home-part="title"] a { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-home-part="title"] a:hover { color: var(--foreground); }
+  [data-home-part="line"] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+}
+
 /* Agents */
 @layer components {
   [data-page-part="crumbs"] { margin-bottom: 12px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
