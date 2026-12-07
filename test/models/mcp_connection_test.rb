@@ -47,6 +47,15 @@ class McpConnectionTest < ColmenaTest
     assert_nil connection.access_expires_at
   end
 
+  test "a token without a refresh token serves until it lapses" do
+    connection = connect!(@server, access_expires_at: 30.seconds.from_now, refresh_token: nil)
+    transport = FakeOAuth.new
+
+    assert_equal({"access_token" => "at-0"}, McpConnection.token_for(version_id: @version.id, server: "linear", transport:))
+    assert_empty transport.calls
+    refute connection.reload.expired?
+  end
+
   test "an expired token without a refresh token expires the connection" do
     connection = connect!(@server, access_expires_at: 1.minute.ago, refresh_token: nil)
     broadcaster = Colmena::Broadcaster.new

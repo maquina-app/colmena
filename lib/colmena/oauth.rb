@@ -140,14 +140,17 @@ module Colmena
     end
 
     # The MCP server's canonical URI for the `resource` parameter: lowercase scheme and host, no
-    # fragment, no trailing slash.
+    # fragment, no trailing slash. Anything that isn't an absolute URL comes back as given (a
+    # server's metadata may say anything).
     def resource(url)
       uri = URI.parse(url.to_s)
-      return url.to_s unless uri.host
+      return url.to_s unless uri.host && uri.scheme
       uri.fragment = nil
       uri.scheme = uri.scheme.downcase
       uri.host = uri.host.downcase
       uri.to_s.delete_suffix("/")
+    rescue URI::InvalidURIError
+      url.to_s
     end
 
     # A PKCE verifier (64 characters of base64url) and its S256 challenge.

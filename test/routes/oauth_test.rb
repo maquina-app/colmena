@@ -58,8 +58,10 @@ class OAuthTest < RouteTest
     assert_in_delta 10.minutes.from_now, attempt.expires_at, 5
     refute_includes attempt.attributes_before_type_cast["secrets"].to_s, verifier
 
+    users(:maintainer).update_column(:locale, "en")
     post "/mcp_servers/#{@server.id}/oauth", {}, HTTP11
     assert_equal 1, McpAuthorization.count, "the session's earlier attempt for the server is replaced"
+    ["Signing in to linear", "Taking you to the server's sign-in page", "Continue to sign in"].each { assert_includes last_response.body, CGI.escapeHTML(it) }
   end
 
   test "start registers a client when the server doesn't take the metadata document" do
@@ -92,15 +94,18 @@ class OAuthTest < RouteTest
 
   test "discovery refuses metadata about another resource or another issuer" do
     sign_in_as users(:maintainer)
-    other_resource = FakeOAuth.discovery
-    other_resource.on("GET https://mcp.linear.example/.well-known/oauth-protected-resource/mcp",
-      [200, {"resource" => "https://evil.example/mcp", "authorization_servers" => [FakeOAuth::ISSUER]}])
+    other_resources = ["https://evil.example/mcp", "//mcp.linear.example/mcp", "not a url"].map do |resource|
+      FakeOAuth.discovery.tap do
+        it.on("GET https://mcp.linear.example/.well-known/oauth-protected-resource/mcp",
+          [200, {"resource" => resource, "authorization_servers" => [FakeOAuth::ISSUER]}])
+      end
+    end
     other_issuer = FakeOAuth.discovery
     other_issuer.on("GET #{FakeOAuth::ISSUER}/.well-known/oauth-authorization-server", [200, {"issuer" => "https://evil.example",
                                                                                               "authorization_endpoint" => "https://evil.example/authorize", "token_endpoint" => "https://evil.example/token",
                                                                                               "code_challenge_methods_supported" => ["S256"], "client_id_metadata_document_supported" => true}])
 
-    [other_resource, other_issuer].each do |transport|
+    [*other_resources, other_issuer].each do |transport|
       McpAuthorization.transport = transport
       post "/mcp_servers/#{@server.id}/oauth", {}, HTTP11
       assert_equal 422, last_response.status
@@ -148,8 +153,14 @@ class OAuthTest < RouteTest
     McpAuthorization.create!(mcp_server: @server, user: users(:maintainer), session: McpAuthorization.find_by(state_digest: McpAuthorization.digest(state)).session,
       state_digest: old, secrets: {"code_verifier" => "v" * 64, "client_id" => "c"}, token_endpoint: FakeOAuth::TOKEN_URL,
       issuer: FakeOAuth::ISSUER, resource: FakeOAuth::MCP_URL, expires_at: 1.second.ago)
+    # Claimed by a callback still exchanging its code: a second callback with the same state loses the claim.
+    claimed = McpAuthorization.digest("claimed-state")
+    McpAuthorization.create!(mcp_server: @server, user: users(:maintainer), session: McpAuthorization.find_by(state_digest: McpAuthorization.digest(state)).session,
+      state_digest: claimed, secrets: {"code_verifier" => "v" * 64, "client_id" => "c"}, token_endpoint: FakeOAuth::TOKEN_URL,
+      issuer: FakeOAuth::ISSUER, resource: FakeOAuth::MCP_URL, expires_at: 10.minutes.from_now, consumed_at: 1.second.ago)
 
     [{"state" => "unknown", "code" => "c"}, {"state" => "stolen-state", "code" => "c"}, {"state" => "old-state", "code" => "c"},
+      {"state" => "claimed-state", "code" => "c"},
       {"state" => state, "error" => "access_denied"}, {"state" => state, "code" => "c"}].each do |params|
       get "/oauth/callback", params
       assert last_response.redirect?, params.inspect
@@ -160,7 +171,8 @@ class OAuthTest < RouteTest
 
     assert_equal 0, McpConnection.count
     assert_empty @transport.posts_to(FakeOAuth::TOKEN_URL), "no code was exchanged"
-    assert_equal [old], McpAuthorization.pluck(:state_digest), "claimed attempts are gone; the expired one waits for cleanup"
+    assert_equal [old, claimed].sort, McpAuthorization.pluck(:state_digest).sort,
+      "attempts this test claimed are gone; the expired one waits for cleanup and the in-flight one for its own callback"
   end
 
   test "callback with another issuer or a failed exchange changes nothing" do

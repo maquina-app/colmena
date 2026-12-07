@@ -107,6 +107,9 @@ class McpConnection < ActiveRecord::Base
   def refresh(server, transport:, broadcaster:, now:)
     grant = credentials.to_h
     if grant["refresh_token"].blank?
+      # Nothing to refresh with: the stored token serves until it lapses.
+      return access_answer if access_expires_at > now
+
       expire!(broadcaster:, now:)
       return expired_answer(server)
     end
