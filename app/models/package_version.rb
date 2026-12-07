@@ -373,6 +373,9 @@ class PackageVersion < ActiveRecord::Base
 
   def activatable? = blocker.nil?
 
+  # Checked and not rejected, and neither in use nor run before: what the Overview offers next.
+  def awaiting_activation? = finished? && !rejected? && !active? && !retired?
+
   # The same bytes uploaded again. A version whose intake didn't finish (it crashed, or the cell
   # was stopped or gave no answer), or that was rejected only for what the host couldn't do
   # (Finding::HOST_BOUND), goes back to uploaded for the runner, claimed with a conditional

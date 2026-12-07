@@ -104,6 +104,7 @@ es:
           text: "Revisar contra su intención"
           sub: "Con %{provider}; el código solo va a tu proveedor"
     overview:
+      pending: "Por activar"
       title: "Lo que puede hacer"
       reflected: "Leído del código y comparado con nexo.yml."
       declared: "Según nexo.yml; el código aún no se ha leído."
@@ -216,6 +217,8 @@ es:
         checking: "Revisando"
       uploaded: "%{date}, %{name}"
       activate: "Activar"
+      approve: "Revisar y aprobar"
+      bind: "Configurar conexiones"
       roll_back: "Volver a esta"
       in_use: "En uso"
       blockers:

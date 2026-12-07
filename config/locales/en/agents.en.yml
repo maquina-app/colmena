@@ -104,6 +104,7 @@ en:
           text: "Review against its intent"
           sub: "With %{provider}, sources stay in your provider"
     overview:
+      pending: "Waiting to activate"
       title: "What it can do"
       reflected: "Read from the code and checked against nexo.yml."
       declared: "From nexo.yml; the code hasn't been read yet."
@@ -216,6 +217,8 @@ en:
         checking: "Checking"
       uploaded: "%{date}, %{name}"
       activate: "Activate"
+      approve: "Review and approve"
+      bind: "Set up connections"
       roll_back: "Roll back to this"
       in_use: "In use"
       blockers:

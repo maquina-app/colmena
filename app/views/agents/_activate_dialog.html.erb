@@ -1,0 +1,18 @@
+<%# The confirmation agents/_activation's Activate button opens; renders nothing unless the version
+    is activatable now. Locals: package, version. %>
+<% if version.activatable? && !version.retired? %>
+  <% active = package.active_version %>
+  <% path = "/agents/#{package.name}/active_version" %>
+  <% body = capture_erb do %>
+    <p><%= active ? t("agents.versions.dialog_body", version: version.version, active: active.version) : t("agents.versions.dialog_body_first", version: version.version) %></p>
+  <% end %>
+  <% footer = capture_erb do %>
+    <form method="post" action="<%= path %>">
+      <%== csrf_tag(path, "PUT") %>
+      <input type="hidden" name="_method" value="put">
+      <input type="hidden" name="version" value="<%= version.version %>">
+      <%== render("components/button", locals: {label: t("agents.versions.confirm", version: version.version), variant: "primary", type: "submit"}) %>
+    </form>
+  <% end %>
+  <%== render("components/dialog", locals: {id: "activate-#{version.id}-dialog", title: t("agents.versions.dialog_title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now")}) %>
+<% end %>
