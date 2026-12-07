@@ -163,6 +163,7 @@ To restore:
 
 - Set `COLMENA_HOSTS` (in `config/deploy.yml`) to the host names the app answers on. Boot refuses to start without it in production.
 - Confirm kamal-proxy forwards the `Host` header: otherwise every page answers 403 while `/up` stays green, and the logs show `event=host.refused`.
+- Serve it over HTTPS (kamal-proxy with `ssl: true`, or a proxy that ends TLS and sends `X-Forwarded-Proto: https`). Production sends HSTS and `upgrade-insecure-requests`, so over plain HTTP no form can finish: the setup and sign-in pages say so, and `/setup` and invitation links refuse to be used until the request arrives over HTTPS.
 - Over HTTPS, confirm the response carries `Strict-Transport-Security` and the `__Host-colmena` cookie arrives with `Secure`.
 - Run `bin/kamal app exec "setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=+setuid,+setgid,+kill --ambient-caps=+setuid,+setgid,+kill --securebits=+noroot,+noroot_locked -- bin/colmena doctor"` (see Isolation) and fix every FAIL.
 - Save a copy of `COLMENA_KEY` outside the server and confirm it in Team, Instance.

@@ -15,6 +15,8 @@ es:
     menu: "Menú"
     auth:
       in_colmena: "en Colmena"
+      https_title: "Colmena debe servirse por HTTPS."
+      https_body: "Por HTTP simple el navegador descarta la sesión y cada formulario se detiene al enviarse. Pon TLS delante de la app (en Kamal, proxy ssl: true) y abre esta página con https://."
     nav:
       runs: "Ejecuciones"
       agents: "Agentes"

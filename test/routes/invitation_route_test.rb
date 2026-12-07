@@ -30,6 +30,15 @@ class InvitationRouteTest < RouteTest
     refute User.exists?(email_address: "pia@example.com")
   end
 
+  test "in production over plain HTTP the link stays unused" do
+    post "/invitations/#{PENDING_INVITATION_TOKEN}", ACCEPT, SAME_ORIGIN.merge("colmena.production" => true, "HTTP_ACCEPT_LANGUAGE" => "en")
+
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "Colmena must be served over HTTPS."
+    refute User.exists?(email_address: "pia@example.com")
+    assert_nil invitations(:pending).reload.accepted_user
+  end
+
   test "an expired token gives 404" do
     travel 73.hours
     get "/invitations/#{PENDING_INVITATION_TOKEN}"

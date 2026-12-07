@@ -15,6 +15,8 @@ en:
     menu: "Menu"
     auth:
       in_colmena: "on Colmena"
+      https_title: "Colmena must be served over HTTPS."
+      https_body: "Over plain HTTP the browser drops the session and every form stops once sent. Put TLS in front of the app (in Kamal, proxy ssl: true) and open this page with https://."
     nav:
       label: "Main"
       runs: "Runs"

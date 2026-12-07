@@ -309,6 +309,8 @@
   [data-auth-part="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
   [data-auth-part="submit"] { margin-top: 10px; }
   [data-auth-part="submit"] [data-component="button"] { width: 100%; }
+  [data-auth-part="https"] { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 24px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; line-height: 18px; }
+  [data-auth-part="https"] [data-component="icon"] { flex: none; margin-top: 1px; color: var(--destructive); }
   [data-auth-part="note"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-auth-part="foot"] { margin-top: 40px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-component="input"][data-variant="mono"] { font-family: var(--font-mono); font-size: 13px; }

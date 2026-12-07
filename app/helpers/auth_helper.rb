@@ -23,6 +23,13 @@ module AuthHelper
 
   def signed_in? = !current_user.nil?
 
+  # Production reached without TLS: HSTS and upgrade-insecure-requests send every redirect after
+  # a form to https://, and the browser drops the Secure session cookie, so no form can finish.
+  # Behind a proxy that ends TLS, Rack reads the scheme from X-Forwarded-Proto or Forwarded.
+  # Anyone can send that header, so this only ever refuses: it must never grant a permission,
+  # set a cookie or pick a redirect. Tests set env["colmena.production"] (no header reaches it).
+  def plain_http? = env.fetch("colmena.production") { Colmena.production? } && !request.ssl?
+
   def can?(action, subject = nil) = Policy.can?(current_user, action, subject)
 
   # Halts with 403 and the forbidden page unless current_user may do action.
