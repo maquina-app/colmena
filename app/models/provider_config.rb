@@ -76,8 +76,10 @@ class ProviderConfig < ActiveRecord::Base
     self.api_key = new_key.to_s.strip.presence
     return errors.add(:api_key, :blank) && false if api_key.nil? || secret.nil?
     return false unless valid? && answers?(api_key)
+    return errors.add(:api_key, :invalid) && false unless secret.replace!(api_key, by:)
 
-    secret.replace!(api_key, by:) || (errors.add(:api_key, :invalid) && false)
+    PackageBinding.reconfigure_workers!(self)
+    true
   end
 
   # PATCH /providers/:id: base URL, default model and optionally a new key (provider.updated
@@ -100,7 +102,11 @@ class ProviderConfig < ActiveRecord::Base
       AuditEvent.record!(actor: by, action: "provider.updated", subject: self, data: {changed: changed_keys})
       true
     end
-    saved || (errors.add(:api_key, :invalid) && false)
+    return errors.add(:api_key, :invalid) && false unless saved
+
+    # The default model only prefills the binding form: workers never read it.
+    PackageBinding.reconfigure_workers!(self) if (changed_keys - ["default_model"]).any?
+    true
   end
 
   # DELETE /providers/:id: the config and its secret.
@@ -110,6 +116,7 @@ class ProviderConfig < ActiveRecord::Base
       secret&.destroy!
       AuditEvent.record!(actor: by, action: "provider.removed", subject: self, data: {label:})
     end
+    PackageBinding.reconfigure_workers!(self)
   end
 
   # Whether the provider answers the test request with 2xx for key; adds the error otherwise.

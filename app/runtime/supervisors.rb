@@ -10,8 +10,8 @@ require_relative "supervisor"
 module Runtime
   # One Runtime::Supervisor per version that is active or still has queued or in-worker runs, checked
   # every POLL seconds and whenever the "supervisors" channel fires (an activation; a
-  # {reconfigure: [version ids]} from McpServer#reconfigure_workers! also restarts those versions'
-  # running supervisors). Others are
+  # {reconfigure: [version ids]} from PackageVersion#bind! or PackageBinding.reconfigure_workers!
+  # also restarts those versions' running supervisors). Others are
   # stopped by cancelling their task. On start it probes whether this host may start workers at
   # all (Workers::Launch#availability), and interrupts runs a previous process left in a worker
   # (#recover); where it can't (production without the worker user or

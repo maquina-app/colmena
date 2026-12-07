@@ -55,6 +55,7 @@ class Secret < ActiveRecord::Base
       save!
       AuditEvent.record!(actor: by, action: "secret.replaced", subject: self)
     end
+    PackageBinding.reconfigure_workers!(self)
     true
   end
 
@@ -64,6 +65,7 @@ class Secret < ActiveRecord::Base
       destroy!
       AuditEvent.record!(actor: by, action: "secret.deleted", subject: self, data: {name:, scope:})
     end
+    PackageBinding.reconfigure_workers!(self)
   end
 
   # "…9f2a", or "••••" when the value was too short to show any of it.

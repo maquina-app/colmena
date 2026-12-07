@@ -15,8 +15,8 @@ module Runtime
   # exits or misses two pings is killed; mxc's own waiter thread reaps it, so the scheduler never
   # waits on the pid twice (test/verify/VERIFICATION.md §0.1). After every death the version's
   # running, cancelling and suspended runs become interrupted, and the worker restarts with
-  # backoff (1 s, 2, 4 … 60 s; reset after HEALTHY seconds up). #restart! (an MCP server's
-  # runnable config changed) kills a live worker, or ends the backoff wait, and starts again now.
+  # backoff (1 s, 2, 4 … 60 s; reset after HEALTHY seconds up). #restart! (a binding, or the
+  # provider config, MCP server or secret it points at, changed) kills a live worker, or ends the backoff wait, and starts again now.
   class Supervisor
     PING = 15
     BOOT_TIMEOUT = 30

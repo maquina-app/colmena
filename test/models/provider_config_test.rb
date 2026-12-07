@@ -86,6 +86,28 @@ class ProviderConfigTest < ColmenaTest
     elsewhere&.close
   end
 
+  test "a new address or key restarts the bound workers; a new default model doesn't" do
+    supervisors = Colmena::Broadcaster.subscribe("supervisors")
+    bound = [package_versions(:triage_132).id, package_versions(:triage_140).id].sort
+    @fake = FakeHttp.new(200, 200, 200)
+    config = provider_configs(:openai)
+    config.update_column(:base_url, @fake.url)
+
+    assert config.update_by({"default_model" => "gpt-5"}, by: users(:owner))
+    assert_nil supervisors.pop(timeout: 0)
+    assert config.update_by({"base_url" => "#{@fake.url}/v1", "api_key" => "sk-typed-again-wxyz"}, by: users(:owner))
+    assert_equal({reconfigure: bound}, supervisors.pop(timeout: 0))
+    assert config.replace_key!("sk-replaced-key-abcd", by: users(:owner))
+    assert_equal({reconfigure: bound}, supervisors.pop(timeout: 0))
+    config.remove!(by: users(:owner))
+    assert_equal({reconfigure: bound}, supervisors.pop(timeout: 0))
+
+    assert secrets(:slack_bot).replace!("xoxb-new-value-1234", by: users(:owner))
+    assert_equal({reconfigure: bound}, supervisors.pop(timeout: 0), "a bound package secret")
+  ensure
+    Colmena::Broadcaster.unsubscribe("supervisors", supervisors)
+  end
+
   test "the test call reads only the status, not the body" do
     @fake = FakeHttp.new(200, stall: true)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

@@ -270,6 +270,31 @@ class PackageVersionTest < ColmenaTest
     assert_equal %w[model HELPDESK_TOKEN], version.bindings.order(:id).pluck(:requirement)
   end
 
+  test "a binding save that changes a row restarts the version's worker; an unchanged one doesn't" do
+    broadcaster = Colmena::Broadcaster.new
+    supervisors = broadcaster.subscribe("supervisors")
+    version = package_versions(:triage_140)
+
+    assert version.bind!(bound_params.merge("model" => "gpt-5-mini"), by: users(:owner), broadcaster:)
+    assert_nil supervisors.pop(timeout: 0), "the same bindings again"
+
+    assert version.bind!(bound_params.merge("model" => "qwen3:4b"), by: users(:owner), broadcaster:)
+    assert_equal({reconfigure: [version.id]}, supervisors.pop(timeout: 0))
+    assert version.bind!(bound_params.merge("model" => "qwen3:4b", "mcp" => {"linear" => ""}), by: users(:owner), broadcaster:)
+    assert_equal({reconfigure: [version.id]}, supervisors.pop(timeout: 0), "a dropped row")
+  end
+
+  test "a change to a bound provider, MCP token or secret restarts the workers bound to it" do
+    broadcaster = Colmena::Broadcaster.new
+    supervisors = broadcaster.subscribe("supervisors")
+    both = [package_versions(:triage_132).id, package_versions(:triage_140).id].sort
+
+    assert_equal both, PackageBinding.reconfigure_workers!(provider_configs(:openai), broadcaster:)
+    assert_equal({reconfigure: both}, supervisors.pop(timeout: 0))
+    assert_equal both, PackageBinding.reconfigure_workers!(secrets(:slack_bot), broadcaster:)
+    assert_equal [], PackageBinding.reconfigure_workers!(secrets(:openai_key), broadcaster:), "a provider key is bound through its config"
+  end
+
   test "form bindings pre-fill from the active version until some are saved" do
     version = package_versions(:triage_150)
     assert_equal package_bindings(:triage_140_linear), version.form_bindings[%w[mcp linear]]
