@@ -38,12 +38,13 @@ end
 require_relative "../config/boot"
 
 if ARGV == ["prepare"]
+  require_relative "../lib/colmena/log"
   begin
     Colmena::Database.connect!
     applied = Colmena::Database.prepare!
     version = Colmena::Database.migration_context.current_version
   rescue => error
-    $stderr.write("Database preparation failed: #{error.class}: #{error.message}\n")
+    $stderr.write("Database preparation failed: #{error.class}: #{Colmena::Log.scrub(error.message)}\n")
     exit 1
   end
   puts(applied.empty? ? "Database up to date at version #{version}." : "Applied #{applied.size} migrations; database at version #{version}.")
