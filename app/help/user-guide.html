@@ -1,0 +1,348 @@
+<!-- Generated from docs/user-guide.md by `rake help:build`. Do not edit by hand. -->
+<h1 id="user-guide">User guide</h1>
+
+<p>How to use Colmena once it is running: setting it up, the team, connections, packages, runs, the Inbox, triggers and costs. For running the server, see the deploy guide (<code>docs/deploy-guide.md</code>). For writing packages, see the package author guide (<code>docs/package-author-guide.md</code>).</p>
+
+<p>The interface is in Spanish and English. Each person picks a language and a time zone for themselves.</p>
+
+<nav aria-label="Contents" data-help-part="toc">
+  <ul>
+    <li><a href="#first-setup">First setup</a></li>
+    <li><a href="#team-and-roles">Team and roles</a></li>
+    <li><a href="#model-providers">Model providers</a></li>
+    <li><a href="#secrets-and-mcp-servers">Secrets and MCP servers</a></li>
+    <li><a href="#packages">Packages</a></li>
+    <li><a href="#runs">Runs</a></li>
+    <li><a href="#the-inbox">The Inbox</a></li>
+    <li><a href="#triggers">Triggers</a></li>
+    <li><a href="#usage-and-cost">Usage and cost</a></li>
+  </ul>
+</nav>
+<h2 id="first-setup">First setup</h2>
+
+<ol>
+  <li>
+    <p>Start the server. On first boot it prints a one-time setup token to its log:</p>
+
+    <pre><code> Colmena setup: open /setup and paste this token: cst_…
+</code></pre>
+
+    <p>In development that is the <code>bin/dev</code> terminal. In production it is <code>bin/kamal app logs</code> (see the deploy guide). The token lives only in that process: if the server restarts before setup is done, it prints a new one.</p>
+  </li>
+  <li>
+    <p>Open the app. Every page redirects to <code>/setup</code> until the first account exists. Paste the token and fill in the team name, your name, email, a password of at least 12 characters, your language and your time zone. You become the <strong>owner</strong>.</p>
+  </li>
+  <li>
+    <p>Set up two-step sign-in. Scan the QR code with an authenticator app (or type the key it shows) and enter the 6-digit code. Colmena then shows 10 recovery codes once: save them. Each works once, in place of a code from your phone.</p>
+  </li>
+</ol>
+
+<p>After this, <code>/setup</code> answers 404. Signing in is always email and password, then a 6-digit code (or “Use a recovery code”). Too many wrong codes lock the code step for a while.</p>
+
+<p>The home page shows what needs attention: the last 7 days of runs, how many runs wait for a person (with a link to the Inbox), the latest runs and the agents.</p>
+
+<p>Then, in <strong>Team and settings → Instance</strong>:</p>
+
+<ul>
+  <li>Set the <strong>public URL</strong> (for example <code>https://colmena.example.com</code>). It is used in webhook URLs and invitation links, and OAuth MCP servers need it to be https.</li>
+  <li>Pick the default language and how long run history is kept (90 days, 1 year, or always).</li>
+  <li>Save a copy of <code>COLMENA_KEY</code> outside the server (ask whoever deployed it) and tick “I’ve saved a copy of COLMENA_KEY”. Doctor shows a to do until someone does.</li>
+</ul>
+
+<h2 id="team-and-roles">Team and roles</h2>
+
+<p><strong>Team and settings → People</strong> lists everyone. “Invite someone” takes an email and a role and shows the invitation link once: copy it and send it yourself. The link works for 72 hours. The person picks a name, password, language and time zone, then sets up their authenticator app.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Role</th>
+      <th>Can</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Owner</td>
+      <td>Everything, including people, model providers, local MCP commands and instance settings. There is one owner; the role can’t be changed or given.</td>
+    </tr>
+    <tr>
+      <td>Maintainer</td>
+      <td>Uploads, approves and activates agents; binds their connections (except the model provider); manages triggers, secrets, MCP servers and their own API tokens.</td>
+    </tr>
+    <tr>
+      <td>Operator</td>
+      <td>Runs agents, retries and cancels runs, decides in the Inbox, signs in to OAuth MCP servers.</td>
+    </tr>
+    <tr>
+      <td>Viewer</td>
+      <td>Reads agents, runs, conversations and the audit log.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The owner can change a role, export a person’s data as JSON, or remove a person. Removing erases their personal data and closes their sessions; their history stays.</p>
+
+<p>Other tabs:</p>
+
+<ul>
+  <li><strong>API tokens</strong> (owner and maintainer): tokens for <code>nexo-pack push</code> from a terminal or CI. A token acts with your role and is shown once.</li>
+  <li><strong>Audit log</strong> (everyone): who changed what.</li>
+  <li><strong>Notifications</strong> (owner): where the team hears that a run waits for a person. See <a href="#the-inbox">the Inbox</a>.</li>
+  <li><strong>Instance</strong> (owner): the settings above, and the optional LLM review of uploaded packages.</li>
+</ul>
+
+<h2 id="model-providers">Model providers</h2>
+
+<p><strong>Connections → Model providers</strong>, owner only. “Add provider” asks for a provider type, an optional name, an API key, a base URL and a default model.</p>
+
+<p><strong>Test and save</strong> sends one request, <code>GET &lt;base URL&gt;/models</code>, with the key, and saves only if the provider answers 2xx. A 401 or 403 is “The provider refused this key”; any other status, or no answer, is an error on the base URL. That is all it checks: it doesn’t try the default model, and a provider whose model list answers without checking the key passes with any key.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Provider</th>
+      <th>Base URL</th>
+      <th>Key</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>OpenAI</td>
+      <td>default <code>https://api.openai.com/v1</code></td>
+      <td>required</td>
+    </tr>
+    <tr>
+      <td>Anthropic</td>
+      <td>default <code>https://api.anthropic.com/v1</code></td>
+      <td>required</td>
+    </tr>
+    <tr>
+      <td>Gemini</td>
+      <td>default <code>https://generativelanguage.googleapis.com/v1beta</code></td>
+      <td>required</td>
+    </tr>
+    <tr>
+      <td>Ollama (local)</td>
+      <td>default <code>http://localhost:11434/v1</code></td>
+      <td>none</td>
+    </tr>
+    <tr>
+      <td>Ollama Cloud</td>
+      <td><code>https://ollama.com/v1</code>, as type Ollama</td>
+      <td>required</td>
+    </tr>
+    <tr>
+      <td>OpenAI-compatible</td>
+      <td>required, including its version path (<code>…/v1</code>)</td>
+      <td>optional</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Notes:</p>
+
+<ul>
+  <li><strong>Ollama local.</strong> The base URL must end in <code>/v1</code>; an address with no path (<code>http://localhost:11434</code>) gets <code>/v1</code> added. When Colmena runs in Docker and Ollama runs on the host, <code>localhost</code> is the container: use <code>http://host.docker.internal:11434/v1</code> (on Linux the container needs that name mapped to the host). The provider’s base URL is the one address an agent may reach even when it is private, because the owner typed it.</li>
+  <li><strong>Ollama Cloud.</strong> Use type Ollama with base URL <code>https://ollama.com/v1</code> and your API key. Write model ids without the <code>:cloud</code> suffix. Ollama Cloud’s model list doesn’t need the key, so “Test and save” passes even with a wrong key: you only find out at the first run.</li>
+  <li><strong>OpenAI-compatible.</strong> Any server that speaks OpenAI’s Chat Completions. Give the base URL with its version path, as you would to an OpenAI SDK. With no key, Colmena sends a placeholder key.</li>
+</ul>
+
+<p>The <strong>default model</strong> only prefills the model field when you bind the provider to an agent. Changing a provider’s base URL or key restarts the workers of every agent bound to it, which interrupts their runs in progress. To send the saved key to a new address you must type it again.</p>
+
+<h2 id="secrets-and-mcp-servers">Secrets and MCP servers</h2>
+
+<p><strong>Connections → Secrets</strong> (owner and maintainer) holds values a package asks for in its <code>nexo.yml</code> <code>secrets</code>. Name them in lowercase with dashes (<code>linear-api-key</code>); you pick which one fills each of the package’s names (<code>LINEAR_API_KEY</code>) when you bind the agent. A value is never shown again after you save it; “Replace” changes it.</p>
+
+<p><strong>Connections → MCP servers</strong> (owner and maintainer; operators see it to sign in):</p>
+
+<ul>
+  <li><strong>http</strong> or <strong>sse</strong>: an https URL at a public address. Colmena refuses addresses inside your network. Access is none, a bearer token, or OAuth.</li>
+  <li><strong>OAuth</strong>: needs the instance’s public URL to be https. “Connect” takes you to the server’s sign-in; once you allow access, the server shows Connected. Any operator or above can connect, and the sign-in is the team’s. If it expires, agents using it get an error until someone signs in again, and the team is notified.</li>
+  <li><strong>stdio</strong>: a local command that runs on the server as the worker’s user. Only the owner can allow it (“Review command”); changing the command withdraws the approval.</li>
+</ul>
+
+<p>Changing a secret, a token, a URL or a command restarts the workers of the agents bound to it.</p>
+
+<h2 id="packages">Packages</h2>
+
+<h3 id="uploading">Uploading</h3>
+
+<p><strong>Agents → Upload package</strong> (owner and maintainer) takes a <code>.nexo</code> file up to 25 MB, made with <code>nexo-pack pack</code>. Or push from a terminal with an API token: <code>nexo-pack push --to https://colmena.example.com</code> (see the author guide).</p>
+
+<p>Uploading the same bytes again goes to the existing version. If that version was rejected only for a problem on the server (the wrong Ruby, a failed <code>bundle install</code>, or a worker that couldn’t read the code), or its check never finished, the upload runs intake again (recorded as <code>package.rechecked</code>); a version rejected for its contents stays rejected. A version number that already exists with different contents is refused, unless that version was rejected: then the new upload takes the number over.</p>
+
+<h3 id="intake-and-findings">Intake and findings</h3>
+
+<p>After the upload Colmena checks the package. The page shows each step live:</p>
+
+<ol>
+  <li><strong>Unpack in an isolated cell</strong>: path and size limits.</li>
+  <li><strong>Check nexo.yml</strong>: schema, Ruby 4.0 or 4.1, <code>nexo_ai</code> and <code>Gemfile.lock</code>.</li>
+  <li><strong>Check the code</strong>: no eval, no shell, no direct network.</li>
+  <li><strong>Install its gems</strong>: only from <code>Gemfile.lock</code>.</li>
+  <li><strong>Compare what the code does with what it declares</strong>: tools, permissions, MCP servers, web hosts.</li>
+  <li><strong>Compare with the active version</strong>: what it adds since the version in use.</li>
+  <li><strong>Review against its intent</strong>, only when the LLM review is on (Team → Instance): it sends <code>nexo.yml</code>, the intent and the tool files to the chosen provider.</li>
+</ol>
+
+<p>A failed step stops the ones after it. The verdict is:</p>
+
+<ul>
+  <li><strong>Rejected</strong> when any finding <em>blocks</em> (critical or high). It can’t be activated; fix the package and upload a new file.</li>
+  <li><strong>Needs review</strong> when there are <em>warnings</em> (medium or low).</li>
+  <li><strong>Ready</strong> otherwise. <em>Notes</em> (info) never change the verdict.</li>
+</ul>
+
+<p>The <strong>Findings</strong> tab lists them, each with what to do. The LLM review’s findings are warnings at most; if the review can’t run, the verdict comes from the other checks. The author guide (<code>docs/package-author-guide.md</code>) explains every finding.</p>
+
+<h3 id="overview">Overview</h3>
+
+<p>The agent’s <strong>Overview</strong> shows what it can do: each tool, its capability, and what happens when it is called with trusted input and with untrusted input (webhook input): <strong>Runs</strong>, <strong>Asks a person</strong> or <strong>Never runs</strong>. It is read from the code once intake has run.</p>
+
+<h3 id="connections-bindings">Connections (bindings)</h3>
+
+<p>Each version asks for a model provider and model, plus every MCP server and secret its <code>nexo.yml</code> names. The <strong>Connections</strong> tab (owner and maintainer) is where you pick what fills each one. Only the owner picks the model provider; a maintainer’s save keeps the provider the owner chose.</p>
+
+<p><strong>Carried-over connections.</strong> When intake finishes, a new version that asks for exactly the same connections as the active version takes the active version’s, recorded in the audit log (“Connections carried over from …”). If it asks for anything different, it starts unbound.</p>
+
+<p><strong>Saving interrupts runs.</strong> A worker is configured once, so saving changed connections restarts that version’s worker. If runs are in progress or waiting in the Inbox, Colmena doesn’t save yet: it shows how many would be interrupted and a <strong>Save and interrupt</strong> button. Interrupted runs don’t resume; start them again if you need them.</p>
+
+<h3 id="approving-and-activating-four-eyes">Approving and activating (four eyes)</h3>
+
+<p>A version needs a second person’s approval before activation when it has warnings, or when it reaches something the active version doesn’t (a new tool, MCP server or tool, web host or secret; for a first version, anything it declares). On the Findings tab, another owner or maintainer ticks “I reviewed the warnings” (or “the new capabilities”) and continues. The person who uploaded it can’t approve it, except the owner when no other owner or maintainer exists; that approval is recorded as self-approved.</p>
+
+<p>The agent’s <strong>Overview</strong> shows a version waiting to activate, and each row on <strong>Versions</strong> shows its next step: <strong>Review and approve</strong> (to Findings), <strong>Set up connections</strong>, <strong>Activate</strong>, or what still blocks it. <strong>Activate</strong> asks for confirmation and is possible once nothing blocks: the version isn’t rejected or still checking, has its approval if it needs one, and all its connections are set. New runs use the new version; runs in progress finish on the old one. A version that ran before can be brought back with <strong>Roll back to this</strong>.</p>
+
+<h2 id="runs">Runs</h2>
+
+<p><strong>Run now</strong> on an agent’s Overview (operator and above) runs the active version. Input is a JSON object up to 64 KB, checked against the agent’s input schema; empty sends <code>{}</code>.</p>
+
+<p><strong>Runs</strong> lists every run, newest first, filtered by status, agent and source (schedules, webhooks, by hand, retries). A run page updates live and has three tabs:</p>
+
+<ul>
+  <li><strong>Steps</strong>: model calls, tools used, holds and decisions.</li>
+  <li><strong>Conversation</strong>: the messages, with personal data shown as placeholders (<code>&lt;EMAIL_1&gt;</code>).</li>
+  <li><strong>Input and result</strong>.</li>
+</ul>
+
+<p>The side panel shows the version, duration, model and provider, tokens, cost, permissions, sandbox and decisions.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Status</th>
+      <th>Means</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Queued</td>
+      <td>Waiting for a free slot in the version’s worker.</td>
+    </tr>
+    <tr>
+      <td>Running</td>
+      <td>The agent is working.</td>
+    </tr>
+    <tr>
+      <td>Waiting for a person</td>
+      <td>A call or question is in the Inbox. The run’s time limit is paused.</td>
+    </tr>
+    <tr>
+      <td>Done, Failed</td>
+      <td>Finished.</td>
+    </tr>
+    <tr>
+      <td>Cancelled</td>
+      <td>Someone cancelled it, or it passed its time or cost limit.</td>
+    </tr>
+    <tr>
+      <td>Interrupted</td>
+      <td>Its worker restarted: connections changed, the server restarted or deployed, or the worker died.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Cancel</strong> stops the agent at its next step; tools that already ran are not undone. <strong>Retry</strong> (for failed, cancelled and interrupted runs) starts a new run with the same input on the current active version.</p>
+
+<p>Each package sets its limits in <code>nexo.yml</code>: time (default 600 seconds), runs at once (default 1) and an optional cost cap in USD. Run content is deleted after the retention period in Team, Instance; tokens and costs are kept.</p>
+
+<h2 id="the-inbox">The Inbox</h2>
+
+<p>When an agent calls a tool that needs a person, its run waits in the <strong>Inbox</strong> with its conversation saved. The pane shows the agent, the tool, why it’s waiting, what came before, and the full call. Owners, maintainers and operators decide; viewers only read.</p>
+
+<ul>
+  <li><strong>Approve</strong>: the tool runs and the run continues.</li>
+  <li><strong>Decline</strong>, with an optional reason: the tool doesn’t run, and the agent gets the reason.</li>
+  <li><strong>Always approve</strong>: only for MCP tools. That tool runs without asking on that agent in every run that starts afterwards, except runs with untrusted input. The agent’s Overview lists these under “Always approved”, with <strong>Revoke</strong>.</li>
+  <li><strong>Send answer</strong>: when the agent asked a question instead of calling a tool.</li>
+</ul>
+
+<p>If someone else decided first, you see who. A run waits with no expiry until someone decides, it is cancelled, or its worker restarts.</p>
+
+<p><strong>Notifications</strong> (Team → Notifications, owner): email to everyone who can decide (needs <code>COLMENA_SMTP_URL</code> on the server), a Slack webhook and a Microsoft Teams webhook (https, public addresses), and an optional reminder after 30 minutes or 2 hours. Messages name the agent and the tool and link to the Inbox; they never include the call’s arguments or secrets. “Send test” tries each channel. The team is also notified when an MCP sign-in expires and when a trigger fails three times in a row.</p>
+
+<h2 id="triggers">Triggers</h2>
+
+<p><strong>Triggers</strong> (owner and maintainer create and edit; operators and up use Run now) start an agent’s active version. Each trigger belongs to one agent.</p>
+
+<h3 id="schedules">Schedules</h3>
+
+<ul>
+  <li><strong>Cron</strong>: five fields (minute, hour, day of month, month, day of week). No seconds, no <code>@daily</code> shortcuts. The form previews the next times.</li>
+  <li><strong>Time zone</strong>: each schedule runs in its own zone, defaulting to yours. The preview shows both when they differ. When clocks fall back, a repeated time runs once.</li>
+  <li><strong>Input</strong>: a JSON object, checked against the agent’s input schema when you save.</li>
+  <li><strong>If still running</strong>: skip this time, or queue another run.</li>
+</ul>
+
+<p>A slot missed while the server was down runs once when it comes back. Scheduled runs are trusted input. Resuming a paused schedule picks the next time after now; it doesn’t catch up.</p>
+
+<h3 id="webhooks">Webhooks</h3>
+
+<p>A webhook trigger has a URL, <code>&lt;public URL&gt;/hooks/&lt;id&gt;</code> (the address you opened Colmena at when no public URL is set), and a way to check requests:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Check</th>
+      <th>Secret</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Colmena signature (HMAC)</td>
+      <td>Colmena makes it and shows it once</td>
+    </tr>
+    <tr>
+      <td>GitHub signature</td>
+      <td>Colmena makes it; paste it in the repository’s webhook settings</td>
+    </tr>
+    <tr>
+      <td>Stripe signature</td>
+      <td>Paste the endpoint’s signing secret from Stripe</td>
+    </tr>
+    <tr>
+      <td>Linear signature</td>
+      <td>Paste the secret Linear shows</td>
+    </tr>
+    <tr>
+      <td>Bearer token</td>
+      <td>Colmena makes it and shows it once</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The trigger page shows <strong>How to call it</strong>: the headers each check expects, a curl example for Colmena and bearer, and the recent deliveries with their status. “Replace” makes a new secret (the old one stops working at once) or saves a newly pasted one. The details for senders are in <a href="/help/webhooks">Webhooks</a>.</p>
+
+<p><strong>Trust.</strong> Webhook input is <strong>untrusted</strong> by default, and that is the recommended setting. With untrusted input, writing, shell commands, payments, web access and every MCP tool ask a person in the Inbox, even tools that are always approved, and the payload reaches the model as data, never as instructions. <strong>Trusted</strong> uses the agent’s own permissions; choose it only for senders you control.</p>
+
+<p><strong>Run now</strong> on a webhook trigger replays the newest accepted delivery’s payload, with the trust the trigger has now.</p>
+
+<h3 id="status">Status</h3>
+
+<p>A trigger is On, Paused, or “3 failures in a row” after three failed or interrupted runs in a row (the team is notified). Resuming resets the count. Deleting a trigger deletes its deliveries and secret; the runs it started stay.</p>
+
+<h2 id="usage-and-cost">Usage and cost</h2>
+
+<p>Each model call records its tokens and cost. The <strong>Runs</strong> page starts with the last 7 days: runs, failures and model cost in USD. Each run shows its tokens (in and out) and cost, and so does each row in the list. Cost comes from the price list of the library Colmena uses to call models (ruby_llm); a model it has no price for, such as a local Ollama model, records tokens but no cost and shows “No price”; when only some calls had a price, the cost shows the priced part with a plus (“$0.007+”).</p>
+
+<p>A package’s <code>limits.max_cost_usd</code> cancels a run that passes it (“Cancelled: it passed the … USD cost limit”). Tokens and costs are kept after run retention deletes the content. The LLM review’s calls are recorded against the package version, not a run.</p>
