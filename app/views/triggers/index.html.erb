@@ -3,6 +3,7 @@
   <div>
     <h1><%= t("triggers.title") %></h1>
     <p data-page-part="lede"><%= t("triggers.lede", zone: Time.zone.tzinfo.name) %></p>
+    <p data-page-part="help"><%== render("components/help_link", locals: {topic: :triggers}) %></p>
   </div>
   <% if can?(:manage_triggers) %>
     <div data-page-part="actions">

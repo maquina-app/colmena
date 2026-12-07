@@ -1,0 +1,14 @@
+en:
+  help:
+    # The top bar's "?" (aria-label and tooltip). The guides themselves are in English only.
+    open: "Help"
+    # Context links into the guides (HelpHelper::TOPICS).
+    links:
+      inbox: "Help on the Inbox"
+      runs: "Help on runs"
+      triggers: "Help on triggers"
+      schedules: "Help on schedules"
+      webhooks: "Help on calling a webhook"
+      providers: "Help on model providers"
+      secrets: "Help on secrets and MCP servers"
+      findings: "Help on findings"

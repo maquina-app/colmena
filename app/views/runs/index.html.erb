@@ -5,6 +5,7 @@
   <div>
     <h1><%= t("runs.title") %></h1>
     <p data-page-part="lede"><%= runs_lede(summary) %></p>
+    <p data-page-part="help"><%== render("components/help_link", locals: {topic: :runs}) %></p>
   </div>
   <div data-page-part="actions">
     <%== render("components/button", locals: {label: t("runs.run_agent"), variant: "primary", href: "/agents"}) %>

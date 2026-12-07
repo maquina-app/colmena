@@ -9,7 +9,10 @@
     <% end %>
   <% end %>
   <% foot = capture_erb do %>
-    <kbd data-component="kbd">J</kbd><kbd data-component="kbd">K</kbd> <span><%= t("inbox.queue.foot") %></span>
+    <% if queue.any? %>
+      <kbd data-component="kbd">J</kbd><kbd data-component="kbd">K</kbd> <span><%= t("inbox.queue.foot") %></span>
+    <% end %>
+    <%== render("components/help_link", locals: {topic: :inbox}) %>
   <% end %>
   <main data-inbox-part="pane">
     <% if selected && hold %>
@@ -23,5 +26,5 @@
   </main>
   <%# After the pane in the markup, so Tab reaches Aprobar before the queue rows; CSS puts the
       queue on the left from 821px up, and below the pane on phones. %>
-  <%== render("components/queue", locals: {title: t("inbox.queue.title"), decided: t("inbox.queue.decided_today", count: decided_today), body: items, foot: (queue.any? ? foot : nil)}) %>
+  <%== render("components/queue", locals: {title: t("inbox.queue.title"), decided: t("inbox.queue.decided_today", count: decided_today), body: items, foot:}) %>
 </div>
