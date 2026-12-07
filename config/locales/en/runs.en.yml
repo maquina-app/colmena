@@ -4,6 +4,14 @@ en:
     someone: "someone"
     deleted_trigger: "a deleted trigger"
     run_agent: "Run an agent"
+    at_stake:
+      waiting:
+        one: "1 run waiting for a person"
+        other: "%{count} runs waiting for a person"
+      running:
+        one: "1 run in progress"
+        other: "%{count} runs in progress"
+      and: "and"
     status:
       queued: "Queued"
       running: "Running"

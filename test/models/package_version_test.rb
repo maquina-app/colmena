@@ -284,6 +284,39 @@ class PackageVersionTest < ColmenaTest
     assert_equal({reconfigure: [version.id]}, supervisors.pop(timeout: 0), "a dropped row")
   end
 
+  test "an unconfirmed save that would interrupt runs is held back with their count" do
+    broadcaster = Colmena::Broadcaster.new
+    supervisors = broadcaster.subscribe("supervisors")
+    version = package_versions(:triage_140)
+    runs(:held_refund)
+    Run.start!(version:, payload: {}, started_by: users(:owner), broadcaster:).update!(status: "running")
+    Run.start!(version:, payload: {}, started_by: users(:owner), broadcaster:).update!(status: "done")
+
+    assert_no_difference -> { AuditEvent.where(action: "package.bindings_updated").count } do
+      refute version.bind!(bound_params.merge("model" => "qwen3:4b"), by: users(:owner), confirmed: false, broadcaster:)
+    end
+    assert_equal Run::Stake.new(waiting: 1, running: 1), version.interruptions
+    assert_empty version.binding_errors
+    assert_equal "gpt-5-mini", version.bindings.find_by!(kind: "provider").model
+    assert_nil supervisors.pop(timeout: 0)
+
+    assert version.bind!(bound_params.merge("model" => "gpt-5-mini"), by: users(:owner), confirmed: false, broadcaster:), "no change, no restart"
+    assert_nil version.interruptions
+
+    assert version.bind!(bound_params.merge("model" => "qwen3:4b"), by: users(:owner), broadcaster:)
+    assert_nil version.interruptions
+    assert_equal({reconfigure: [version.id]}, supervisors.pop(timeout: 0))
+  end
+
+  test "an unconfirmed save goes ahead when no run is in the version's worker" do
+    version = package_versions(:triage_150)
+    Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner), broadcaster: Colmena::Broadcaster.new).update!(status: "suspended")
+
+    assert version.bind!(bound_params, by: users(:owner), confirmed: false)
+    assert_nil version.interruptions
+    assert version.bindings_complete?
+  end
+
   test "a change to a bound provider, MCP token or secret restarts the workers bound to it" do
     broadcaster = Colmena::Broadcaster.new
     supervisors = broadcaster.subscribe("supervisors")

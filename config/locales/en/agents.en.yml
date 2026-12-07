@@ -236,6 +236,8 @@ en:
       unset: "Not set"
       owner_sets_provider: "Only the owner sets the model provider."
       save: "Save connections"
+      restart_warning: "Saving restarts the agent's process for version %{version} and interrupts %{list}. Interrupted runs don't resume: start them again if you need them."
+      save_and_interrupt: "Save and interrupt"
       version: "Connections for version %{version}."
       needs_words:
         tools: "tools"

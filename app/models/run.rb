@@ -31,6 +31,12 @@ class Run < ActiveRecord::Base
   # The 7-day lede: runs, failed (failed and interrupted), cost in micros.
   Summary = Data.define(:count, :failed, :cost_micros)
 
+  # What a worker restart would interrupt (Run.at_stake): runs waiting for a person (suspended)
+  # and running ones (running, cancelling).
+  Stake = Data.define(:waiting, :running) do
+    def any? = waiting.positive? || running.positive?
+  end
+
   belongs_to :package
   belongs_to :package_version
   belongs_to :started_by, class_name: "User", optional: true
@@ -89,6 +95,12 @@ class Run < ActiveRecord::Base
     where(package_version_id: version.id, status: IN_WORKER).ids.select do |id|
       find(id).finish!("interrupted", broadcaster:)
     end
+  end
+
+  # The runs a restart of these versions' workers would interrupt (#interrupt_for!), counted.
+  def self.at_stake(version_ids)
+    counts = where(package_version_id: version_ids, status: IN_WORKER).group(:status).count
+    Stake.new(waiting: counts.fetch("suspended", 0), running: counts.fetch("running", 0) + counts.fetch("cancelling", 0))
   end
 
   # GET /runs filters: status, agent (package name), source; keyset paging before an id.

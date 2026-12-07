@@ -64,6 +64,41 @@ class AgentsRouteTest < RouteTest
     assert_equal %w[package.activated package.rolled_back], AuditEvent.where(action: %w[package.activated package.rolled_back]).order(:id).pluck(:action)
   end
 
+  test "a save that would interrupt runs asks first, then saves with confirm" do
+    runs(:held_refund)
+    Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner)).update!(status: "running")
+    sign_in_as users(:owner)
+    params = binding_params.merge("version" => "1.4.0")
+
+    patch "/agents/support-triage/bindings", params, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    body = last_response.body
+    assert_includes body, "Guardar reinicia el proceso del agente de la versión 1.4.0 e interrumpe 1 ejecución que espera a una persona y 1 ejecución en curso."
+    assert_includes body, %(<input type="hidden" name="confirm" value="1">)
+    assert_includes body, ">Guardar e interrumpir</button>"
+    assert_includes body, %(value="gpt-5"), "the typed values stay"
+    assert_equal "gpt-5-mini", package_versions(:triage_140).bindings.find_by!(kind: "provider").model
+
+    users(:owner).update_column(:locale, "en")
+    patch "/agents/support-triage/bindings", params, SAME_ORIGIN
+    assert_includes last_response.body, "Saving restarts the agent&#39;s process for version 1.4.0 and interrupts 1 run waiting for a person and 1 run in progress."
+    assert_includes last_response.body, ">Save and interrupt</button>"
+
+    patch "/agents/support-triage/bindings", params.merge("confirm" => "1"), SAME_ORIGIN
+    assert last_response.redirect?
+    assert_equal "gpt-5", package_versions(:triage_140).bindings.find_by!(kind: "provider").model
+  end
+
+  test "a save with no run at stake doesn't ask" do
+    sign_in_as users(:owner)
+    get "/agents/support-triage/connections?version=1.4.0"
+    refute_includes last_response.body, %(name="confirm")
+
+    patch "/agents/support-triage/bindings", binding_params.merge("version" => "1.4.0"), SAME_ORIGIN
+    assert last_response.redirect?
+    assert_equal "gpt-5", package_versions(:triage_140).bindings.find_by!(kind: "provider").model
+  end
+
   test "a blank model re-renders the form with the error" do
     sign_in_as users(:owner)
     patch "/agents/support-triage/bindings", binding_params.merge("model" => ""), SAME_ORIGIN
