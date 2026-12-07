@@ -87,6 +87,8 @@ class AgentsRouteTest < RouteTest
     patch "/agents/support-triage/bindings", params.merge("confirm" => "1"), SAME_ORIGIN
     assert last_response.redirect?
     assert_equal "gpt-5", package_versions(:triage_140).bindings.find_by!(kind: "provider").model
+    follow_redirect!
+    assert_includes last_response.body, "Connections saved. The agent&#39;s process restarted, interrupting 1 run waiting for a person and 1 run in progress."
   end
 
   test "a save with no run at stake doesn't ask" do

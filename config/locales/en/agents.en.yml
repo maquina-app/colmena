@@ -287,6 +287,7 @@ en:
       rolled_back: "Rolled back to %{version}."
       not_activatable: "%{version} can't be activated. %{reason}."
       bindings_saved: "Connections saved."
+      bindings_saved_interrupting: "Connections saved. The agent's process restarted, interrupting %{list}."
       acknowledged: "Approved."
       acknowledgement_refused: "Only a version with warnings or new capabilities takes an approval."
       own_upload_refused: "You uploaded %{version}, so another owner or maintainer has to approve it."

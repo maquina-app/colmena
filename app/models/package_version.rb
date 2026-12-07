@@ -92,7 +92,7 @@ class PackageVersion < ActiveRecord::Base
   attr_reader :binding_errors
 
   # The runs (Run::Stake) a #bind! held back for confirmation would interrupt; nil otherwise.
-  attr_reader :interruptions
+  attr_reader :interruptions, :interrupted
 
   # Why the last #acknowledge! was refused: :own_upload or :not_needed.
   attr_reader :acknowledgement_refusal
@@ -424,11 +424,13 @@ class PackageVersion < ActiveRecord::Base
   # when refused, a target is invalid, a provider has no model or a model has no provider.
   # A save that changed any row restarts this version's worker (a worker is configured once),
   # which interrupts its runs in the worker: unless `confirmed`, such a save is held back (false,
-  # saving nothing) with #interruptions counting them.
+  # saving nothing) with #interruptions counting them; a confirmed one keeps the count in
+  # #interrupted, for the notice.
   def bind!(params, by:, confirmed: true, broadcaster: Colmena::Broadcaster)
     params = params.to_h
     @binding_errors = {}
     @interruptions = nil
+    @interrupted = nil
     @provider_copied_from = nil
     changed = false
     # One transaction (BEGIN IMMEDIATE) from check to write: the owner's row a copy points at
@@ -442,10 +444,13 @@ class PackageVersion < ActiveRecord::Base
         row.errors.each { |error| @binding_errors[(error.attribute == :model) ? "model" : row.field] ||= error.message } unless row.valid?
       end
       next false if @binding_errors.any?
-      if !confirmed && changes_bindings?(rows) && (stake = Run.at_stake([id])).any?
+      stake = Run.at_stake([id]) if changes_bindings?(rows)
+      if !confirmed && stake&.any?
         @interruptions = stake
         next false
       end
+
+      @interrupted = stake
 
       changed = replace_bindings(rows)
       AuditEvent.record!(actor: by, action: "package.bindings_updated", subject: self, data: {count: rows.size, provider_copied_from: @provider_copied_from}.compact)
