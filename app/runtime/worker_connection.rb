@@ -138,7 +138,8 @@ module Runtime
     def handle(message)
       case message["type"]
       when "pong" then pong(message)
-      when "error" then @log.error("worker.error", package_version_id: @version_id)
+      # The worker already took bound credentials out (Service#describe); Log scrubs it again.
+      when "error" then @log.error("worker.error", package_version_id: @version_id, error_message: message["message"].to_s[0, 300])
       when "shell_unavailable" then @log.error("shell.unavailable", package_version_id: @version_id, run_id: run_id_of(message))
       when "event", "message", "usage", "result" then route(message)
       when "token" then Async::Task.current.async { answer_token(message) }

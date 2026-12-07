@@ -115,6 +115,16 @@ class SupervisorTest < ColmenaTest
     assert_equal({supported: true, backend: "landlock"}, connection.shell, "a malformed report is ignored")
   end
 
+  test "a worker error is logged with its message, scrubbed" do
+    log = StringIO.new
+    version = package_versions(:triage_140)
+    connection = Runtime::WorkerConnection.new(StringIO.new, version_id: version.id, log: Colmena::Log.new(log))
+
+    connection.handle({"type" => "error", "message" => "ArgumentError: unknown provider mystery for ana@example.com"})
+
+    assert_includes log.string, %(event=worker.error package_version_id=#{version.id} error_message="ArgumentError: unknown provider mystery for [EMAIL]")
+  end
+
   test "supervisors report the shell sandbox (unsupported wins) and each active version's isolation" do
     fake = Struct.new(:version_id, :shell) { def run(_task) = nil }
     shells = {package_versions(:triage_140).id => {supported: true, backend: "landlock"}}

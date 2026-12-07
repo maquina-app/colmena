@@ -18,6 +18,7 @@ module Colmena
         @runs = {}
         @lock = Mutex.new
         @load_error = nil
+        @configure_error = nil
       end
 
       def reflecting? = @reflecting
@@ -69,19 +70,24 @@ module Colmena
         return error("configure is not used in reflect mode") if reflecting?
         return error("already configured") if Runtime.settings
 
+        @configure_error = nil
         settings = Configuration.settings(message)
         Configuration.apply(settings)
         Runtime.settings = settings
         Host.outbox = outbox
         @package.load(settings.entry)
       rescue Package::Error, StandardError, ScriptError => e
-        error(describe(e, settings))
+        @configure_error = describe(e, settings)
+        error(@configure_error)
       end
+
+      # Why a run can't start: "not_configured", with the configure error when there was one.
+      def not_configured = ["not_configured", @configure_error].compact.join(": ")
 
       def execute(message)
         run = Run.new(message["run_id"].to_s, outbox:)
         return error("execute needs a run_id") if run.id.empty?
-        return run.result("failed", error: "not_configured") unless Runtime.settings && @package.loaded?
+        return run.result("failed", error: not_configured) unless Runtime.settings && @package.loaded?
 
         target = @package.target or return run.result("failed", error: "target_ambiguous")
         payload = message["payload"] || {}
