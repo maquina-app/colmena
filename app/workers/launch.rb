@@ -18,9 +18,14 @@ module Workers
   # runs, and #availability says so (Doctor shows it as a warning).
   class Launch
     # COLMENA_EGRESS names Workers::Egress's socket: the sandbox has no network of its own.
-    # COLMENA_SHELL_BACKEND pins Colmena::ShellRunner to the backend this worker's probe proved.
+    # COLMENA_SHELL_BACKEND pins Colmena::ShellRunner to the backend this worker's probe proved,
+    # or to NESTED's choice for it.
     ENV_KEYS = %w[PATH LANG BUNDLE_GEMFILE BUNDLE_PATH BUNDLE_FROZEN HOME TMPDIR COLMENA_EGRESS COLMENA_SHELL_BACKEND].freeze
     EGRESS_SOCKET = "egress.sock"
+    # The backend a shell command uses inside a worker on another one. Bubblewrap can't nest: a
+    # Bubblewrap sandbox forbids new user namespaces, so `bwrap` inside it fails ("No permissions to
+    # create a new namespace"). A Landlock domain stacks inside any sandbox and only narrows it.
+    NESTED = {bubblewrap: :landlock}.freeze
     RUNTIME_GEM = Sandbox::RUNTIME_GEM
     # The app bundle's mxc, for Colmena::ShellRunner: packages never need it in their lockfile.
     # The worker sandbox already reads Gem.path (Sandbox.toolchain).
@@ -138,7 +143,7 @@ module Workers
       @env.to_h.slice("PATH", "LANG").merge(
         "BUNDLE_GEMFILE" => app_dir.join("Gemfile").to_s, "BUNDLE_PATH" => bundle_dir.to_s, "BUNDLE_FROZEN" => "true",
         "HOME" => tmp_dir.to_s, "TMPDIR" => tmp_dir.to_s, "COLMENA_EGRESS" => egress_path&.to_s,
-        "COLMENA_SHELL_BACKEND" => (backend.to_s if backend && backend != :auto)
+        "COLMENA_SHELL_BACKEND" => (NESTED.fetch(backend, backend).to_s if backend && backend != :auto)
       ).compact.slice(*ENV_KEYS)
     end
 

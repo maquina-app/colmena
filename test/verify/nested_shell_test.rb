@@ -46,7 +46,7 @@ class NestedShellVerifyTest < ColmenaTest
         answer = JSON.parse(result.stdout.lines.last.to_s, symbolize_names: true)
 
         skip "the nested shell sandbox can't run on #{found.backend} here" unless answer[:supported]
-        assert_equal found.backend, answer[:backend]
+        assert_equal Workers::Launch::NESTED.fetch(found.backend.to_sym, found.backend.to_sym).to_s, answer[:backend]
         refute_includes answer[:tcp], "reached"
         refute_includes answer[:egress], "reached"
         assert answer[:workspace_file]

@@ -45,6 +45,13 @@ class LaunchTest < ColmenaTest
     assert_equal ["/tmp/cw1/egress.sock", @runtime.join("app/Gemfile").to_s], env.values_at("COLMENA_EGRESS", "BUNDLE_GEMFILE")
   end
 
+  test "shell commands use the worker's backend, or Landlock inside Bubblewrap, which can't nest" do
+    assert_equal "landlock", launch.child_env(backend: :landlock)["COLMENA_SHELL_BACKEND"]
+    assert_equal "seatbelt", launch.child_env(backend: :seatbelt)["COLMENA_SHELL_BACKEND"]
+    assert_equal "landlock", launch.child_env(backend: :bubblewrap)["COLMENA_SHELL_BACKEND"]
+    assert_nil launch.child_env(backend: :auto)["COLMENA_SHELL_BACKEND"]
+  end
+
   test "commands run confined, with the limits wrapper, writing only tmp, the socket and (installing) the bundle" do
     socket_dir = Dir.mktmpdir("cw")
     command, = launch(socket_dir:, install: true).run("bundle", "install", timeout: 5)
