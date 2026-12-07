@@ -572,3 +572,5 @@ class PackageVersion < ActiveRecord::Base
 
   def selected(params, group, name) = params[group].is_a?(Hash) ? params[group][name].to_s : ""
 end
+
+require_relative "package_version/reflected_agent"

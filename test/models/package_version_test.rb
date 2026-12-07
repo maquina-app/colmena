@@ -5,6 +5,19 @@ require "test_helper"
 class PackageVersionTest < ColmenaTest
   ZSTD = "\x28\xB5\x2F\xFD".b
 
+  test "each permissions mode gates tools, MCP tools and hosts as nexo_ai 0.17 does" do
+    # Each row: read, write, pay, ungated, the MCP tool, the fetch host.
+    assert_equal %w[runs never runs runs runs never], gates(gated_agent("read_only", "dropped" => %w[write fetch]))
+    assert_equal %w[runs never runs runs runs never], gates(gated_agent("read_only")), "a reflection from before `dropped` falls back to the mode"
+    assert_equal %w[runs asks asks runs runs asks], gates(gated_agent("approve", "dropped" => []))
+    assert_equal %w[runs runs runs runs runs runs], gates(gated_agent("auto", "dropped" => []))
+    assert_equal %w[runs never never runs never never], gates(gated_agent("ask", "dropped" => []))
+    assert_equal %w[runs never asks runs asks never], gates(gated_agent("read_only", "dropped" => %w[write fetch]), untrusted: true)
+    assert_equal %w[runs asks asks runs asks asks], gates(gated_agent("ask", "dropped" => []), untrusted: true)
+    assert_equal %w[runs asks asks runs runs asks], gates(gated_agent("read_only"), gated_agent("approve", "dropped" => [])), "any agent that offers it wins"
+    assert_equal [nil] * 6, gates
+  end
+
   test "the uploader can't approve their own warnings; another approver can" do
     version = package_versions(:triage_150)
     version.bind!(bound_params, by: users(:owner))
@@ -379,6 +392,18 @@ class PackageVersionTest < ColmenaTest
   end
 
   private
+
+  GATED = %w[read write pay ungated].freeze
+
+  def gated_agent(permissions, **extra)
+    {"class" => "A", "permissions" => permissions, "mcp" => [{"name" => "linear", "allow" => ["get_issue"]}], "fetch_allow" => ["docs.acme.mx"],
+     "tools" => GATED.map { {"name" => "#{it}_tool", "capability" => it} }}.merge(extra.transform_keys(&:to_s))
+  end
+
+  def gates(*agents, untrusted: false)
+    version = PackageVersion.new(reflection: {"agents" => agents})
+    GATED.map { version.tool_gate(it, "#{it}_tool", untrusted:) } + [version.mcp_gate("linear", untrusted:), version.host_gate("docs.acme.mx", untrusted:)]
+  end
 
   def bound_params
     {"provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5",
