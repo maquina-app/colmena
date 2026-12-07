@@ -19,6 +19,7 @@ module Colmena
       # configured (fail).
       def text_key
         return "same_user" if state == :todo && params[:same_user]
+        return "unnested" if state == :todo && params[:unnested]
         return "unconfigured" if state == :fail && params[:count]
         return "pending" if state == :todo && params[:name]
         return "ok_litestream" if state == :ok && params[:litestream]
@@ -61,7 +62,7 @@ module Colmena
     # with_reason: show the availability's reason (bin/colmena only: it can name server paths).
     # backups: the backups directory (Colmena::Backup.directory) to report on; nil leaves it out.
     def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
-      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, now: Time.now)
+      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, now: Time.now, platform: RUBY_PLATFORM)
       @env = env
       @connection_pool = connection_pool
       @views = views
@@ -71,6 +72,7 @@ module Colmena
       @with_reason = with_reason
       @backups = backups
       @now = now
+      @platform = platform
     end
 
     def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, *isolation, backups].compact
@@ -168,12 +170,15 @@ module Colmena
 
     # Whether shell commands a model runs get their own sandbox. From the supervisors' latest pings
     # on the page (to do before any worker pinged; fail when one reports unsupported), from a
-    # probe in the worker sandbox in bin/colmena, which alone shows the reason.
+    # probe in the worker sandbox in bin/colmena, which alone shows the reason. On macOS it can't
+    # pass: Seatbelt refuses to sandbox a process that is already sandboxed, so commands are refused
+    # (never run unconfined) and it stays to do, like the same-user fallback: production is Linux.
     def shell
       return unless @workers.respond_to?(:shell)
 
       found = @workers.shell
       return Check.new(key: :shell, state: :todo, params: {}) unless found
+      return Check.new(key: :shell, state: :todo, params: {unnested: true}) if !found[:supported] && @platform.include?("darwin")
 
       detail = @with_reason ? found[:reason] : I18n.t("doctor.checks.sandbox.see_cli")
       check(:shell, found[:supported], backend: found[:backend].to_s, detail:)

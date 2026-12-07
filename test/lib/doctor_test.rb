@@ -196,6 +196,15 @@ class DoctorTest < ColmenaTest
     assert_equal "/srv/colmena can't be granted", shell_row({supported: false, backend: "landlock", reason: "/srv/colmena can't be granted"}, with_reason: true).detail
   end
 
+  test "on macOS an unconfined shell is to do, with why: Seatbelt can't nest" do
+    unnested = shell_row({supported: false, backend: "seatbelt", reason: "Operation not permitted"}, platform: "arm64-darwin25")
+    assert_equal [:todo, nil], [unnested.state, unnested.detail]
+    assert_match(/Seatbelt can't nest/, I18n.with_locale(:en) { unnested.text })
+    assert_match(/Seatbelt no se anida/, I18n.with_locale(:es) { unnested.text })
+    assert_equal :ok, shell_row({supported: true, backend: "seatbelt"}, platform: "arm64-darwin25").state
+    assert_equal :fail, shell_row({supported: false, backend: "landlock"}, platform: "x86_64-linux").state
+  end
+
   test "page is served in every environment, behind the diagnose policy" do
     assert Colmena::Doctor.page_enabled?
   end
@@ -218,11 +227,11 @@ class DoctorTest < ColmenaTest
     Colmena::Doctor.new(env:, connection_pool: @pool, views: [], backups:, now:).checks.last
   end
 
-  def isolated(isolation: [], shell: nil, with_reason: false)
-    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: Isolated.new(nil, [], shell, isolation), with_reason:).checks
+  def isolated(isolation: [], shell: nil, with_reason: false, platform: "x86_64-linux")
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: Isolated.new(nil, [], shell, isolation), with_reason:, platform:).checks
   end
 
-  def shell_row(shell, with_reason: false) = isolated(shell:, with_reason:).find { it.key == :shell }
+  def shell_row(shell, with_reason: false, platform: "x86_64-linux") = isolated(shell:, with_reason:, platform:).find { it.key == :shell }
 
   def key_backup_state = doctor.checks.find { |check| check.key == :key_backup }.state
 

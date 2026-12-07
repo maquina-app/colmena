@@ -49,6 +49,7 @@ en:
         ok: "Shell commands run in their own sandbox, without network (mxc on %{backend})"
         fail: "Shell commands can't run confined: agents get an error instead of a shell"
         todo: "Shell sandbox not checked yet: no agent worker has answered"
+        unnested: "Shell commands can't run confined on macOS, where Seatbelt can't nest: agents get an error instead of a shell. Linux confines them"
       isolation:
         ok: "%{name} %{version}: process, mxc on %{backend}"
         pending: "%{name} %{version}: process, its sandbox not checked yet"

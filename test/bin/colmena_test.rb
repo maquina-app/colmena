@@ -11,12 +11,15 @@ class ColmenaCliTest < ColmenaTest
     require_sandbox!
     output, status = colmena("doctor")
 
+    # Seatbelt can't nest, so on macOS the shell row is to do instead of ok (Doctor#shell).
+    mac = RUBY_PLATFORM.include?("darwin")
     assert_equal 0, status.exitstatus, output
-    assert_equal 7, output.lines.grep(/\Aok   /).size, output
-    assert_equal 1, output.lines.grep(/\Aok   Shell commands run in their own sandbox, without network \(mxc on \w+\)/).size, output
+    assert_equal(mac ? 6 : 7, output.lines.grep(/\Aok   /).size, output)
+    shell = mac ? /\Atodo Shell commands can't run confined on macOS/ : /\Aok   Shell commands run in their own sandbox, without network \(mxc on \w+\)/
+    assert_equal 1, output.lines.grep(shell).size, output
     # The key backup, workers running as the server's own user (no COLMENA_WORKER_USER here), no
     # active agents and no backups yet.
-    assert_equal 4, output.lines.grep(/\Atodo /).size, output
+    assert_equal(mac ? 5 : 4, output.lines.grep(/\Atodo /).size, output)
     assert_equal 1, output.lines.grep(/\Atodo Agents run confined/).size, output
   end
 
