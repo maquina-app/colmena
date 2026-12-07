@@ -27,6 +27,15 @@ class PackageBinding < ActiveRecord::Base
   validate :target_fits_kind
   validate :chosen_by_owner, if: :provider?
 
+  # Restarts the workers of the versions bound to target (Runtime::Supervisors), so a changed
+  # provider config, MCP server or secret takes effect now: a worker is configured once. Answers
+  # their ids.
+  def self.reconfigure_workers!(target, broadcaster: Colmena::Broadcaster)
+    ids = where(target:).distinct.pluck(:package_version_id).sort
+    broadcaster.publish("supervisors", {reconfigure: ids}) if ids.any?
+    ids
+  end
+
   # The form field a binding's error shows under: provider_config_id, model, mcp[<name>] or
   # secrets[<NAME>].
   def field

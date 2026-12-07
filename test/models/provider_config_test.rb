@@ -33,6 +33,19 @@ class ProviderConfigTest < ColmenaTest
     end
   end
 
+  test "Ollama is tested and run at its /v1 API, which an address without a path gets" do
+    @fake = FakeHttp.new(200, 200)
+    bare = ProviderConfig.add({"provider" => "ollama", "base_url" => @fake.url}, by: users(:owner))
+    cloud = ProviderConfig.add({"provider" => "ollama", "label" => "Ollama Cloud", "api_key" => "ollama-key-1234", "base_url" => "#{@fake.url}/v1/"}, by: users(:owner))
+
+    assert_equal "#{@fake.url}/v1", bare.effective_base_url
+    assert_equal "#{@fake.url}/v1/", cloud.effective_base_url, "a path given is kept"
+    assert_equal ["GET /v1/models HTTP/1.1"] * 2, @fake.requests.map(&:line)
+    assert_nil @fake.requests.first.headers["authorization"]
+    assert_equal "Bearer ollama-key-1234", @fake.requests.last.headers["authorization"]
+    assert_equal "http://localhost:11434/v1", ProviderConfig.new(provider: "ollama").effective_base_url
+  end
+
   test "an unreachable host adds unreachable without the exception message" do
     port = TCPServer.open("127.0.0.1", 0) { it.addr[1] }
     config = ProviderConfig.add({"provider" => "ollama", "base_url" => "http://127.0.0.1:#{port}"}, by: users(:owner))
@@ -71,6 +84,28 @@ class ProviderConfigTest < ColmenaTest
     assert_equal %w[base_url api_key], AuditEvent.where(action: "provider.updated").last.data["changed"]
   ensure
     elsewhere&.close
+  end
+
+  test "a new address or key restarts the bound workers; a new default model doesn't" do
+    supervisors = Colmena::Broadcaster.subscribe("supervisors")
+    bound = [package_versions(:triage_132).id, package_versions(:triage_140).id].sort
+    @fake = FakeHttp.new(200, 200, 200)
+    config = provider_configs(:openai)
+    config.update_column(:base_url, @fake.url)
+
+    assert config.update_by({"default_model" => "gpt-5"}, by: users(:owner))
+    assert_nil supervisors.pop(timeout: 0)
+    assert config.update_by({"base_url" => "#{@fake.url}/v1", "api_key" => "sk-typed-again-wxyz"}, by: users(:owner))
+    assert_equal({reconfigure: bound}, supervisors.pop(timeout: 0))
+    assert config.replace_key!("sk-replaced-key-abcd", by: users(:owner))
+    assert_equal({reconfigure: bound}, supervisors.pop(timeout: 0))
+    config.remove!(by: users(:owner))
+    assert_equal({reconfigure: bound}, supervisors.pop(timeout: 0))
+
+    assert secrets(:slack_bot).replace!("xoxb-new-value-1234", by: users(:owner))
+    assert_equal({reconfigure: bound}, supervisors.pop(timeout: 0), "a bound package secret")
+  ensure
+    Colmena::Broadcaster.unsubscribe("supervisors", supervisors)
   end
 
   test "the test call reads only the status, not the body" do

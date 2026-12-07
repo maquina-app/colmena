@@ -115,6 +115,29 @@ class SupervisorTest < ColmenaTest
     assert_equal({supported: true, backend: "landlock"}, connection.shell, "a malformed report is ignored")
   end
 
+  test "two missed pongs kill the worker, logging how long it was silent" do
+    log = StringIO.new
+    connection = Struct.new(:silence, :sent) { def write(message) = sent << message }.new(1.5, [])
+    process = Struct.new(:killed) { def kill = self.killed = true }.new(false)
+    supervisor = Runtime::Supervisor.new(package_versions(:triage_140).id, log: Colmena::Log.new(log), ping: 0.01)
+
+    Sync { supervisor.send(:ping, connection, process) }
+
+    assert process.killed
+    assert_equal [{"type" => "ping"}], connection.sent
+    assert_match(/event=worker.unresponsive package_version_id=\d+ duration_ms=1500 reason=no_pong/, log.string)
+  end
+
+  test "a worker error is logged with its message, scrubbed" do
+    log = StringIO.new
+    version = package_versions(:triage_140)
+    connection = Runtime::WorkerConnection.new(StringIO.new, version_id: version.id, log: Colmena::Log.new(log))
+
+    connection.handle({"type" => "error", "message" => "ArgumentError: unknown provider mystery for ana@example.com"})
+
+    assert_includes log.string, %(event=worker.error package_version_id=#{version.id} error_message="ArgumentError: unknown provider mystery for [EMAIL]")
+  end
+
   test "supervisors report the shell sandbox (unsupported wins) and each active version's isolation" do
     fake = Struct.new(:version_id, :shell) { def run(_task) = nil }
     shells = {package_versions(:triage_140).id => {supported: true, backend: "landlock"}}
