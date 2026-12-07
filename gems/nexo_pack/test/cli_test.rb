@@ -9,12 +9,14 @@ class CliTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       status, out, = nexo_pack("new", "demo-agent", cwd:)
       assert_equal 0, status
-      assert_match(/Next steps:\n  cd demo-agent\n  bundle lock/, out)
+      assert_match(/Next steps:\n  cd demo-agent\n  bundle install/, out)
 
       dir = File.join(cwd, "demo-agent")
       assert_equal [["s1", "lockfile"]], categories(NexoPack::Lint.run(dir))
       assert_equal "#{RUBY_VERSION}\n", File.read(File.join(dir, ".ruby-version"))
       assert_match(/^class DemoAgent < Nexo::Workflow$/, File.read(File.join(dir, "agent.rb")))
+      refute_match(/^gem "colmena-runtime"/, File.read(File.join(dir, "Gemfile")), "not on rubygems: bundle install would fail")
+      assert_match(/^    class Tool < RubyLLM::Tool; end$/, File.read(File.join(dir, "test/test_helper.rb")), "tools load in tests")
 
       lock = File.read(fixture("good_package/Gemfile.lock"))
       File.write(File.join(dir, "Gemfile.lock"), lock.sub("ruby 4.0.10", "ruby #{RUBY_VERSION}").sub("nexo_ai (0.17.0)", "nexo_ai (0.17.2)"))
