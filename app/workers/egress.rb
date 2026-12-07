@@ -15,8 +15,9 @@ module Workers
   # capabilities.fetch (ports 443 and 80); bundle install gets the lockfile's gem sources. Those
   # come from a package or the team, so the name is resolved here and every address must be
   # public (Colmena::PublicAddress; the connection goes to the checked address, so DNS can't
-  # change in between). `trusted` entries (the provider's base URL, which an operator typed and
-  # which may be a local model server) skip that check.
+  # change in between), trying IPv4 addresses first: a host without IPv6 can't reach an AAAA
+  # answer. `trusted` entries (the provider's base URL, which an operator typed and which may be a
+  # local model server) skip that check.
   class Egress
     REQUEST_LINE = %r{\ACONNECT ([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]+\]):(\d{1,5}) HTTP/1\.[01]\r?\n\z}
     MAX_HEADER_LINES = 32
@@ -42,11 +43,12 @@ module Workers
 
     attr_reader :path
 
-    def initialize(path, allow:, trusted: [], log: Colmena::Log.new, connect_timeout: CONNECT_TIMEOUT, resolver: Addrinfo)
+    def initialize(path, allow:, trusted: [], log: Colmena::Log.new, connect_timeout: CONNECT_TIMEOUT, resolver: Addrinfo, connector: Socket)
       @path = path.to_s
       @trusted = trusted.flat_map { self.class.entries(it) }.to_set
       @allow = allow.flat_map { self.class.entries(it) }.to_set | @trusted
       @resolver = resolver
+      @connector = connector
       @log = log
       @connect_timeout = connect_timeout
     end
@@ -80,10 +82,10 @@ module Workers
       return refuse(client, "400 Bad Request") unless host
       return refuse(client, "403 Forbidden", host:) unless allowed?(host, port)
 
-      address = destination(host, port)
-      return refuse(client, "403 Forbidden", host:) unless address
+      addresses = destinations(host, port)
+      return refuse(client, "403 Forbidden", host:) if addresses.empty?
 
-      upstream = Async::Task.current.with_timeout(@connect_timeout) { Socket.tcp(address, port) }
+      upstream = Async::Task.current.with_timeout(@connect_timeout) { connect(addresses, port) }
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n")
       splice(client, upstream)
     rescue Async::TimeoutError, SystemCallError, SocketError
@@ -98,14 +100,25 @@ module Workers
     def bare(host) = host.downcase.delete_prefix("[").delete_suffix("]")
 
     # Where to connect: a trusted host as named; any other only when every address it resolves
-    # to is public, then the first of them. nil when refused.
-    def destination(host, port)
-      return bare(host) if @trusted.include?(entry(host, port)) || @trusted.include?("#{host.downcase}:#{port}")
+    # to is public, then those addresses, IPv4 first. [] when refused.
+    def destinations(host, port)
+      return [bare(host)] if @trusted.include?(entry(host, port)) || @trusted.include?("#{host.downcase}:#{port}")
 
       addresses = @resolver.getaddrinfo(bare(host), port, nil, :STREAM).map(&:ip_address).uniq
-      addresses.first if addresses.any? && addresses.none? { Colmena::PublicAddress.private?(it) }
+      return [] if addresses.empty? || addresses.any? { Colmena::PublicAddress.private?(it) }
+
+      addresses.partition { !it.include?(":") }.flatten
     rescue SocketError
-      nil
+      []
+    end
+
+    # The first address that answers; the last one's error when none does.
+    def connect(addresses, port)
+      addresses.each_with_index do |address, index|
+        return @connector.tcp(address, port)
+      rescue SystemCallError, SocketError
+        raise if index == addresses.size - 1
+      end
     end
 
     # The CONNECT line and its headers (ignored), or nil when it isn't one.
