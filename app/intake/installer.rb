@@ -20,8 +20,10 @@ module Intake
     NEXO_REQUIREMENT = Gem::Requirement.new("~> 0.17")
     # Hosts a rubygems.org source also downloads from.
     RUBYGEMS_HOSTS = %w[https://rubygems.org https://index.rubygems.org].freeze
-    # The worker gem's egress client, loaded before Bundler so its downloads use the broker.
-    BUNDLE = [RbConfig.ruby, "-r#{Workers::Launch::RUNTIME_GEM}/lib/colmena/egress", Gem.bin_path("bundler", "bundle"), "install"].freeze
+    # The worker gem's egress client, loaded before Bundler so its downloads use the broker, and
+    # its chmod retry (Colmena::FdChmod) so RubyGems can mark executables under Landlock.
+    BUNDLE = [RbConfig.ruby, *%w[egress fd_chmod].map { "-r#{Workers::Launch::RUNTIME_GEM}/lib/colmena/#{it}" },
+      Gem.bin_path("bundler", "bundle"), "install"].freeze
 
     def initialize(cell: Cell.new, launch: Workers::Launch, timeout: TIMEOUT, ruby_version: RUBY_VERSION, command: BUNDLE)
       @cell = cell
