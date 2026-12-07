@@ -1,5 +1,5 @@
 name: notes-desk
-version: 0.1.0
+version: 0.1.1
 description: Drafts a team note from a request and saves it once a person approves.
 runtime:
   ruby: ">= 4.0, < 4.2"
