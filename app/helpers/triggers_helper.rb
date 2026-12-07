@@ -5,6 +5,9 @@
 module TriggersHelper
   DAYS = %w[sunday monday tuesday wednesday thursday friday saturday].freeze
   NUMBER = /\A\d{1,2}\z/
+  # The headers each verifier reads, described under triggers.calling.headers.
+  CALL_HEADERS = {"colmena" => %w[X-Colmena-Signature X-Colmena-Timestamp X-Colmena-Delivery], "github" => %w[X-Hub-Signature-256 X-GitHub-Delivery],
+                  "stripe" => %w[Stripe-Signature], "linear" => %w[Linear-Signature Linear-Delivery], "bearer" => %w[Authorization Idempotency-Key]}.freeze
 
   # "Todos los días a las 09:00", "De lunes a viernes a las 09:00", "Los lunes a las 09:00",
   # "Lunes, miércoles y viernes a las 09:00", "Cada 15 minutos"; any other shape is "Horario
@@ -44,6 +47,35 @@ module TriggersHelper
   def trigger_hook_path(trigger) = "/hooks/#{trigger.slug}"
 
   def trigger_hook_url(trigger) = secret_base_url.delete_suffix("/") + trigger_hook_path(trigger)
+
+  # [[header, what to send]] for a webhook's "How to call it", as Trigger::Verifier reads them.
+  def trigger_call_headers(trigger) = CALL_HEADERS.fetch(trigger.verifier).map { [it, t("triggers.calling.headers.#{trigger.verifier}.#{it}")] }
+
+  # A curl call for the senders a team writes itself (colmena, bearer); nil for a service's own.
+  def trigger_curl(trigger)
+    url = trigger_hook_url(trigger)
+    case trigger.verifier
+    when "colmena"
+      <<~SH.chomp
+        body='{}'
+        ts=$(date +%s)
+        sig=$(printf '%s.%s' "$ts" "$body" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.* //')
+        curl -X POST '#{url}' \\
+          -H 'Content-Type: application/json' \\
+          -H "X-Colmena-Timestamp: $ts" \\
+          -H "X-Colmena-Signature: v1=$sig" \\
+          -H "X-Colmena-Delivery: $(uuidgen)" \\
+          -d "$body"
+      SH
+    when "bearer"
+      <<~SH.chomp
+        curl -X POST '#{url}' \\
+          -H "Authorization: Bearer $TOKEN" \\
+          -H 'Content-Type: application/json' \\
+          -d '{}'
+      SH
+    end
+  end
 
   # [variant, label] for components/status.
   def trigger_status(trigger)

@@ -130,6 +130,43 @@ class TriggerPagesTest < RouteTest
     assert_includes last_response.body, %(id="trigger-secret-label">Bearer token</span>)
   end
 
+  test "a webhook's page says how to call it" do
+    colmena = Trigger.create_from({"kind" => "webhook", "name" => "deploys", "package_id" => packages(:support_triage).id, "verifier" => "colmena"}, by: users(:owner))
+    owner = users(:owner)
+    sign_in_as owner
+
+    get "/triggers/#{colmena.id}/edit"
+    body = last_response.body
+    assert_includes body, "Cómo llamarlo"
+    %w[X-Colmena-Signature X-Colmena-Timestamp X-Colmena-Delivery ?wait=N].each { assert_includes body, "<dt>#{it}</dt>" }
+    assert_includes body, "v1= y el HMAC-SHA256 en hexadecimal de «&lt;timestamp&gt;.&lt;cuerpo&gt;»"
+    assert_includes body, "curl -X POST &#39;http://example.org/hooks/#{colmena.slug}&#39;"
+    assert_includes body, "openssl dgst -sha256 -hmac"
+
+    get "/triggers/#{triggers(:linear_issues).id}/edit"
+    assert_includes last_response.body, "<dt>Linear-Signature</dt>"
+    refute_includes last_response.body, "curl"
+
+    owner.update_column(:locale, "en")
+    get "/triggers/#{colmena.id}/edit"
+    assert_includes last_response.body, "How to call it"
+    assert_includes last_response.body, "Unix time in seconds. Refused when more than 5 minutes off."
+  end
+
+  test "the call headers cover every verifier in both locales" do
+    helper = Object.new.extend(ApplicationHelper, TriggersHelper)
+    assert_equal Trigger::VERIFIERS.sort, TriggersHelper::CALL_HEADERS.keys.sort
+    %i[es en].each do |locale|
+      I18n.with_locale(locale) do
+        Trigger::VERIFIERS.each do |verifier|
+          trigger = Trigger.new(verifier:)
+          helper.trigger_call_headers(trigger).each { |header, text| refute_includes text, "Translation missing", "#{locale} #{verifier} #{header}" }
+          assert I18n.exists?("triggers.calling.lede.#{verifier}"), "#{locale} #{verifier}"
+        end
+      end
+    end
+  end
+
   test "the nav lists triggers after agents" do
     sign_in_as users(:viewer)
     get "/triggers"

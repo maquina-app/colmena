@@ -122,6 +122,8 @@
             <p data-field-part="error" id="trigger-new-secret-error"><%= error %></p>
           <% end %>
         </div>
+
+        <%== render("triggers/_calling", locals: {trigger:}) %>
       <% else %>
         <% control = capture_erb do %>
           <select data-component="select" id="trigger-verifier" name="verifier" data-trigger-form-target="verifier" data-action="change->trigger-form#verify">
