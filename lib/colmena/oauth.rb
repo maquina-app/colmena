@@ -44,8 +44,9 @@ module Colmena
     end
 
     # What discovery found: the authorization server's endpoints, its issuer, whether it accepts a
-    # Client ID Metadata Document, its registration endpoint and the scopes to ask for.
-    Server = Data.define(:issuer, :authorization_endpoint, :token_endpoint, :registration_endpoint, :metadata_documents, :scope)
+    # Client ID Metadata Document, its registration endpoint, the scopes to ask for and whether it
+    # sends `iss` with its answer (RFC 9207: then the callback requires it).
+    Server = Data.define(:issuer, :authorization_endpoint, :token_endpoint, :registration_endpoint, :metadata_documents, :scope, :sends_iss)
 
     TIMEOUTS = {open: 5, read: 10, total: 12}.freeze
     MAX_BODY = 64 * 1024
@@ -213,13 +214,19 @@ module Colmena
       raise Failure, :discovery_failed unless metadata && https_uri(metadata["authorization_endpoint"]) && https_uri(metadata["token_endpoint"])
       # RFC 8414 §3.3: the metadata names the issuer it was asked for (mix-up protection).
       raise Failure, :discovery_failed unless metadata["issuer"].to_s.delete_suffix("/") == issuer.delete_suffix("/")
+      # Mix-up: a server could name an honest provider's authorization page with its own token
+      # endpoint and be posted that provider's code and verifier. Both must be on one origin.
+      raise Failure, :discovery_failed unless same_origin?(metadata["authorization_endpoint"], metadata["token_endpoint"])
       raise Failure, :no_pkce unless Array(metadata["code_challenge_methods_supported"]).include?("S256")
 
       Server.new(issuer: metadata["issuer"],
         authorization_endpoint: metadata["authorization_endpoint"], token_endpoint: metadata["token_endpoint"],
         registration_endpoint: https_uri(metadata["registration_endpoint"])&.to_s,
-        metadata_documents: metadata["client_id_metadata_document_supported"] == true, scope:)
+        metadata_documents: metadata["client_id_metadata_document_supported"] == true, scope:,
+        sends_iss: metadata["authorization_response_iss_parameter_supported"] == true)
     end
+
+    def same_origin?(url, other) = origin(https_uri(url)) == origin(https_uri(other))
 
     # RFC 8414 with the path inserted after the well-known segment, then OpenID Connect's two forms.
     def authorization_server_urls(issuer)
@@ -230,7 +237,7 @@ module Colmena
         ("#{origin}#{path}/.well-known/openid-configuration" unless path.empty?)].compact.uniq
     end
 
-    def origin(uri) = "https://#{uri.host}#{":#{uri.port}" unless uri.port == 443}"
+    def origin(uri) = "https://#{uri.host.downcase}#{":#{uri.port}" unless uri.port == 443}"
 
     # /.well-known/<name><path>, then /.well-known/<name> at the root.
     def well_known(url, name)

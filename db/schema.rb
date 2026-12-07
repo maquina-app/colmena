@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_000032) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000033) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -108,6 +108,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000032) do
     t.datetime "consumed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "forwarded_at"
+    t.boolean "sends_iss", default: false, null: false
     t.index ["mcp_server_id"], name: "index_mcp_authorizations_on_mcp_server_id"
     t.index ["session_id"], name: "index_mcp_authorizations_on_session_id"
     t.index ["state_digest"], name: "index_mcp_authorizations_on_state_digest", unique: true

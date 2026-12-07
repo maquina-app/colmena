@@ -13,12 +13,13 @@ App.hash_branch(:public, "oauth") do |r|
     metadata
   end
 
-  # GET /oauth/callback?code&state (or error): the authorization server sends the browser back.
-  r.get "callback" do
+  # GET /oauth/callback/:server_id?code&state (or error): the authorization server sends the
+  # browser back to the server's own callback URL.
+  r.get "callback", Integer do |server_id|
     require_user!
     I18n.with_locale(current_user.locale) do
       authorize! :connect_mcp
-      connection = McpAuthorization.complete!(r.params, session: current_session, user: current_user)
+      connection = McpAuthorization.complete!(r.params, server_id:, session: current_session, user: current_user)
       flash["notice"] = connection ? t("connections.oauth.connected", name: connection.mcp_server.name) : t("connections.oauth.failed")
       r.redirect "/connections/mcp"
     end

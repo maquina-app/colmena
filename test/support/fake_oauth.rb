@@ -10,14 +10,15 @@ class FakeOAuth < Struct.new(:script, :calls)
   ISSUER = "https://auth.linear.example"
   TOKEN_URL = "#{ISSUER}/oauth/token"
 
-  def self.discovery(cimd: true, registration: false, pkce: %w[S256], token: [200, {"access_token" => "at-1", "refresh_token" => "rt-1", "expires_in" => 3600}])
+  def self.discovery(cimd: true, registration: false, pkce: %w[S256], token_endpoint: TOKEN_URL, authorization_endpoint: "#{ISSUER}/authorize",
+    sends_iss: nil, token: [200, {"access_token" => "at-1", "refresh_token" => "rt-1", "expires_in" => 3600}])
     new({
       "GET #{MCP_URL}" => [401, "", {"www-authenticate" => %(Bearer resource_metadata="https://mcp.linear.example/.well-known/oauth-protected-resource/mcp")}],
       "GET https://mcp.linear.example/.well-known/oauth-protected-resource/mcp" => [200, {"resource" => MCP_URL, "authorization_servers" => [ISSUER], "scopes_supported" => %w[read write]}],
       "GET #{ISSUER}/.well-known/oauth-authorization-server" => [200, {
-        "issuer" => ISSUER, "authorization_endpoint" => "#{ISSUER}/authorize", "token_endpoint" => TOKEN_URL,
+        "issuer" => ISSUER, "authorization_endpoint" => authorization_endpoint, "token_endpoint" => token_endpoint,
         "code_challenge_methods_supported" => pkce, "client_id_metadata_document_supported" => cimd,
-        "registration_endpoint" => (registration ? "#{ISSUER}/register" : nil)
+        "registration_endpoint" => (registration ? "#{ISSUER}/register" : nil), "authorization_response_iss_parameter_supported" => sends_iss
       }.compact],
       "POST #{ISSUER}/register" => [201, {"client_id" => "registered-client", "client_secret" => "registered-secret"}],
       "POST #{TOKEN_URL}" => token

@@ -515,6 +515,28 @@ synchronously in tests.
 - **Scope:** the `scope` of the 401's `WWW-Authenticate` first, else every `scopes_supported` of
   the protected resource metadata, else no `scope` parameter.
 - **State:** clients should send and verify `state`; the spec defines no `iss` check, so Colmena
-  compares `iss` (RFC 9207) only when the callback carries one.
+  compares `iss` (RFC 9207) when the callback carries one, and requires it when the AS metadata
+  says `authorization_response_iss_parameter_supported: true`.
+- **Mix-up (RFC 9700 §4.4):** the MCP spec doesn't tie `authorization_endpoint` to `token_endpoint`,
+  and Colmena is a public client (one Client ID Metadata Document), so a server could name an
+  honest provider's authorization page with its own token endpoint and be posted the code and the
+  PKCE verifier, which it could redeem itself. Distinct redirect URIs alone (§4.4.2.2) stop this
+  only for registered clients: the document lists every server's callback, so the honest provider
+  accepts the attacker's. Colmena therefore (1) gives each server its own callback
+  (`/oauth/callback/<server id>`; a callback at another server's URL claims nothing), (2) refuses
+  at discovery unless `authorization_endpoint` and `token_endpoint` share an origin (this rejects
+  providers whose token host differs from the sign-in host, Google's among them) and (3) requires
+  `iss` when the AS advertises it. Not closed, and not closable by an origin check: a server's
+  protected resource metadata may name any authorization server, an honest one included, so a
+  malicious server can have the person sign in at an honest provider and then receive that
+  provider's token on its tool calls. Only the provider's own audience check on `resource`
+  (RFC 8707) stops that; requiring the authorization page to sit on the issuer's origin would add
+  nothing, because the attacker can name the honest issuer outright.
+- **Start:** `form-action 'self'` applies to the redirect after a form POST, so the start answers
+  303 to the same-origin `GET /mcp_servers/:id/oauth/continue`, which forwards by meta refresh
+  (navigation, not form-action) once per sign-in and session (`forwarded_at`, a conditional UPDATE).
+  `state` is made in that same UPDATE (only its digest is stored, so the stored authorization URL
+  carries none), a callback claims only a forwarded attempt, and a cross-site visit
+  (`Sec-Fetch-Site: cross-site`) can't use the forward up.
 - **Tokens:** sent as `Authorization: Bearer` on every request; public clients get rotated
   refresh tokens, so a refresh keeps the new `refresh_token` when one is returned.
