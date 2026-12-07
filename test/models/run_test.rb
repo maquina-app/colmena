@@ -143,6 +143,16 @@ class RunTest < ColmenaTest
     assert_equal [nil, :schema, {pointer: "/"}], Run.parse_input(%({"text": "#{"a" * 40}!"}), version:)
   end
 
+  test "a sample input fills each required property with a placeholder of its type" do
+    version = with_schema({"type" => "object", "required" => ["text", "count", "it's"],
+                           "properties" => {"text" => {"type" => "string"}, "count" => {"type" => "integer"}, "tags" => {"type" => "array"}}})
+
+    assert_equal({"text" => "…", "count" => 0, "it's" => "…"}, version.sample_input)
+    assert_nil Run.parse_input(JSON.generate(version.sample_input.except("it's").merge("it's" => "x")), version:)[1]
+    assert_equal({}, with_schema({"type" => "object"}).sample_input)
+    assert_equal({}, with_schema({"type" => "object", "required" => ["a"]}, name: "../outside.json").sample_input)
+  end
+
   test "a schema outside the package refuses every input" do
     version = with_schema({"type" => "object"}, name: "../outside.json")
 

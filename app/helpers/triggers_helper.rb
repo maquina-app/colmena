@@ -52,12 +52,14 @@ module TriggersHelper
   def trigger_call_headers(trigger) = CALL_HEADERS.fetch(trigger.verifier).map { [it, t("triggers.calling.headers.#{trigger.verifier}.#{it}")] }
 
   # A curl call for the senders a team writes itself (colmena, bearer); nil for a service's own.
+  # The body is a sample of the active version's input (#sample_input), single-quoted for sh.
   def trigger_curl(trigger)
     url = trigger_hook_url(trigger)
+    body = "'#{JSON.generate(trigger.package&.active_version&.sample_input || {}).gsub("'") { "'\\''" }}'"
     case trigger.verifier
     when "colmena"
       <<~SH.chomp
-        body='{}'
+        body=#{body}
         ts=$(date +%s)
         sig=$(printf '%s.%s' "$ts" "$body" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.* //')
         curl -X POST '#{url}' \\
@@ -72,7 +74,7 @@ module TriggersHelper
         curl -X POST '#{url}' \\
           -H "Authorization: Bearer $TOKEN" \\
           -H 'Content-Type: application/json' \\
-          -d '{}'
+          -d #{body}
       SH
     end
   end

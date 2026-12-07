@@ -31,6 +31,8 @@ class PackageVersion < ActiveRecord::Base
   MAX_SCHEMA_BYTES = 256 * 1024
   # A schema's `pattern` runs in the web reactor against up to 64 KB of input: bounded.
   SCHEMA_REGEXP_SECONDS = 0.5
+  # #sample_input's placeholder per JSON Schema type; "…" for any other.
+  SAMPLE_VALUES = {"integer" => 0, "number" => 0, "boolean" => false, "array" => [], "object" => {}}.freeze
 
   # One thing nexo.yml asks to be bound: kind provider (name "model"), mcp or secret.
   Requirement = Data.define(:kind, :name)
@@ -255,6 +257,19 @@ class PackageVersion < ActiveRecord::Base
     error && (error["data_pointer"].presence || "/")
   rescue JSONSchemer::UnknownRef, JSONSchemer::InvalidRefResolution, RegexpError # Regexp::TimeoutError included
     "/"
+  end
+
+  # An input to show a sender: each required top-level property with a placeholder of its type
+  # ("…" for a string). {} without a readable schema.
+  def sample_input
+    document = input_schema_name && input_schema_document
+    return {} unless document && document["required"].is_a?(Array)
+
+    properties = document["properties"].is_a?(Hash) ? document["properties"] : {}
+    document["required"].grep(String).to_h do |key|
+      type = properties[key].is_a?(Hash) ? Array(properties[key]["type"]).first : nil
+      [key, SAMPLE_VALUES.fetch(type, "…")]
+    end
   end
 
   def finished? = FINISHED.include?(status)
@@ -554,6 +569,13 @@ class PackageVersion < ActiveRecord::Base
   # The schema from the installed package, never from outside its app directory. $refs to other
   # files or URLs are refused (json_schemer's default resolver raises on them).
   def input_schema
+    document = input_schema_document or return
+    regexp_resolver = ->(pattern) { Regexp.new(pattern, timeout: SCHEMA_REGEXP_SECONDS) }
+    JSONSchemer.schema(document, regexp_resolver:)
+  end
+
+  # The input schema file as a Hash, read under the same rules as #input_schema; nil otherwise.
+  def input_schema_document
     app = runtime_path.join("app")
     return unless app.directory?
 
@@ -563,8 +585,7 @@ class PackageVersion < ActiveRecord::Base
     return if File.size(file) > MAX_SCHEMA_BYTES
 
     parsed = JSON.parse(File.read(file))
-    regexp_resolver = ->(pattern) { Regexp.new(pattern, timeout: SCHEMA_REGEXP_SECONDS) }
-    parsed.is_a?(Hash) ? JSONSchemer.schema(parsed, regexp_resolver:) : nil
+    parsed.is_a?(Hash) ? parsed : nil
   rescue JSON::ParserError, SystemCallError, ArgumentError # ArgumentError: "~user" names no user
     nil
   end
