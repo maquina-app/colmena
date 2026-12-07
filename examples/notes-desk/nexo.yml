@@ -1,0 +1,21 @@
+name: notes-desk
+version: 0.1.0
+description: Drafts a team note from a request and saves it once a person approves.
+runtime:
+  ruby: ">= 4.0, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb        # NotesDesk < Nexo::Workflow
+model:
+  needs: [tools]
+capabilities:
+  read: [list_notes]
+  write: [save_note]
+  fetch: []
+mcp: {}
+secrets: []
+inputs:
+  schema: schemas/input.json
+limits: { timeout: 300, concurrency: 1, max_cost_usd: 0.50 }
+intent: >
+  Drafts a short note from a request and saves it. It never deletes or edits notes,
+  and saving always waits for a person.

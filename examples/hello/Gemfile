@@ -1,0 +1,10 @@
+source "https://rubygems.org"
+
+ruby ">= 4.0", "< 4.2"
+
+gem "nexo_ai", "~> 0.17"
+
+group :test do
+  gem "minitest", "~> 5.25"
+  gem "ruby_llm-test", "~> 0.3"
+end
