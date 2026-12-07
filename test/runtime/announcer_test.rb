@@ -49,4 +49,18 @@ class AnnouncerTest < ColmenaTest
     refute announcer.trigger_failing(0)
     assert_equal [triggers(:daily_refunds).id], announced
   end
+
+  test "an expired MCP sign-in is announced while it is expired" do
+    announced = []
+    announcer = Runtime::Announcer.new(mcp_notifier: ->(connection) { announced << connection.id })
+    server = McpServer.new(name: "linear", transport: "http", url: "https://mcp.linear.example/mcp", auth_kind: "oauth", created_by: users(:owner))
+    server.save!(validate: false)
+    connection = McpConnection.create!(mcp_server: server, connected_by: users(:owner), connected_at: Time.current, token_endpoint: "https://a.example/token",
+      resource: server.url, credentials: {"access_token" => "at"}, expired_at: Time.current)
+
+    assert announcer.mcp_expired(connection.id)
+    connection.update!(expired_at: nil)
+    refute announcer.mcp_expired(connection.id), "someone signed in again meanwhile"
+    assert_equal [connection.id], announced
+  end
 end

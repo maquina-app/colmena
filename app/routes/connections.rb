@@ -1,14 +1,18 @@
 # frozen_string_literal: true
 
-# "Conexiones": one URL per tab (owner, maintainer). Maintainers read the providers tab.
+# "Conexiones": one URL per tab (owner, maintainer). Maintainers read the providers tab;
+# operators see only the MCP servers tab, to sign in to OAuth servers.
 App.hash_branch("connections") do |r|
+  # GET /connections/mcp: MCP servers.
+  r.get("mcp") do
+    authorize! :connect_mcp
+    connections_mcp_page
+  end
+
   authorize! :manage_connections
 
   # GET /connections: model providers.
   r.get(true) { connections_providers_page }
-
-  # GET /connections/mcp: MCP servers.
-  r.get("mcp") { connections_mcp_page }
 
   # GET /connections/secrets: package secrets.
   r.get("secrets") { connections_secrets_page }
@@ -27,7 +31,7 @@ class App
 
   def connections_mcp_page(failed: nil, open: nil, status: 200)
     response.status = status
-    servers = McpServer.includes(:created_by, :secret).order(:created_at).limit(McpServer::PER_PAGE)
+    servers = McpServer.includes(:created_by, :secret, connection: :connected_by).order(:created_at).limit(McpServer::PER_PAGE)
     view "connections/mcp", locals: {servers:, failed:, open:}
   end
 

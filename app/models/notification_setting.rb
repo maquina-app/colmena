@@ -114,6 +114,24 @@ class NotificationSetting < ActiveRecord::Base
     end
   end
 
+  # Tells the team the OAuth sign-in of `connection`'s MCP server expired (McpConnection#expire!),
+  # on the same channels as a hold, with a link to Connections → MCP servers. Answers the channels
+  # that failed.
+  def announce_mcp_expired(connection, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new)
+    base = Setting.current&.public_url
+    if base.blank?
+      log.info("notify.skipped", reason: "no_public_url", mcp_connection_id: connection.id)
+      return []
+    end
+
+    link = "#{base.delete_suffix("/")}/connections/mcp"
+    name = connection.mcp_server.name
+    enabled_channels.reject do |channel|
+      status = deliver(channel, link, http:, mailer:) { I18n.t("notifications.mcp_expired", name:) }
+      log_delivery(log, channel, status, mcp_connection_id: connection.id)
+    end
+  end
+
   # POST /notification_settings/tests: one test message per enabled channel. The failed ones.
   def send_test(by:, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new)
     enabled_channels.reject do |channel|

@@ -6,6 +6,7 @@ require "json"
 require "socket"
 require_relative "../../lib/colmena/broadcaster"
 require_relative "../../lib/colmena/log"
+require_relative "token_broker"
 
 module Runtime
   # The host's end of one worker's unix socket: NDJSON framing (lines capped like
@@ -17,6 +18,10 @@ module Runtime
   # the end the run is cancelled with cancel_reason "timeout" and a limit event. A cancel (user,
   # timeout or max_cost) gives the worker GRACE seconds to answer; after that the host finishes
   # the run as cancelled and ignores what the worker says about it later.
+  #
+  # A `token` request (an OAuth MCP server's access token) is answered on the same socket with
+  # the same request_id, from a child task: the read loop never waits on the authorization
+  # server (Runtime::TokenBroker).
   class WorkerConnection
     MAX_LINE = 1024**2
     WRITE_TIMEOUT = 10
@@ -34,8 +39,9 @@ module Runtime
     attr_reader :version_id, :backend
 
     def initialize(socket, version_id:, concurrency: 1, backend: nil, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
-      write_timeout: WRITE_TIMEOUT, grace: GRACE)
+      write_timeout: WRITE_TIMEOUT, grace: GRACE, token_broker: TokenBroker.default)
       @socket = socket
+      @token_broker = token_broker
       @version_id = version_id
       @backend = backend
       @broadcaster = broadcaster
@@ -124,14 +130,27 @@ module Runtime
       send_cancel(run_id) if @sent.include?(run_id)
     end
 
-    # Routes one worker message to its run. Synchronous: no socket, no reactor needed.
+    # Routes one worker message to its run. Synchronous (no socket, no reactor needed), except a
+    # token request, answered from a child task of the read loop's.
     def handle(message)
       case message["type"]
       when "pong" then @last_pong = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       when "error" then @log.error("worker.error", package_version_id: @version_id)
       when "event", "message", "usage", "result" then route(message)
+      when "token" then Async::Task.current.async { answer_token(message) }
       end
     end
+
+    # Writes the answer to a worker's token request: {"type" => "token", "request_id", and
+    # "access_token" or "error"}. A request without a valid request_id gets no answer.
+    def answer_token(message)
+      reply = token_reply(message)
+      write(reply) if reply
+    rescue IOError, SystemCallError, Async::TimeoutError # the worker went away
+      nil
+    end
+
+    def token_reply(message) = @token_broker.answer(message, version_id: @version_id)
 
     private
 

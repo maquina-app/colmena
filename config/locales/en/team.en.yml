@@ -121,6 +121,8 @@ en:
           updated: "%{actor} changed the MCP server %{subject}"
           removed: "%{actor} removed the MCP server %{subject}"
           stdio_approved: "%{actor} allowed the local command of %{subject}"
+          connected: "%{actor} signed in to the MCP server %{subject}"
+          sign_in_expired: "The sign-in for the MCP server %{subject} expired"
         key:
           rotated: "COLMENA_KEY was rotated: %{count} rows re-encrypted"
         package:

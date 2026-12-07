@@ -404,3 +404,117 @@ Read from `nexo_ai-0.17.0/lib/nexo/permissions.rb` and `agent.rb`.
   declared gate: `never_allows?`/`never_allows_mcp?` come from it (Agent reads them to build the
   tool schema), `needs_approval?` (read by `Nexo::Approvable`) is false for those, and
   `authorize!`/`authorize_mcp!` deny them. Everything else holds under `:approve`.
+
+## MCP OAuth: Nexo and ruby_llm (worker gem)
+
+Proved offline in `gems/colmena-runtime/test/verify_mcp_token_test.rb` (nexo_ai 0.17.0, ruby_llm
+2.2.3, WebMock 3.42; `bin/gem-test 4.0 gems/colmena-runtime`, 42 runs). WebMock stands in for a
+Streamable HTTP MCP server on the 2026-07-28 revision: it answers `server/discover` with
+`{"supportedVersions": ["2026-07-28"]}`, then `tools/list` and `tools/call`, as JSON (not SSE).
+
+**APIs (read in the installed source):**
+
+- `Nexo::MCP.build(name:, transport:, url:, token:)` (`lib/nexo/mcp.rb`) hands a callable `token:`
+  to `RubyLLM.mcp` as `bearer_token`, wrapped as `-> { token.call }`. ruby_llm's
+  `RubyLLM::MCP#request_headers` (`lib/ruby_llm/mcp.rb`) runs `resolve(bearer_token)`
+  (`instance_exec` for a Proc) for each request. `HTTP#post` builds the headers inside Faraday's
+  request block, on the caller's thread.
+- The worker's `Colmena.mcp(:name)` for a server bound as `"auth" => "oauth"` answers
+  `{transport:, url:, token: -> { Colmena::Host.token("name") }}`. A bearer or stdio server is
+  unchanged.
+
+**Results:**
+
+- **The token is read again for every request.** One `tools/call` on a fresh server sent
+  `server/discover`, `tools/list` and `tools/call` with `Bearer token-1`, `token-2` and `token-3`.
+  So each request costs one host round trip (the worker doesn't cache; the host answers from
+  its own cache).
+- **A raise from the token callable comes out unwrapped, with the same class and no `cause`.**
+  At listing, `server.tools` raises it, and `Nexo::Agent#gated_mcp_tools` calls `client.tools`
+  directly, not through `Outages.tools`. At a call, `MCP::Tool#call` → `MCP#run` →
+  `Outages.calling` rescues `StandardError` but re-raises anything that isn't a `RubyLLM::Error`
+  (`failed_call` answers nil). So `Colmena::McpTool#call` rescues `Colmena::McpUnavailable`
+  itself and answers `{error: "mcp linear: sign-in expired"}` to the model. At agent build, the
+  error passes through `Nexo::Workflow.execute` (which marks the Nexo run failed and re-raises)
+  to `Service#perform` → `Run#fail`, which now sends the `McpUnavailable` message (from the error
+  or its cause chain, first 200 chars) in place of the class name.
+- **A stdio server whose binary is missing:** `Open3.popen2` in `Stdio#start` raises
+  `Errno::ENOENT` ("No such file or directory - /nonexistent/…") the first time the tools are
+  listed, which happens at agent build. `Outages.tools` would only have caught a
+  `RubyLLM::Error`. Before this change the run failed as `"Errno::ENOENT"`.
+  `Hooks::Agent#gated_mcp_tools` now turns a `SystemCallError` from a stdio server into
+  `McpUnavailable "mcp files: couldn't start"`. No sandbox grant changed.
+
+**Wire (worker ↔ host, NDJSON on the worker socket):**
+
+- Request (worker → host): `{"type":"token","request_id":"<32 hex chars>","server":"<name>"}`.
+- Reply (host → worker): `{"type":"token","request_id":"<same>","access_token":"<string>"}` or
+  `{"type":"token","request_id":"<same>","error":"mcp <name>: sign-in expired"}`. The worker
+  raises `McpUnavailable` with the host's error as written (cut to 200 chars): the host names
+  the server. A missing or empty `access_token` with no `error` counts as
+  `"mcp <name>: sign-in unavailable"`. A reply whose `request_id` isn't pending (late or unknown)
+  is dropped without an error line.
+- No reply within 15 s (`Colmena::Host::TIMEOUT`; `Host.token(name, timeout:)` in tests) raises
+  `McpUnavailable "mcp <name>: sign-in unavailable"`.
+
+**Surprises:**
+
+- `webmock/minitest` resets its stubs and request log from `Minitest::Test#teardown`, which it
+  aliases when it loads. A test class that defines `teardown` without `super` leaves its
+  requests in the log, and a later `assert_not_requested :any, /.*/` (`tool_ctx_test.rb`) fails
+  only in some seed orders. `token_bridge_test.rb` calls `super`. `egress_test.rb` doesn't, but
+  it makes no WebMock requests.
+- Tokens the host hands out are kept in memory (the last 100, `Colmena::Host.tokens`) only so
+  that `Configuration.credentials` scrubs them from `describe`'d error text.
+
+## MCP OAuth (host): encrypted grants and the MCP authorization spec
+
+Run with `mise exec -- bin/rake test TEST=test/verify/encrypted_json_test.rb`. ActiveRecord
+8.1.4.1, async 2.46.0.
+
+### Encrypted JSON columns (`encrypted_json_test.rb`), replacing "CredentialStore read/write API"
+
+**APIs:** `serialize :credentials, coder: JSON` followed by `encrypts :credentials` on a `text`
+column (`McpConnection#credentials`, `McpAuthorization#secrets`); `KeyRotation.run!`.
+
+**Results:** a Hash round-trips (nil values kept); the column holds an AR encryption envelope
+(`{"p":…,"h":…}`) with no plaintext; after `Colmena::Encryption.configure!(NEW, previous_key:
+OLD)` and `KeyRotation.run!` the ciphertext changes and the Hash still reads back under the new
+key alone. `KeyRotation.models` picks both models up because it is derived (memory #4561 rule 27).
+
+**Surprise:** `update_all` skips encryption (rule 18), so the callback's single-use claim is a
+plain `consumed_at` column, and every encrypted write goes through the model.
+
+### `Async::Semaphore#acquire` (Runtime::TokenBroker)
+
+`acquire { }` returns the block's value (`return yield`, then `release` in `ensure`) and works
+outside a reactor while uncontended, so `McpConnection.token_for`'s refresh lock is callable
+synchronously in tests.
+
+### MCP authorization spec 2025-11-25 (modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+
+- **Protected resource metadata (RFC 9728):** use `resource_metadata` from the `WWW-Authenticate`
+  header of the server's 401 when present; otherwise `https://host/.well-known/oauth-protected-resource<path>`,
+  then `https://host/.well-known/oauth-protected-resource`. The document's `authorization_servers`
+  must hold at least one entry (Colmena takes the first).
+- **Authorization server metadata:** issuer with a path: `/.well-known/oauth-authorization-server<path>`,
+  `/.well-known/openid-configuration<path>`, then `<path>/.well-known/openid-configuration`;
+  without a path: `/.well-known/oauth-authorization-server`, then `/.well-known/openid-configuration`.
+- **PKCE:** clients must use S256 and must refuse to proceed when `code_challenge_methods_supported`
+  is absent (also for OpenID providers). Colmena refuses unless it lists `S256` (`no_pkce`).
+- **Client registration priority:** pre-registered (out of scope in v1), then a Client ID Metadata
+  Document when the AS metadata says `client_id_metadata_document_supported: true`, then RFC 7591
+  at `registration_endpoint`, else nothing (`no_client_registration`).
+- **Client ID Metadata Document:** `client_id` is an https URL with a path and must equal the
+  document's URL exactly; required fields `client_id`, `client_name`, `redirect_uris`; the spec's
+  example also carries `client_uri`, `grant_types`, `response_types`, `token_endpoint_auth_method:
+  "none"`. Colmena serves those at `/oauth/client.json` (grant_types adds `refresh_token`).
+- **`resource` (RFC 8707):** required in both the authorization and the token request, the MCP
+  server's canonical URI: lowercase scheme and host, no fragment, no trailing slash
+  (`Colmena::OAuth.resource`). Colmena also sends it on refresh.
+- **Scope:** the `scope` of the 401's `WWW-Authenticate` first, else every `scopes_supported` of
+  the protected resource metadata, else no `scope` parameter.
+- **State:** clients should send and verify `state`; the spec defines no `iss` check, so Colmena
+  compares `iss` (RFC 9207) only when the callback carries one.
+- **Tokens:** sent as `Authorization: Bearer` on every request; public clients get rotated
+  refresh tokens, so a refresh keeps the new `refresh_token` when one is returned.

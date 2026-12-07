@@ -1,6 +1,7 @@
 <%# Signed-out pages: setup, sign-in, two-factor enrollment, invitation acceptance.
     Locals: brand_only (true on setup: "Colmena" alone), wide (true on setup: the 460px column),
-    no_cache (true on pages that show a secret once: Turbo must not keep them in its cache). %>
+    no_cache (true on pages that show a secret once: Turbo must not keep them in its cache),
+    refresh_to (a URL the page sends the browser on to at once: an OAuth sign-in). %>
 <% brand_only = locals[:brand_only] %>
 <!DOCTYPE html>
 <html lang="<%= I18n.locale %>" data-theme="<%= theme_preference %>">
@@ -12,6 +13,9 @@
     <meta name="turbo-refresh-scroll" content="preserve">
     <% if locals[:no_cache] %>
       <meta name="turbo-cache-control" content="no-cache">
+    <% end %>
+    <% if locals[:refresh_to] %>
+      <meta http-equiv="refresh" content="0;url=<%= locals[:refresh_to] %>">
     <% end %>
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">

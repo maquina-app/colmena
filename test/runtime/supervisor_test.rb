@@ -71,4 +71,34 @@ class SupervisorTest < ColmenaTest
 
     assert_equal [[:cancel, 7], [:resume, 8, {approved: true}, 300]], calls
   end
+
+  test "a reconfigure restarts only the matching running supervisors" do
+    restarted = []
+    fake = Struct.new(:version_id, :restarted) do
+      def restart! = restarted << version_id
+
+      def run(_task) = nil
+    end
+    task = Struct.new(:tasks) do
+      def async = Struct.new(:cancel).new(nil)
+    end.new
+    supervisors = Runtime::Supervisors.new(supervisor: ->(id) { fake.new(id, restarted) }, log: Colmena::Log.new(StringIO.new))
+    supervisors.reconcile(task)
+
+    assert_equal [package_versions(:triage_140).id], supervisors.reconfigure([package_versions(:triage_140).id, package_versions(:triage_132).id])
+    assert_equal [package_versions(:triage_140).id], restarted
+  end
+
+  test "restart kills a live worker and ends the backoff wait" do
+    process = Struct.new(:killed) do
+      def kill = self.killed = true
+    end.new(false)
+    supervisor = Runtime::Supervisor.new(package_versions(:triage_140).id, log: Colmena::Log.new(StringIO.new))
+    supervisor.instance_variable_set(:@process, process)
+
+    supervisor.restart!
+
+    assert process.killed
+    assert supervisor.instance_variable_get(:@wake).pop(timeout: 0), "the next wait ends at once"
+  end
 end

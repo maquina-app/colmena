@@ -9,7 +9,9 @@ require_relative "supervisor"
 
 module Runtime
   # One Runtime::Supervisor per version that is active or still has queued or in-worker runs, checked
-  # every POLL seconds and whenever the "supervisors" channel fires (an activation). Others are
+  # every POLL seconds and whenever the "supervisors" channel fires (an activation; a
+  # {reconfigure: [version ids]} from McpServer#reconfigure_workers! also restarts those versions'
+  # running supervisors). Others are
   # stopped by cancelling their task. On start it probes whether this host may start workers at
   # all (Workers::Launch#availability), and interrupts runs a previous process left in a worker
   # (#recover); where it can't (production without the worker user or
@@ -52,7 +54,8 @@ module Runtime
       wake = @broadcaster.subscribe("supervisors")
       loop do
         reconcile(task) if @availability&.supported?
-        wake.pop(timeout: @poll)
+        message = wake.pop(timeout: @poll)
+        reconfigure(message[:reconfigure]) if message.is_a?(Hash) && message[:reconfigure]
       rescue => error
         @log.error("supervisors.failed", error_class: error.class.name)
         sleep @poll
@@ -68,6 +71,12 @@ module Runtime
       end
       (@running.keys - wanted).each { @running.delete(it).last.cancel }
       wanted
+    end
+
+    # Restarts the running supervisors of these version ids (Supervisor#restart!). Answers the ids
+    # restarted.
+    def reconfigure(version_ids)
+      Array(version_ids).select { @running.key?(it) }.each { @running[it].first.restart! }
     end
 
     # Versions that need a worker: the active ones, and any with runs queued or still in a worker

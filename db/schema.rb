@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000030) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_000032) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -93,6 +93,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000030) do
     t.index ["email_address"], name: "index_invitations_on_email_address"
     t.index ["invited_by_id"], name: "index_invitations_on_invited_by_id"
     t.index ["token_digest"], name: "index_invitations_on_token_digest", unique: true
+  end
+
+  create_table "mcp_authorizations", force: :cascade do |t|
+    t.integer "mcp_server_id", null: false
+    t.integer "user_id", null: false
+    t.integer "session_id", null: false
+    t.string "state_digest", null: false
+    t.text "secrets", null: false
+    t.string "token_endpoint"
+    t.string "issuer"
+    t.string "resource"
+    t.datetime "expires_at", null: false
+    t.datetime "consumed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mcp_server_id"], name: "index_mcp_authorizations_on_mcp_server_id"
+    t.index ["session_id"], name: "index_mcp_authorizations_on_session_id"
+    t.index ["state_digest"], name: "index_mcp_authorizations_on_state_digest", unique: true
+  end
+
+  create_table "mcp_connections", force: :cascade do |t|
+    t.integer "mcp_server_id", null: false
+    t.integer "connected_by_id", null: false
+    t.text "credentials", null: false
+    t.string "token_endpoint", null: false
+    t.string "issuer"
+    t.string "resource", null: false
+    t.datetime "access_expires_at"
+    t.datetime "refreshed_at"
+    t.datetime "expired_at"
+    t.datetime "connected_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["connected_by_id"], name: "index_mcp_connections_on_connected_by_id"
+    t.index ["mcp_server_id"], name: "index_mcp_connections_on_mcp_server_id", unique: true
   end
 
   create_table "mcp_servers", force: :cascade do |t|
@@ -391,6 +426,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000030) do
   add_foreign_key "findings", "package_versions"
   add_foreign_key "invitations", "users", column: "accepted_user_id"
   add_foreign_key "invitations", "users", column: "invited_by_id"
+  add_foreign_key "mcp_authorizations", "mcp_servers", on_delete: :cascade
+  add_foreign_key "mcp_authorizations", "sessions", on_delete: :cascade
+  add_foreign_key "mcp_authorizations", "users"
+  add_foreign_key "mcp_connections", "mcp_servers", on_delete: :cascade
+  add_foreign_key "mcp_connections", "users", column: "connected_by_id"
   add_foreign_key "mcp_servers", "secrets"
   add_foreign_key "mcp_servers", "users", column: "approved_stdio_by_id"
   add_foreign_key "mcp_servers", "users", column: "created_by_id"

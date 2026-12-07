@@ -63,7 +63,15 @@ module Colmena
           UntrustedPermissions.new(super(value), decisions:)
         end
 
-        def gated_mcp_tools(cfg, client) = super(cfg, McpTool::Client.new(client, server: cfg[:name]))
+        # A stdio server whose command can't be spawned (Open3 raises Errno::ENOENT while the tools
+        # are listed) fails the run naming the server rather than as a bare Errno class.
+        def gated_mcp_tools(cfg, client)
+          super(cfg, McpTool::Client.new(client, server: cfg[:name]))
+        rescue SystemCallError
+          raise unless cfg[:transport].to_s == "stdio"
+
+          raise McpUnavailable, "mcp #{cfg[:name]}: couldn't start"
+        end
       end
 
       def self.install

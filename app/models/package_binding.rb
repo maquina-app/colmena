@@ -39,11 +39,13 @@ class PackageBinding < ActiveRecord::Base
 
   private
 
-  # A provider config, an MCP server (a stdio command only once the owner allowed it) or a
-  # package-scope secret; never a provider key or an MCP token.
+  # A provider config, an MCP server (a stdio command only once the owner allowed it, an OAuth
+  # server only once someone signed in) or a package-scope secret; never a provider key or an MCP
+  # token.
   def target_fits_kind
     if target.nil? || target_type != TARGETS[kind] then errors.add(:target, :invalid)
     elsif target.is_a?(McpServer) && target.stdio? && !target.stdio_approved? then errors.add(:target, :stdio_not_approved)
+    elsif target.is_a?(McpServer) && target.oauth? && target.connection.nil? then errors.add(:target, :mcp_not_connected)
     elsif target.is_a?(Secret) && target.scope != "package" then errors.add(:target, :invalid)
     end
   end

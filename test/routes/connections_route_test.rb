@@ -97,15 +97,25 @@ class ConnectionsRouteTest < RouteTest
     refute_includes last_response.body, "/providers/"
   end
 
-  test "operator gets 403 and no Conexiones link" do
+  test "operator gets 403 everywhere but the MCP tab, and the Conexiones link points there" do
     sign_in_as users(:operator)
-    %w[/connections /connections/mcp /connections/secrets].each do |path|
+    %w[/connections /connections/secrets].each do |path|
       get path
       assert_equal 403, last_response.status, path
     end
     post "/secrets", {"name" => "x", "value" => "y"}, SAME_ORIGIN
     assert_equal 403, last_response.status
     refute_includes last_response.body, %(href="/connections")
+    assert_includes last_response.body, %(href="/connections/mcp")
+  end
+
+  test "viewer gets 403 on every Connections page and no Conexiones link" do
+    sign_in_as users(:viewer)
+    %w[/connections /connections/mcp /connections/secrets].each do |path|
+      get path
+      assert_equal 403, last_response.status, path
+    end
+    refute_includes last_response.body, %(href="/connections)
   end
 
   test "maintainer adds an MCP server and an invalid one re-renders the dialog" do

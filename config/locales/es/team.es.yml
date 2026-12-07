@@ -121,6 +121,8 @@ es:
           updated: "%{actor} cambió el servidor MCP %{subject}"
           removed: "%{actor} eliminó el servidor MCP %{subject}"
           stdio_approved: "%{actor} permitió el comando local de %{subject}"
+          connected: "%{actor} inició sesión en el servidor MCP %{subject}"
+          sign_in_expired: "Venció la sesión del servidor MCP %{subject}"
         key:
           rotated: "Se rotó COLMENA_KEY: %{count} filas cifradas de nuevo"
         package:

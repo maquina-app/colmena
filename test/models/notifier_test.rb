@@ -116,4 +116,26 @@ class NotifierTest < ColmenaTest
     assert_equal ["El disparador `daily-refunds` falló 3 veces seguidas"] * 3, mails.map(&:subject), "owner, maintainer and operator, each in their language"
     assert_includes @log.string, "trigger_id=#{trigger.id}"
   end
+
+  test "an expired MCP sign-in is announced with a link to the MCP tab, and skipped without a public URL" do
+    server = McpServer.new(name: "linear", transport: "http", url: "https://mcp.linear.example/mcp", auth_kind: "oauth", created_by: users(:owner))
+    server.save!(validate: false)
+    connection = McpConnection.create!(mcp_server: server, connected_by: users(:owner), connected_at: Time.current, token_endpoint: "https://a.example/token",
+      resource: server.url, credentials: {"access_token" => "at"}, expired_at: Time.current)
+    mails = []
+    notifications = setting(slack_webhook_url: "#{@http.url}/slack", email_enabled: true)
+    notifications.announce_mcp_expired(connection, http: Colmena::Webhook.new(public_only: false), mailer: Colmena::Mailer.new(delivery: Delivery.new(mails)),
+      log: Colmena::Log.new(@log))
+
+    text = JSON.parse(@http.requests.sole.body)["text"]
+    assert_equal "Venció la sesión del servidor MCP `linear`: los agentes no pueden usarlo hasta que alguien vuelva a entrar\nhttps://colmena.example.com/connections/mcp", text
+    assert_equal 3, mails.size
+    refute_includes text, "at"
+    assert_includes @log.string, "mcp_connection_id=#{connection.id}"
+
+    Setting.current.update_columns(public_url: nil)
+    assert_empty notifications.announce_mcp_expired(connection, http: Colmena::Webhook.new(public_only: false), log: Colmena::Log.new(@log))
+    assert_equal 1, @http.requests.size
+    assert_includes @log.string, "event=notify.skipped reason=no_public_url mcp_connection_id=#{connection.id}"
+  end
 end
