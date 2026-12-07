@@ -94,10 +94,11 @@ class App < Roda
 
     r.get "up" do
       response["cache-control"] = "no-store"
-      next "OK" if Colmena::Health.ok?
+      health = Colmena::Health.status
+      next "OK" if health == :ok
 
       response.status = 503
-      "Database unavailable"
+      (health == :pending) ? "Migrations pending" : "Database unavailable"
     end
 
     check_host_authorization!

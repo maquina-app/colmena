@@ -8,13 +8,15 @@ require_relative "lib/colmena/form_method"
 
 # Boot step 4: start runtime tasks. Falcon (`falcon host falcon.rb` and `falcon serve`)
 # parses this file inside the worker's reactor task, so each runtime task is its child and
-# stops with it on SIGTERM. Tests parse it outside a reactor, where nothing starts.
+# stops with it on SIGTERM. Tests parse it outside a reactor, where nothing starts. Nothing here
+# may query a table before the database is migrated: an error while parsing this file leaves
+# Falcon without an app, and every request (/up included) hangs.
 if Async::Task.current?
-  Runtime.start
+  Runtime.start_when_ready do
+    # First boot: the one-time token that claims the instance at /setup. Printed straight to
+    # stderr, never through Colmena::Log, whose scrubber would hide it. Lives only in this process.
+    next unless ENV["COLMENA_SETUP_TOKEN"].to_s.empty? && !User.exists?
 
-  # First boot: the one-time token that claims the instance at /setup. Printed straight to
-  # stderr, never through Colmena::Log, whose scrubber would hide it. Lives only in this process.
-  if ENV["COLMENA_SETUP_TOKEN"].to_s.empty? && !User.exists?
     ENV["COLMENA_SETUP_TOKEN"] = "cst_#{SecureRandom.base58(24)}"
     $stderr.write("Colmena setup: open /setup and paste this token: #{ENV["COLMENA_SETUP_TOKEN"]}\n")
   end
