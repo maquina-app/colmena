@@ -102,7 +102,7 @@ en:
           sub_first: "This is the first version: nothing to compare"
         review:
           text: "Review against its intent"
-          sub: "With %{provider}; the code goes only to your provider"
+          sub: "With %{provider}, sources stay in your provider"
     overview:
       title: "What it can do"
       reflected: "Read from the code and checked against nexo.yml."

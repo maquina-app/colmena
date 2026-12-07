@@ -31,7 +31,7 @@ class LlmReviewRouteTest < RouteTest
     provider_configs(:openai).update_column(:default_model, "gpt-4.1-mini")
     sign_in_as owner
 
-    {"es" => ["Revisión con LLM", "Desactivada", "Envía a este proveedor el nexo.yml"], "en" => ["LLM review", "Off", "intent and tool files to this provider"]}.each do |locale, texts|
+    {"es" => ["Revisión con LLM", "Desactivada", "Envía nexo.yml, su intención"], "en" => ["LLM review", "Off", "its intent and the tool files to this provider"]}.each do |locale, texts|
       owner.update_column(:locale, locale)
       get "/team/instance"
 
@@ -82,7 +82,7 @@ class LlmReviewRouteTest < RouteTest
 
     version.update!(step_states: version.step_states.merge("review" => "ok"))
     {"es" => ["Revisar contra su intención", "Con OpenAI; el código solo va a tu proveedor"],
-     "en" => ["Review against its intent", "With OpenAI; the code goes only to your provider"]}.each do |locale, texts|
+     "en" => ["Review against its intent", "With OpenAI, sources stay in your provider"]}.each do |locale, texts|
       viewer.update_column(:locale, locale)
       get "/package_versions/#{version.id}"
 

@@ -55,6 +55,6 @@ es:
         todo: "Todavía no hay agentes activos"
       backups:
         ok: "Respaldos: última copia %{time} (%{size})"
-        ok_litestream: "Respaldos: última copia %{time} (%{size}), Litestream configurado"
+        ok_litestream: "Respaldos: última copia %{time} (%{size}), también transmitida con Litestream"
         fail: "Respaldos: la última copia es del %{time}; busca backup.failed en los logs"
         todo: "Aún no hay respaldos: el primero corre esta noche a las 03:00, o ahora con bin/colmena backup"

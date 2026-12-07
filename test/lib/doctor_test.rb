@@ -158,7 +158,7 @@ class DoctorTest < ColmenaTest
     fresh = backups_check(backups, now:)
     assert_equal :ok, fresh.state
     assert_equal "Backups: last copy Dec 7, 2026, 9:00 (4.2 KB)", I18n.with_locale(:en) { fresh.text }
-    assert_equal "Respaldos: última copia 7 dic 2026, 9:00 (4.2 KB), Litestream configurado",
+    assert_equal "Respaldos: última copia 7 dic 2026, 9:00 (4.2 KB), también transmitida con Litestream",
       I18n.with_locale(:es) { backups_check(backups, now:, env: ENV_OK.merge("COLMENA_LITESTREAM_URL" => "s3://bucket/colmena")).text }
 
     stale = backups_check(backups, now: now + 21 * 3600)

@@ -131,7 +131,10 @@ module Intake
       sources = paths.first(MAX_FILES).filter_map do |path|
         size = File.size(app.join(path))
         room = [FILE_BYTES, TOTAL_BYTES - total].min
-        next truncated = true if room <= 0
+        if room <= 0
+          truncated = true
+          next
+        end
 
         truncated ||= size > room
         content = File.read(app.join(path), room).to_s.force_encoding(Encoding::UTF_8).scrub("")

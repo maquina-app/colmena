@@ -120,6 +120,22 @@ class ReviewTest < ColmenaTest
     assert_equal "en", request["locale"]
   end
 
+  test "sources past the total cap are left out, never sent as anything but files" do
+    app = Pathname(Dir.mktmpdir)
+    paths = (1..5).map { "tools/t#{it}.rb" }
+    FileUtils.mkdir_p(app.join("tools"))
+    paths.each { File.write(app.join(it), "x" * 70_000) }
+
+    sources, truncated = Intake::LlmReviewer.sources(app, paths)
+
+    assert truncated
+    assert sources.all?(Hash)
+    assert_equal paths.first(4), sources.map { it["path"] }
+    assert_equal 256 * 1024, sources.sum { it["content"].bytesize }
+  ensure
+    FileUtils.rm_rf(app) if app
+  end
+
   private
 
   def turn_on! = Setting.current.update!(llm_review_provider_config: provider_configs(:openai))

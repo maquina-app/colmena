@@ -145,7 +145,7 @@ en:
       llm_review:
         disabled: "Off"
         option: "%{label} (%{model})"
-        hint: "Sends each uploaded package's nexo.yml, intent and tool files to this provider."
+        hint: "Sends nexo.yml, its intent and the tool files to this provider at each upload."
         no_providers: "Add a model provider under Connections to turn this on."
       retention:
         days_90: "90 days"
