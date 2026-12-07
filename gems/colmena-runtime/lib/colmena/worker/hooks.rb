@@ -16,6 +16,15 @@ module Colmena
             before_request { Runtime.redactor.redact_request!(it) }
           end
         end
+
+        # ruby_llm 2.2.3's Chat#initialize and #with_model both resolve here (Models.resolve).
+        def with_model(model_id, provider: nil, assume_model_exists: false, **options)
+          if provider.nil? && (bound = Configuration.bound_provider(model_id || @config.default_model))
+            provider = bound
+            assume_model_exists = true
+          end
+          super
+        end
       end
 
       # The gate for untrusted input (a webhook's payload): :approve allowing only read and glob,

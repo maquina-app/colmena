@@ -7,6 +7,11 @@ module Colmena
     # Turns a `configure` message into Runtime::Settings and configures RubyLLM and Nexo from it.
     # Keys stay in memory: nothing is written to ENV.
     module Configuration
+      # Colmena's provider names that RubyLLM knows by another slug.
+      SLUGS = {"openai_compatible" => "openai"}.freeze
+      # The key an OpenAI-compatible server without auth gets: RubyLLM's openai requires one.
+      NO_KEY = "none"
+
       module_function
 
       def settings(message)
@@ -31,15 +36,35 @@ module Colmena
         Nexo.config.run_store = Nexo::RunStore::Memory.new
       end
 
+      # Sets `<slug>_api_key` and `<slug>_api_base` (ruby_llm 2.2.3 registers both per provider).
+      # An OpenAI-compatible server is RubyLLM's openai provider at its own base, on Chat
+      # Completions (openai defaults to the Responses API, which such servers rarely serve) and
+      # with NO_KEY when none is bound.
       def provider(config, binding)
         name = binding["provider"].to_s
-        key = :"#{name}_api_key="
-        base = :"#{name}_api_base="
+        slug = slug(name)
+        key = :"#{slug}_api_key="
+        base = :"#{slug}_api_base="
         known = name.match?(/\A[a-z0-9_]+\z/) && (config.respond_to?(key) || config.respond_to?(base))
         raise ArgumentError, "unknown provider #{name[0, 40]}" unless known
 
         config.public_send(key, binding["api_key"]) if binding["api_key"] && config.respond_to?(key)
         config.public_send(base, binding["base_url"]) if binding["base_url"] && config.respond_to?(base)
+        return unless name == "openai_compatible"
+
+        config.openai_protocol = :chat_completions
+        config.openai_api_key ||= NO_KEY
+      end
+
+      def slug(name) = SLUGS.fetch(name.to_s, name.to_s)
+
+      # The RubyLLM provider slug for a chat on a bound model, nil for any other model. A chat
+      # built without a provider (Nexo's agents pass only the model) then still reaches the bound
+      # one, with assume_model_exists, so a model RubyLLM's registry doesn't list (an Ollama tag,
+      # a compatible server's own name) resolves instead of raising ModelNotFoundError.
+      def bound_provider(model_id, settings = Runtime.settings)
+        binding = settings&.providers&.find { it["model"].to_s == model_id.to_s } or return
+        slug(binding["provider"])
       end
 
       # Every bound credential and every MCP access token the host handed out, to keep them out
