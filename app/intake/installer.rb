@@ -6,6 +6,7 @@ require "rbconfig"
 require_relative "../workers/launch"
 require_relative "../workers/egress"
 require_relative "cell"
+require_relative "server_paths"
 
 module Intake
   # The install step: makes <runtimes>/<digest> the version's runtime. Checks the manifest's
@@ -81,14 +82,10 @@ module Intake
       remotes.flat_map { (it.chomp("/") == "https://rubygems.org") ? RUBYGEMS_HOSTS : [it] }.uniq
     end
 
-    # The last lines of Bundler's output, for the package's author: server paths (the runtime,
-    # the app, the Ruby prefix) shortened, at most TAIL_BYTES. nil when there is none.
+    # The last lines of Bundler's output, for the package's author (Intake::ServerPaths), at most
+    # TAIL_BYTES. nil when there is none.
     def self.tail(output, runtime)
-      text = output.to_s.encode("UTF-8", invalid: :replace, undef: :replace).scrub
-      {runtime.to_s => "<runtime>", Colmena.root.to_s => "<colmena>", RbConfig::CONFIG["prefix"] => "<ruby>"}.each do |path, name|
-        text = text.gsub(/#{Regexp.escape(path)}(?![\w.-])/, name)
-      end
-      text = text.lines.map(&:rstrip).reject(&:empty?).last(TAIL_LINES).join("\n")
+      text = ServerPaths.shorten(output, runtime).lines.map(&:rstrip).reject(&:empty?).last(TAIL_LINES).join("\n")
       text.empty? ? nil : text[-TAIL_BYTES..] || text
     end
 

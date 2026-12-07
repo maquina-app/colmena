@@ -75,9 +75,11 @@ class InstallerTest < ColmenaTest
     assert_includes tail, "<runtime>/bundle/ruby/4.0.0/gems/json-2.19.0/ext/json"
     assert_includes tail, "<ruby>/bin/ruby extconf.rb"
     assert_nil Intake::Installer.tail(" \n", runtime)
-    assert_equal 800, Intake::Installer.tail("x" * 2000, runtime).size
+    assert_equal 800, Intake::Installer.tail("gem " * 500, runtime).size
     assert_equal "<colmena>/gems/colmena-runtime/lib/colmena/fd_chmod.rb:32",
       Intake::Installer.tail("#{Colmena.root}/gems/colmena-runtime/lib/colmena/fd_chmod.rb:32", runtime), "only whole path prefixes"
+    assert_equal "Could not fetch specs from https://[credentials]@gems.example.com/",
+      Intake::Installer.tail("Could not fetch specs from https://deploy:s3cr3t-t0ken@gems.example.com/", runtime), "credentials Bundler didn't filter"
 
     finding = package_versions(:triage_150).findings.build(stage: "s4", category: "install_failed", severity: "high", path: "Gemfile.lock",
       message: "bundle install exited with 5", data: {"reason" => "output", "detail" => "Gem::Ext::BuildError"})

@@ -61,6 +61,11 @@ class PipelineTest < ColmenaTest
     finding = version.findings.find_by!(category: "reflect_failed")
     assert_equal "The agent's worker answered: ArgumentError: unknown keyword: :desc", I18n.with_locale(:en) { finding.detail }
     assert_equal "El proceso del agente respondió: ArgumentError: unknown keyword: :desc", I18n.with_locale(:es) { finding.detail }
+
+    other = upload
+    runtime_error = fake_worker({"type" => "error", "message" => "LoadError: cannot load such file -- #{other.runtime_path}/app/tools/x.rb"})
+    pipeline(other, manifest:, reflector: runtime_error.reflector).call
+    assert_equal "LoadError: cannot load such file -- <runtime>/app/tools/x.rb", other.findings.find_by!(category: "reflect_failed").data["detail"]
   end
 
   test "a container or remote sandbox in the code is rejected at reflect" do
