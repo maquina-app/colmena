@@ -147,13 +147,18 @@ module Runtime
     end
 
     # Every PING seconds; two missed pongs kill the worker (the read loop then ends).
+    # The log line says how long the worker was silent, and whether this loop woke over a cycle
+    # late (host_stalled: something held the reactor, so pongs went unread) or on time (no_pong).
     def ping(connection, process)
       loop do
+        asleep = clock
         sleep @ping
+        late = clock - asleep - @ping
         connection.write({"type" => "ping"})
         next if connection.silence < 2 * @ping + 1
 
-        @log.error("worker.unresponsive", package_version_id: @version_id)
+        @log.error("worker.unresponsive", package_version_id: @version_id, duration_ms: (connection.silence * 1000).round,
+          reason: (late > @ping) ? "host_stalled" : "no_pong")
         process.kill
         break
       end

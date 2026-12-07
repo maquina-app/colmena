@@ -115,6 +115,19 @@ class SupervisorTest < ColmenaTest
     assert_equal({supported: true, backend: "landlock"}, connection.shell, "a malformed report is ignored")
   end
 
+  test "two missed pongs kill the worker, logging how long it was silent" do
+    log = StringIO.new
+    connection = Struct.new(:silence, :sent) { def write(message) = sent << message }.new(1.5, [])
+    process = Struct.new(:killed) { def kill = self.killed = true }.new(false)
+    supervisor = Runtime::Supervisor.new(package_versions(:triage_140).id, log: Colmena::Log.new(log), ping: 0.01)
+
+    Sync { supervisor.send(:ping, connection, process) }
+
+    assert process.killed
+    assert_equal [{"type" => "ping"}], connection.sent
+    assert_match(/event=worker.unresponsive package_version_id=\d+ duration_ms=1500 reason=no_pong/, log.string)
+  end
+
   test "a worker error is logged with its message, scrubbed" do
     log = StringIO.new
     version = package_versions(:triage_140)
