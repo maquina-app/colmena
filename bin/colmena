@@ -3,7 +3,8 @@
 
 # Operator commands.
 # `bin/colmena doctor` prints the instance's checks and exits 1 when one fails. It loads
-# config/boot, not config/environment, so a missing secret is reported instead of raised.
+# config/boot, not config/environment, so a missing secret is reported instead of raised. It
+# speaks English unless COLMENA_LOCALE (or LC_ALL, LC_MESSAGES, LANG) names Spanish (es).
 # `bin/colmena rotate-key` re-encrypts every row under COLMENA_KEY while COLMENA_PREVIOUS_KEY
 # still reads the old ones; it prints only counts and, on failure, the exception class.
 # `bin/colmena backup` writes one archive (Colmena::Backup) and prints only its name and size;
@@ -68,7 +69,9 @@ require_relative "../app/intake/sandbox"
 require_relative "../app/workers/launch"
 require "json"
 
-I18n.locale = ENV["LANG"].to_s.start_with?("en") ? :en : :es
+# English, unless COLMENA_LOCALE, or else the first of LC_ALL, LC_MESSAGES and LANG that is set, names Spanish.
+locale = [ENV["COLMENA_LOCALE"], ENV["LC_ALL"], ENV["LC_MESSAGES"], ENV["LANG"]].find { !it.to_s.empty? }
+I18n.locale = locale.to_s.start_with?("es") ? :es : :en
 
 begin
   Colmena::Database.connect!
