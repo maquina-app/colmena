@@ -279,6 +279,23 @@ class AgentsRouteTest < RouteTest
     assert_match(/id="binding-model" name="model" type="text" value="gpt-5-mini"[^>]* disabled/, last_response.body)
   end
 
+  test "with no model provider the connections page says where to add one" do
+    PackageBinding.where(kind: "provider").delete_all
+    ProviderConfig.delete_all
+    sign_in_as users(:owner)
+    get "/agents/support-triage/connections"
+    assert_includes last_response.body, %(Aún no hay proveedor de modelo. <a href="/connections">Agrega uno en Conexiones, Proveedores de modelo</a>)
+
+    users(:owner).update_column(:locale, "en")
+    get "/agents/support-triage/connections"
+    assert_includes last_response.body, %(No model provider yet. <a href="/connections">Add one in Connections, Model providers</a>)
+
+    sign_in_as users(:maintainer)
+    get "/agents/support-triage/connections"
+    assert_includes last_response.body, "Pide a la persona Propietaria que agregue uno en Conexiones."
+    refute_includes last_response.body, "Agrega uno en Conexiones"
+  end
+
   test "activating a version that waits for a second person names the reason" do
     owner = users(:owner)
     {"es" => "No se puede activar 1.5.0. Falta que otra persona la apruebe.", "en" => "1.5.0 can&#39;t be activated. Needs a second person&#39;s approval."}.each do |locale, text|
