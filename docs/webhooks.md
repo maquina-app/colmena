@@ -113,7 +113,8 @@ Checks run in this order: size, signature, timestamp, body and delivery ID, acti
 | 202 | `{"run_id": 42}` | Accepted: a run was queued. |
 | 200 | `{"duplicate": true, "run_id": 42}` | The delivery ID was already accepted. Nothing new starts; `run_id` is the first run. |
 | 200 | `{"run_id": 42, "status": "done", "result": {…}}` | With `?wait=`, the run finished in time. |
-| 400 | `{"error": "invalid_body"}` | Not a JSON object in UTF-8, or the delivery ID is missing or invalid. |
+| 400 | `{"error": "invalid_body"}` | Not a JSON object in UTF-8. |
+| 400 | `{"error": "invalid_delivery_id"}` | The delivery ID is missing (where it's required) or invalid. |
 | 401 | empty | Bad signature or token, or the timestamp is too old or too far ahead. |
 | 404 | empty | Unknown or paused trigger, or not a POST. |
 | 409 | `{"error": "no_active_version"}` | The agent has no active version. |

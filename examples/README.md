@@ -17,5 +17,5 @@ Then upload the file from Agents, Upload package, bind a model provider on the a
 
 ## Known gaps (December 2026)
 
-- An agent with a write tool needs `permissions :approve`: Nexo's default, `:read_only`, leaves gated write tools out of the model's schema, so the model never sees `save_note` and nothing reaches the Inbox. Colmena doesn't flag this yet.
+- An agent with a write tool needs `permissions :approve`: Nexo's default, `:read_only`, leaves gated write tools out of the model's schema, so the model never sees `save_note` and nothing reaches the Inbox. Intake rejects such a package with an `unofferable_tool` finding.
 - Tool parameters take `description:`, not `desc:` (`RubyLLM::Tool.parameter`).
