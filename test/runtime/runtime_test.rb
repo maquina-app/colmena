@@ -61,4 +61,25 @@ class RuntimeTest < ColmenaTest
 
     assert_includes log.string, "runtime: bad failed: boom"
   end
+
+  test "start_when_ready waits for the database, says so once, then starts the tasks and yields" do
+    runs = []
+    answers = [false, false, true]
+    yielded = false
+    _, err = capture_io do
+      Sync do |parent|
+        waiting = Runtime.start_when_ready(parent:, ready: -> { answers.shift }, poll: 0.001,
+          tasks: [Waiting.new("a", runs)], logger: Logger.new(StringIO.new)) { yielded = true }
+        waiting.wait
+
+        assert_empty answers
+        assert yielded
+        assert_equal ["a"], runs.map(&:first)
+        assert runs.first.last.running?
+        parent.stop
+      end
+    end
+
+    assert_equal "Colmena database not ready: run bin/colmena prepare. Background tasks start once it is.\n", err
+  end
 end

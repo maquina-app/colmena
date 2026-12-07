@@ -8,11 +8,13 @@
 # still reads the old ones; it prints only counts and, on failure, the exception class.
 # `bin/colmena backup` writes one archive (Colmena::Backup) and prints only its name and size;
 # on failure it prints only the exception class and exits 1.
+# `bin/colmena prepare` creates the database when missing and runs its pending migrations; the
+# container runs it before Falcon on every boot (a no-op when there are none). Exits 1 on failure.
 
-COMMANDS = [["doctor"], ["rotate-key"], ["backup"]].freeze
+COMMANDS = [["doctor"], ["rotate-key"], ["backup"], ["prepare"]].freeze
 
 unless COMMANDS.include?(ARGV)
-  $stderr.puts "Usage: bin/colmena doctor | bin/colmena rotate-key | bin/colmena backup"
+  $stderr.puts "Usage: bin/colmena doctor | bin/colmena rotate-key | bin/colmena backup | bin/colmena prepare"
   exit 64
 end
 
@@ -34,6 +36,19 @@ if ARGV == ["rotate-key"]
 end
 
 require_relative "../config/boot"
+
+if ARGV == ["prepare"]
+  begin
+    Colmena::Database.connect!
+    applied = Colmena::Database.prepare!
+    version = Colmena::Database.migration_context.current_version
+  rescue => error
+    $stderr.write("Database preparation failed: #{error.class}: #{error.message}\n")
+    exit 1
+  end
+  puts(applied.empty? ? "Database up to date at version #{version}." : "Applied #{applied.size} migrations; database at version #{version}.")
+  exit 0
+end
 
 if ARGV == ["backup"]
   require_relative "../lib/colmena/backup"
