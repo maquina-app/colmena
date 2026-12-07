@@ -21,7 +21,7 @@ class WorkerServerTest < Minitest::Test
           "class" => "CustomerAgent",
           "tools" => [{"name" => "lookup_customer", "capability" => "read"}],
           "mcp" => [{"name" => "crm", "allow" => ["find_contact"]}],
-          "fetch_allow" => ["api.example.mx"], "sandbox" => "virtual", "permissions" => "read_only"
+          "fetch_allow" => ["api.example.mx"], "sandbox" => "virtual", "permissions" => "read_only", "dropped" => ["fetch"]
         }], reflection["agents"]
         assert_equal [], reflection["workflows"]
       end

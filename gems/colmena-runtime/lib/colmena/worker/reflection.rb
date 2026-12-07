@@ -4,7 +4,8 @@ module Colmena
   module Worker
     # What the package's code declares, read from Nexo's class macros: one entry per agent class,
     # and each workflow's sandbox (the payload Intake::Reflect compares with nexo.yml and checks
-    # for sandboxes this server can't run).
+    # for sandboxes this server can't run). `dropped` names the capabilities the agent's
+    # permissions never offer, so their tools never reach the model's schema.
     module Reflection
       module_function
 
@@ -17,8 +18,23 @@ module Colmena
           mcp: agent.mcp.map { {name: it[:name].to_s, allow: agent.mcp_allow} },
           fetch_allow: agent.fetch_allow,
           sandbox: plain(agent.sandbox),
-          permissions: permissions(agent.permissions)
+          permissions: permissions(agent.permissions),
+          dropped: dropped(agent)
         }
+      end
+
+      # The capabilities of the agent's gated tools (and :fetch, for its fetch_allow hosts) that its
+      # gate can never authorize: nexo_ai 0.17 leaves those tools out when it builds the chat
+      # (Agent#gated_host_tools and #apply_fetch ask Permissions#never_allows?). Asked of the gate
+      # the agent resolves, so a pre-built Permissions with its own allow: list answers for itself.
+      def dropped(agent)
+        gate = agent.permissions
+        gate = Nexo::Permissions.new(mode: gate) unless gate.is_a?(Nexo::Permissions)
+        capabilities = agent.tools.filter_map { it[:capability] }
+        capabilities << :fetch if agent.fetch_allow.any?
+        capabilities.uniq.select { gate.never_allows?(it) }.map(&:to_s).uniq
+      rescue ArgumentError # an unknown mode: the agent can't be built, and reflect says nothing more
+        []
       end
 
       # A tool class or instance names itself; a lambda is only known once an agent is built.
