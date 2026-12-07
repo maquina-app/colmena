@@ -63,6 +63,25 @@ class InstallerTest < ColmenaTest
     assert_equal "0.12.0", findings.first.dig("data", "version")
   end
 
+  test "a failed bundle install keeps the tail of Bundler's output, without server paths" do
+    runtime = Pathname("/srv/storage/runtimes/abc123")
+    output = "Fetching gem metadata\n#{"Installing x\n" * 20}\nGem::Ext::BuildError: ERROR: Failed to build gem native extension.\n" \
+      "    #{runtime}/bundle/ruby/4.0.0/gems/json-2.19.0/ext/json\n#{RbConfig::CONFIG["prefix"]}/bin/ruby extconf.rb\n"
+
+    tail = Intake::Installer.tail(output, runtime)
+
+    assert_equal 8, tail.lines.size
+    assert_includes tail, "Gem::Ext::BuildError"
+    assert_includes tail, "<runtime>/bundle/ruby/4.0.0/gems/json-2.19.0/ext/json"
+    assert_includes tail, "<ruby>/bin/ruby extconf.rb"
+    assert_nil Intake::Installer.tail(" \n", runtime)
+    assert_equal 800, Intake::Installer.tail("x" * 2000, runtime).size
+
+    finding = package_versions(:triage_150).findings.build(stage: "s4", category: "install_failed", severity: "high", path: "Gemfile.lock",
+      message: "bundle install exited with 5", data: {"reason" => "output", "detail" => "Gem::Ext::BuildError"})
+    assert_equal "Bundler couldn't install the package's Gemfile.lock: Gem::Ext::BuildError", I18n.with_locale(:en) { finding.detail }
+  end
+
   test "rubygems.org sources include its index host" do
     Dir.mktmpdir do |dir|
       lockfile = File.join(dir, "Gemfile.lock")

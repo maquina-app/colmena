@@ -15,6 +15,8 @@ module Intake
   # to the lockfile's gem sources. Answers the findings to record ([] when installed).
   class Installer
     TIMEOUT = 600
+    TAIL_LINES = 8
+    TAIL_BYTES = 800
     NEXO_REQUIREMENT = Gem::Requirement.new("~> 0.17")
     # Hosts a rubygems.org source also downloads from.
     RUBYGEMS_HOSTS = %w[https://rubygems.org https://index.rubygems.org].freeze
@@ -77,6 +79,15 @@ module Intake
       remotes.flat_map { (it.chomp("/") == "https://rubygems.org") ? RUBYGEMS_HOSTS : [it] }.uniq
     end
 
+    # The last lines of Bundler's output, for the package's author: server paths (the runtime,
+    # the app, the Ruby prefix) shortened, at most TAIL_BYTES. nil when there is none.
+    def self.tail(output, runtime)
+      text = output.to_s.encode("UTF-8", invalid: :replace, undef: :replace).scrub
+      { runtime.to_s => "<runtime>", Colmena.root.to_s => "<colmena>", RbConfig::CONFIG["prefix"] => "<ruby>" }.each { |path, name| text = text.gsub(path, name) }
+      text = text.lines.map(&:rstrip).reject(&:empty?).last(TAIL_LINES).join("\n")
+      text.empty? ? nil : text[-TAIL_BYTES..] || text
+    end
+
     # A fresh <digest>/{app,bundle,tmp}. bundle and tmp are shared with the worker user
     # (Workers::Launch.share), like the socket directory.
     def prepare(runtime)
@@ -102,7 +113,8 @@ module Intake
         return [] if result.success?
 
         why = result.timed_out? ? "ran for more than #{@timeout} seconds" : "exited with #{result.exit_code.inspect}"
-        [finding("install_failed", "Gemfile.lock", "bundle install #{why} (#{found.backend})")]
+        output = self.class.tail(result.stderr.to_s.strip.empty? ? result.stdout : result.stderr, runtime)
+        [finding("install_failed", "Gemfile.lock", "bundle install #{why} (#{found.backend})", output ? {"reason" => "output", "detail" => output} : {})]
       end
     end
 
