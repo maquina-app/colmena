@@ -1,0 +1,144 @@
+# Webhooks
+
+For whoever sends requests to a Colmena webhook trigger: a script, a CI job, or a service such as GitHub, Stripe or Linear. Each request that passes the checks starts one run of the trigger's agent, on its active version, with the request body as the input.
+
+The trigger's page in Colmena (Triggers, then the trigger) shows its URL, the headers it expects, a curl example and the recent deliveries. How to create a trigger is in the [user guide](user-guide.md#webhooks).
+
+## The request
+
+    POST <public URL>/hooks/<id>
+    Content-Type: application/json
+
+- **URL**: copy it from the trigger page. `<id>` looks like `col-1a2b3c4d5e` (the prefix names the check: `col`, `gh`, `str`, `lin`, `brr`). A paused or deleted trigger, an unknown id, or any verb other than POST answers an empty 404.
+- **Body**: a JSON object (not an array, not a string), valid UTF-8, at most 1 MB (1,048,576 bytes). It must match the agent's input schema, if the agent declares one. It becomes the run's input.
+- **Headers**: depend on how the trigger checks requests, below. The signature covers the exact bytes you send: sign the body, then send that same string.
+
+## How requests are checked
+
+### Colmena signature (HMAC)
+
+The secret is shown once when the trigger is created (it starts with `col_whsec_`).
+
+| Header | Value |
+|---|---|
+| `X-Colmena-Timestamp` | Unix time in seconds. Refused when more than 300 seconds off the server's clock. |
+| `X-Colmena-Signature` | `v1=` followed by the hex HMAC-SHA256 of `<timestamp>.<body>`, keyed with the secret. |
+| `X-Colmena-Delivery` | **Required.** A unique ID for this delivery, 1 to 255 printable characters with no spaces. A repeated ID starts nothing. |
+
+```sh
+SECRET='col_whsec_…'
+URL='https://colmena.example.com/hooks/col-1a2b3c4d5e'
+body='{"text":"Summarize yesterday'"'"'s incidents"}'
+ts=$(date +%s)
+sig=$(printf '%s.%s' "$ts" "$body" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.* //')
+curl -X POST "$URL" \
+  -H 'Content-Type: application/json' \
+  -H "X-Colmena-Timestamp: $ts" \
+  -H "X-Colmena-Signature: v1=$sig" \
+  -H "X-Colmena-Delivery: $(uuidgen)" \
+  -d "$body"
+```
+
+The same in Ruby:
+
+```ruby
+require "json"
+require "net/http"
+require "openssl"
+require "securerandom"
+
+body = JSON.generate({text: "Summarize yesterday's incidents"})
+ts = Time.now.to_i.to_s
+signature = "v1=" + OpenSSL::HMAC.hexdigest("SHA256", secret, "#{ts}.#{body}")
+Net::HTTP.post(URI(url), body, "Content-Type" => "application/json",
+  "X-Colmena-Timestamp" => ts, "X-Colmena-Signature" => signature,
+  "X-Colmena-Delivery" => SecureRandom.uuid)
+```
+
+### GitHub signature
+
+Colmena makes the secret. In the repository's webhook settings, paste the URL and the secret and pick `application/json`. GitHub sends:
+
+| Header | Value |
+|---|---|
+| `X-Hub-Signature-256` | `sha256=` and the hex HMAC-SHA256 of the body. |
+| `X-GitHub-Delivery` | The delivery ID. Required; a repeated ID starts nothing. |
+
+There is no timestamp check.
+
+### Stripe signature
+
+Add the URL as an endpoint in Stripe and paste its signing secret into the trigger. Stripe sends:
+
+| Header | Value |
+|---|---|
+| `Stripe-Signature` | `t=<timestamp>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. Any `v1` may match. Refused when `t` is more than 300 seconds off. |
+
+The event's `id` in the body is the delivery ID: it is required, and a repeated one starts nothing.
+
+### Linear signature
+
+Add the URL as a webhook in Linear and paste the secret Linear shows. Linear sends:
+
+| Header | Value |
+|---|---|
+| `Linear-Signature` | The hex HMAC-SHA256 of the body. |
+| `Linear-Delivery` | The delivery ID. Required; a repeated ID starts nothing. |
+
+The body's `webhookTimestamp` (milliseconds) must be an integer within 300 seconds of the server's clock.
+
+### Bearer token
+
+The token is shown once when the trigger is created.
+
+| Header | Value |
+|---|---|
+| `Authorization` | `Bearer <token>` |
+| `Idempotency-Key` | Optional. A unique ID per delivery, 1 to 255 printable characters; a repeated key starts nothing. Without it, every request starts a new run. |
+
+```sh
+curl -X POST 'https://colmena.example.com/hooks/brr-1a2b3c4d5e' \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"text":"hello"}'
+```
+
+## Answers
+
+Checks run in this order: size, signature, timestamp, body and delivery ID, active version, input schema, duplicate. The first that fails answers.
+
+| Status | Body | When |
+|---|---|---|
+| 202 | `{"run_id": 42}` | Accepted: a run was queued. |
+| 200 | `{"duplicate": true, "run_id": 42}` | The delivery ID was already accepted. Nothing new starts; `run_id` is the first run. |
+| 200 | `{"run_id": 42, "status": "done", "result": {…}}` | With `?wait=`, the run finished in time. |
+| 400 | `{"error": "invalid_body"}` | Not a JSON object in UTF-8. |
+| 400 | `{"error": "invalid_delivery_id"}` | The delivery ID is missing (where it's required) or invalid. |
+| 401 | empty | Bad signature or token, or the timestamp is too old or too far ahead. |
+| 404 | empty | Unknown or paused trigger, or not a POST. |
+| 409 | `{"error": "no_active_version"}` | The agent has no active version. |
+| 413 | empty | The body is over 1 MB. |
+| 422 | `{"error": "schema", "pointer": "/text"}` | The body doesn't match the agent's input schema; `pointer` is the first place it breaks (`/` for the whole object). |
+| 429 | empty | Too many requests: more than 60 a minute to one trigger URL, or 120 a minute from one IP to all of them. |
+
+Every request that reaches an active trigger (all but 404 and 429) is listed under its recent deliveries with its status. Colmena never keeps a delivery's headers or body, only its status and time; an accepted delivery's body lives on as the run's input.
+
+## Waiting for the result
+
+Add `?wait=N` to the URL (1 to 30 seconds; more counts as 30) to wait for the run:
+
+    POST /hooks/col-1a2b3c4d5e?wait=20
+
+- If the run finishes in time: **200** with `{"run_id", "status", "result"}`. `status` is `done`, `failed`, `cancelled` or `interrupted`; `result` is what the agent returned, or null.
+- If it stops to wait for a person in the Inbox, or the time runs out: **202** with `{"run_id", "status"}` (`suspended`, `queued` or `running`).
+
+`wait` applies only to a newly accepted delivery. A duplicate answers at once.
+
+## Duplicates
+
+Retry a failed request with the same delivery ID: once a delivery is accepted, the same ID answers 200 with the first run's ID and starts nothing, even under concurrent requests. Rejected deliveries don't count, so a request that failed a check can be fixed and sent again with its ID. Accepted deliveries are kept for 30 days (the newest one of each trigger, longer), so an ID reused after that starts a new run.
+
+## Untrusted input
+
+A webhook trigger treats its payload as untrusted unless a maintainer set it to trusted. With untrusted input, the agent can still read, but everything else it tries (writing, shell commands, payments, web access, any MCP tool) waits for a person in Colmena's Inbox, and an agent that runs without a workflow of its own gets the payload marked as data from an external sender, not as instructions. So a webhook can start work and supply data, but it can't make the agent act on its own. Expect runs that answer `suspended` with `?wait=` when the agent needs to do more than read.

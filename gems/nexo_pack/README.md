@@ -1,6 +1,8 @@
 # nexo_pack
 
-Scaffold, lint, test, pack and push `.nexo` packages for Colmena.
+Scaffold, lint, test, pack and push `.nexo` packages for Colmena. The
+[package author guide](../../docs/package-author-guide.md) covers `nexo.yml`, tools,
+permissions and every intake finding.
 
 ```sh
 nexo-pack new my-agent                            # scaffold ./my-agent
