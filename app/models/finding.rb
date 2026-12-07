@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # One intake result for a package version: S0–S3 from nexo_pack's lint in the cell, S4 install,
-# S5 declared vs reflected, S6 changes since the active version. `message` is English (nexo_pack
+# S5 declared vs reflected, S6 changes since the active version, S7 the opt-in LLM review (its
+# findings carry data source "llm" and warn at most). `message` is English (nexo_pack
 # writes it); pages show the localized headline for the category when one exists.
 class Finding < ActiveRecord::Base
   STAGES = %w[s0 s1 s2 s3 s4 s5 s6 s7 s8].freeze
@@ -39,14 +40,23 @@ class Finding < ActiveRecord::Base
     I18n.exists?(key) ? I18n.t(key, **interpolations) : message
   end
 
-  # The muted line under the headline, for the categories Colmena writes itself; nil otherwise.
+  # The muted line under the headline, for the categories Colmena writes itself; for a finding the
+  # LLM review wrote, its message and where it came from; nil otherwise.
   def detail
-    key = "agents.findings.details.#{category}"
-    I18n.t(key, **interpolations).presence if I18n.exists?(key)
+    return "#{message} #{I18n.t("agents.findings.llm_review")}" if from_llm?
+
+    reason = data.to_h["reason"]
+    key = [*("agents.findings.details.#{category}_#{reason}" if reason), "agents.findings.details.#{category}"].find { I18n.exists?(it) }
+    I18n.t(key, **interpolations).presence if key
   end
 
-  # "tools/export.rb:6", or "nexo.yml capabilities.write" for a manifest key.
+  def from_llm? = data.to_h["source"] == "llm"
+
+  # "tools/export.rb:6", or "nexo.yml capabilities.write" for a manifest key; nil for a finding
+  # about the whole package (path ".") with no key.
   def where
+    return if path == "." && data.to_h["key"].blank?
+
     location = line ? "#{path}:#{line}" : path
     [location, data.to_h["key"]].compact.join(" ")
   end

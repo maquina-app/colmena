@@ -5,23 +5,26 @@ require_relative "../../lib/colmena/log"
 require_relative "sandbox"
 require_relative "installer"
 require_relative "worker_reflector"
+require_relative "llm_reviewer"
 require_relative "reflect"
 require_relative "review"
 
 module Intake
   # Takes one package version from uploaded to its verdict, step by step: unpack, manifest and
   # code in the cell; install (Intake::Installer); reflect (the version's own worker, through
-  # Intake::WorkerReflector); compare with the active version. Each step's state is
+  # Intake::WorkerReflector); compare with the active version; when the instance turned it on and
+  # nothing blocks yet, the LLM review (Intake::LlmReviewer), whose findings only warn. Each step's state is
   # saved in step_states and published on "package_version:<id>"; the verdict also refreshes
   # "agents". Idempotent: it starts by clearing the version's findings, steps and acknowledgement.
   # No transaction spans the cell or the reflector.
   class Pipeline
     def initialize(version, cell: Cell.new, installer: Installer.new(cell:), reflector: WorkerReflector.new,
-      broadcaster: Colmena::Broadcaster, log: Colmena::Log.new)
+      llm_reviewer: LlmReviewer.new, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new)
       @version = version
       @cell = cell
       @installer = installer
       @reflector = reflector
+      @llm_reviewer = llm_reviewer
       @broadcaster = broadcaster
       @log = log
     end
@@ -31,7 +34,7 @@ module Intake
     def call
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       reset
-      cell_steps && install && reflect && compare
+      cell_steps && install && reflect && compare && review
       finish(started)
     rescue => error
       @log.error("intake.failed", package_version_id: @version.id, error_class: error.class.name)
@@ -122,6 +125,28 @@ module Intake
       active = @version.package.active_version
       Review.changes(@version, active).each { record(it) }
       step("compare", "ok")
+    end
+
+    # The opt-in LLM review: skipped (no step at all) while the setting is off or when the findings
+    # so far already reject the version. Its findings are s7 warnings at most, so the verdict can
+    # only move from ready to needs_review. A review that can't run fails the step with one info
+    # finding and leaves the verdict alone; only the error's class is logged.
+    def review
+      setting = Setting.current
+      provider = setting&.llm_review_provider_config
+      return true if provider.nil? || @version.findings.blocking.exists?
+
+      step(PackageVersion::REVIEW_STEP, "run")
+      answer = @llm_reviewer.call(@version, provider, locale: setting.default_locale)
+      answer.usage.each { UsageRecord.from_worker(@version, it).save! }
+      answer.findings.each { record(it) }
+      step(PackageVersion::REVIEW_STEP, "ok")
+    rescue => error # whatever went wrong, a review never rejects
+      @log.error("intake.review_failed", package_version_id: @version.id, error_class: error.class.name)
+      reason = error.respond_to?(:reason) ? {"reason" => error.reason} : {}
+      record("stage" => "s7", "category" => "review_unavailable", "severity" => "info", "path" => ".",
+        "message" => "The LLM review couldn't run (#{error.class.name.split("::").last})", "data" => reason)
+      step(PackageVersion::REVIEW_STEP, "fail")
     end
 
     def finish(started)

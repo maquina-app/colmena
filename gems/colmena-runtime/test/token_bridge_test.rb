@@ -80,7 +80,7 @@ class TokenBridgeTest < Minitest::Test
     host.write(%({"type":"ping"}\n))
 
     assert_equal TOKEN, asking.value
-    assert_equal({"type" => "pong"}, JSON.parse(host.gets), "an unknown request_id is dropped without an error")
+    assert_equal("pong", JSON.parse(host.gets)["type"], "an unknown request_id is dropped without an error")
     assert_includes Colmena::Worker::Configuration.credentials(Colmena::Runtime.settings), TOKEN
     assert_equal "RuntimeError: 401 for Bearer [secret]", @service.send(:describe, RuntimeError.new("401 for Bearer #{TOKEN}"))
   ensure

@@ -39,6 +39,12 @@ module Runtime
     # The connection the dispatcher sends runs to, nil unless the worker is configured.
     def connection = @problem.nil? ? @connection : nil
 
+    # The shell sandbox the worker reported in its latest pong (kept across restarts), nil before one.
+    def shell
+      @shell = @connection.shell if @connection&.shell
+      @shell
+    end
+
     def run(task)
       backoff = 1
       loop do

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_000033) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_000034) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -333,7 +333,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000033) do
     t.datetime "updated_at", null: false
     t.datetime "key_backup_confirmed_at"
     t.integer "key_backup_confirmed_by_id"
+    t.integer "llm_review_provider_config_id"
     t.index ["key_backup_confirmed_by_id"], name: "index_settings_on_key_backup_confirmed_by_id"
+    t.index ["llm_review_provider_config_id"], name: "index_settings_on_llm_review_provider_config_id"
     t.check_constraint "id = 1", name: "settings_single_row"
   end
 
@@ -378,15 +380,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000033) do
   end
 
   create_table "usage_records", force: :cascade do |t|
-    t.integer "run_id", null: false
+    t.integer "run_id"
     t.string "provider"
     t.string "model"
     t.integer "input_tokens", default: 0, null: false
     t.integer "output_tokens", default: 0, null: false
     t.bigint "cost_micros"
     t.datetime "recorded_at", null: false
+    t.integer "package_version_id"
+    t.index ["package_version_id"], name: "index_usage_records_on_package_version_id"
     t.index ["recorded_at"], name: "index_usage_records_on_recorded_at"
     t.index ["run_id"], name: "index_usage_records_on_run_id"
+    t.check_constraint "(run_id IS NULL) <> (package_version_id IS NULL)", name: "usage_records_one_owner"
   end
 
   create_table "users", force: :cascade do |t|
@@ -456,6 +461,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000033) do
   add_foreign_key "runs", "users", column: "started_by_id"
   add_foreign_key "secrets", "users", column: "set_by_id"
   add_foreign_key "sessions", "users"
+  add_foreign_key "settings", "provider_configs", column: "llm_review_provider_config_id", on_delete: :nullify
   add_foreign_key "settings", "users", column: "key_backup_confirmed_by_id"
   add_foreign_key "standing_approvals", "decisions"
   add_foreign_key "standing_approvals", "packages"
@@ -464,6 +470,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000033) do
   add_foreign_key "triggers", "secrets"
   add_foreign_key "triggers", "users", column: "created_by_id"
   add_foreign_key "triggers", "users", column: "paused_by_id"
+  add_foreign_key "usage_records", "package_versions", on_delete: :cascade
   add_foreign_key "usage_records", "runs"
   add_foreign_key "warning_acknowledgements", "package_versions"
   add_foreign_key "warning_acknowledgements", "users"

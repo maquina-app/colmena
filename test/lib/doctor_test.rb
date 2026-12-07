@@ -147,6 +147,64 @@ class DoctorTest < ColmenaTest
     end
   end
 
+  test "backups: to do with none, ok when fresh, fail after 26 hours" do
+    backups = File.join(@dir, "backups")
+    now = Time.utc(2026, 12, 7, 15)
+    assert_equal :todo, backups_check(backups, now:).state
+
+    FileUtils.mkdir_p(backups)
+    File.write(File.join(backups, "colmena-20261207T090000Z.tar.gz"), "x" * 4300)
+    File.write(File.join(backups, ".colmena-20261207T140000Z.tar.gz.part"), "") # in progress: ignored
+    fresh = backups_check(backups, now:)
+    assert_equal :ok, fresh.state
+    assert_equal "Backups: last copy Dec 7, 2026, 9:00 (4.2 KB)", I18n.with_locale(:en) { fresh.text }
+    assert_equal "Respaldos: última copia 7 dic 2026, 9:00 (4.2 KB), también transmitida con Litestream",
+      I18n.with_locale(:es) { backups_check(backups, now:, env: ENV_OK.merge("COLMENA_LITESTREAM_URL" => "s3://bucket/colmena")).text }
+
+    stale = backups_check(backups, now: now + 21 * 3600)
+    assert_equal :fail, stale.state
+    assert_equal "Backups: the last copy is from Dec 7, 2026, 9:00; check the logs for backup.failed", I18n.with_locale(:en) { stale.text }
+    refute_includes stale.text, @dir, "never the directory"
+  end
+
+  # The workers double for the isolation and shell rows: what Runtime::Supervisors answers.
+  Isolated = Struct.new(:availability, :unconfigured, :shell, :isolation)
+  Version = Data.define(:name, :version, :backend)
+
+  test "reports isolation modes" do
+    two = [Version.new(name: "uptime-notes", version: "0.3.1", backend: "landlock"), Version.new(name: "support-triage", version: "1.4.0", backend: "landlock")]
+
+    rows = isolated(isolation: two).select { it.key == :isolation }
+    assert_equal ["support-triage 1.4.0: process, mxc on landlock", "uptime-notes 0.3.1: process, mxc on landlock"], I18n.with_locale(:en) { rows.map(&:text) }
+    assert_equal "uptime-notes 0.3.1: proceso, mxc en landlock", I18n.with_locale(:es) { rows.last.text }
+    assert_equal [:ok, :ok], rows.map(&:state)
+
+    none = isolated(isolation: []).select { it.key == :isolation }
+    assert_equal [[:todo, "No active agents yet"]], I18n.with_locale(:en) { none.map { [it.state, it.text] } }
+  end
+
+  test "the shell check: to do before a ping, ok when confined, fail without the reason on the page" do
+    assert_equal :todo, shell_row(nil).state
+
+    ok = shell_row({supported: true, backend: "landlock"})
+    assert_equal [:ok, nil], [ok.state, ok.detail]
+    assert_equal "Shell commands run in their own sandbox, without network (mxc on landlock)", I18n.with_locale(:en) { ok.text }
+
+    broken = shell_row({supported: false, backend: "landlock", reason: "/srv/colmena can't be granted"})
+    assert_equal :fail, broken.state
+    assert_equal I18n.t("doctor.checks.sandbox.see_cli"), broken.detail
+    assert_equal "/srv/colmena can't be granted", shell_row({supported: false, backend: "landlock", reason: "/srv/colmena can't be granted"}, with_reason: true).detail
+  end
+
+  test "on macOS an unconfined shell is to do, with why: Seatbelt can't nest" do
+    unnested = shell_row({supported: false, backend: "seatbelt", reason: "Operation not permitted"}, platform: "arm64-darwin25")
+    assert_equal [:todo, nil], [unnested.state, unnested.detail]
+    assert_match(/Seatbelt can't nest/, I18n.with_locale(:en) { unnested.text })
+    assert_match(/Seatbelt no se anida/, I18n.with_locale(:es) { unnested.text })
+    assert_equal :ok, shell_row({supported: true, backend: "seatbelt"}, platform: "arm64-darwin25").state
+    assert_equal :fail, shell_row({supported: false, backend: "landlock"}, platform: "x86_64-linux").state
+  end
+
   test "page is served in every environment, behind the diagnose policy" do
     assert Colmena::Doctor.page_enabled?
   end
@@ -164,6 +222,16 @@ class DoctorTest < ColmenaTest
   def boot_check(boot_probe)
     Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], boot_probe:).checks.last
   end
+
+  def backups_check(backups, now:, env: ENV_OK)
+    Colmena::Doctor.new(env:, connection_pool: @pool, views: [], backups:, now:).checks.last
+  end
+
+  def isolated(isolation: [], shell: nil, with_reason: false, platform: "x86_64-linux")
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: Isolated.new(nil, [], shell, isolation), with_reason:, platform:).checks
+  end
+
+  def shell_row(shell, with_reason: false, platform: "x86_64-linux") = isolated(shell:, with_reason:, platform:).find { it.key == :shell }
 
   def key_backup_state = doctor.checks.find { |check| check.key == :key_backup }.state
 

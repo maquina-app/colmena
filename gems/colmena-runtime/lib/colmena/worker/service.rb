@@ -33,7 +33,7 @@ module Colmena
 
       def handle(message)
         case message["type"]
-        when "ping" then outbox.write(type: "pong")
+        when "ping" then outbox.write(type: "pong", shell: ShellRunner.probe.to_h)
         when "configure" then configure(message)
         when "execute" then execute(message)
         when "cancel" then cancel(message)

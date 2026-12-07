@@ -105,6 +105,8 @@ Each request uses the `Accept-Language` header if it names Spanish or English, a
 | `COLMENA_KEY` | yes | 64 hex characters. Will encrypt secrets (AES-256-GCM). Keep a copy in a password manager: a backup without it can't be decrypted |
 | `COLMENA_SESSION_SECRET` | yes | At least 64 bytes. Signs and encrypts the session cookie |
 | `COLMENA_DB` | no | SQLite path, default `storage/colmena.sqlite3` |
+| `COLMENA_BACKUPS` | no | Where nightly backups go, default `backups/` (see Deploy, Backups) |
+| `COLMENA_LITESTREAM_URL` | no | Set when the optional Litestream accessory streams the database; Doctor reports it |
 | `PORT` | no | Port for `falcon host`, default 80 |
 
 In development these come from `.env`. In production they come from the environment, never from a file in the repository. Generate them with:
@@ -118,7 +120,7 @@ There are no ops dashboards. Colmena doesn't use Solid Queue, Mission Control or
 
 ## Deploy
 
-Kamal 2, configured in `config/deploy.yml`, with secrets read from the environment through `.kamal/secrets`. The image is built from `Dockerfile` and starts with `falcon host falcon.rb` on port 80. SQLite lives on the `colmena_storage` volume at `/colmena/storage`.
+Kamal 2, configured in `config/deploy.yml`, with secrets read from the environment through `.kamal/secrets`. The image is built from `Dockerfile` (one Ruby, 4.0.10: the Installer refuses packages that need another) and starts with `falcon host falcon.rb` on port 80. SQLite and the uploaded packages live on the `colmena_storage` volume at `/colmena/storage`; backups go to the `colmena_backups` volume at `/colmena/backups`.
 
 Before the first deploy, replace the placeholders in `config/deploy.yml` (image, host, proxy host, registry user) and export `KAMAL_REGISTRY_PASSWORD`, `COLMENA_KEY` and `COLMENA_SESSION_SECRET`. Then:
 
@@ -126,12 +128,37 @@ Before the first deploy, replace the placeholders in `config/deploy.yml` (image,
     bin/kamal deploy    # later deploys
     bin/kamal logs
 
-Package intake (`nexo-pack intake`) runs inside an [mxc](https://crmne.github.io/mxc/) OS sandbox (`app/intake/sandbox.rb`): it reads only the Ruby toolchain, nexo_pack's bundle and the one uploaded file, writes only its own temp dir, and can't open a TCP connection. In Docker's default container mxc runs on **Landlock**, under Docker's default seccomp profile, with no extra `security-opt`, capabilities or devices. That needs a host kernel with Landlock enabled and its TCP rules (Linux 6.7 or newer, `landlock` in `/sys/kernel/security/lsm`): on an older kernel Landlock runs but can't stop a connection, so the sandbox's live network probe marks it unavailable. Landlock can't stop UDP on any kernel, so on Landlock a package can still send datagrams (DNS included) while intake runs. That is accepted on purpose: packages are the team's own agents, uploaded by signed-in owners and maintainers, not third-party code; the sandbox guards against a mistake or a compromised dependency reaching the app's files, secrets or TCP services, and intake reads nothing worth sending. Closing UDP too would need Bubblewrap, which means relaxing seccomp for the whole web container, a larger risk than the one it removes. Check it in the container after deploying:
+### Isolation
+
+Everything that runs package code runs in an [mxc](https://crmne.github.io/mxc/) OS sandbox inside the one Colmena container: the intake cell (`nexo-pack intake`, `app/intake/sandbox.rb`), each package's worker (`app/workers/sandbox.rb`, as the `colmena-worker` user) and, nested in the worker, each shell command a model runs. Intake reads only the Ruby toolchain, nexo_pack's bundle and the one uploaded file, and writes only its own temp dir. A worker reads its own runtime and writes its own workspace. A shell command gets the run's workspace and no network. No package runs in a container of its own: there is no Docker socket in the container, and intake refuses a package that declares `isolation: container`.
+
+In Docker's default container mxc runs on **Landlock**, under Docker's default seccomp profile, with no extra `security-opt`, capabilities or devices. That needs a host kernel with Landlock enabled and its TCP rules (Linux 6.7 or newer, `landlock` in `/sys/kernel/security/lsm`): on an older kernel Landlock runs but can't stop a connection, so the sandbox's live network probe marks it unavailable. Landlock can't stop UDP on any kernel, so on Landlock sandboxed code can still send datagrams (DNS included). That is accepted on purpose: packages are the team's own agents, uploaded by signed-in owners and maintainers, not third-party code; the sandbox guards against a mistake or a compromised dependency reaching the app's files, secrets or TCP services. Closing UDP too would need Bubblewrap, which means relaxing seccomp for the whole web container, a larger risk than the one it removes. Check it in the container after deploying:
 
     bin/kamal app exec "bin/colmena doctor"
 
-A host that can't run the sandbox never runs intake unconfined: boot prints the reason on stderr, `bin/colmena doctor` fails its sandbox check, and every upload is rejected with "The check couldn't run safely". Once the host is fixed, uploading the same file again re-runs its intake.
+A host that can't run the sandbox never runs package code unconfined: boot prints the reason on stderr, `bin/colmena doctor` fails its checks, every upload is rejected with "The check couldn't run safely", and a shell command answers the model "sandbox unavailable". Once the host is fixed, uploading the same file again re-runs its intake.
 
-The Hot Cell accessories (`nexo-tools`, `intake`) and the separate worker user from the Technical Guide get added with `hotcell/` and the package workers.
+### Backups
 
-Back up the SQLite file (with WAL checkpointing) and keep `COLMENA_KEY` somewhere else.
+Every night at 03:00 in the owner's time zone, Colmena writes one archive, `colmena-<UTC yyyymmddThhmmssZ>.tar.gz`, to `COLMENA_BACKUPS` (default `backups/` next to `storage/`) and keeps the last 7. Each archive holds a consistent online copy of the database (`colmena.sqlite3`), the uploaded packages (`storage/packages/`) and `BACKUP.txt` (version, schema version, time, sizes). Installed runtimes, sockets and tmp are left out: they are rebuilt. `.env`, `COLMENA_KEY` and `COLMENA_SESSION_SECRET` are never in an archive, so a stolen backup stays unreadable, and a backup is useless without the key: keep a copy of `COLMENA_KEY` in a password manager. Doctor shows the last copy and fails when it is older than 26 hours (look for `backup.failed` in the logs). To take one now:
+
+    bin/kamal app exec --reuse "setpriv --reuid=1000 --regid=1000 --init-groups bin/colmena backup"
+
+`kamal app exec` runs as root, so `setpriv` makes the archive the server's like the nightly ones. It prints only the archive's name and size, or only the error class. Copy archives off the server with `docker cp` or from the volume.
+
+To restore:
+
+1. Stop the app: `bin/kamal app stop`.
+2. On the host, extract the archive into the `colmena_storage` volume: its `colmena.sqlite3` becomes `storage/colmena.sqlite3` (delete any `colmena.sqlite3-wal` and `-shm` left there), and `storage/packages/` replaces the packages directory. Keep the files owned by uid 1000.
+3. Make sure `COLMENA_KEY` is the same key the backup was taken with: it is never in the archive.
+4. Start the app: `bin/kamal app boot`. The supervisors reinstall each active version's runtime, and runs that were in flight are finished as interrupted.
+
+**Litestream (optional).** To also stream the database continuously to S3-compatible storage, uncomment the `litestream` accessory in `config/deploy.yml` and put the bucket in its `cmd`, uncomment `LITESTREAM_ACCESS_KEY_ID` and `LITESTREAM_SECRET_ACCESS_KEY` in `.kamal/secrets` and export them, set `COLMENA_LITESTREAM_URL` in the app's env, and run `bin/kamal accessory boot litestream` and `bin/kamal deploy`. Doctor then adds "also streamed with Litestream" (it reads the setting; it does not check the replica). The nightly archives keep running either way, and they carry the packages, which Litestream does not. The stream carries the database as it is on disk: columns declared with `encrypts` stay encrypted, every other column (names, run payloads and results) reaches the bucket in plaintext, so use a private bucket with server-side encryption. Pin the accessory image to a digest before you rely on it.
+
+### First production deploy
+
+- Set `COLMENA_HOSTS` (in `config/deploy.yml`) to the host names the app answers on. Boot refuses to start without it in production.
+- Confirm kamal-proxy forwards the `Host` header: otherwise every page answers 403 while `/up` stays green, and the logs show `event=host.refused`.
+- Over HTTPS, confirm the response carries `Strict-Transport-Security` and the `__Host-colmena` cookie arrives with `Secure`.
+- Run `bin/kamal app exec "bin/colmena doctor"` and fix every FAIL.
+- Save a copy of `COLMENA_KEY` outside the server and confirm it in Team, Instance.

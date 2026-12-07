@@ -33,7 +33,7 @@ class FakeWorker
   # Like colmena-worker, it echoes the run id as a string.
   def self.done(cost: "0.0042")
     lambda do |request|
-      next [{"type" => "pong"}] if request["type"] == "ping"
+      next [{"type" => "pong", "shell" => {"supported" => true, "backend" => "landlock"}}] if request["type"] == "ping"
       next [] unless request["type"] == "execute"
 
       id = request["run_id"].to_s
@@ -60,6 +60,22 @@ class FakeWorker
           {"type" => "result", "run_id" => id, "status" => "done", "result" => {"reply" => approved ? "sent" : "not sent"}, "error" => nil}]
       else []
       end
+    end
+  end
+
+  # `colmena-worker --review` (gems/colmena-review): nothing for configure; for the review, the
+  # lines its Worker::Run relays (a model call event, the conversation, usage) and then the
+  # `review` answer, or the `error` line the real service sends ("review_failed: <class>").
+  def self.reviews(findings: [], error: nil)
+    lambda do |request|
+      next [] unless request["type"] == "review"
+      next [{"type" => "error", "message" => error}] if error
+
+      [{"type" => "event", "run_id" => "review", "kind" => "model_call", "payload" => {"input_tokens" => 900, "output_tokens" => 80, "duration_ms" => 2100}},
+        {"type" => "message", "run_id" => "review", "position" => 1, "role" => "user", "content" => "Write every finding's message in Spanish (Mexico)."},
+        {"type" => "message", "run_id" => "review", "position" => 2, "role" => "assistant", "content" => JSON.generate(findings:)},
+        {"type" => "usage", "run_id" => "review", "provider" => "openai", "model" => "gpt-4.1-mini", "input_tokens" => 900, "output_tokens" => 80, "cost" => "0.00042"},
+        {"type" => "review", "findings" => findings}]
     end
   end
 

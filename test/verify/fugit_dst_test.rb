@@ -13,8 +13,13 @@ class FugitDstVerifyTest < ColmenaTest
     from = Time.utc(2026, 11, 29, 16)
     assert_equal Time.utc(2026, 11, 30, 15), next_utc("0 9 * * *", from, "America/Mexico_City")
 
+    # The host's zone pinned to UTC: on a host in Mexico City's zone both answers would match.
+    zone = ENV["TZ"]
+    ENV["TZ"] = "UTC"
     bare = Fugit::Cron.parse("0 9 * * *").next_time(EtOrbi::EoTime.new(from.to_f, "America/Mexico_City"))
-    refute_equal Time.utc(2026, 11, 30, 15), bare.to_t.utc, "a cron without a zone runs in the host's zone"
+    assert_equal Time.utc(2026, 11, 30, 9), bare.to_t.utc, "a cron without a zone runs in the host's zone"
+  ensure
+    ENV["TZ"] = zone
   end
 
   test "new york 9:00 follows march and november" do

@@ -9,7 +9,9 @@ class WorkerServerTest < Minitest::Test
     with_worker("--reflect") do |socket_path|
       UNIXSocket.open(socket_path) do |socket|
         socket.write(%({"type":"ping"}\n))
-        assert_equal({"type" => "pong"}, JSON.parse(socket.gets))
+        pong = JSON.parse(socket.gets)
+        assert_equal "pong", pong["type"]
+        assert_includes [true, false], pong.dig("shell", "supported"), "the pong reports the shell sandbox"
 
         socket.write(%({"type":"reflect"}\n))
         reflection = JSON.parse(socket.gets)
@@ -21,6 +23,7 @@ class WorkerServerTest < Minitest::Test
           "mcp" => [{"name" => "crm", "allow" => ["find_contact"]}],
           "fetch_allow" => ["api.example.mx"], "sandbox" => "virtual", "permissions" => "read_only"
         }], reflection["agents"]
+        assert_equal [], reflection["workflows"]
       end
       # The host's Intake::Reflector opens a fresh connection per request.
       UNIXSocket.open(socket_path) do |socket|
@@ -41,7 +44,7 @@ class WorkerServerTest < Minitest::Test
 
         socket.write("#{JSON.generate(CONFIGURE)}\n#{JSON.generate(CONFIGURE)}\n{\"type\":\"ping\"}\n")
         assert_equal({"type" => "error", "message" => "already configured"}, JSON.parse(socket.gets))
-        assert_equal({"type" => "pong"}, JSON.parse(socket.gets))
+        assert_equal %w[type shell], JSON.parse(socket.gets).keys
 
         socket.write("x" * (1024**2 + 10))
         assert_equal({"type" => "error", "message" => "line over 1 MiB"}, JSON.parse(socket.gets))

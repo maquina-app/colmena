@@ -2,12 +2,13 @@
 
 module Colmena
   module Worker
-    # What the package's code declares, read from Nexo's class macros: one entry per agent class
-    # (the payload Intake::Reflect compares with nexo.yml).
+    # What the package's code declares, read from Nexo's class macros: one entry per agent class,
+    # and each workflow's sandbox (the payload Intake::Reflect compares with nexo.yml and checks
+    # for sandboxes this server can't run).
     module Reflection
       module_function
 
-      def call(agents) = {agents: agents.map { describe(it) }}
+      def call(agents, workflows = []) = {agents: agents.map { describe(it) }, workflows: workflows.map { {class: it.name, sandbox: plain(it.sandbox)} }}
 
       def describe(agent)
         {

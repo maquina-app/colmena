@@ -1,4 +1,4 @@
-<%# Locals: setting (the row; errors after a 422). %>
+<%# Locals: setting (the row; errors after a 422), provider_configs (the LLM review choices). %>
 <%== render("team/_head", locals: {current: "instance"}) %>
 
 <% errors = setting.errors %>
@@ -38,6 +38,28 @@
       </select>
     <% end %>
     <%== render("components/field", locals: {label: t("team.instance.fields.run_retention_days"), id: "setting-retention", body: control, error:}) %>
+
+    <% error = errors[:llm_review_provider_config_id].first %>
+    <%# A chosen provider that lost its model since: say so where the choice is, reviews fail until it's fixed. %>
+    <% chosen = provider_configs.find { it.id == setting.llm_review_provider_config_id } %>
+    <% llm_review_hint = if provider_configs.empty? then t("team.instance.llm_review.no_providers")
+       elsif chosen && chosen.default_model.blank? then t("errors.messages.no_default_model")
+       else t("team.instance.llm_review.hint")
+       end %>
+    <% control = capture_erb do %>
+      <select data-component="select" id="setting-llm-review" name="llm_review_provider_config_id" aria-describedby="<%= error ? "setting-llm-review-hint setting-llm-review-error" : "setting-llm-review-hint" %>"<% if error %> aria-invalid="true"<% end %>>
+        <option value=""<% if setting.llm_review_provider_config_id.nil? %> selected<% end %>><%= t("team.instance.llm_review.disabled") %></option>
+        <% provider_configs.each do |config| %>
+          <% chosen = config.id == setting.llm_review_provider_config_id %>
+          <% if config.default_model.present? %>
+            <option value="<%= config.id %>"<% if chosen %> selected<% end %>><%= t("team.instance.llm_review.option", label: config.label, model: config.default_model) %></option>
+          <% else %>
+            <option value="<%= config.id %>"<% if chosen %> selected<% else %> disabled<% end %>><%= t("team.instance.llm_review.no_model", label: config.label) %></option>
+          <% end %>
+        <% end %>
+      </select>
+    <% end %>
+    <%== render("components/field", locals: {label: t("team.instance.fields.llm_review"), id: "setting-llm-review", body: control, hint: llm_review_hint, error:}) %>
   </div>
 
   <p data-team-part="note"><%== icon_for("key-round") %><span><%= t("team.instance.key_note") %></span></p>

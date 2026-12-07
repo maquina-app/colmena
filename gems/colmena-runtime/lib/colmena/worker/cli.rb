@@ -7,9 +7,10 @@ require_relative "boot"
 
 module Colmena
   module Worker
-    # `colmena-worker --socket PATH [--reflect] [--app DIR]`: boot checks (exit 78 with an `error`
-    # line on stdout), then the package's bundle, the runtime and the package code, then the
-    # socket server. The app dir defaults to the directory of BUNDLE_GEMFILE.
+    # `colmena-worker --socket PATH [--reflect | --review] [--app DIR]`: boot checks (exit 78 with
+    # an `error` line on stdout), then the package's bundle, the runtime and the package code, then
+    # the socket server. The app dir defaults to the directory of BUNDLE_GEMFILE. `--review` serves
+    # the intake's LLM review (colmena-review, whose bundle BUNDLE_GEMFILE names) instead of a package.
     class CLI
       EXIT_USAGE = 64
 
@@ -36,13 +37,14 @@ module Colmena
         OptionParser.new do |parser|
           parser.on("--socket PATH") { options[:socket] = it }
           parser.on("--reflect") { options[:reflect] = true }
+          parser.on("--review") { options[:review] = true }
           parser.on("--app DIR") { options[:app] = it }
           parser.on("--assume-ruby VERSION") { options[:ruby] = it } # test seam for the boot check
         end.parse!(@argv)
         options[:app] ||= File.dirname(@env["BUNDLE_GEMFILE"]) if @env["BUNDLE_GEMFILE"]
         return options if options[:socket] && options[:app]
 
-        @err.write("usage: colmena-worker --socket PATH [--reflect] [--app DIR]\n")
+        @err.write("usage: colmena-worker --socket PATH [--reflect | --review] [--app DIR]\n")
         nil
       rescue OptionParser::ParseError => e
         @err.write("#{e.message}\n")
@@ -64,6 +66,11 @@ module Colmena
         nil
       end
 
+      def review_service
+        require "colmena/review"
+        Review::Service.new
+      end
+
       def refuse(message)
         @out.write("#{JSON.generate(type: "error", message:)}\n")
         @out.flush
@@ -74,7 +81,7 @@ module Colmena
         require_relative "../worker"
         Hooks.install
         Nexo.config.run_store = Nexo::RunStore::Memory.new
-        service = Service.new(package: Package.new(options[:app]), reflecting: options[:reflect])
+        service = options[:review] ? review_service : Service.new(package: Package.new(options[:app]), reflecting: options[:reflect])
         service.load_manifest_entry if options[:reflect]
         %w[TERM INT].each { |signal| trap(signal) { exit } }
         Server.new(options[:socket], service).run

@@ -51,6 +51,22 @@ class PipelineTest < ColmenaTest
     assert_equal "Undeclared tool: delete_ticket", I18n.with_locale(:en) { version.findings.find_by!(category: "undeclared_tool").headline }
   end
 
+  test "a container or remote sandbox in the code is rejected at reflect" do
+    manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
+    reflection = FakeWorker.reflection_for(manifest)
+    reflection["agents"][0]["sandbox"] = {"type" => "docker", "image" => "node:22-slim"}
+    reflection["workflows"] = [{"class" => "Nightly", "sandbox" => "Nexo::Sandboxes::Remote"}, {"class" => "Local", "sandbox" => "local"}, {"class" => "Prebuilt", "sandbox" => "Nexo::Sandboxes::Local"}]
+    version = upload
+
+    status = pipeline(version, manifest:, reflector: fake_worker(reflection).reflector).call
+
+    assert_equal "rejected", status
+    assert_equal [%w[docker high], %w[remote high]], version.findings.where(stage: "s5", category: "unsupported_sandbox").order(:id).map { [it.data["name"], it.severity] }
+    assert_equal ["unsupported_sandbox"], version.findings.where(stage: "s5").distinct.pluck(:category), "a Local, prebuilt or not, is accepted"
+    assert_equal "fail", version.reload.step_state("reflect")
+    assert_equal "Asks for a sandbox this server can't run: docker", I18n.with_locale(:en) { version.findings.find_by!(category: "unsupported_sandbox").headline }
+  end
+
   test "ruby mismatch is rejected" do
     lockfile = {"stage" => "s1", "category" => "lockfile", "severity" => "high", "path" => "Gemfile.lock",
                 "line" => 3, "message" => "Gemfile.lock was resolved with Ruby 3.3.6; Colmena runs >= 4.0, < 4.2", "data" => {}}

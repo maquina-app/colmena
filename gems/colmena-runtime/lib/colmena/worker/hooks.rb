@@ -3,8 +3,9 @@
 module Colmena
   module Worker
     # Where the worker reaches into ruby_llm and Nexo. Every chat gets the current run's hooks
-    # (or, outside a run, redaction alone), and MCP tools are wrapped below Nexo's permission gate
-    # so approvals are keyed on placeholders while the server gets real values.
+    # (or, outside a run, redaction alone), MCP tools are wrapped below Nexo's permission gate
+    # so approvals are keyed on placeholders while the server gets real values, and every local
+    # sandbox runs its shell through Colmena::ShellRunner.
     module Hooks
       module Chat
         def initialize(...)
@@ -74,9 +75,57 @@ module Colmena
         end
       end
 
+      # Every Nexo::Sandboxes::Local an agent or workflow resolves, whatever the package declared
+      # (isolation :none or :confined, its cwd, readable paths and env): rooted at the run's
+      # workspace, its shell confined by Colmena::ShellRunner. Where that sandbox can't run, the
+      # shell tool answers {error: "sandbox unavailable"} (Nexo::Tools::Shell rescues
+      # NotImplementedError) and nothing starts: never an unconfined shell.
+      #
+      # A Local built outside any run (`sandbox Nexo::Sandboxes::Local.new(...)` when the package
+      # loads) is rooted at the worker-wide Runtime.workspace, so inside a run every call goes to
+      # that run's own Local (Run#local_sandbox): no folder is shared between runs. nexo_ai 0.17's
+      # Local keeps its root in @cwd/@real_cwd ivars, so calls are forwarded rather than re-rooted.
+      module LocalSandbox
+        UNAVAILABLE = "sandbox unavailable"
+        # Every public Local method that touches the root (nexo_ai 0.17 lib/nexo/sandboxes/local.rb),
+        # plus Nexo::Sandbox#environment, which caches its shell probe on the instance.
+        FORWARDED = %i[read glob files file_size write delete instructions cwd environment].freeze
+
+        def initialize(cwd: nil, env: {}, isolation: :none, readable: [])
+          run = Run.current
+          @prebuilt = run.nil?
+          workspace = run&.workspace || Runtime.workspace
+          super(cwd: workspace, isolation: Colmena::ShellRunner.new(workspace:))
+        end
+
+        FORWARDED.each do |name|
+          define_method(name) do |*args, **options, &block|
+            (local = run_local) ? local.public_send(name, *args, **options, &block) : super(*args, **options, &block)
+          end
+        end
+
+        def shell(command, timeout: ShellRunner::DEFAULT_TIMEOUT)
+          local = run_local
+          return local.shell(command, timeout:) if local
+
+          unless isolation.supported?
+            Run.current&.shell_unavailable
+            raise NotImplementedError, UNAVAILABLE
+          end
+
+          super
+        end
+
+        private
+
+        # The current run's own Local when this one was built outside a run; nil otherwise.
+        def run_local = @prebuilt ? Run.current&.local_sandbox : nil
+      end
+
       def self.install
         RubyLLM::Chat.prepend(Chat) unless RubyLLM::Chat.ancestors.include?(Chat)
         Nexo::Agent.prepend(Agent) unless Nexo::Agent.ancestors.include?(Agent)
+        Nexo::Sandboxes::Local.prepend(LocalSandbox) unless Nexo::Sandboxes::Local.ancestors.include?(LocalSandbox)
       end
     end
   end

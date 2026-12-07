@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+gemspec
+
+# The worker it runs in. Intake::LlmReviewer copies this gem and colmena-runtime side by side into
+# the review runtime (storage/runtimes/review-<digest>), so the relative path holds there too.
+gem "colmena-runtime", path: "../colmena-runtime"
+
+group :test do
+  gem "minitest", "~> 5.25"
+  # colmena/worker loads Colmena::ShellRunner; in the review runtime mxc comes through -I.
+  gem "mxc", "~> 0.4", ">= 0.4.1"
+  gem "rake", "~> 13.2"
+  gem "webmock", "~> 3.25"
+end

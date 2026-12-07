@@ -9,6 +9,9 @@
 /storage/*
 !/storage/.keep
 
+# Backups (COLMENA_BACKUPS defaults to backups/)
+/backups/
+
 # Logs and temp files
 /log/*
 !/log/.keep

@@ -27,7 +27,7 @@ class App
     locale = I18n.locale
     zone = Time.zone
     localized = ->(&block) { I18n.with_locale(locale) { Time.use_zone(zone, &block) } }
-    snapshot = -> { localized.call { intake_frames(version.reload, steps: PackageVersion::STEPS) } }
+    snapshot = -> { localized.call { intake_frames(version.reload, steps: version.steps) } }
     update = lambda do |message|
       localized.call do
         version.reload
@@ -45,6 +45,10 @@ class App
     return [frames, false] unless version.finished?
 
     frames += INTAKE_FINISH_TARGETS.map { turbo_stream("replace", it, render("agents/_#{it.tr("-", "_")}", locals: {version:})) }
+    # The review row shown while checking, when it didn't run (the version was already rejected).
+    if Setting.current&.llm_review_provider_config_id && !steps.include?(PackageVersion::REVIEW_STEP)
+      frames << turbo_stream("remove", "intake-step-#{PackageVersion::REVIEW_STEP}")
+    end
     [frames << turbo_stream("remove", "intake-source"), true]
   end
 end

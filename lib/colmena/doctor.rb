@@ -4,6 +4,7 @@ require "active_record"
 require "i18n"
 require "sqlite3"
 require_relative "herb_template"
+require_relative "backup"
 
 module Colmena
   # Whether this instance can run agents safely. Backs /doctor and `bin/colmena doctor`.
@@ -11,13 +12,17 @@ module Colmena
   class Doctor
     # state is :ok, :fail or :todo. detail is the failure's specifics, shown under the text.
     Check = Data.define(:key, :state, :params) do
-      def text = I18n.t("doctor.checks.#{key}.#{text_key}", **params)
+      # A Time param is localized here, in the reader's locale and zone.
+      def text = I18n.t("doctor.checks.#{key}.#{text_key}", **params.transform_values { it.is_a?(Time) ? localize(it) : it })
 
       # A check may name why: workers in the same-user fallback (to do), versions that can't be
       # configured (fail).
       def text_key
         return "same_user" if state == :todo && params[:same_user]
+        return "unnested" if state == :todo && params[:unnested]
         return "unconfigured" if state == :fail && params[:count]
+        return "pending" if state == :todo && params[:name]
+        return "ok_litestream" if state == :ok && params[:litestream]
 
         state
       end
@@ -25,10 +30,15 @@ module Colmena
       def detail = params[:detail]
 
       def failed? = state == :fail
+
+      private
+
+      def localize(time) = I18n.l(Time.zone ? time.in_time_zone : time, format: :short)
     end
 
     EXPECTED_PRAGMAS = {journal_mode: "wal", foreign_keys: 1, synchronous: 1}.freeze
     MIN_BUSY_TIMEOUT = 5_000
+    BACKUP_MAX_AGE = 26 * 3600 # a nightly backup, plus slack
 
     # A sandbox's reason and remediation as sentences: mxc's own strings end without a period.
     def self.explain(availability)
@@ -50,8 +60,9 @@ module Colmena
     # workers: what answers #availability (Workers::Launch::Availability, or nil before the
     # supervisors probed) and #unconfigured (versions whose worker can't be configured);
     # with_reason: show the availability's reason (bin/colmena only: it can name server paths).
+    # backups: the backups directory (Colmena::Backup.directory) to report on; nil leaves it out.
     def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
-      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false)
+      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, now: Time.now, platform: RUBY_PLATFORM)
       @env = env
       @connection_pool = connection_pool
       @views = views
@@ -59,9 +70,12 @@ module Colmena
       @boot_probe = boot_probe
       @workers = workers
       @with_reason = with_reason
+      @backups = backups
+      @now = now
+      @platform = platform
     end
 
-    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers].compact
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, *isolation, backups].compact
 
     private
 
@@ -152,6 +166,50 @@ module Colmena
       return Check.new(key: :workers, state: :todo, params: {same_user: true, user: found.user, backend: found.backend}) if found.same_user
 
       check(:workers, true, user: found.user, backend: found.backend)
+    end
+
+    # Whether shell commands a model runs get their own sandbox. From the supervisors' latest pings
+    # on the page (to do before any worker pinged; fail when one reports unsupported), from a
+    # probe in the worker sandbox in bin/colmena, which alone shows the reason. On macOS it can't
+    # pass: Seatbelt refuses to sandbox a process that is already sandboxed, so commands are refused
+    # (never run unconfined) and it stays to do, like the same-user fallback: production is Linux.
+    def shell
+      return unless @workers.respond_to?(:shell)
+
+      found = @workers.shell
+      return Check.new(key: :shell, state: :todo, params: {}) unless found
+      return Check.new(key: :shell, state: :todo, params: {unnested: true}) if !found[:supported] && @platform.include?("darwin")
+
+      detail = @with_reason ? found[:reason] : I18n.t("doctor.checks.sandbox.see_cli")
+      check(:shell, found[:supported], backend: found[:backend].to_s, detail:)
+    end
+
+    # One line per active version: how its agent runs (always a process, confined by mxc on the
+    # backend the workers' probe proved; to do until it has).
+    def isolation
+      return [] unless @workers.respond_to?(:isolation)
+
+      versions = Array(@workers.isolation)
+      return [Check.new(key: :isolation, state: :todo, params: {})] if versions.empty?
+
+      versions.sort_by(&:name).map do |found|
+        params = {name: found.name, version: found.version, backend: found.backend.to_s}
+        Check.new(key: :isolation, state: found.backend.to_s.empty? ? :todo : :ok, params:)
+      end
+    end
+
+    # The newest archive, read from the directory (not the database, so it reports when the
+    # database doesn't): to do with none, fail when older than BACKUP_MAX_AGE. Never the path.
+    def backups
+      return unless @backups
+
+      latest = Colmena::Backup.latest(@backups)
+      return Check.new(key: :backups, state: :todo, params: {}) unless latest
+
+      time = latest.created_at
+      return Check.new(key: :backups, state: :fail, params: {time:}) if @now - time > BACKUP_MAX_AGE
+
+      check(:backups, true, time:, size: Colmena::Backup.human_size(latest.bytes), litestream: !@env["COLMENA_LITESTREAM_URL"].to_s.empty?)
     end
 
     def check(key, ok, params = {})

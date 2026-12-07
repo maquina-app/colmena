@@ -46,7 +46,7 @@ module Colmena
         @agent_run ||= AgentRun.for(agents.first) if workflows.empty? && agents.one?
       end
 
-      def reflection = Reflection.call(agents)
+      def reflection = Reflection.call(agents, workflows)
 
       private
 

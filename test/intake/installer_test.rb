@@ -34,6 +34,24 @@ class InstallerTest < ColmenaTest
       I18n.with_locale(:es) { I18n.t("agents.findings.details.unsupported_ruby", version: finding.data["version"]) }
   end
 
+  test "isolation: container is blocking and nothing is installed; process passes" do
+    version = package_versions(:triage_150)
+    version.manifest = version.manifest.merge("isolation" => "container")
+    cell = Cell.new(format(LOCK, "0.17.0"), [])
+
+    findings = Intake::Installer.new(cell:, ruby_version: "4.0.10").call(version)
+
+    assert_equal [%w[s4 unsupported_isolation high nexo.yml]], findings.map { it.values_at("stage", "category", "severity", "path") }
+    assert_equal "isolation", findings.first.dig("data", "key")
+    assert_empty cell.calls
+    finding = version.findings.build(findings.first)
+    assert_equal ["Este servidor ejecuta los agentes como procesos, no en contenedores", "Quita isolation: container de nexo.yml para ejecutarlo aquí."],
+      I18n.with_locale(:es) { [finding.headline, finding.detail] }
+    assert_equal "This server runs agents as processes, not containers", I18n.with_locale(:en) { finding.headline }
+    version.manifest = version.manifest.merge("isolation" => "process")
+    assert_nil Intake::Installer.new(cell:, ruby_version: "4.0.10").unsupported_isolation(version)
+  end
+
   test "a lockfile outside nexo_ai ~> 0.17 is blocking" do
     version = package_versions(:triage_150)
     cell = Cell.new(format(LOCK, "0.12.0"), [])

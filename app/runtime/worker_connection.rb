@@ -38,6 +38,9 @@ module Runtime
 
     attr_reader :version_id, :backend
 
+    # The worker's shell sandbox from its latest pong ({supported:, backend:}), nil before one.
+    attr_reader :shell
+
     def initialize(socket, version_id:, concurrency: 1, backend: nil, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
       write_timeout: WRITE_TIMEOUT, grace: GRACE, token_broker: TokenBroker.default)
       @socket = socket
@@ -134,8 +137,9 @@ module Runtime
     # token request, answered from a child task of the read loop's.
     def handle(message)
       case message["type"]
-      when "pong" then @last_pong = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      when "pong" then pong(message)
       when "error" then @log.error("worker.error", package_version_id: @version_id)
+      when "shell_unavailable" then @log.error("shell.unavailable", package_version_id: @version_id, run_id: run_id_of(message))
       when "event", "message", "usage", "result" then route(message)
       when "token" then Async::Task.current.async { answer_token(message) }
       end
@@ -153,6 +157,15 @@ module Runtime
     def token_reply(message) = @token_broker.answer(message, version_id: @version_id)
 
     private
+
+    # Only a boolean and a short backend name are kept: the worker reports, the host never trusts more.
+    def pong(message)
+      @last_pong = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      shell = message["shell"]
+      return unless shell.is_a?(Hash) && [true, false].include?(shell["supported"])
+
+      @shell = {supported: shell["supported"], backend: shell["backend"].to_s[/\A[a-z_]{1,20}\z/].to_s}
+    end
 
     # Waits its turn, sends `message`, then waits for the result, the timeout or a cancel. A run
     # cancelled before its turn is finished here, never sent.

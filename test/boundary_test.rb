@@ -5,14 +5,15 @@ require "prism"
 
 # Package code and nexo_ai/ruby_llm run only in worker processes: nothing the web
 # process loads may require them or name their constants. The mxc sandbox is loaded only from
-# app/intake/ and app/workers/ (and bin/colmena, which this scan doesn't cover).
+# app/intake/ and app/workers/ (and bin/colmena, which this scan doesn't cover), and in workers
+# from colmena-runtime's Colmena::ShellRunner.
 class BoundaryTest < ColmenaTest
   class Scanner < Prism::Visitor
     LIBRARIES = %w[nexo nexo_ai ruby_llm].freeze
     ROOTS = %w[Nexo RubyLLM].freeze
     SANDBOX_LIBRARY = "mxc"
     SANDBOX_ROOT = "MXC"
-    SANDBOX_HOME = %r{\Aapp/(intake|workers)/}
+    SANDBOX_HOME = %r{\A(app/(intake|workers)/|gems/colmena-runtime/lib/colmena/shell_runner\.rb\z)}
 
     def self.scan(source, path: "(inline)")
       new(path).tap { |scanner| Prism.parse(source).value.accept(scanner) }.violations
@@ -100,5 +101,14 @@ class BoundaryTest < ColmenaTest
     assert_equal expected, Scanner.scan(source)
     assert_equal expected.map { it.sub("(inline)", "lib/colmena/x.rb") }, Scanner.scan(source, path: "lib/colmena/x.rb")
     assert_empty Scanner.scan(source, path: "app/intake/sandbox.rb")
+  end
+
+  test "the worker's shell runner may load mxc; nothing else in the runtime gem or lib may" do
+    source = %(require "mxc"\nMXC::Sandbox.new\n)
+    runner = "gems/colmena-runtime/lib/colmena/shell_runner.rb"
+
+    assert_empty Scanner.scan(Colmena.root.join(runner).read, path: runner)
+    assert_equal [%(lib/colmena/doctor.rb:1: require "mxc"), "lib/colmena/doctor.rb:2: MXC::Sandbox"], Scanner.scan(source, path: "lib/colmena/doctor.rb")
+    assert_equal [%(gems/colmena-runtime/lib/colmena/worker.rb:1: require "mxc")], Scanner.scan(source, path: "gems/colmena-runtime/lib/colmena/worker.rb").first(1)
   end
 end

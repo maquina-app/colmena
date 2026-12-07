@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "runtime"
+require_relative "shell_runner"
 require_relative "worker/boot"
 require_relative "worker/outbox"
 require_relative "worker/run"

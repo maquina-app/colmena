@@ -100,6 +100,9 @@ es:
           text: "Comparar con la versión activa, %{version}"
           text_first: "Comparar con la versión activa"
           sub_first: "Es la primera versión: no hay con qué comparar"
+        review:
+          text: "Revisar contra su intención"
+          sub: "Con %{provider}; el código solo va a tu proveedor"
     overview:
       title: "Lo que puede hacer"
       reflected: "Leído del código y comparado con nexo.yml."
@@ -134,8 +137,14 @@ es:
       changes_from_active: "Comparada con %{version}: %{sentence}."
       changes_first: "Primera versión: %{sentence}."
       self_approval_note: "Eres la única persona Propietaria o de Mantenimiento, así que puedes aprobar lo que subiste. Queda registrado como autoaprobado."
+      llm_review: "De la revisión con LLM."
       awaits_second_person: "Tú subiste esta versión. La aprueba otra persona con rol Propietaria o Mantenimiento."
       categories:
+        unsupported_isolation: "Este servidor ejecuta los agentes como procesos, no en contenedores"
+        unsupported_sandbox: "Pide un sandbox que este servidor no puede correr: %{name}"
+        intent_mismatch: "La intención y el código no coinciden"
+        suspicious: "Algo en el código parece sospechoso"
+        review_unavailable: "No se pudo hacer la revisión con LLM"
         internal_error: "La revisión falló"
         cell_timeout: "La revisión tardó demasiado"
         sandbox_unavailable: "La revisión no pudo correr de forma segura"
@@ -156,6 +165,10 @@ es:
         new_host: "Nuevo sitio web: %{host}"
         new_secret: "Nuevo secreto: %{secret}"
       details:
+        unsupported_isolation: "Quita isolation: container de nexo.yml para ejecutarlo aquí."
+        unsupported_sandbox: "Aquí los comandos de shell corren como procesos aislados. Usa sandbox :local o :virtual."
+        review_unavailable: "El veredicto sale solo de las demás revisiones. Revisa el proveedor de la revisión en Equipo, Instancia."
+        review_unavailable_no_default_model: "El proveedor de la revisión no tiene modelo predeterminado. Ponle uno en Conexiones o elige otro proveedor en Equipo, Instancia."
         internal_error: "Colmena registró el error. Sube el paquete otra vez o revisa el registro del servidor."
         cell_timeout: "La celda se detuvo tras dos minutos."
         sandbox_unavailable: "Este servidor todavía no puede aislar la revisión. Un operador debe correr bin/colmena doctor; después sube el paquete otra vez."
