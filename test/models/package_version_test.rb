@@ -427,6 +427,23 @@ class PackageVersionTest < ColmenaTest
     assert_equal ["uploaded", "todo"], [again.status, again.step_state("unpack")]
   end
 
+  test "the same bytes again recheck a version rejected only for what the host couldn't do" do
+    body = ZSTD + "host bound"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    version.update!(status: "rejected", step_states: {"unpack" => "ok", "install" => "fail"})
+    version.findings.create!(stage: "s4", category: "install_failed", severity: "high", path: "Gemfile.lock", message: "bundle install failed")
+    version.findings.create!(stage: "s3", category: "Nexo/Style", severity: "low", path: "agent.rb", message: "a warning")
+
+    again = PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    assert_equal ["uploaded", "todo"], [again.status, again.step_state("install")]
+    event = AuditEvent.find_by!(action: "package.rechecked", subject: version)
+    assert_equal [users(:owner), {"reasons" => ["install_failed"]}], [event.actor, event.data]
+
+    again.update!(status: "rejected")
+    again.findings.create!(stage: "s3", category: "Nexo/NoEval", severity: "critical", path: "agent.rb", line: 1, message: "eval runs code")
+    assert_equal "rejected", PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)).status, "a blocking finding in the code still stands"
+  end
+
   test "a copy that fails halfway leaves no partial file" do
     broken = StringIO.new(ZSTD + "bytes")
     def broken.read(length = nil, *) = (length == PackageVersion::CHUNK) ? raise(Errno::ENOSPC) : super

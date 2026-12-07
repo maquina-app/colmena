@@ -14,6 +14,9 @@ class Finding < ActiveRecord::Base
   WORDS = {"critical" => "blocks", "high" => "blocks", "medium" => "warning", "low" => "warning", "info" => "note"}.freeze
   # S0 categories Colmena writes when intake itself didn't finish (PackageVersion#recheck!).
   UNFINISHED = %w[internal_error cell_timeout cell_output cell_failed sandbox_unavailable].freeze
+  # Blocking categories that depend on the host as much as on the bytes (its Ruby, Bundler's
+  # network, the worker's sandbox): the same file can pass once the host is fixed.
+  HOST_BOUND = %w[unsupported_ruby install_failed reflect_failed].freeze
   PER_PAGE = 50
   # Data keys a localized headline or detail may name.
   INTERPOLATED = %i[tool host mcp secret version name from detail].freeze

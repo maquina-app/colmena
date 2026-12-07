@@ -33,6 +33,7 @@ class AuditEvent < ActiveRecord::Base
     mcp_server.sign_in_expired
     key.rotated
     package.uploaded
+    package.rechecked
     package.warnings_acknowledged
     package.bindings_updated
     package.activated

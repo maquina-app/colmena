@@ -2,7 +2,7 @@
 
 # POST /packages: a .nexo from the upload page (owner, maintainer), multipart field `package`.
 # Colmena::UploadLimit already refused an oversized body. Identical bytes go to their version,
-# which is checked again when its intake never finished.
+# which is checked again when its intake never finished or the host turned it down.
 App.hash_branch("packages") do |r|
   authorize! :manage_packages
 
@@ -12,7 +12,9 @@ App.hash_branch("packages") do |r|
 
     version = PackageVersion.receive!(io: file[:tempfile], by: current_user)
     if version.persisted?
-      Runtime::IntakeRunner.wake! if version.uploaded?
+      if version.uploaded? then Runtime::IntakeRunner.wake!
+      elsif !version.previously_new_record? then flash["notice"] = t("agents.notices.same_file")
+      end
       r.redirect "/package_versions/#{version.id}"
     else
       too_large = version.errors.details[:package].any? { it[:error] == :package_too_large }

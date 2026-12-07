@@ -117,7 +117,7 @@ class PackageVersion < ActiveRecord::Base
 
     version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
     existing = find_by(digest: version.digest)
-    return existing.tap(&:recheck!) if existing
+    return existing.tap { it.recheck!(by:) } if existing
 
     transaction do
       version.save!
@@ -374,13 +374,18 @@ class PackageVersion < ActiveRecord::Base
   def activatable? = blocker.nil?
 
   # The same bytes uploaded again. A version whose intake didn't finish (it crashed, or the cell
-  # was stopped or gave no answer) goes back to uploaded for the runner, claimed with a
-  # conditional UPDATE; a version rejected for what it contains stays rejected. True when queued.
-  def recheck!
-    return false unless rejected? && findings.exists?(stage: "s0", category: Finding::UNFINISHED)
+  # was stopped or gave no answer), or that was rejected only for what the host couldn't do
+  # (Finding::HOST_BOUND), goes back to uploaded for the runner, claimed with a conditional
+  # UPDATE; a version rejected for what it contains stays rejected. True when queued, with its
+  # audit event (package.rechecked by `by`, naming the categories that rejected it).
+  def recheck!(by:)
+    return false unless recheckable?
+
+    reasons = findings.blocking.distinct.pluck(:category).sort
     return false unless self.class.where(id:, status: "rejected").update_all(status: "uploaded", updated_at: Time.current) == 1
 
     reload.update!(step_states: STEPS.to_h { [it, "todo"] })
+    AuditEvent.record!(actor: by, action: "package.rechecked", subject: self, data: {reasons:})
     true
   end
 
@@ -502,6 +507,15 @@ class PackageVersion < ActiveRecord::Base
   end
 
   private
+
+  # Rejected only because intake didn't finish, or for what the host couldn't do (#recheck!).
+  def recheckable?
+    return false unless rejected?
+    return true if findings.exists?(stage: "s0", category: Finding::UNFINISHED)
+
+    blocking = findings.blocking
+    blocking.exists?(category: Finding::HOST_BOUND) && !blocking.where.not(category: Finding::HOST_BOUND).exists?
+  end
 
   # Why a saved binding (validated) doesn't count: an MCP server waiting for the owner's approval
   # or for a sign-in, or anything else.

@@ -283,6 +283,7 @@ es:
         one: "un secreto"
         other: "%{count} secretos"
     notices:
+      same_file: "Este archivo ya se había subido y su resultado sigue vigente."
       activated: "%{version} es la versión activa."
       rolled_back: "Se regresó a %{version}."
       not_activatable: "No se puede activar %{version}. %{reason}."
