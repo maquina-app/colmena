@@ -38,6 +38,15 @@ module Colmena
 
     def self.migration_context = ActiveRecord::MigrationContext.new(MIGRATIONS_PATH)
 
+    # What the container runs before Falcon (bin/colmena prepare): runs the pending migrations on
+    # the connected database, which SQLite creates when missing. Never writes db/schema.rb, which
+    # the server can't write in the image. Answers the versions it applied (none: a no-op).
+    def self.prepare!(context = migration_context)
+      pending = context.pending_migration_versions
+      context.migrate if pending.any?
+      pending
+    end
+
     def self.dump_schema
       File.open(SCHEMA_PATH, "w") do |file|
         ActiveRecord::SchemaDumper.dump(ActiveRecord::Base.connection_pool, file)

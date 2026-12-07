@@ -68,7 +68,9 @@ ENV COLMENA_WORKER_USER="colmena-worker"
 # noroot securebits: even a switch to uid 0 regains no capabilities. umask 027: nothing the
 # server writes (the database included) is readable by others. `kamal app exec` runs as root
 # (Kamal 2.12 has no --user): start the command with `setpriv --reuid=1000 --regid=1000
-# --init-groups` when it writes files the server must own (README, Backups).
+# --init-groups` when it writes files the server must own (README, Backups). Before Falcon,
+# `bin/colmena prepare` creates and migrates the database as that same user (a no-op when nothing
+# is pending), so a fresh volume or a deploy with new migrations is ready before /up is asked.
 EXPOSE 80
 CMD ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--inh-caps=+setuid,+setgid", "--ambient-caps=+setuid,+setgid", \
-     "--securebits=+noroot,+noroot_locked", "--", "sh", "-c", "umask 027 && exec bundle exec falcon host falcon.rb"]
+     "--securebits=+noroot,+noroot_locked", "--", "sh", "-c", "umask 027 && bin/colmena prepare && exec bundle exec falcon host falcon.rb"]

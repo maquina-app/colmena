@@ -30,6 +30,34 @@ class ColmenaCliTest < ColmenaTest
     assert_includes output, "FAIL COLMENA_KEY must be 64 hex characters"
   end
 
+  test "prepare migrates a new database, then is a no-op, and never writes db/schema.rb" do
+    schema = File.read(Colmena::Database::SCHEMA_PATH)
+    latest = Dir[File.join(Colmena::Database::MIGRATIONS_PATH, "*.rb")].map { File.basename(it)[/\A\d+/].to_i }.max
+
+    Dir.mktmpdir do |dir|
+      database = File.join(dir, "storage", "colmena.sqlite3")
+      output, status = colmena("prepare", "COLMENA_DB" => database)
+
+      assert_equal 0, status.exitstatus, output
+      assert_match(/Applied \d+ migrations; database at version #{latest}\./, output)
+      assert_path_exists database
+      assert_equal 1, SQLite3::Database.new(database).get_first_value("SELECT count(*) FROM sqlite_master WHERE name = 'runs'")
+
+      output, status = colmena("prepare", "COLMENA_DB" => database)
+      assert_equal [0, "Database up to date at version #{latest}.\n"], [status.exitstatus, output]
+    end
+    assert_equal schema, File.read(Colmena::Database::SCHEMA_PATH)
+  end
+
+  test "prepare exits 1 with the error when the database can't be opened" do
+    Dir.mktmpdir do |dir|
+      output, status = colmena("prepare", "COLMENA_DB" => dir)
+
+      assert_equal 1, status.exitstatus, output
+      assert_match(/\ADatabase preparation failed: \S+/, output)
+    end
+  end
+
   test "unknown subcommand prints usage and exits 64" do
     output, status = colmena("nope")
 
