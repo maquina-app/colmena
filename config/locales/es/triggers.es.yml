@@ -91,6 +91,8 @@ es:
       name: "Nombre"
       name_hint: "Minúsculas, números y guiones."
       agent: "Agente"
+      agent_inactive: "%{name} (sin versión activa)"
+      agent_none: "Ningún agente tiene una versión activa todavía: activa una en Agentes primero."
       starts: "Se activa"
       kinds:
         schedule: "Con un horario"

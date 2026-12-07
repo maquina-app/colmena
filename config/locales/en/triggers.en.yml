@@ -91,6 +91,8 @@ en:
       name: "Name"
       name_hint: "Lowercase letters, numbers and dashes."
       agent: "Agent"
+      agent_inactive: "%{name} (no active version)"
+      agent_none: "No agent has an active version yet: activate one under Agents first."
       starts: "Starts"
       kinds:
         schedule: "On a schedule"

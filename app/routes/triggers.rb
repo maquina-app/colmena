@@ -28,7 +28,7 @@ App.hash_branch("triggers") do |r|
   r.get("new") do
     authorize! :manage_triggers
     trigger_form_page(Trigger.new(kind: "schedule", time_zone: current_user.time_zone, overlap: "skip", verifier: "linear", trusted_input: false,
-      package: Package.order(:name).first))
+      package: Package.runnable.order(:name).first))
   end
 
   # GET /triggers/preview?cron=&tz=: the cron-preview turbo frame, 200 even for a bad cron.

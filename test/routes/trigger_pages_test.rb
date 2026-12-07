@@ -76,6 +76,34 @@ class TriggerPagesTest < RouteTest
     assert_includes last_response.body, "iniciada por el horario daily-refunds"
   end
 
+  test "the agent select offers only agents with an active version" do
+    idle = Package.create!(name: "aaa-idle")
+    sign_in_as users(:owner)
+
+    get "/triggers/new"
+    body = last_response.body
+    assert_includes body, %(<option value="#{idle.id}" disabled>aaa-idle (sin versión activa)</option>)
+    assert_includes body, %(<option value="#{packages(:support_triage).id}" selected>support-triage</option>)
+    refute_includes body, "trigger-package-hint"
+
+    users(:owner).update_column(:locale, "en")
+    get "/triggers/new"
+    assert_includes last_response.body, "aaa-idle (no active version)"
+  end
+
+  test "with no runnable agent the select says why, and a trigger keeps its own agent" do
+    packages(:support_triage).update_column(:active_version_id, nil)
+    sign_in_as users(:owner)
+
+    get "/triggers/new"
+    assert_includes last_response.body, %(aria-describedby="trigger-package-hint")
+    assert_includes last_response.body, "Ningún agente tiene una versión activa todavía"
+    refute_match(/<option [^>]*selected/, last_response.body[/<select[^>]*id="trigger-package".*?<\/select>/m])
+
+    get "/triggers/#{triggers(:daily_refunds).id}/edit"
+    assert_includes last_response.body, %(<option value="#{packages(:support_triage).id}" selected>support-triage (sin versión activa)</option>)
+  end
+
   test "the nav lists triggers after agents" do
     sign_in_as users(:viewer)
     get "/triggers"

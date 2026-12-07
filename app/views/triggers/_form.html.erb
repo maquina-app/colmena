@@ -17,15 +17,19 @@
     <% end %>
     <%== render("components/field", locals: {label: t("triggers.form.name"), id: "trigger-name", body: control, hint: t("triggers.form.name_hint"), error:}) %>
 
+    <%# An agent with no active version can't run: listed, but not offered (the trigger's own agent stays selectable). %>
     <% error = errors[:package].first %>
+    <% hint = t("triggers.form.agent_none") if packages.none?(&:runnable?) %>
+    <% described = [("trigger-package-hint" if hint), ("trigger-package-error" if error)].compact.join(" ") %>
     <% control = capture_erb do %>
-      <select data-component="select" id="trigger-package" name="package_id"<% if error %> aria-invalid="true" aria-describedby="trigger-package-error"<% end %>>
+      <select data-component="select" id="trigger-package" name="package_id"<% if described.present? %> aria-describedby="<%= described %>"<% end %><% if error %> aria-invalid="true"<% end %>>
         <% packages.each do |package| %>
-          <option value="<%= package.id %>"<% if package.id == trigger.package_id %> selected<% end %>><%= package.name %></option>
+          <% runnable = package.runnable? %>
+          <option value="<%= package.id %>"<% if package.id == trigger.package_id %> selected<% end %><% if !runnable && package.id != trigger.package_id %> disabled<% end %>><%= runnable ? package.name : t("triggers.form.agent_inactive", name: package.name) %></option>
         <% end %>
       </select>
     <% end %>
-    <%== render("components/field", locals: {label: t("triggers.form.agent"), id: "trigger-package", body: control, error:}) %>
+    <%== render("components/field", locals: {label: t("triggers.form.agent"), id: "trigger-package", body: control, hint:, error:}) %>
   </div>
 
   <div data-component="field">
