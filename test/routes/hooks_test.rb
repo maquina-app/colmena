@@ -121,12 +121,13 @@ class HooksTest < RouteTest
     assert_equal 401, last_response.status
   end
 
-  test "a signed request without a delivery id is invalid_body" do
+  test "a signed request without a delivery id is invalid_delivery_id" do
     github = webhook("github")
     body = %({"a":1})
     post "/hooks/#{github.slug}", body, {"HTTP_X_HUB_SIGNATURE_256" => "sha256=#{hmac(github.revealed_secret, body)}"}
     assert_equal 400, last_response.status
-    assert_equal({"error" => "invalid_body"}, json)
+    assert_equal({"error" => "invalid_delivery_id"}, json)
+    assert_equal ["invalid_delivery_id"], github.deliveries.pluck(:status)
 
     post_linear("[1]")
     assert_equal 400, last_response.status

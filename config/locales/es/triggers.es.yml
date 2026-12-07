@@ -80,7 +80,7 @@ es:
       body_text: "Un objeto JSON de hasta 1 MB que coincida con la entrada del agente."
       wait_text: "Opcional, de 1 a 30 segundos: responde 200 con el resultado de la ejecución si termina a tiempo; si no, 202 con su estado."
       answers: "Respuestas"
-      answers_text: "202 con el ID de la ejecución; 200 para una entrega repetida; 401 por firma inválida o timestamp viejo; 413 si pasa de 1 MB; 422 si el cuerpo no coincide con la entrada; 409 si el agente no tiene versión activa."
+      answers_text: "202 con el ID de la ejecución; 200 para una entrega repetida; 401 por firma inválida o timestamp viejo; 400 con invalid_body si el cuerpo no es un objeto JSON, o invalid_delivery_id si falta el ID de entrega o es inválido; 413 si pasa de 1 MB; 422 si el cuerpo no coincide con la entrada; 409 si el agente no tiene versión activa."
       example: "Ejemplo con curl"
     deliveries:
       title: "Entregas recientes"
@@ -95,6 +95,7 @@ es:
         expired: "Fuera de tiempo"
         too_large: "Demasiado grande"
         invalid_body: "Cuerpo inválido"
+        invalid_delivery_id: "Falta el ID de entrega o es inválido"
         schema_mismatch: "No coincide con la entrada"
         no_active_version: "Sin versión activa"
     notices:
