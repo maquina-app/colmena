@@ -1,0 +1,151 @@
+# Deploy guide
+
+How to run Colmena on a server with Kamal 2: what the host needs, secrets, HTTPS, the first deploy, one-off commands, backups, key rotation and upgrades. The commands run from a clone of the repository on your machine; `bin/kamal` is Kamal from the app's bundle (prefix it with `mise exec --` if you use mise).
+
+## What you need
+
+- **A Linux host with Docker** and a kernel with Landlock and its TCP rules: **Linux 6.7 or newer**, with `landlock` listed in
+
+      cat /sys/kernel/security/lsm
+
+  Run that on the host, not in the container (the container can't read it). Colmena runs every piece of package code in an mxc sandbox, which in Docker's default container uses Landlock. On an older kernel, or without `landlock` in that list, the sandbox is unavailable and Colmena rejects every upload and starts no agent. It never runs package code unconfined. See README, Isolation.
+- **A host name** pointing at the server, for HTTPS.
+- **A container registry** Kamal can push to.
+- The image is built for `amd64` (`builder.arch` in `config/deploy.yml`).
+
+Colmena needs no `security-opt`, extra capabilities or devices: leave `options:` out of `config/deploy.yml`.
+
+## Configure
+
+Edit `config/deploy.yml` and replace the placeholders:
+
+- `image`: your registry and image name.
+- `servers.web.hosts`: the server's address.
+- `proxy.host`: the host name people will open.
+- `registry.username`.
+- `env.clear.COLMENA_HOSTS`: the host names the app answers on, comma-separated. Usually the same as `proxy.host`. Boot refuses to start in production without it, and any other `Host` gets a blank 403, logged as `event=host.refused`.
+- `env.clear.COLMENA_MAIL_FROM`: the sender of notification emails.
+
+The database and uploaded packages live on the `colmena_storage` volume at `/colmena/storage`; nightly backups go to `colmena_backups` at `/colmena/backups`.
+
+## Secrets
+
+`.kamal/secrets` reads every secret from the environment of the machine that runs `kamal`. Never write values into that file or into the image.
+
+Generate the two instance secrets once:
+
+    ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'   # COLMENA_KEY: 64 hex characters
+    ruby -rsecurerandom -e 'puts SecureRandom.hex(64)'   # COLMENA_SESSION_SECRET: at least 64 bytes
+
+Keep both in a password manager, and export them with your registry password before every `kamal` command:
+
+    export KAMAL_REGISTRY_PASSWORD=…
+    export COLMENA_KEY=…
+    export COLMENA_SESSION_SECRET=…
+
+`COLMENA_KEY` encrypts every secret, provider key, token and run content in the database. A backup is useless without it, and it is never in a backup. Losing it means losing the data.
+
+**Email (optional).** Inbox notifications by email need an SMTP server. Uncomment `COLMENA_SMTP_URL` in `.kamal/secrets` and under `env.secret` in `config/deploy.yml`, and export it:
+
+    export COLMENA_SMTP_URL=smtp://user:pass@smtp.example.com:587
+
+Without it, Colmena sends no email; Slack and Teams notifications still work.
+
+## HTTPS
+
+`proxy.ssl: true` in `config/deploy.yml` has kamal-proxy terminate TLS for `proxy.host`. Keep it. A production Colmena doesn't work over plain HTTP:
+
+- The session cookie is `__Host-colmena`, which browsers accept only when it is `Secure`, that is, over HTTPS. Over HTTP, signing in never sticks.
+- Every response carries `Strict-Transport-Security` and a content security policy with `upgrade-insecure-requests`, so the browser sends form posts and their redirects to `https://`. Over plain HTTP the browser stays on the form after you submit it (the setup page still uses up its token).
+
+If TLS ends at a load balancer in front of the server instead, make sure it forwards the original `Host` header.
+
+## First deploy
+
+    bin/kamal setup
+
+Kamal builds the image from a git clone of your current commit, so uncommitted changes aren't in it. The container starts as root only to hand the server its user (uid 1000) and three capabilities it needs to start and stop agent workers as `colmena-worker` (uid 1001). Before Falcon starts, `bin/colmena prepare` creates the database on the new volume and runs every migration; it does the same on every later boot (a no-op when nothing is pending). kamal-proxy sends traffic once `/up` answers 200; until the database is ready it answers 503 (`Migrations pending` or `Database unavailable`).
+
+Then find the setup token in the logs:
+
+    bin/kamal app logs | grep "Colmena setup"
+
+    Colmena setup: open /setup and paste this token: cst_…
+
+Open `https://<your host>/setup`, paste it and create the owner account (see the [user guide](user-guide.md#first-setup)). The token is printed only while no account exists, and a restart prints a new one.
+
+After setup:
+
+1. In Team and settings → Instance, set the **public URL** (`https://<your host>`). Webhook URLs and invitation links use it, and OAuth MCP servers need it.
+2. Run doctor as the server runs (next section) and fix every FAIL.
+3. Check that responses carry `Strict-Transport-Security` and that the `__Host-colmena` cookie arrives with `Secure`.
+4. Confirm you saved `COLMENA_KEY`: tick "I've saved a copy of COLMENA_KEY" in Team, Instance.
+
+## One-off commands
+
+`kamal app exec` runs as root, and Kamal 2.12 has no `--user`. Start each command with `setpriv`, so it runs as the server does.
+
+**Doctor** starts a test worker, so it needs the server's capabilities too:
+
+    bin/kamal app exec "setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=+setuid,+setgid,+kill --ambient-caps=+setuid,+setgid,+kill --securebits=+noroot,+noroot_locked -- bin/colmena doctor"
+
+It prints one line per check (`ok`, `FAIL` or `todo`) with the sandbox's reasons, and exits 1 when a check fails. Run as root it checks root's view instead. Run as uid 1000 without the capabilities, its workers row is a to do that prints the full command. Start it with `env COLMENA_LOCALE=es` for Spanish. Owners and maintainers see the same checks, without server paths, at `/doctor`.
+
+**Commands that write files** (a backup) need only the user, or they leave root-owned files the server can't read:
+
+    bin/kamal app exec --reuse "setpriv --reuid=1000 --regid=1000 --init-groups bin/colmena backup"
+
+`bin/kamal console` opens IRB with the app loaded (an alias in `config/deploy.yml`), and `bin/kamal logs` follows the logs.
+
+## Backups
+
+Every night at 03:00 in the owner's time zone, Colmena writes `colmena-<UTC time>.tar.gz` to `/colmena/backups` and keeps the last 7. An archive holds the database, the uploaded packages and a `BACKUP.txt`; never `COLMENA_KEY` or the session secret. Doctor shows the last copy and fails when it is older than 26 hours; a failed backup logs `backup.failed`.
+
+Take one now with the `bin/colmena backup` command above. It prints the archive's name and size, or only the error class. Copy archives off the server with `docker cp` or from the `colmena_backups` volume.
+
+### Restore
+
+1. Stop the app: `bin/kamal app stop`.
+2. On the host, extract the archive into the `colmena_storage` volume: its `colmena.sqlite3` becomes `storage/colmena.sqlite3` (delete any `colmena.sqlite3-wal` and `-shm` left there), and `storage/packages/` replaces the packages directory. Keep the files owned by uid 1000.
+3. Make sure `COLMENA_KEY` is the key the backup was taken with.
+4. Start the app: `bin/kamal app boot`. Each active version's runtime is installed again, and runs that were in flight are finished as interrupted.
+
+### Litestream (optional)
+
+To also stream the database continuously to S3-compatible storage: uncomment the `litestream` accessory in `config/deploy.yml` and put your bucket in its `cmd`; uncomment `LITESTREAM_ACCESS_KEY_ID` and `LITESTREAM_SECRET_ACCESS_KEY` in `.kamal/secrets` and export them; set `COLMENA_LITESTREAM_URL` in the app's `env.clear`; then
+
+    bin/kamal accessory boot litestream
+    bin/kamal deploy
+
+Doctor then adds "also streamed with Litestream" (it reads the setting; it doesn't check the replica). The nightly archives keep running, and they carry the packages, which Litestream doesn't. The stream carries the database as it is on disk: encrypted columns stay encrypted, but everything else (names, run payloads and results) reaches the bucket in plaintext, so use a private bucket with server-side encryption. Pin the accessory image to a digest before you rely on it.
+
+## Rotating COLMENA_KEY
+
+1. Generate a new key. Set `COLMENA_PREVIOUS_KEY` to the old key and `COLMENA_KEY` to the new one. Add `COLMENA_PREVIOUS_KEY` to `.kamal/secrets` and to `env.secret` in `config/deploy.yml` (neither lists it by default), export both, and deploy:
+
+       bin/kamal deploy
+
+   While `COLMENA_PREVIOUS_KEY` is set, the old key still decrypts existing rows. Doctor shows a to do until you finish.
+
+2. Re-encrypt every row with the new key:
+
+       bin/kamal app exec --reuse "setpriv --reuid=1000 --regid=1000 --init-groups bin/colmena rotate-key"
+
+   It prints `Re-encrypted N rows. Remove COLMENA_PREVIOUS_KEY and redeploy.` Any failure rolls everything back and prints only the error class.
+
+3. Remove `COLMENA_PREVIOUS_KEY` from both files and redeploy. Save the new key, and tick the key backup again in Team, Instance: rotation clears it.
+
+What else changes with the key: the digests of sessions, API tokens, invitation links and recovery codes are keyed with `COLMENA_KEY`, and they aren't rotated. From the first deploy with the new key, everyone is signed out, API tokens stop working (create new ones for CI), pending invitations need to be sent again, and existing recovery codes no longer work.
+
+## Upgrades
+
+    git pull
+    bin/kamal deploy
+
+Pending migrations run before the new server starts. A deploy restarts the server, so runs that were running or waiting in the Inbox finish as **interrupted** (logged as `runs.interrupted status=server_restart`); queued runs wait and start on the new server. Check the Inbox and Runs before you deploy.
+
+The image has one Ruby (4.0.10, from `.ruby-version`). Packages whose `runtime.ruby` doesn't include it are refused at install.
+
+To check a `Dockerfile` change before deploying, build exactly what Kamal will see:
+
+    git archive HEAD | docker build -t colmena:check -
