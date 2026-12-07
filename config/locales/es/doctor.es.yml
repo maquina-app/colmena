@@ -45,6 +45,7 @@ es:
           other: "%{count} versiones de agente no pueden arrancar: sus conexiones ya no pasan la revisión"
         same_user: "Los agentes corren aislados (%{backend}) pero como el usuario del servidor, %{user}: producción necesita COLMENA_WORKER_USER"
         todo: "Los procesos de agentes aún no se revisan: los supervisores no han arrancado"
+        missing_caps: "Los procesos de agentes no se revisaron: este comando no tiene las capacidades del servidor (CAP_SETUID, CAP_SETGID, CAP_KILL). Corre doctor con ellas"
       shell:
         ok: "Los comandos de shell corren en su propio sandbox, sin red (mxc en %{backend})"
         fail: "Los comandos de shell no pueden correr aislados: los agentes reciben un error en lugar de una shell"

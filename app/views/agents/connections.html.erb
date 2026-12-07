@@ -1,9 +1,11 @@
 <%# Locals: package, version, providers, servers (selectable MCP servers), secrets (package scope).
-    After a 422, version.binding_errors holds the message for each field. %>
+    After a 422, version.binding_errors holds the message for each field, or version.interruptions
+    the runs a save waits to interrupt until it is sent again with confirm=1. %>
 <%== render("agents/_head", locals: {package:, current: "connections", version:}) %>
 <% errors = version.binding_errors || {} %>
 <% bound = version.form_bindings %>
-<% failed = errors.any? ? request.params : nil %>
+<% interruptions = version.interruptions %>
+<% failed = (errors.any? || interruptions) ? request.params : nil %>
 <%# Only the owner binds the provider: anyone else sees the one their save keeps, read-only. %>
 <% locked = !can?(:manage_providers) %>
 <% kept = version.kept_provider_binding if locked %>
@@ -42,7 +44,11 @@
         options: secrets.map { [it.id.to_s, "#{it.name}, #{it.masked}"] } + unset, selected: chosen.("secret", requirement.name, nil, "secrets"), error: errors["secrets[#{requirement.name}]"]}) %>
     <% end %>
   <% end %>
+  <% if interruptions %>
+    <input type="hidden" name="confirm" value="1">
+    <p id="binding-interrupt-warning" data-agents-part="warning" role="alert"><%== icon_for("triangle-alert") %><span><%= t("agents.connections.restart_warning", version: version.version, list: runs_at_stake(interruptions)) %></span></p>
+  <% end %>
   <div data-agents-part="foot">
-    <%== render("components/button", locals: {label: t("agents.connections.save"), variant: "primary", type: "submit"}) %>
+    <%== render("components/button", locals: {label: t(interruptions ? "agents.connections.save_and_interrupt" : "agents.connections.save"), variant: "primary", type: "submit"}) %>
   </div>
 </form>

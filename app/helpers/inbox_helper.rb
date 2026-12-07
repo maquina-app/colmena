@@ -55,13 +55,6 @@ module InboxHelper
       .to_a.reverse.map { it.data["summary"].to_s.presence || t("runs.events.tool", name: it.data["name"].to_s) }
   end
 
-  # "Ejecutado a mano por Joaquín Ríos" or "Reintento de run_41".
-  def hold_source(run)
-    return t("inbox.decision.retry_of", run: "run_#{run.retry_of_id}") if run.retry_of_id
-
-    t("inbox.decision.by_hand", name: run.started_by&.display_name || t("runs.someone"))
-  end
-
   # What the call would do, picked by argument names.
   def hold_effect(hold)
     data = hold_data(hold)

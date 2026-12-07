@@ -34,7 +34,7 @@ triage_140:
   byte_size: 412000
   status: ready
   manifest: <%= manifest.("1.4.0", write: ["reply_to_ticket"], fetch: ["docs.rutanorte.mx"]) %>
-  reflection: <%= {"agents" => [{"class" => "SupportTriage", "tools" => [{"name" => "search_tickets", "capability" => "read"}, {"name" => "reply_to_ticket", "capability" => "write"}], "mcp" => [{"name" => "linear", "allow" => ["get_issue", "list_comments"]}], "fetch_allow" => ["docs.rutanorte.mx"], "sandbox" => "virtual", "permissions" => "read_only"}]}.to_json %>
+  reflection: <%= {"agents" => [{"class" => "SupportTriage", "tools" => [{"name" => "search_tickets", "capability" => "read"}, {"name" => "reply_to_ticket", "capability" => "write"}], "mcp" => [{"name" => "linear", "allow" => ["get_issue", "list_comments"]}], "fetch_allow" => ["docs.rutanorte.mx"], "sandbox" => "virtual", "permissions" => "approve", "dropped" => []}]}.to_json %>
   step_states: <%= ok %>
   uploaded_by: maintainer
   checked_at: <%= 23.days.ago.utc.to_fs(:db) %>

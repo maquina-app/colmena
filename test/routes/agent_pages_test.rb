@@ -122,6 +122,40 @@ class AgentPagesTest < RouteTest
     refute_includes last_response.body, %(data-variant="done">Ready</span>)
   end
 
+  test "the overview and a run's permissions say what the agent's permissions offer, in es and en" do
+    version = package_versions(:triage_140)
+    run = Run.start!(version:, payload: {}, started_by: users(:owner))
+    approve = version.reflection
+    read_only = approve.deep_dup.tap { it["agents"][0].merge!("permissions" => "read_only", "dropped" => %w[write fetch]) }
+    owner = users(:owner)
+    words = {
+      "es" => {asks: "Pide a una persona", runs: "Se ejecuta", never: "Nunca se ejecuta", trusted: "Con entrada confiable", approve: "Leer, escribir, web", read_only: "Leer"},
+      "en" => {asks: "Asks a person", runs: "Runs", never: "Never runs", trusted: "With trusted input", approve: "Read, write, web", read_only: "Read"}
+    }
+    %w[es en].each do |locale|
+      text = words.fetch(locale)
+      owner.update_column(:locale, locale)
+      sign_in_as owner
+      get "/agents/support-triage"
+      body = last_response.body
+      assert_includes body, text[:trusted]
+      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td class="text-attention">#{text[:asks]}</td>\s*<td class="text-attention">#{text[:asks]}</td>}, body
+      assert_match %r{linear.get_issue</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground">#{text[:runs]}</td>\s*<td class="text-attention">#{text[:asks]}</td>}, body
+      get "/runs/#{run.id}"
+      assert_includes last_response.body, "<dd>#{text[:approve]}</dd>"
+
+      version.update_column(:reflection, read_only)
+      get "/agents/support-triage"
+      body = last_response.body
+      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td>#{text[:never]}</td>\s*<td>#{text[:never]}</td>}, body
+      assert_match %r{fetch docs.rutanorte.mx</td>\s*<td>Web</td>\s*<td>#{text[:never]}</td>}, body
+      assert_match %r{search_tickets</td>\s*<td>[^<]+</td>\s*<td class="text-muted-foreground">#{text[:runs]}</td>}, body
+      get "/runs/#{run.id}"
+      assert_includes last_response.body, "<dd>#{text[:read_only]}</dd>"
+      version.update_column(:reflection, approve)
+    end
+  end
+
   test "agents list and nav" do
     sign_in_as users(:viewer)
     get "/agents"

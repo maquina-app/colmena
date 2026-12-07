@@ -83,11 +83,14 @@ App.hash_branch("agents") do |r|
     end
 
     # PATCH /agents/:name/bindings with provider_config_id, model, mcp[<name>], secrets[<NAME>].
+    # A change that would interrupt runs in the version's worker re-renders the form with how
+    # many, and saves only when sent again with confirm=1.
     r.patch "bindings" do
       next unless (version = managed_version(package))
-      next agent_connections_page(package, version, status: 422) unless version.bind!(r.params, by: current_user)
+      next agent_connections_page(package, version, status: 422) unless version.bind!(r.params, by: current_user, confirmed: r.params["confirm"] == "1")
 
-      flash["notice"] = t("agents.notices.bindings_saved")
+      stake = version.interrupted
+      flash["notice"] = stake&.any? ? t("agents.notices.bindings_saved_interrupting", list: runs_at_stake(stake)) : t("agents.notices.bindings_saved")
       r.redirect agent_path(package, "connections", version:)
     end
 

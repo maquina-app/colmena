@@ -76,6 +76,97 @@ class TriggerPagesTest < RouteTest
     assert_includes last_response.body, "iniciada por el horario daily-refunds"
   end
 
+  test "the agent select offers only agents with an active version" do
+    idle = Package.create!(name: "aaa-idle")
+    sign_in_as users(:owner)
+
+    get "/triggers/new"
+    body = last_response.body
+    assert_includes body, %(<option value="#{idle.id}" disabled>aaa-idle (sin versión activa)</option>)
+    assert_includes body, %(<option value="#{packages(:support_triage).id}" selected>support-triage</option>)
+    refute_includes body, "trigger-package-hint"
+
+    users(:owner).update_column(:locale, "en")
+    get "/triggers/new"
+    assert_includes last_response.body, "aaa-idle (no active version)"
+  end
+
+  test "with no runnable agent the select says why, and a trigger keeps its own agent" do
+    packages(:support_triage).update_column(:active_version_id, nil)
+    sign_in_as users(:owner)
+
+    get "/triggers/new"
+    assert_includes last_response.body, %(aria-describedby="trigger-package-hint")
+    assert_includes last_response.body, "Ningún agente tiene una versión activa todavía"
+    refute_match(/<option [^>]*selected/, last_response.body[/<select[^>]*id="trigger-package".*?<\/select>/m])
+
+    get "/triggers/#{triggers(:daily_refunds).id}/edit"
+    assert_includes last_response.body, %(<option value="#{packages(:support_triage).id}" selected>support-triage (sin versión activa)</option>)
+  end
+
+  test "a new webhook defaults to the Colmena signature" do
+    sign_in_as users(:owner)
+    get "/triggers/new"
+    assert_includes last_response.body, %(<option value="colmena" selected>Firma de Colmena (HMAC)</option>)
+    refute_match(/<option value="linear" selected/, last_response.body)
+    assert_match(/<div data-trigger-form-target="pasted" hidden>/, last_response.body)
+  end
+
+  test "a bearer trigger calls its secret a token" do
+    bearer = Trigger.create_from({"kind" => "webhook", "name" => "ci-push", "package_id" => packages(:support_triage).id, "verifier" => "bearer"}, by: users(:owner))
+    owner = users(:owner)
+    sign_in_as owner
+
+    get "/triggers/#{bearer.id}/edit"
+    assert_includes last_response.body, %(<span data-team-part="field-label" id="trigger-secret-label">Token bearer</span>)
+    get "/triggers/#{triggers(:linear_issues).id}/edit"
+    assert_includes last_response.body, %(id="trigger-secret-label">Secreto de firma</span>)
+
+    owner.update_column(:locale, "en")
+    post "/triggers/#{bearer.id}/secret", {}, SAME_ORIGIN
+    follow_redirect!
+    assert_includes last_response.body, "Bearer token replaced."
+    assert_includes last_response.body, %(aria-label="Bearer token")
+    assert_includes last_response.body, %(id="trigger-secret-label">Bearer token</span>)
+  end
+
+  test "a webhook's page says how to call it" do
+    colmena = Trigger.create_from({"kind" => "webhook", "name" => "deploys", "package_id" => packages(:support_triage).id, "verifier" => "colmena"}, by: users(:owner))
+    owner = users(:owner)
+    sign_in_as owner
+
+    get "/triggers/#{colmena.id}/edit"
+    body = last_response.body
+    assert_includes body, "Cómo llamarlo"
+    %w[X-Colmena-Signature X-Colmena-Timestamp X-Colmena-Delivery ?wait=N].each { assert_includes body, "<dt>#{it}</dt>" }
+    assert_includes body, "v1= y el HMAC-SHA256 en hexadecimal de «&lt;timestamp&gt;.&lt;cuerpo&gt;»"
+    assert_includes body, "curl -X POST &#39;http://example.org/hooks/#{colmena.slug}&#39;"
+    assert_includes body, "openssl dgst -sha256 -hmac"
+
+    get "/triggers/#{triggers(:linear_issues).id}/edit"
+    assert_includes last_response.body, "<dt>Linear-Signature</dt>"
+    refute_includes last_response.body, "curl"
+
+    owner.update_column(:locale, "en")
+    get "/triggers/#{colmena.id}/edit"
+    assert_includes last_response.body, "How to call it"
+    assert_includes last_response.body, "Unix time in seconds. Refused when more than 5 minutes off."
+  end
+
+  test "the call headers cover every verifier in both locales" do
+    helper = Object.new.extend(ApplicationHelper, TriggersHelper)
+    assert_equal Trigger::VERIFIERS.sort, TriggersHelper::CALL_HEADERS.keys.sort
+    %i[es en].each do |locale|
+      I18n.with_locale(locale) do
+        Trigger::VERIFIERS.each do |verifier|
+          trigger = Trigger.new(verifier:)
+          helper.trigger_call_headers(trigger).each { |header, text| refute_includes text, "Translation missing", "#{locale} #{verifier} #{header}" }
+          assert I18n.exists?("triggers.calling.lede.#{verifier}"), "#{locale} #{verifier}"
+        end
+      end
+    end
+  end
+
   test "the nav lists triggers after agents" do
     sign_in_as users(:viewer)
     get "/triggers"

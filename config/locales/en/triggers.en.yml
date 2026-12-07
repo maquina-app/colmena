@@ -52,14 +52,42 @@ en:
     preview:
       next: "Next: %{times}."
       both_zones: "%{there} (%{here} your time)"
+    calling:
+      title: "How to call it"
+      lede:
+        colmena: "Send a POST to the URL with a JSON body and these headers, signed with the secret."
+        github: "GitHub sends these headers. In the repository's webhook settings, paste the URL and the secret and pick application/json."
+        stripe: "Stripe sends this header. Add the URL as an endpoint in Stripe; the secret is its signing secret."
+        linear: "Linear sends these headers. Add the URL as a webhook in Linear; the secret is the one Linear shows."
+        bearer: "Send a POST to the URL with a JSON body and these headers."
+      headers:
+        colmena:
+          X-Colmena-Signature: "v1= and the hex HMAC-SHA256 of “<timestamp>.<body>”, keyed with the secret."
+          X-Colmena-Timestamp: "Unix time in seconds. Refused when more than 5 minutes off."
+          X-Colmena-Delivery: "Required: a unique ID per delivery, up to 255 characters with no spaces. A repeated ID starts nothing."
+        github:
+          X-Hub-Signature-256: "sha256= and the hex HMAC-SHA256 of the body."
+          X-GitHub-Delivery: "The delivery ID. A repeated ID starts nothing."
+        stripe:
+          Stripe-Signature: "t=<timestamp>,v1=<hex HMAC-SHA256 of “<t>.<body>”>. Refused when more than 5 minutes off; the event's id deduplicates."
+        linear:
+          Linear-Signature: "The hex HMAC-SHA256 of the body. The body's webhookTimestamp must be within 5 minutes."
+          Linear-Delivery: "The delivery ID. A repeated ID starts nothing."
+        bearer:
+          Authorization: "Bearer and the token."
+          Idempotency-Key: "Optional: a unique ID per delivery. A repeated key starts nothing; without one every request is a new run."
+      body: "Body"
+      body_text: "A JSON object up to 1 MB that matches the agent's input."
+      wait_text: "Optional, 1 to 30 seconds: answers 200 with the run's result if it finishes in time, else 202 with its status."
+      answers: "Answers"
+      answers_text: "202 with the run ID; 200 for a repeated delivery; 401 for a bad signature or an old timestamp; 400 with invalid_body when the body isn't a JSON object, or invalid_delivery_id when the delivery ID is missing or invalid; 413 over 1 MB; 422 when the body doesn't match the input; 409 when the agent has no active version."
+      example: "Example with curl"
     deliveries:
       title: "Recent deliveries"
       none: "No deliveries yet."
       received: "Received"
       status: "Status"
       run: "Run"
-      wait_before: "Add"
-      wait_after: "to get the run's result in the response, up to 30 seconds. Otherwise the response is 202 with the run ID."
       statuses:
         accepted: "Accepted"
         duplicate: "Duplicate, ignored"
@@ -67,6 +95,7 @@ en:
         expired: "Too old"
         too_large: "Too large"
         invalid_body: "Invalid body"
+        invalid_delivery_id: "Missing or invalid delivery ID"
         schema_mismatch: "Doesn't match the input"
         no_active_version: "No active version"
     notices:
@@ -76,6 +105,7 @@ en:
       paused: "Trigger %{name} paused."
       resumed: "Trigger %{name} resumed."
       secret_replaced: "Signing secret replaced."
+      token_replaced: "Bearer token replaced."
       no_active_version: "The agent has no active version: nothing was started."
       no_delivery: "No delivery has arrived yet to replay"
     fields:
@@ -91,6 +121,8 @@ en:
       name: "Name"
       name_hint: "Lowercase letters, numbers and dashes."
       agent: "Agent"
+      agent_inactive: "%{name} (no active version)"
+      agent_none: "No agent has an active version yet: activate one under Agents first."
       starts: "Starts"
       kinds:
         schedule: "On a schedule"
@@ -108,10 +140,11 @@ en:
       url: "Webhook URL"
       url_later: "The URL appears once the trigger is created."
       secret: "Signing secret"
+      token: "Bearer token"
       secret_once: "Copy it now: it won't be shown again"
       secret_shown_once: "Shown once when it was created."
       secret_pasted_hint: "Paste the secret the sending service gave you."
-      secret_generated_hint: "Colmena makes the secret and shows it once when the trigger is created."
+      secret_generated_hint: "Colmena makes the secret or token and shows it once when the trigger is created."
       replace: "Replace"
       replace_generated: "The current secret stops working as soon as you make a new one."
       generate_secret: "Make a new one"

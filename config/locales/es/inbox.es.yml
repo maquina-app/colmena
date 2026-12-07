@@ -7,8 +7,6 @@ es:
       foot: "para moverte entre pendientes"
     decision:
       wants: "quiere hacer esto"
-      by_hand: "Ejecutado a mano por %{name}"
-      retry_of: "Reintento de %{run}"
       use: "Usar %{tool}"
       question: "El agente tiene una pregunta"
       why: "Por qué espera"

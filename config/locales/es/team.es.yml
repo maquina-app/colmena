@@ -73,6 +73,7 @@ es:
         one: "Queda 1 código"
         other: "Quedan %{count} códigos"
       replaced_version: "Antes: %{version}"
+      carried_from: "Conexiones copiadas de %{version}, que pide las mismas"
       provider_copied: "Proveedor del modelo copiado de %{version}, como lo eligió la persona Propietaria"
       self_approved: "Autoaprobada: nadie más podía aprobar"
       refusal_reasons:

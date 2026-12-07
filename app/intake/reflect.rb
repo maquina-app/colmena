@@ -4,8 +4,10 @@ module Intake
   # The reflect step: stores what the worker says the code does and compares it with nexo.yml
   # (S5). A reflected tool, MCP tool or host that isn't declared is high; a declared tool or MCP
   # tool nothing uses is low; a container or remote sandbox (which this server can't run: shell
-  # commands run only in Colmena::ShellRunner) is high. A worker that can't answer is high (reflect_failed); a host that can't run its
-  # sandbox is s0 sandbox_unavailable. Answers the step state and the findings to record.
+  # commands run only in Colmena::ShellRunner) is high, and so is a gated tool or fetch host that
+  # no agent's permissions ever offer (unofferable_tool). A worker that can't answer is high
+  # (reflect_failed); a host that can't run its sandbox is s0 sandbox_unavailable. Answers the
+  # step state and the findings to record.
   class Reflect
     def initialize(reflector)
       @reflector = reflector
@@ -23,7 +25,8 @@ module Intake
       end
 
       version.update!(reflection:)
-      findings = self.class.compare(version.declared_surface, version.reflected_surface) + self.class.unsupported_sandboxes(reflection)
+      findings = self.class.compare(version.declared_surface, version.reflected_surface) + self.class.unsupported_sandboxes(reflection) +
+        self.class.unofferable(version.reflected_agents)
       [(findings.any? { it["severity"] == "high" }) ? "fail" : "ok", findings]
     end
 
@@ -70,6 +73,33 @@ module Intake
         name = kind.delete_prefix("Nexo::Sandboxes::").downcase
         finding("unsupported_sandbox", "high", "sandbox #{name} can't run on this server", "name" => name, "key" => "sandbox")
       end
+    end
+
+    # A gated tool whose capability every agent declaring it drops: nexo_ai 0.17 never puts it in
+    # the model's schema (Permissions#never_allows?), so it is dead code a person would still
+    # approve as a capability. High: the package can't do what nexo.yml says until the agent
+    # declares a mode that offers it. A tool only some agents drop is a deliberate narrowing. A
+    # fetch_allow host whose fetch tool is dropped is medium: the package's own tools may still
+    # reach that host through ctx.http, so it may well work.
+    def self.unofferable(agents)
+      tools = agents.flat_map(&:tools).uniq.filter_map do |capability, tool|
+        owners = agents.select { it.tools.include?([capability, tool]) }
+        next unless owners.all? { it.dropped.include?(capability) }
+
+        unofferable_finding("high", tool, owners, "capability" => capability, "key" => "capabilities.#{capability}")
+      end
+      hosts = agents.flat_map(&:hosts).uniq.filter_map do |host|
+        owners = agents.select { it.hosts.include?(host) }
+        next unless owners.all? { it.dropped.include?("fetch") }
+
+        unofferable_finding("medium", "fetch #{host}", owners, "host" => host, "reason" => "fetch", "key" => "capabilities.fetch")
+      end
+      tools + hosts
+    end
+
+    def self.unofferable_finding(severity, tool, agents, data)
+      names = agents.map(&:name).join(", ")
+      finding("unofferable_tool", severity, "#{tool} is never offered: the permissions of #{names} never allow it", {"tool" => tool, "name" => names}.merge(data))
     end
 
     def self.finding(category, severity, message, data)

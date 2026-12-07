@@ -45,6 +45,7 @@ en:
           other: "%{count} agent versions can't start: their connections no longer pass"
         same_user: "Agents run confined (%{backend}) but as the server's user, %{user}: production needs COLMENA_WORKER_USER"
         todo: "Agent workers not checked yet: the supervisors haven't started"
+        missing_caps: "Agent workers not checked: this command lacks the server's capabilities (CAP_SETUID, CAP_SETGID, CAP_KILL). Run doctor with them"
       shell:
         ok: "Shell commands run in their own sandbox, without network (mxc on %{backend})"
         fail: "Shell commands can't run confined: agents get an error instead of a shell"

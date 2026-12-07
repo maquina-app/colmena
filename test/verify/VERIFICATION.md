@@ -405,6 +405,33 @@ Read from `nexo_ai-0.17.0/lib/nexo/permissions.rb` and `agent.rb`.
   tool schema), `needs_approval?` (read by `Nexo::Approvable`) is false for those, and
   `authorize!`/`authorize_mcp!` deny them. Everything else holds under `:approve`.
 
+### Nexo 0.17: what each permissions mode offers (`gems/colmena-runtime/test/reflection_test.rb`)
+
+Read from `nexo_ai-0.17.0/lib/nexo/permissions.rb`, `agent.rb` and `configuration.rb`, and
+proved against the real classes in the worker gem's `reflection_test.rb`.
+
+- The default mode is `:read_only` (`configuration.rb:104`; `Agent.permissions` falls back to it,
+  `agent.rb:86`). A Symbol resolves in `Agent#resolve_permissions` (`agent.rb:1048`): `:read_only`,
+  `:ask` and `:approve` get the default `allow: %i[read glob]` (`permissions.rb:91`); `:auto`
+  gets every capability. A pre-built `Nexo::Permissions` is used as is.
+- **Dropped from the schema:** `Permissions#never_allows?` (`permissions.rb:170`) is true only
+  under `:read_only`, for `PRIVILEGED = %i[write shell fetch search]` (`permissions.rb:30`) not in
+  `allow:`. `Agent#gated_host_tools` (`agent.rb:901`) then attaches no tool declared with that
+  capability, `#apply_fetch` (`agent.rb:1008`) no fetch tool, and the MCP side drops a tool not in
+  `mcp_allow` (`never_allows_mcp?`, `permissions.rb:180`). The model never sees them, so no call is
+  ever held. The comparison is with the declared value: `capability: "write"` (a String) is not in
+  `PRIVILEGED`, so it is neither dropped nor denied.
+- **Offered:** `:read_only` allows any other capability at call time, `:pay` included
+  (`permissions.rb:118`). `:auto` allows everything. `:approve` holds every call outside
+  `allow:` (`ApprovalRequired`, `permissions.rb:142`) and every MCP tool outside `mcp_allow`.
+  `:ask` calls `on_ask`, and Colmena never gives a Symbol `:ask` one, so every call outside
+  `allow:` is refused (`permissions.rb:127`), MCP tools included (`permissions.rb:213`).
+- Colmena reports what the gate drops from the worker (`Reflection.dropped`, asking the agent's own
+  gate), and `PackageVersion::ReflectedAgent#gate` derives runs/asks/never from the mode.
+  Intake's `unofferable_tool` finding is high for a tool every agent declaring it drops, and
+  medium for a `fetch_allow` host, which the package's own tools may still reach through
+  `ctx.http`.
+
 ## MCP OAuth: Nexo and ruby_llm (worker gem)
 
 Proved offline in `gems/colmena-runtime/test/verify_mcp_token_test.rb` (nexo_ai 0.17.0, ruby_llm

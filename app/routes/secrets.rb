@@ -21,14 +21,14 @@ App.hash_branch("secrets") do |r|
     r.put true do
       next connections_secrets_page(failed: secret, open: "secret-#{secret.id}-dialog", status: 422) unless secret.replace!(r.params["value"].to_s, by: current_user)
 
-      flash["notice"] = t("connections.notices.secret_saved")
+      flash["notice"] = restart_notice(t("connections.notices.secret_saved"), secret)
       r.redirect "/connections/secrets"
     end
 
     # DELETE /secrets/:id.
     r.delete true do
       secret.remove!(by: current_user)
-      flash["notice"] = t("connections.notices.secret_deleted", name: secret.name)
+      flash["notice"] = restart_notice(t("connections.notices.secret_deleted", name: secret.name), secret)
       r.redirect "/connections/secrets"
     end
   end

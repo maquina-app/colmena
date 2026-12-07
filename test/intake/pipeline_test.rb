@@ -51,6 +51,45 @@ class PipelineTest < ColmenaTest
     assert_equal "Undeclared tool: delete_ticket", I18n.with_locale(:en) { version.findings.find_by!(category: "undeclared_tool").headline }
   end
 
+  test "a write tool its agent's permissions never offer is rejected at reflect" do
+    manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
+    reflection = FakeWorker.reflection_for(manifest)
+    reflection["agents"][0].merge!("class" => "NotesDesk", "permissions" => "read_only", "dropped" => %w[write fetch])
+    version = upload
+
+    status = pipeline(version, manifest:, reflector: fake_worker(reflection).reflector).call
+
+    assert_equal "rejected", status
+    tools = version.findings.where(category: "unofferable_tool")
+    assert_equal({"reply_to_ticket" => "high", "update_ticket_status" => "high", "fetch docs.rutanorte.mx" => "medium", "fetch status.linear.app" => "medium"},
+      tools.to_h { [it.data["tool"], it.severity] })
+    reply = tools.find { it.data["tool"] == "reply_to_ticket" }
+    host = tools.find { it.data["host"] == "docs.rutanorte.mx" }
+    assert_equal "nexo.yml capabilities.write", reply.where
+    I18n.with_locale(:en) do
+      assert_equal "Never offered to the model: reply_to_ticket", reply.headline
+      assert_equal "The permissions of NotesDesk never allow it, so Nexo leaves it out of what the model sees. Declare permissions :approve so a person decides each call, or :auto to let it run.", reply.detail
+      assert_match "never allow fetch", host.detail
+    end
+    I18n.with_locale(:es) do
+      assert_equal "Nunca se ofrece al modelo: reply_to_ticket", reply.headline
+      assert_match "Declara permissions :approve", reply.detail
+      assert_match "nunca permiten fetch", host.detail
+    end
+  end
+
+  test "a tool one agent drops and another offers is no finding" do
+    manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
+    reflection = FakeWorker.reflection_for(manifest)
+    writer = reflection["agents"][0].merge("class" => "Writer", "permissions" => "approve", "dropped" => [])
+    reader = writer.merge("class" => "Reader", "permissions" => "read_only", "dropped" => %w[write fetch])
+    reflection["agents"] = [reader, writer]
+    version = upload
+
+    assert_equal "ready", pipeline(version, manifest:, reflector: fake_worker(reflection).reflector).call
+    assert_empty version.findings.where(category: "unofferable_tool")
+  end
+
   test "a worker that can't load the package shows its own error" do
     manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
     version = upload
@@ -189,6 +228,18 @@ class PipelineTest < ColmenaTest
     assert_includes found, ["new_capability", "medium", "update_ticket_status"]
     assert_includes found, ["new_host", "info", "status.linear.app"]
     assert_equal "needs_review", version.reload.status
+  end
+
+  test "a version that needs what the active one needs comes out bound; one that needs more doesn't" do
+    version = upload
+    pipeline(version, manifest: FakeCell.manifest(version: "1.6.0")).call
+    assert version.reload.bindings_complete?
+    assert_equal package_bindings(:triage_140_model), version.bindings.find_by!(kind: "provider").copied_from
+
+    other = upload
+    pipeline(other, manifest: FakeCell.manifest(version: "1.7.0", secrets: %w[HELPDESK_TOKEN SLACK_TOKEN])).call
+    assert_equal "needs_review", other.reload.status
+    assert_empty other.bindings
   end
 
   test "a cell that hangs is stopped and the version rejected" do

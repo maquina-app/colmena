@@ -121,6 +121,9 @@ class Trigger < ActiveRecord::Base
 
   def pasted_secret? = PASTED.include?(verifier)
 
+  # Its secret is a token sent as is, not a key that signs.
+  def bearer? = verifier == "bearer"
+
   def to_param = id.to_s
 
   # [status variant, label key under triggers.status].
@@ -283,7 +286,8 @@ class Trigger < ActiveRecord::Base
 
     payload = parse_object(body)
     delivery_id = (verifier == "stripe") ? payload&.dig("id") : check.delivery_id
-    return reject("invalid_body", now:) unless payload && Delivery.valid_sender_id?(delivery_id, required: verifier != "bearer")
+    return reject("invalid_body", now:) unless payload
+    return reject("invalid_delivery_id", now:) unless Delivery.valid_sender_id?(delivery_id, required: verifier != "bearer")
 
     active = package.active_version or return reject("no_active_version", now:)
     if (pointer = active.input_schema_error(payload))

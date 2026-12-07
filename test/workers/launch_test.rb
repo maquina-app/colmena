@@ -118,4 +118,18 @@ class LaunchTest < ColmenaTest
     end
     refute Workers::Launch.switch_caps?("/nonexistent/status")
   end
+
+  test "missing capabilities: another existing user, setpriv present, not root, SWITCH_CAPS absent" do
+    other = Etc.getpwnam("nobody").name
+    Tempfile.create("status") do |file|
+      file.write("CapEff:\t0000000000000000\n")
+      file.flush
+      assert Workers::Launch.missing_caps?(other, status: file.path, setpriv: RbConfig.ruby) unless Process.euid.zero?
+      refute Workers::Launch.missing_caps?(other, status: file.path, setpriv: "/nonexistent/setpriv"), "no setpriv: nothing to switch with"
+      refute Workers::Launch.missing_caps?("no-such-user-here", status: file.path, setpriv: RbConfig.ruby)
+      refute Workers::Launch.missing_caps?(Etc.getpwuid(Process.uid).name, status: file.path, setpriv: RbConfig.ruby), "already the worker user"
+      File.write(file.path, "CapEff:\t00000000000000e0\n")
+      refute Workers::Launch.missing_caps?(other, status: file.path, setpriv: RbConfig.ruby)
+    end
+  end
 end

@@ -5,6 +5,19 @@ require "test_helper"
 class PackageVersionTest < ColmenaTest
   ZSTD = "\x28\xB5\x2F\xFD".b
 
+  test "each permissions mode gates tools, MCP tools and hosts as nexo_ai 0.17 does" do
+    # Each row: read, write, pay, ungated, the MCP tool, the fetch host.
+    assert_equal %w[runs never runs runs runs never], gates(gated_agent("read_only", "dropped" => %w[write fetch]))
+    assert_equal %w[runs never runs runs runs never], gates(gated_agent("read_only")), "a reflection from before `dropped` falls back to the mode"
+    assert_equal %w[runs asks asks runs runs asks], gates(gated_agent("approve", "dropped" => []))
+    assert_equal %w[runs runs runs runs runs runs], gates(gated_agent("auto", "dropped" => []))
+    assert_equal %w[runs never never runs never never], gates(gated_agent("ask", "dropped" => []))
+    assert_equal %w[runs never asks runs asks never], gates(gated_agent("read_only", "dropped" => %w[write fetch]), untrusted: true)
+    assert_equal %w[runs asks asks runs asks asks], gates(gated_agent("ask", "dropped" => []), untrusted: true)
+    assert_equal %w[runs asks asks runs runs asks], gates(gated_agent("read_only"), gated_agent("approve", "dropped" => [])), "any agent that offers it wins"
+    assert_equal [nil] * 6, gates
+  end
+
   test "the uploader can't approve their own warnings; another approver can" do
     version = package_versions(:triage_150)
     version.bind!(bound_params, by: users(:owner))
@@ -284,6 +297,69 @@ class PackageVersionTest < ColmenaTest
     assert_equal({reconfigure: [version.id]}, supervisors.pop(timeout: 0), "a dropped row")
   end
 
+  test "an unconfirmed save that would interrupt runs is held back with their count" do
+    broadcaster = Colmena::Broadcaster.new
+    supervisors = broadcaster.subscribe("supervisors")
+    version = package_versions(:triage_140)
+    runs(:held_refund)
+    Run.start!(version:, payload: {}, started_by: users(:owner), broadcaster:).update!(status: "running")
+    Run.start!(version:, payload: {}, started_by: users(:owner), broadcaster:).update!(status: "done")
+
+    assert_no_difference -> { AuditEvent.where(action: "package.bindings_updated").count } do
+      refute version.bind!(bound_params.merge("model" => "qwen3:4b"), by: users(:owner), confirmed: false, broadcaster:)
+    end
+    assert_equal Run::Stake.new(waiting: 1, running: 1), version.interruptions
+    assert_empty version.binding_errors
+    assert_equal "gpt-5-mini", version.bindings.find_by!(kind: "provider").model
+    assert_nil supervisors.pop(timeout: 0)
+
+    assert version.bind!(bound_params.merge("model" => "gpt-5-mini"), by: users(:owner), confirmed: false, broadcaster:), "no change, no restart"
+    assert_nil version.interruptions
+
+    assert version.bind!(bound_params.merge("model" => "qwen3:4b"), by: users(:owner), broadcaster:)
+    assert_nil version.interruptions
+    assert_equal({reconfigure: [version.id]}, supervisors.pop(timeout: 0))
+  end
+
+  test "an unconfirmed save goes ahead when no run is in the version's worker" do
+    version = package_versions(:triage_150)
+    Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner), broadcaster: Colmena::Broadcaster.new).update!(status: "suspended")
+
+    assert version.bind!(bound_params, by: users(:owner), confirmed: false)
+    assert_nil version.interruptions
+    assert version.bindings_complete?
+  end
+
+  test "a new version with the active version's requirements carries its bindings over" do
+    version = package_versions(:triage_150)
+
+    assert version.carry_bindings_over!
+    assert version.bindings_complete?
+    provider = version.bindings.find_by!(kind: "provider")
+    assert_equal [provider_configs(:openai), "gpt-5-mini", users(:maintainer), package_bindings(:triage_140_model)],
+      [provider.target, provider.model, provider.bound_by, provider.copied_from]
+    assert_equal [mcp_servers(:github), secrets(:slack_bot)], version.bindings.where.not(kind: "provider").order(:kind).map(&:target)
+    event = AuditEvent.where(action: "package.bindings_updated").last
+    assert_equal [users(:maintainer), {"count" => 3, "carried_from" => "1.4.0"}], [event.actor, event.data]
+    assert_equal "Connections carried over from 1.4.0, which asks for the same ones", I18n.with_locale(:en) { event.detail }
+    assert_equal "Conexiones copiadas de 1.4.0, que pide las mismas", I18n.with_locale(:es) { event.detail }
+
+    refute version.carry_bindings_over!, "it has bindings now"
+    package_versions(:triage_140).bind!(bound_params, by: users(:owner))
+    refute version.reload.bindings_complete?, "the copied provider stops counting once the owner's row changes"
+  end
+
+  test "a new version whose requirements changed isn't bound for it" do
+    version = package_versions(:triage_150)
+    version.update!(manifest: version.manifest.merge("secrets" => %w[HELPDESK_TOKEN SLACK_TOKEN]))
+
+    assert_no_difference -> { PackageBinding.count } do
+      refute version.carry_bindings_over!
+      refute package_versions(:triage_140).carry_bindings_over!, "the active version itself"
+    end
+    refute version.bindings_complete?
+  end
+
   test "a change to a bound provider, MCP token or secret restarts the workers bound to it" do
     broadcaster = Colmena::Broadcaster.new
     supervisors = broadcaster.subscribe("supervisors")
@@ -379,6 +455,18 @@ class PackageVersionTest < ColmenaTest
   end
 
   private
+
+  GATED = %w[read write pay ungated].freeze
+
+  def gated_agent(permissions, **extra)
+    {"class" => "A", "permissions" => permissions, "mcp" => [{"name" => "linear", "allow" => ["get_issue"]}], "fetch_allow" => ["docs.acme.mx"],
+     "tools" => GATED.map { {"name" => "#{it}_tool", "capability" => it} }}.merge(extra.transform_keys(&:to_s))
+  end
+
+  def gates(*agents, untrusted: false)
+    version = PackageVersion.new(reflection: {"agents" => agents})
+    GATED.map { version.tool_gate(it, "#{it}_tool", untrusted:) } + [version.mcp_gate("linear", untrusted:), version.host_gate("docs.acme.mx", untrusted:)]
+  end
 
   def bound_params
     {"provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5",

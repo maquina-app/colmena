@@ -7,8 +7,6 @@ module AgentsHelper
   TABS = %w[overview findings versions manifest connections].freeze
   # Tabs that take ?version=.
   VERSIONED_TABS = %w[findings manifest connections].freeze
-  # With untrusted input these ask a person first; read runs.
-  ASKS_A_PERSON = %w[write shell pay fetch].freeze
 
   # "/agents/support-triage/findings?version=1.5.0". Names follow Package::NAME_FORMAT.
   def agent_path(package, tab = "overview", version: nil)
@@ -27,13 +25,15 @@ module AgentsHelper
     end
   end
 
-  # "Leer, escribir, web": the capabilities a version uses, in a fixed order.
+  # "Leer, escribir, web": the capabilities a version can use, in a fixed order. A tool or host
+  # its agents' permissions never offer doesn't count.
   def capability_words(version)
     return t("agents.can.nothing") unless version
 
     surface = version.surface
-    words = PackageVersion::TOOL_CAPABILITIES.select { |capability| surface.capabilities.any? { it.first == capability } }
-    words << "web" if surface.hosts.any?
+    offered = surface.capabilities.reject { |capability, tool| version.tool_gate(capability, tool) == "never" }
+    words = PackageVersion::TOOL_CAPABILITIES.select { |capability| offered.any? { it.first == capability } }
+    words << "web" if surface.hosts.any? { version.host_gate(it) != "never" }
     return t("agents.can.nothing") if words.empty?
 
     sentence = words.map { t("agents.can.#{it}") }.join(", ")
@@ -71,14 +71,24 @@ module AgentsHelper
     active ? t("agents.findings.changes_from_active", version: active.version, sentence:) : t("agents.findings.changes_first", sentence:)
   end
 
-  # The Overview's rows: [tool shown, capability word, asks a person?].
+  # The Overview's rows: [tool shown, capability word, gate with trusted input, gate with untrusted
+  # input]; each gate is a PackageVersion::GATES word, nil before the worker read the code.
   def capability_rows(version)
     surface = version.surface
-    tools = surface.capabilities.map { |capability, tool| [tool, capability_word(capability), ASKS_A_PERSON.include?(capability)] }
-    mcp = surface.mcp_tools.map { |server, tool| ["#{server}.#{tool}", t("agents.capabilities.word.mcp"), false] }
-    hosts = surface.hosts.map { ["fetch #{it}", t("agents.capabilities.word.fetch"), true] }
+    tools = surface.capabilities.map do |capability, tool|
+      [tool, capability_word(capability), version.tool_gate(capability, tool), version.tool_gate(capability, tool, untrusted: true)]
+    end
+    mcp = surface.mcp_tools.map do |server, tool|
+      ["#{server}.#{tool}", t("agents.capabilities.word.mcp"), version.mcp_gate(server), version.mcp_gate(server, untrusted: true)]
+    end
+    hosts = surface.hosts.map do |host|
+      ["fetch #{host}", t("agents.capabilities.word.fetch"), version.host_gate(host), version.host_gate(host, untrusted: true)]
+    end
     tools + mcp + hosts
   end
+
+  # "Pide a una persona", or "—" before the worker read the code.
+  def gate_word(gate) = gate ? t("agents.overview.#{gate}") : "—"
 
   # "Escribir"; a capability the worker reflected that isn't one of ours is shown as written.
   def capability_word(capability)

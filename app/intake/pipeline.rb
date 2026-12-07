@@ -152,7 +152,10 @@ module Intake
     def finish(started)
       status = Review.verdict(@version.findings.reload)
       @version.update!(status:, checked_at: Time.current)
-      describe_package unless status == "rejected"
+      unless status == "rejected"
+        describe_package
+        @version.carry_bindings_over!
+      end
       @broadcaster.publish("package_version:#{@version.id}", {verdict: status})
       @broadcaster.publish("agents", {refresh: true})
       @log.info("intake.finished", package_version_id: @version.id, status:, count: @version.findings.size,

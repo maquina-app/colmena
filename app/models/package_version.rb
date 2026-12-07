@@ -91,6 +91,9 @@ class PackageVersion < ActiveRecord::Base
   # The field → message map after a failed #bind!.
   attr_reader :binding_errors
 
+  # The runs (Run::Stake) a #bind! held back for confirmation would interrupt; nil otherwise.
+  attr_reader :interruptions, :interrupted
+
   # Why the last #acknowledge! was refused: :own_upload or :not_needed.
   attr_reader :acknowledgement_refusal
 
@@ -419,10 +422,15 @@ class PackageVersion < ActiveRecord::Base
   # provider: for anyone else it stays as #kept_provider_binding has it, and sending a different
   # one is refused (package.binding_refused). False, saving nothing, with #binding_errors by field
   # when refused, a target is invalid, a provider has no model or a model has no provider.
-  # A save that changed any row restarts this version's worker (a worker is configured once).
-  def bind!(params, by:, broadcaster: Colmena::Broadcaster)
+  # A save that changed any row restarts this version's worker (a worker is configured once),
+  # which interrupts its runs in the worker: unless `confirmed`, such a save is held back (false,
+  # saving nothing) with #interruptions counting them; a confirmed one keeps the count in
+  # #interrupted, for the notice.
+  def bind!(params, by:, confirmed: true, broadcaster: Colmena::Broadcaster)
     params = params.to_h
     @binding_errors = {}
+    @interruptions = nil
+    @interrupted = nil
     @provider_copied_from = nil
     changed = false
     # One transaction (BEGIN IMMEDIATE) from check to write: the owner's row a copy points at
@@ -436,6 +444,13 @@ class PackageVersion < ActiveRecord::Base
         row.errors.each { |error| @binding_errors[(error.attribute == :model) ? "model" : row.field] ||= error.message } unless row.valid?
       end
       next false if @binding_errors.any?
+      stake = Run.at_stake([id]) if changes_bindings?(rows)
+      if !confirmed && stake&.any?
+        @interruptions = stake
+        next false
+      end
+
+      @interrupted = stake
 
       changed = replace_bindings(rows)
       AuditEvent.record!(actor: by, action: "package.bindings_updated", subject: self, data: {count: rows.size, provider_copied_from: @provider_copied_from}.compact)
@@ -444,6 +459,37 @@ class PackageVersion < ActiveRecord::Base
     bindings.reset
     broadcaster.publish("supervisors", {reconfigure: [id]}) if saved && changed
     saved
+  end
+
+  # After intake: a version with no bindings whose requirements are the active version's takes
+  # that version's valid bindings, saved as its uploader's (package.bindings_updated with
+  # carried_from). A provider row is a copy pointing at the owner's row (as in #bind!), so it
+  # counts only while it matches. Different requirements leave it unbound. Whether any was carried.
+  def carry_bindings_over!
+    active = package&.active_version
+    return false if active.nil? || active == self || requirements.to_set != active.requirements.to_set
+
+    # One transaction (BEGIN IMMEDIATE): no save of this version's connections lands in between.
+    transaction do
+      next false if bindings.exists?
+
+      rows = active.bindings.includes(:target, :copied_from).map do |source|
+        source.dup.tap do |row|
+          row.package_version = self
+          row.bound_by = uploaded_by
+          row.copied_from = source.copied_from || source if source.provider?
+        end
+      end.select(&:valid?)
+      next false if rows.empty?
+
+      rows.each(&:save!)
+      AuditEvent.record!(actor: uploaded_by, action: "package.bindings_updated", subject: self, data: {count: rows.size, carried_from: active.version})
+      true
+    end
+  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid # a race: the version stays unbound, never rejected
+    false
+  ensure
+    bindings.reset
   end
 
   # The provider binding a non-owner's save keeps: this version's own, else a copy of the active
@@ -522,7 +568,7 @@ class PackageVersion < ActiveRecord::Base
     existing = bindings.reload.index_by { [it.kind, it.requirement] }
     written = rows.count do |row|
       old = existing.delete([row.kind, row.requirement])
-      next false if old && old.attributes.slice(*PackageBinding::KEPT) == row.attributes.slice(*PackageBinding::KEPT)
+      next false if same_binding?(old, row)
 
       old&.delete
       row.save!
@@ -530,6 +576,14 @@ class PackageVersion < ActiveRecord::Base
     existing.each_value(&:delete)
     written.positive? || existing.any?
   end
+
+  # Saving rows would write or drop a row (#replace_bindings), so restart the worker.
+  def changes_bindings?(rows)
+    existing = bindings.reload.index_by { [it.kind, it.requirement] }
+    rows.size != existing.size || rows.any? { !same_binding?(existing[[it.kind, it.requirement]], it) }
+  end
+
+  def same_binding?(old, row) = old.present? && old.attributes.slice(*PackageBinding::KEPT) == row.attributes.slice(*PackageBinding::KEPT)
 
   def refuse_provider_change(by)
     @binding_errors["provider_config_id"] = I18n.t("errors.messages.owner_only")
@@ -572,3 +626,5 @@ class PackageVersion < ActiveRecord::Base
 
   def selected(params, group, name) = params[group].is_a?(Hash) ? params[group][name].to_s : ""
 end
+
+require_relative "package_version/reflected_agent"

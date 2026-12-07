@@ -19,6 +19,7 @@ module Colmena
       # configured (fail).
       def text_key
         return "same_user" if state == :todo && params[:same_user]
+        return "missing_caps" if state == :todo && params[:missing_caps]
         return "unnested" if state == :todo && params[:unnested]
         return "unconfigured" if state == :fail && params[:count]
         return "pending" if state == :todo && params[:name]
@@ -61,8 +62,11 @@ module Colmena
     # supervisors probed) and #unconfigured (versions whose worker can't be configured);
     # with_reason: show the availability's reason (bin/colmena only: it can name server paths).
     # backups: the backups directory (Colmena::Backup.directory) to report on; nil leaves it out.
+    # server_command: how to run this doctor with the server's identity and capabilities (bin/colmena
+    # only). Given, workers that fail only for this process's missing capabilities are to do and
+    # name it; the server itself, missing them, still fails.
     def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
-      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, now: Time.now, platform: RUBY_PLATFORM)
+      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, server_command: nil, now: Time.now, platform: RUBY_PLATFORM)
       @env = env
       @connection_pool = connection_pool
       @views = views
@@ -71,6 +75,7 @@ module Colmena
       @workers = workers
       @with_reason = with_reason
       @backups = backups
+      @server_command = server_command
       @now = now
       @platform = platform
     end
@@ -151,12 +156,17 @@ module Colmena
 
     # Whether package workers can start: fail when they can't (production without the worker user
     # or the sandbox, or a version whose MCP servers no longer pass), todo for the same-user
-    # fallback in development and test, ok when confined as the worker user.
+    # fallback in development and test, or when bin/colmena runs without the server's
+    # capabilities, ok when confined as the worker user.
     def workers
       return unless @workers
 
       found = @workers.availability
       return Check.new(key: :workers, state: :todo, params: {}) unless found
+
+      if @server_command && found.missing_caps
+        return Check.new(key: :workers, state: :todo, params: {missing_caps: true, detail: @server_command})
+      end
 
       detail = @with_reason ? found.reason : I18n.t("doctor.checks.sandbox.see_cli")
       return check(:workers, false, detail:) unless found.supported?

@@ -2,8 +2,9 @@ source "https://rubygems.org"
 
 ruby ">= 4.0", "< 4.2"
 
+# No colmena-runtime: Colmena's worker loads it (Colmena::Tool) before the package, and
+# test/test_helper.rb stands in for it.
 gem "nexo_ai", "~> 0.17"
-gem "colmena-runtime"
 
 group :test do
   gem "minitest", "~> 5.25"

@@ -19,6 +19,18 @@ module RunsHelper
 
   def run_tabs(run, current) = TABS.map { {label: t("runs.tabs.#{it}"), href: run_path(run, it), current: it == current} }
 
+  # "2 runs waiting for a person and 1 run in progress" for a Run::Stake, naming only what it holds.
+  def runs_at_stake(stake)
+    parts = {"waiting" => stake.waiting, "running" => stake.running}.select { |_, count| count.positive? }
+    parts.map { |key, count| t("runs.at_stake.#{key}", count:) }.join(" #{t("runs.at_stake.and")} ")
+  end
+
+  # A connection change's notice, naming the runs its worker restart interrupted (BindingTarget).
+  def restart_notice(notice, record)
+    stake = record.interrupted
+    stake&.any? ? t("connections.notices.with_interruptions", notice:, list: runs_at_stake(stake)) : notice
+  end
+
   # "$0.007" under a dollar, "$4.82" from one up, "—" without a price.
   def run_cost(micros)
     return "—" if micros.nil?

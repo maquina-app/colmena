@@ -4,6 +4,8 @@
 # is never shown again after it is saved: pages show only last_four, and only ProviderConfig's
 # test call (and, later, worker boot) reads #value.
 class Secret < ActiveRecord::Base
+  include BindingTarget
+
   SCOPES = %w[provider mcp package webhook].freeze
   NAME_FORMAT = /\A[a-z0-9][a-z0-9-]{0,62}\z/
   MAX_VALUE = 4096
@@ -55,7 +57,7 @@ class Secret < ActiveRecord::Base
       save!
       AuditEvent.record!(actor: by, action: "secret.replaced", subject: self)
     end
-    PackageBinding.reconfigure_workers!(self)
+    reconfigure_workers!
     true
   end
 
@@ -65,7 +67,7 @@ class Secret < ActiveRecord::Base
       destroy!
       AuditEvent.record!(actor: by, action: "secret.deleted", subject: self, data: {name:, scope:})
     end
-    PackageBinding.reconfigure_workers!(self)
+    reconfigure_workers!
   end
 
   # "…9f2a", or "••••" when the value was too short to show any of it.
