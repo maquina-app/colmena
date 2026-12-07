@@ -104,6 +104,32 @@ class TriggerPagesTest < RouteTest
     assert_includes last_response.body, %(<option value="#{packages(:support_triage).id}" selected>support-triage (sin versión activa)</option>)
   end
 
+  test "a new webhook defaults to the Colmena signature" do
+    sign_in_as users(:owner)
+    get "/triggers/new"
+    assert_includes last_response.body, %(<option value="colmena" selected>Firma de Colmena (HMAC)</option>)
+    refute_match(/<option value="linear" selected/, last_response.body)
+    assert_match(/<div data-trigger-form-target="pasted" hidden>/, last_response.body)
+  end
+
+  test "a bearer trigger calls its secret a token" do
+    bearer = Trigger.create_from({"kind" => "webhook", "name" => "ci-push", "package_id" => packages(:support_triage).id, "verifier" => "bearer"}, by: users(:owner))
+    owner = users(:owner)
+    sign_in_as owner
+
+    get "/triggers/#{bearer.id}/edit"
+    assert_includes last_response.body, %(<span data-team-part="field-label" id="trigger-secret-label">Token bearer</span>)
+    get "/triggers/#{triggers(:linear_issues).id}/edit"
+    assert_includes last_response.body, %(id="trigger-secret-label">Secreto de firma</span>)
+
+    owner.update_column(:locale, "en")
+    post "/triggers/#{bearer.id}/secret", {}, SAME_ORIGIN
+    follow_redirect!
+    assert_includes last_response.body, "Bearer token replaced."
+    assert_includes last_response.body, %(aria-label="Bearer token")
+    assert_includes last_response.body, %(id="trigger-secret-label">Bearer token</span>)
+  end
+
   test "the nav lists triggers after agents" do
     sign_in_as users(:viewer)
     get "/triggers"

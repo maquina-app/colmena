@@ -103,7 +103,7 @@
 
         <% error = trigger.secret && trigger.secret.errors[:value].first %>
         <div data-component="field" data-controller="reveal">
-          <span data-team-part="field-label" id="trigger-secret-label"><%= t("triggers.form.secret") %></span>
+          <span data-team-part="field-label" id="trigger-secret-label"><%= trigger_secret_label(trigger) %></span>
           <div data-triggers-part="saved-secret" data-reveal-target="saved"<% if error %> hidden<% end %>>
             <span data-mono="true"><%= trigger.secret&.masked %></span>
             <span data-runs-part="muted"><%= t("triggers.form.secret_shown_once") %></span>

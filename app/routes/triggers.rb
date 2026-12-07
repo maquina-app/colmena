@@ -27,7 +27,7 @@ App.hash_branch("triggers") do |r|
   # GET /triggers/new.
   r.get("new") do
     authorize! :manage_triggers
-    trigger_form_page(Trigger.new(kind: "schedule", time_zone: current_user.time_zone, overlap: "skip", verifier: "linear", trusted_input: false,
+    trigger_form_page(Trigger.new(kind: "schedule", time_zone: current_user.time_zone, overlap: "skip", verifier: "colmena", trusted_input: false,
       package: Package.runnable.order(:name).first))
   end
 
@@ -89,7 +89,7 @@ App.hash_branch("triggers") do |r|
       next trigger_form_page(trigger, status: 422) unless trigger.replace_secret!(r.params["secret"].to_s, by: current_user)
 
       flash["trigger_secret"] = trigger.revealed_secret if trigger.revealed_secret
-      flash["notice"] = t("triggers.notices.secret_replaced")
+      flash["notice"] = t(trigger.bearer? ? "triggers.notices.token_replaced" : "triggers.notices.secret_replaced")
       r.redirect trigger_edit_path(trigger)
     end
 

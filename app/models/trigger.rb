@@ -121,6 +121,9 @@ class Trigger < ActiveRecord::Base
 
   def pasted_secret? = PASTED.include?(verifier)
 
+  # Its secret is a token sent as is, not a key that signs.
+  def bearer? = verifier == "bearer"
+
   def to_param = id.to_s
 
   # [status variant, label key under triggers.status].

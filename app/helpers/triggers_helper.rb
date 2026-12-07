@@ -37,6 +37,9 @@ module TriggersHelper
   # "Webhook, firma de Linear".
   def trigger_verifier_words(trigger) = t("triggers.when.webhook", signature: t("triggers.signatures.#{trigger.verifier}"))
 
+  # "Token" for a bearer trigger, "Secreto de firma" for one that signs.
+  def trigger_secret_label(trigger) = t(trigger.bearer? ? "triggers.form.token" : "triggers.form.secret")
+
   # The /hooks/<slug> path and the full URL to copy.
   def trigger_hook_path(trigger) = "/hooks/#{trigger.slug}"
 
