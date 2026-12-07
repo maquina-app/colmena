@@ -128,6 +128,7 @@ en:
           rotated: "COLMENA_KEY was rotated: %{count} rows re-encrypted"
         package:
           uploaded: "%{actor} uploaded the package %{subject}"
+          rechecked: "%{actor} uploaded the package %{subject} again to check it once more"
           warnings_acknowledged: "%{actor} approved %{subject}"
           acknowledgement_refused: "%{actor} was refused approving %{subject}"
           activation_refused: "%{actor} was refused activating %{subject}"

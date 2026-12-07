@@ -48,6 +48,25 @@ class SetupRouteTest < RouteTest
     refute Setting.exists?
   end
 
+  test "in production over plain HTTP the page says so and the instance stays unclaimed, in es and en" do
+    production = {"colmena.production" => true}
+    {"es" => "Colmena debe servirse por HTTPS.", "en" => "Colmena must be served over HTTPS."}.each do |locale, text|
+      get "/setup", {}, production.merge("HTTP_ACCEPT_LANGUAGE" => locale)
+      assert_includes last_response.body, text, locale
+
+      post "/setup", owner_params, BROWSER.merge(production, "HTTP_ACCEPT_LANGUAGE" => locale)
+      assert_equal 422, last_response.status
+      assert_includes last_response.body, text
+      refute User.exists?
+    end
+
+    get "/setup", {}, production.merge("HTTP_X_FORWARDED_PROTO" => "https")
+    refute_includes last_response.body, "served over HTTPS", "a proxy that ends TLS says so"
+    post "/setup", owner_params, BROWSER.merge(production, "HTTP_X_FORWARDED_PROTO" => "https")
+    assert_equal 303, last_response.status
+    assert User.exists?
+  end
+
   test "every other page redirects to setup" do
     get "/session/new"
 

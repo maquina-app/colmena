@@ -2,6 +2,23 @@
     run_input and run_error (optional: the Run now dialog after a 422). %>
 <%== render("agents/_head", locals: {package:, current: "overview", run_input: locals[:run_input], run_error: locals[:run_error]}) %>
 
+<%# A checked version that isn't in use yet, with its next step, for those who activate. %>
+<% pending = package.default_version %>
+<% if can?(:manage_packages) && pending&.awaiting_activation? %>
+  <section data-agents-part="pending" aria-labelledby="pending-title">
+    <h2 id="pending-title"><%= t("agents.overview.pending") %></h2>
+    <% variant, label = version_checks(pending) %>
+    <% cells = capture_erb do %>
+      <td data-mono="true" data-row-list-part="title"><%= pending.version %></td>
+      <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+      <td data-row-list-part="end"><%== render("agents/_activation", locals: {package:, version: pending, variant: package.active_version ? "outline" : "primary"}) %></td>
+    <% end %>
+    <% columns = %w[version checks].map { {label: t("agents.versions.columns.#{it}")} } + [{label: "", end: true}] %>
+    <%== render("components/row_list", locals: {columns:, body: render("components/row_list/row", locals: {body: cells})}) %>
+    <%== render("agents/_activate_dialog", locals: {package:, version: pending}) %>
+  </section>
+<% end %>
+
 <div data-agents-part="split">
   <section aria-labelledby="can-title">
     <h2 id="can-title"><%= t("agents.overview.title") %></h2>

@@ -6,17 +6,22 @@ App.hash_branch(:public, "setup") do |r|
   next if User.exists?
 
   layout_opts = {locals: {wide: true, brand_only: true}}
+  blank = -> { User.new(locale: I18n.locale.to_s, time_zone: User::DEFAULT_TIME_ZONE) }
 
   r.is do
     r.get do
-      user = User.new(locale: I18n.locale.to_s, time_zone: User::DEFAULT_TIME_ZONE)
-      view "setup/new", locals: {user:, team_name: ""}, layout: "layouts/auth", layout_opts:
+      view "setup/new", locals: {user: blank.call, team_name: ""}, layout: "layouts/auth", layout_opts:
     end
 
+    # Over plain HTTP in production (AuthHelper#plain_http?) nothing after this POST would work,
+    # so the instance stays unclaimed, the token unused, and the page says why.
     r.post do
-      user = User.claim_instance!(token: r.params["token"].to_s, team_name: r.params["team_name"].to_s,
-        name: r.params["name"].to_s, email_address: r.params["email_address"].to_s, password: r.params["password"].to_s,
-        locale: r.params["locale"].to_s, time_zone: r.params["time_zone"].to_s)
+      user = if plain_http? then blank.call
+      else
+        User.claim_instance!(token: r.params["token"].to_s, team_name: r.params["team_name"].to_s,
+          name: r.params["name"].to_s, email_address: r.params["email_address"].to_s, password: r.params["password"].to_s,
+          locale: r.params["locale"].to_s, time_zone: r.params["time_zone"].to_s)
+      end
 
       if user.persisted?
         start_session!(user, verified: false)

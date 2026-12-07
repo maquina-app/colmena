@@ -1,9 +1,10 @@
 <%# Locals: runs (a page, newest first), filters ({status:, agent:, source:}), page (runs_page),
-    summary (Run::Summary), packages (names for the agent filter). %>
+    summary (Run::Summary), unpriced (ids of runs with a call that had no price), packages (names
+    for the agent filter). %>
 <div data-page-part="head">
   <div>
     <h1><%= t("runs.title") %></h1>
-    <p data-page-part="lede"><%= t("runs.index.lede", runs: t("runs.index.runs", count: summary.count), failed: t("runs.index.failed", count: summary.failed), cost: run_cost(summary.cost_micros)) %></p>
+    <p data-page-part="lede"><%= runs_lede(summary) %></p>
   </div>
   <div data-page-part="actions">
     <%== render("components/button", locals: {label: t("runs.run_agent"), variant: "primary", href: "/agents"}) %>
@@ -47,7 +48,7 @@
         <td data-muted="true" data-agents-part="nowrap"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time></td>
         <td data-row-list-part="end" data-runs-part="num"><%= run_duration(run.duration) %></td>
         <td data-row-list-part="end" data-runs-part="num"><%= run_tokens(run) %></td>
-        <td data-row-list-part="end" data-runs-part="num"><%= run_cost_shown(run) %></td>
+        <td data-row-list-part="end" data-runs-part="num"><%= run_cost_shown(run, unpriced: unpriced.include?(run.id)) %></td>
       <% end %>
       <%== render("components/row_list/row", locals: {body: cells}) %>
     <% end %>

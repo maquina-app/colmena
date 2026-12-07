@@ -45,8 +45,36 @@ module RunsHelper
     total.zero? ? "—" : format("%.1fk", total / 1000.0)
   end
 
-  # The run's cost, "—" before any usage.
-  def run_cost_shown(run) = (run.total_tokens.zero? && run.cost_micros.zero?) ? "—" : run_cost(run.cost_micros)
+  # The run's cost, "—" before any usage. A call without a price (Run#unpriced?) never reads as
+  # free: "no price" when nothing was priced, "$0.012+" when part was.
+  def run_cost_shown(run, unpriced: run.unpriced?)
+    return "—" if run.total_tokens.zero? && run.cost_micros.zero?
+
+    priced_cost(run.cost_micros, unpriced:)
+  end
+
+  # The run page's Cost: "—" before any usage, "No price", or "$0.012 USD".
+  def run_cost_fact(run)
+    return t("runs.facts.none") if run.total_tokens.zero?
+
+    unpriced = run.unpriced?
+    (unpriced && run.cost_micros.zero?) ? t("runs.cost.no_price") : t("runs.facts.cost_value", cost: priced_cost(run.cost_micros, unpriced:))
+  end
+
+  # The 7-day lede for Run::Summary, its cost read the same way.
+  def runs_lede(summary)
+    runs = t("runs.index.runs", count: summary.count)
+    failed = t("runs.index.failed", count: summary.failed)
+    if summary.unpriced? && summary.cost_micros.zero? then t("runs.index.lede_no_price", runs:, failed:)
+    else t("runs.index.lede", runs:, failed:, cost: priced_cost(summary.cost_micros, unpriced: summary.unpriced?))
+    end
+  end
+
+  def priced_cost(micros, unpriced:)
+    return run_cost(micros) unless unpriced
+
+    micros.zero? ? t("runs.cost.no_price") : "#{run_cost(micros)}+"
+  end
 
   def delimited(number) = ActiveSupport::NumberHelper.number_to_delimited(number.to_i)
 

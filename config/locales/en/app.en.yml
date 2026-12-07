@@ -3,9 +3,18 @@ en:
     name: "Colmena"
     tagline: "Your team's agents, at home."
   home:
-    title: "Colmena is running"
-    status_title: "No agents in the hive yet"
-    status_body: "This instance is answering and its database is ready. Agents, runs and triggers arrive in the next changes."
+    inbox: "Inbox"
+    waiting:
+      one: "1 run waits for a person"
+      other: "%{count} runs wait for a person"
+    open_inbox: "Open the Inbox"
+    nothing_waiting: "Nothing waits for a person."
+    runs: "Recent runs"
+    all_runs: "All runs"
+    no_runs: "No runs yet."
+    all_agents: "All agents"
+    no_agents: "No agents in the hive yet"
+    no_agents_body: "Upload a .nexo package to add the first one."
   components:
     dialog:
       close: "Close"
@@ -15,6 +24,8 @@ en:
     menu: "Menu"
     auth:
       in_colmena: "on Colmena"
+      https_title: "Colmena must be served over HTTPS."
+      https_body: "Over plain HTTP the browser drops the session and every form stops once sent. Put TLS in front of the app (in Kamal, proxy ssl: true) and open this page with https://."
     nav:
       label: "Main"
       runs: "Runs"

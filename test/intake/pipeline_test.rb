@@ -184,7 +184,7 @@ class PipelineTest < ColmenaTest
     pipeline(version, manifest: FakeCell.manifest(version: "1.6.0"), reflector:).call
 
     assert version.findings.exists?(stage: "s0", category: "sandbox_unavailable")
-    assert version.reload.recheck!
+    assert version.reload.recheck!(by: users(:maintainer))
   end
 
   test "same version different digest is rejected" do

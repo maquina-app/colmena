@@ -42,6 +42,12 @@
           <span data-muted="true"><%= t("layout.auth.in_colmena") %></span>
         <% end %>
       </p>
+      <% if plain_http? %>
+        <div data-auth-part="https" role="alert">
+          <%== icon_for("triangle-alert") %>
+          <p><strong><%= t("layout.auth.https_title") %></strong> <%= t("layout.auth.https_body") %></p>
+        </div>
+      <% end %>
       <%== yield %>
     </main>
   </body>

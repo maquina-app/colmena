@@ -1,5 +1,7 @@
 es:
   runs:
+    cost:
+      no_price: "Sin precio"
     title: "Ejecuciones"
     someone: "alguien"
     deleted_trigger: "un disparador eliminado"
@@ -35,6 +37,7 @@ es:
       hours: "%{h} h %{m} min"
     index:
       lede: "En los últimos 7 días: %{runs}, %{failed}, %{cost} USD en modelos."
+      lede_no_price: "En los últimos 7 días: %{runs}, %{failed}; los modelos usados no tienen precio."
       runs:
         one: "1 ejecución"
         other: "%{count} ejecuciones"

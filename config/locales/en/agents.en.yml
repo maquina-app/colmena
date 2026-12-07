@@ -104,6 +104,7 @@ en:
           text: "Review against its intent"
           sub: "With %{provider}, sources stay in your provider"
     overview:
+      pending: "Waiting to activate"
       title: "What it can do"
       reflected: "Read from the code and checked against nexo.yml."
       declared: "From nexo.yml; the code hasn't been read yet."
@@ -216,6 +217,8 @@ en:
         checking: "Checking"
       uploaded: "%{date}, %{name}"
       activate: "Activate"
+      approve: "Review and approve"
+      bind: "Set up connections"
       roll_back: "Roll back to this"
       in_use: "In use"
       blockers:
@@ -239,6 +242,9 @@ en:
       mcp: "MCP %{name}"
       secret: "Secret %{name}"
       unset: "Not set"
+      no_providers: "No model provider yet."
+      add_provider: "Add one in Connections, Model providers"
+      ask_owner_provider: "Ask the owner to add one in Connections."
       owner_sets_provider: "Only the owner sets the model provider."
       save: "Save connections"
       restart_warning: "Saving restarts the agent's process for version %{version} and interrupts %{list}. Interrupted runs don't resume: start them again if you need them."
@@ -283,6 +289,7 @@ en:
         one: "a secret"
         other: "%{count} secrets"
     notices:
+      same_file: "This file was uploaded before, and its result still stands."
       activated: "%{version} is now active."
       rolled_back: "Rolled back to %{version}."
       not_activatable: "%{version} can't be activated. %{reason}."

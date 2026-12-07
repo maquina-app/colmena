@@ -18,6 +18,8 @@ The interface is in Spanish and English. Each person picks a language and a time
 
 After this, `/setup` answers 404. Signing in is always email and password, then a 6-digit code (or "Use a recovery code"). Too many wrong codes lock the code step for a while.
 
+The home page shows what needs attention: the last 7 days of runs, how many runs wait for a person (with a link to the Inbox), the latest runs and the agents.
+
 Then, in **Team and settings → Instance**:
 
 - Set the **public URL** (for example `https://colmena.example.com`). It is used in webhook URLs and invitation links, and OAuth MCP servers need it to be https.
@@ -85,7 +87,7 @@ Changing a secret, a token, a URL or a command restarts the workers of the agent
 
 **Agents → Upload package** (owner and maintainer) takes a `.nexo` file up to 25 MB, made with `nexo-pack pack`. Or push from a terminal with an API token: `nexo-pack push --to https://colmena.example.com` (see the author guide).
 
-Uploading the same bytes again goes to the existing version. A version number that already exists with different contents is refused, unless that version was rejected: then the new upload takes the number over.
+Uploading the same bytes again goes to the existing version. If that version was rejected only for a problem on the server (the wrong Ruby, a failed `bundle install`, or a worker that couldn't read the code), or its check never finished, the upload runs intake again (recorded as `package.rechecked`); a version rejected for its contents stays rejected. A version number that already exists with different contents is refused, unless that version was rejected: then the new upload takes the number over.
 
 ### Intake and findings
 
@@ -123,7 +125,7 @@ Each version asks for a model provider and model, plus every MCP server and secr
 
 A version needs a second person's approval before activation when it has warnings, or when it reaches something the active version doesn't (a new tool, MCP server or tool, web host or secret; for a first version, anything it declares). On the Findings tab, another owner or maintainer ticks "I reviewed the warnings" (or "the new capabilities") and continues. The person who uploaded it can't approve it, except the owner when no other owner or maintainer exists; that approval is recorded as self-approved.
 
-**Versions** lists every version with its state. **Activate** asks for confirmation and is possible once nothing blocks: the version isn't rejected or still checking, has its approval if it needs one, and all its connections are set. New runs use the new version; runs in progress finish on the old one. A version that ran before can be brought back with **Roll back to this**.
+The agent's **Overview** shows a version waiting to activate, and each row on **Versions** shows its next step: **Review and approve** (to Findings), **Set up connections**, **Activate**, or what still blocks it. **Activate** asks for confirmation and is possible once nothing blocks: the version isn't rejected or still checking, has its approval if it needs one, and all its connections are set. New runs use the new version; runs in progress finish on the old one. A version that ran before can be brought back with **Roll back to this**.
 
 ## Runs
 
@@ -200,6 +202,6 @@ A trigger is On, Paused, or "3 failures in a row" after three failed or interrup
 
 ## Usage and cost
 
-Each model call records its tokens and cost. The **Runs** page starts with the last 7 days: runs, failures and model cost in USD. Each run shows its tokens (in and out) and cost, and so does each row in the list. Cost comes from the price list of the library Colmena uses to call models (ruby_llm); a model it has no price for, such as a local Ollama model, records tokens but no cost.
+Each model call records its tokens and cost. The **Runs** page starts with the last 7 days: runs, failures and model cost in USD. Each run shows its tokens (in and out) and cost, and so does each row in the list. Cost comes from the price list of the library Colmena uses to call models (ruby_llm); a model it has no price for, such as a local Ollama model, records tokens but no cost and shows "No price"; when only some calls had a price, the cost shows the priced part with a plus ("$0.007+").
 
 A package's `limits.max_cost_usd` cancels a run that passes it ("Cancelled: it passed the … USD cost limit"). Tokens and costs are kept after run retention deletes the content. The LLM review's calls are recorded against the package version, not a run.

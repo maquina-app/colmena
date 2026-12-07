@@ -16,7 +16,7 @@
     <% end %>
     <%== render("components/facts/item", locals: {term: t("runs.facts.tokens"), body: tokens}) %>
     <% cost = capture_erb do %>
-      <span data-runs-part="num"><%= run.total_tokens.zero? ? t("runs.facts.none") : t("runs.facts.cost_value", cost: run_cost(run.cost_micros)) %></span>
+      <span data-runs-part="num"><%= run_cost_fact(run) %></span>
     <% end %>
     <%== render("components/facts/item", locals: {term: t("runs.facts.cost"), body: cost}) %>
     <%== render("components/facts/item", locals: {term: t("runs.facts.permissions"), value: capability_words(run.package_version)}) %>

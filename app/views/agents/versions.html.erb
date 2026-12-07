@@ -1,7 +1,6 @@
 <%# Locals: package, versions (newest first, at most PackageVersion::PER_PAGE). %>
 <%== render("agents/_head", locals: {package:, current: "versions"}) %>
 <% manage = can?(:manage_packages) %>
-<% active = package.active_version %>
 <% path = "/agents/#{package.name}/active_version" %>
 
 <% rows = capture_erb do %>
@@ -14,12 +13,9 @@
       <% previous = version.previous_version %>
       <td><%= previous ? version.diff_against(previous).sentence : t("agents.changes.first") %></td>
       <td data-row-list-part="end">
-        <% blocker = version.blocker %>
         <% if version.active? %>
           <span data-muted="true"><%= t("agents.versions.in_use") %></span>
-        <% elsif manage && blocker %>
-          <span data-muted="true"><%= t("agents.versions.blockers.#{blocker}") %></span>
-        <% elsif manage && version.retired? %>
+        <% elsif manage && version.retired? && version.activatable? %>
           <form method="post" action="<%= path %>" data-agents-part="inline">
             <%== csrf_tag(path, "PUT") %>
             <input type="hidden" name="_method" value="put">
@@ -27,7 +23,7 @@
             <%== render("components/button", locals: {label: t("agents.versions.roll_back"), variant: "outline", size: "sm", type: "submit"}) %>
           </form>
         <% elsif manage %>
-          <button type="button" data-component="button" data-variant="primary" data-size="sm" command="show-modal" commandfor="activate-<%= version.id %>-dialog"><%= t("agents.versions.activate") %></button>
+          <%== render("agents/_activation", locals: {package:, version:}) %>
         <% end %>
       </td>
     <% end %>
@@ -39,18 +35,6 @@
 
 <% if manage %>
   <% versions.each do |version| %>
-    <% next unless version.activatable? && !version.retired? %>
-    <% body = capture_erb do %>
-      <p><%= active ? t("agents.versions.dialog_body", version: version.version, active: active.version) : t("agents.versions.dialog_body_first", version: version.version) %></p>
-    <% end %>
-    <% footer = capture_erb do %>
-      <form method="post" action="<%= path %>">
-        <%== csrf_tag(path, "PUT") %>
-        <input type="hidden" name="_method" value="put">
-        <input type="hidden" name="version" value="<%= version.version %>">
-        <%== render("components/button", locals: {label: t("agents.versions.confirm", version: version.version), variant: "primary", type: "submit"}) %>
-      </form>
-    <% end %>
-    <%== render("components/dialog", locals: {id: "activate-#{version.id}-dialog", title: t("agents.versions.dialog_title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now")}) %>
+    <%== render("agents/_activate_dialog", locals: {package:, version:}) %>
   <% end %>
 <% end %>

@@ -31,6 +31,8 @@ class PackageVersion < ActiveRecord::Base
   MAX_SCHEMA_BYTES = 256 * 1024
   # A schema's `pattern` runs in the web reactor against up to 64 KB of input: bounded.
   SCHEMA_REGEXP_SECONDS = 0.5
+  # #sample_input's placeholder per JSON Schema type; "…" for any other.
+  SAMPLE_VALUES = {"integer" => 0, "number" => 0, "boolean" => false, "array" => [], "object" => {}}.freeze
 
   # One thing nexo.yml asks to be bound: kind provider (name "model"), mcp or secret.
   Requirement = Data.define(:kind, :name)
@@ -117,7 +119,7 @@ class PackageVersion < ActiveRecord::Base
 
     version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
     existing = find_by(digest: version.digest)
-    return existing.tap(&:recheck!) if existing
+    return existing.tap { it.recheck!(by:) } if existing
 
     transaction do
       version.save!
@@ -257,6 +259,19 @@ class PackageVersion < ActiveRecord::Base
     "/"
   end
 
+  # An input to show a sender: each required top-level property with a placeholder of its type
+  # ("…" for a string). {} without a readable schema.
+  def sample_input
+    document = input_schema_name && input_schema_document
+    return {} unless document && document["required"].is_a?(Array)
+
+    properties = document["properties"].is_a?(Hash) ? document["properties"] : {}
+    document["required"].grep(String).to_h do |key|
+      type = properties[key].is_a?(Hash) ? Array(properties[key]["type"]).first : nil
+      [key, SAMPLE_VALUES.fetch(type, "…")]
+    end
+  end
+
   def finished? = FINISHED.include?(status)
 
   def step_state(key) = step_states.to_h.fetch(key.to_s, "todo")
@@ -373,14 +388,22 @@ class PackageVersion < ActiveRecord::Base
 
   def activatable? = blocker.nil?
 
+  # Checked and not rejected, and neither in use nor run before: what the Overview offers next.
+  def awaiting_activation? = finished? && !rejected? && !active? && !retired?
+
   # The same bytes uploaded again. A version whose intake didn't finish (it crashed, or the cell
-  # was stopped or gave no answer) goes back to uploaded for the runner, claimed with a
-  # conditional UPDATE; a version rejected for what it contains stays rejected. True when queued.
-  def recheck!
-    return false unless rejected? && findings.exists?(stage: "s0", category: Finding::UNFINISHED)
+  # was stopped or gave no answer), or that was rejected only for what the host couldn't do
+  # (Finding::HOST_BOUND), goes back to uploaded for the runner, claimed with a conditional
+  # UPDATE; a version rejected for what it contains stays rejected. True when queued, with its
+  # audit event (package.rechecked by `by`, naming the categories that rejected it).
+  def recheck!(by:)
+    return false unless recheckable?
+
+    reasons = findings.blocking.distinct.pluck(:category).sort
     return false unless self.class.where(id:, status: "rejected").update_all(status: "uploaded", updated_at: Time.current) == 1
 
     reload.update!(step_states: STEPS.to_h { [it, "todo"] })
+    AuditEvent.record!(actor: by, action: "package.rechecked", subject: self, data: {reasons:})
     true
   end
 
@@ -503,6 +526,15 @@ class PackageVersion < ActiveRecord::Base
 
   private
 
+  # Rejected only because intake didn't finish, or for what the host couldn't do (#recheck!).
+  def recheckable?
+    return false unless rejected?
+    return true if findings.exists?(stage: "s0", category: Finding::UNFINISHED)
+
+    blocking = findings.blocking
+    blocking.exists?(category: Finding::HOST_BOUND) && !blocking.where.not(category: Finding::HOST_BOUND).exists?
+  end
+
   # Why a saved binding (validated) doesn't count: an MCP server waiting for the owner's approval
   # or for a sign-in, or anything else.
   def unbound(binding)
@@ -537,6 +569,13 @@ class PackageVersion < ActiveRecord::Base
   # The schema from the installed package, never from outside its app directory. $refs to other
   # files or URLs are refused (json_schemer's default resolver raises on them).
   def input_schema
+    document = input_schema_document or return
+    regexp_resolver = ->(pattern) { Regexp.new(pattern, timeout: SCHEMA_REGEXP_SECONDS) }
+    JSONSchemer.schema(document, regexp_resolver:)
+  end
+
+  # The input schema file as a Hash, read under the same rules as #input_schema; nil otherwise.
+  def input_schema_document
     app = runtime_path.join("app")
     return unless app.directory?
 
@@ -546,8 +585,7 @@ class PackageVersion < ActiveRecord::Base
     return if File.size(file) > MAX_SCHEMA_BYTES
 
     parsed = JSON.parse(File.read(file))
-    regexp_resolver = ->(pattern) { Regexp.new(pattern, timeout: SCHEMA_REGEXP_SECONDS) }
-    parsed.is_a?(Hash) ? JSONSchemer.schema(parsed, regexp_resolver:) : nil
+    parsed.is_a?(Hash) ? parsed : nil
   rescue JSON::ParserError, SystemCallError, ArgumentError # ArgumentError: "~user" names no user
     nil
   end

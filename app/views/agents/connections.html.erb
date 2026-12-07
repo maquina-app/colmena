@@ -19,6 +19,15 @@
 <% path = "/agents/#{package.name}/bindings" %>
 
 <p data-agents-part="note"><%= t("agents.connections.lede") %> <%= t("agents.connections.version", version: version.version) %></p>
+<% if providers.empty? %>
+  <p data-agents-part="note" id="no-providers">
+    <% if can?(:manage_providers) %>
+      <%= t("agents.connections.no_providers") %> <a href="/connections"><%= t("agents.connections.add_provider") %></a>
+    <% else %>
+      <%= t("agents.connections.no_providers") %> <%= t("agents.connections.ask_owner_provider") %>
+    <% end %>
+  </p>
+<% end %>
 <form method="post" action="<%= path %>" data-agents-part="bindings">
   <%== csrf_tag(path, "PATCH") %>
   <input type="hidden" name="_method" value="patch">

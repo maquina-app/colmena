@@ -1,5 +1,7 @@
 en:
   runs:
+    cost:
+      no_price: "No price"
     title: "Runs"
     someone: "someone"
     deleted_trigger: "a deleted trigger"
@@ -35,6 +37,7 @@ en:
       hours: "%{h} h %{m} min"
     index:
       lede: "In the last 7 days: %{runs}, %{failed}, %{cost} USD in model costs."
+      lede_no_price: "In the last 7 days: %{runs}, %{failed}; the models used have no price."
       runs:
         one: "1 run"
         other: "%{count} runs"

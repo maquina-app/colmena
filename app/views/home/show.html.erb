@@ -1,7 +1,70 @@
+<%# GET /: what needs a person, the latest runs and the agents. Locals: waiting (runs held for a
+    person), summary (Run::Summary), runs and packages (the first App::HOME_ROWS of each). %>
 <div data-page-part="head">
   <div>
-    <h1><%= t("home.title") %></h1>
-    <p data-page-part="lede"><%= t("app.tagline") %></p>
+    <h1><%= team_name %></h1>
+    <p data-page-part="lede"><%= runs_lede(summary) %></p>
   </div>
 </div>
-<%== render("components/empty", locals: {title: t("home.status_title"), body: t("home.status_body")}) %>
+
+<section data-home-part="section" aria-labelledby="home-inbox">
+  <h2 id="home-inbox"><%= t("home.inbox") %></h2>
+  <div data-home-part="line">
+    <% if waiting.positive? %>
+      <%== render("components/status", locals: {variant: "waiting", label: t("home.waiting", count: waiting)}) %>
+      <%== render("components/button", locals: {label: t("home.open_inbox"), variant: "primary", size: "sm", href: "/inbox"}) %>
+    <% else %>
+      <span data-muted="true"><%= t("home.nothing_waiting") %></span>
+    <% end %>
+  </div>
+</section>
+
+<section data-home-part="section" aria-labelledby="home-runs">
+  <div data-home-part="title">
+    <h2 id="home-runs"><%= t("home.runs") %></h2>
+    <a href="/runs"><%= t("home.all_runs") %></a>
+  </div>
+  <% if runs.any? %>
+    <% rows = capture_erb do %>
+      <% runs.each do |run| %>
+        <% variant, label = run_status(run) %>
+        <% cells = capture_erb do %>
+          <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
+          <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+          <td><span data-row-list-part="title"><%= run.package.name %></span> <span data-muted="true" data-runs-part="small"><%= run.package_version.version %></span></td>
+          <td data-row-list-part="end" data-muted="true" data-agents-part="nowrap"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(run.created_at) %></time></td>
+        <% end %>
+        <%== render("components/row_list/row", locals: {body: cells}) %>
+      <% end %>
+    <% end %>
+    <% columns = %w[id status agent].map { {label: t("runs.index.columns.#{it}")} } + [{label: t("runs.index.columns.when"), end: true}] %>
+    <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <% else %>
+    <p data-muted="true"><%= t("home.no_runs") %></p>
+  <% end %>
+</section>
+
+<section data-home-part="section" aria-labelledby="home-agents">
+  <div data-home-part="title">
+    <h2 id="home-agents"><%= t("agents.title") %></h2>
+    <a href="/agents"><%= t("home.all_agents") %></a>
+  </div>
+  <% if packages.any? %>
+    <% rows = capture_erb do %>
+      <% packages.each do |package| %>
+        <% variant, key = package.status %>
+        <% cells = capture_erb do %>
+          <td><a href="<%= agent_path(package) %>" data-row-list-part="title"><%= package.name %></a></td>
+          <td data-mono="true" data-agents-part="nowrap"><%= (package.active_version || package.latest_version)&.version %></td>
+          <td data-row-list-part="end" data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label: t("agents.status.#{key}")}) %></td>
+        <% end %>
+        <%== render("components/row_list/row", locals: {body: cells}) %>
+      <% end %>
+    <% end %>
+    <% columns = [{label: t("agents.columns.agent")}, {label: t("agents.columns.version")}, {label: t("agents.columns.status"), end: true}] %>
+    <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <% else %>
+    <% action = can?(:manage_packages) ? render("components/button", locals: {label: t("agents.upload"), href: "/agents/new"}) : nil %>
+    <%== render("components/empty", locals: {title: t("home.no_agents"), body: t("home.no_agents_body"), action:}) %>
+  <% end %>
+</section>

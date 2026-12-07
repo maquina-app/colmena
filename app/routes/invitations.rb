@@ -11,15 +11,20 @@ App.hash_branch(:public, "invitations") do |r|
       next view("invitations/gone", layout: "layouts/auth")
     end
 
+    blank = -> { User.new(email_address: invitation.email_address, locale: Setting.current&.default_locale, time_zone: User::DEFAULT_TIME_ZONE) }
+
     r.get true do
-      user = User.new(email_address: invitation.email_address, locale: Setting.current&.default_locale, time_zone: User::DEFAULT_TIME_ZONE)
-      view "invitations/show", locals: {invitation:, token:, user:}, layout: "layouts/auth"
+      view "invitations/show", locals: {invitation:, token:, user: blank.call}, layout: "layouts/auth"
     end
 
-    # Creates the account, then sends the new person to set up their authenticator.
+    # Creates the account, then sends the new person to set up their authenticator. Over plain
+    # HTTP in production (AuthHelper#plain_http?) the link stays unused and the page says why.
     r.post true do
-      user = invitation.accept!(name: r.params["name"].to_s, password: r.params["password"].to_s,
-        locale: r.params["locale"].to_s, time_zone: r.params["time_zone"].to_s)
+      user = if plain_http? then blank.call
+      else
+        invitation.accept!(name: r.params["name"].to_s, password: r.params["password"].to_s,
+          locale: r.params["locale"].to_s, time_zone: r.params["time_zone"].to_s)
+      end
       if user.persisted?
         start_session!(user, verified: false)
         r.redirect "/two_factor/new"

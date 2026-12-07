@@ -28,8 +28,11 @@ class Run < ActiveRecord::Base
   MICROS = 1_000_000
   SUMMARY_DAYS = 7
 
-  # The 7-day lede: runs, failed (failed and interrupted), cost in micros.
-  Summary = Data.define(:count, :failed, :cost_micros)
+  # The 7-day lede: runs, failed (failed and interrupted), cost in micros, and whether a model
+  # call in them had no price (#unpriced?).
+  Summary = Data.define(:count, :failed, :cost_micros, :unpriced) do
+    def unpriced? = unpriced
+  end
 
   # What a worker restart would interrupt (Run.at_stake): runs waiting for a person (suspended)
   # and running ones (running, cancelling).
@@ -115,12 +118,14 @@ class Run < ActiveRecord::Base
 
   # One aggregate query over the last SUMMARY_DAYS days.
   def self.summary(now: Time.current)
-    count, failed, cost = where(created_at: (now - SUMMARY_DAYS.days)..).pick(
+    window = where(created_at: (now - SUMMARY_DAYS.days)..)
+    count, failed, cost = window.pick(
       Arel.sql("COUNT(*)"),
       Arel.sql("COALESCE(SUM(CASE WHEN status IN ('failed', 'interrupted') THEN 1 ELSE 0 END), 0)"),
       Arel.sql("COALESCE(SUM(cost_micros), 0)")
     )
-    Summary.new(count: count.to_i, failed: failed.to_i, cost_micros: cost.to_i)
+    unpriced = UsageRecord.where(run_id: window.select(:id), cost_micros: nil).exists?
+    Summary.new(count: count.to_i, failed: failed.to_i, cost_micros: cost.to_i, unpriced:)
   end
 
   # Text typed into the Run now dialog → [payload, nil], or [nil, error key] (runs.input_errors.*)
@@ -157,6 +162,13 @@ class Run < ActiveRecord::Base
   def duration = (finished_at && started_at) ? (finished_at - started_at) : nil
 
   def total_tokens = input_tokens + output_tokens
+
+  # A model call had no price (ruby_llm's registry doesn't price the model, as with Ollama), so
+  # cost_micros counts only the priced ones.
+  def unpriced? = usage_records.where(cost_micros: nil).exists?
+
+  # The ids among `runs` with a call that had no price, in one query (the runs list).
+  def self.unpriced_ids(runs) = UsageRecord.where(run_id: runs.map(&:id), cost_micros: nil).distinct.pluck(:run_id).to_set
 
   # Spec's caps: limits.max_cost_usd in micros, nil when the manifest sets none.
   def cost_cap_micros

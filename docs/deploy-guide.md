@@ -56,7 +56,7 @@ Without it, Colmena sends no email; Slack and Teams notifications still work.
 `proxy.ssl: true` in `config/deploy.yml` has kamal-proxy terminate TLS for `proxy.host`. Keep it. A production Colmena doesn't work over plain HTTP:
 
 - The session cookie is `__Host-colmena`, which browsers accept only when it is `Secure`, that is, over HTTPS. Over HTTP, signing in never sticks.
-- Every response carries `Strict-Transport-Security` and a content security policy with `upgrade-insecure-requests`, so the browser sends form posts and their redirects to `https://`. Over plain HTTP the browser stays on the form after you submit it (the setup page still uses up its token).
+- Every response carries `Strict-Transport-Security` and a content security policy with `upgrade-insecure-requests`, so the browser sends form posts and their redirects to `https://`. Over plain HTTP the browser stays on the form after you submit it. The setup and sign-in pages say Colmena must be served over HTTPS, and `/setup` and invitation links create nothing until a request arrives over HTTPS (the scheme as Rack reads it, `X-Forwarded-Proto` included), so the setup token and invitation stay unused.
 
 If TLS ends at a load balancer in front of the server instead, make sure it forwards the original `Host` header.
 

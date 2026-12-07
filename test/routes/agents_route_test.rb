@@ -145,6 +145,31 @@ class AgentsRouteTest < RouteTest
     assert_equal 403, last_response.status
   end
 
+  test "the same file again re-runs an intake the host turned down, and says when the result stands" do
+    bytes = "\x28\xB5\x2F\xFDsame file".b
+    upload = -> { post "/packages", {"package" => Rack::Test::UploadedFile.new(StringIO.new(bytes), "application/octet-stream", original_filename: "agent.nexo")}, SAME_ORIGIN }
+    maintainer = users(:maintainer)
+    sign_in_as maintainer
+    upload.call
+    version = PackageVersion.find_by!(digest: Digest::SHA256.hexdigest(bytes))
+    version.update!(status: "rejected")
+    version.findings.create!(stage: "s4", category: "install_failed", severity: "high", path: "Gemfile.lock", message: "bundle install failed")
+
+    upload.call
+    assert_equal "/package_versions/#{version.id}", last_response.location.sub(%r{\Ahttp://[^/]+}, "")
+    assert_equal "uploaded", version.reload.status
+
+    version.update!(status: "rejected")
+    version.findings.create!(stage: "s3", category: "Nexo/NoEval", severity: "critical", path: "agent.rb", message: "eval runs code")
+    {"es" => "Este archivo ya se había subido y su resultado sigue vigente.", "en" => "This file was uploaded before, and its result still stands."}.each do |locale, text|
+      maintainer.update_column(:locale, locale)
+      upload.call
+      follow_redirect!
+      assert_includes last_response.body, text
+      assert_equal "rejected", version.reload.status
+    end
+  end
+
   test "bindings save without a provider, and a model needs one" do
     sign_in_as users(:owner)
     patch "/agents/support-triage/bindings", binding_params.merge("provider_config_id" => "", "model" => ""), SAME_ORIGIN
@@ -252,6 +277,23 @@ class AgentsRouteTest < RouteTest
 
     assert_includes last_response.body, %(<option value="#{provider_configs(:openai).id}" selected>OpenAI</option>), "the active version's provider, which a save copies"
     assert_match(/id="binding-model" name="model" type="text" value="gpt-5-mini"[^>]* disabled/, last_response.body)
+  end
+
+  test "with no model provider the connections page says where to add one" do
+    PackageBinding.where(kind: "provider").delete_all
+    ProviderConfig.delete_all
+    sign_in_as users(:owner)
+    get "/agents/support-triage/connections"
+    assert_includes last_response.body, %(Aún no hay proveedor de modelo. <a href="/connections">Agrega uno en Conexiones, Proveedores de modelo</a>)
+
+    users(:owner).update_column(:locale, "en")
+    get "/agents/support-triage/connections"
+    assert_includes last_response.body, %(No model provider yet. <a href="/connections">Add one in Connections, Model providers</a>)
+
+    sign_in_as users(:maintainer)
+    get "/agents/support-triage/connections"
+    assert_includes last_response.body, "Pide a la persona Propietaria que agregue uno en Conexiones."
+    refute_includes last_response.body, "Agrega uno en Conexiones"
   end
 
   test "activating a version that waits for a second person names the reason" do

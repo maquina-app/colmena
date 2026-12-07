@@ -122,6 +122,57 @@ class AgentPagesTest < RouteTest
     refute_includes last_response.body, %(data-variant="done">Ready</span>)
   end
 
+  test "the overview and versions lead to the step that activates a waiting version, in es and en" do
+    version = package_versions(:triage_150)
+    owner = users(:owner)
+    words = {
+      "es" => {pending: "Por activar", approve: "Revisar y aprobar", bind: "Configurar conexiones", activate: "Activar", confirm: "Activar 1.5.0"},
+      "en" => {pending: "Waiting to activate", approve: "Review and approve", bind: "Set up connections", activate: "Activate", confirm: "Activate 1.5.0"}
+    }
+    sign_in_as owner
+    words.each do |locale, text|
+      owner.update_column(:locale, locale)
+      version.acknowledgement&.destroy!
+      version.bindings.delete_all
+      version.reload
+
+      %w[/agents/support-triage /agents/support-triage/versions].each do |path|
+        get path
+        assert_includes last_response.body, %(href="/agents/support-triage/findings?version=1.5.0" data-component="button" data-variant="outline" data-size="sm">#{text[:approve]}</a>), "#{locale} #{path}"
+      end
+
+      version.create_acknowledgement!(user: owner)
+      get "/agents/support-triage"
+      assert_includes last_response.body, text[:pending]
+      assert_includes last_response.body, %(href="/agents/support-triage/connections?version=1.5.0" data-component="button" data-variant="outline" data-size="sm">#{text[:bind]}</a>)
+
+      version.carry_bindings_over!
+      %w[/agents/support-triage /agents/support-triage/versions].each do |path|
+        get path
+        body = last_response.body
+        variant = "outline"
+        assert_includes body, %(data-variant="#{variant}" data-size="sm" command="show-modal" commandfor="activate-#{version.id}-dialog">#{text[:activate]}</button>), "#{locale} #{path}"
+        assert_includes body, %(id="activate-#{version.id}-dialog")
+        assert_includes body, %(data-variant="primary">#{text[:confirm]}</button>)
+        assert_equal 1, body.scan(%(id="activate-#{version.id}-dialog")).size, "one dialog per version"
+      end
+    end
+
+    sign_in_as users(:viewer)
+    get "/agents/support-triage"
+    refute_includes last_response.body, "Waiting to activate", "only those who activate see it"
+
+    version.acknowledgement.destroy!
+    sign_in_as users(:maintainer)
+    get "/agents/support-triage"
+    assert_includes last_response.body, %(<span data-muted="true">Falta que otra persona la apruebe</span>), "the uploader waits for someone else"
+    refute_includes last_response.body, "Revisar y aprobar"
+
+    version.update_column(:status, "rejected")
+    get "/agents/support-triage"
+    refute_includes last_response.body, "Por activar", "a rejected version waits for nothing"
+  end
+
   test "the overview and a run's permissions say what the agent's permissions offer, in es and en" do
     version = package_versions(:triage_140)
     run = Run.start!(version:, payload: {}, started_by: users(:owner))

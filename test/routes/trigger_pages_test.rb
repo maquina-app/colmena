@@ -142,6 +142,14 @@ class TriggerPagesTest < RouteTest
     assert_includes body, "v1= y el HMAC-SHA256 en hexadecimal de «&lt;timestamp&gt;.&lt;cuerpo&gt;»"
     assert_includes body, "curl -X POST &#39;http://example.org/hooks/#{colmena.slug}&#39;"
     assert_includes body, "openssl dgst -sha256 -hmac"
+    assert_includes body, "body=&#39;{}&#39;", "no input schema: an empty object"
+
+    active = packages(:support_triage).active_version
+    active.update_column(:manifest, active.manifest.merge("inputs" => {"schema" => "schemas/input.json"}))
+    FileUtils.mkdir_p(active.runtime_path.join("app/schemas"))
+    File.write(active.runtime_path.join("app/schemas/input.json"), JSON.generate({"type" => "object", "required" => ["issue_id"], "properties" => {"issue_id" => {"type" => "string"}}}))
+    get "/triggers/#{colmena.id}/edit"
+    assert_includes last_response.body, "body=&#39;{&quot;issue_id&quot;:&quot;…&quot;}&#39;"
 
     get "/triggers/#{triggers(:linear_issues).id}/edit"
     assert_includes last_response.body, "<dt>Linear-Signature</dt>"

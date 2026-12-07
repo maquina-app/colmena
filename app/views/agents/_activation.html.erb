@@ -1,0 +1,14 @@
+<%# What an owner or maintainer does next with a version that isn't in use: Activate (opens the
+    agents/_activate_dialog rendered with it), a link to the tab that clears what blocks it, or
+    the blocker as a word. Locals: package, version, variant (the Activate button's, default
+    outline). Package#activate! decides again on submit. %>
+<% blocker = version.blocker %>
+<% if blocker.nil? %>
+  <button type="button" data-component="button" data-variant="<%= locals.fetch(:variant, "outline") %>" data-size="sm" command="show-modal" commandfor="activate-<%= version.id %>-dialog"><%= t("agents.versions.activate") %></button>
+<% elsif blocker == :needs_second_person && version.approvable_by?(current_user) %>
+  <%== render("components/button", locals: {label: t("agents.versions.approve"), size: "sm", href: agent_path(package, "findings", version:)}) %>
+<% elsif blocker == :missing_bindings %>
+  <%== render("components/button", locals: {label: t("agents.versions.bind"), size: "sm", href: agent_path(package, "connections", version:)}) %>
+<% else %>
+  <span data-muted="true"><%= t("agents.versions.blockers.#{blocker}") %></span>
+<% end %>

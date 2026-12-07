@@ -104,6 +104,7 @@ es:
           text: "Revisar contra su intención"
           sub: "Con %{provider}; el código solo va a tu proveedor"
     overview:
+      pending: "Por activar"
       title: "Lo que puede hacer"
       reflected: "Leído del código y comparado con nexo.yml."
       declared: "Según nexo.yml; el código aún no se ha leído."
@@ -216,6 +217,8 @@ es:
         checking: "Revisando"
       uploaded: "%{date}, %{name}"
       activate: "Activar"
+      approve: "Revisar y aprobar"
+      bind: "Configurar conexiones"
       roll_back: "Volver a esta"
       in_use: "En uso"
       blockers:
@@ -239,6 +242,9 @@ es:
       mcp: "MCP %{name}"
       secret: "Secreto %{name}"
       unset: "Sin asignar"
+      no_providers: "Aún no hay proveedor de modelo."
+      add_provider: "Agrega uno en Conexiones, Proveedores de modelo"
+      ask_owner_provider: "Pide a la persona Propietaria que agregue uno en Conexiones."
       owner_sets_provider: "Solo la persona Propietaria elige el proveedor del modelo."
       save: "Guardar conexiones"
       restart_warning: "Guardar reinicia el proceso del agente de la versión %{version} e interrumpe %{list}. Las ejecuciones interrumpidas no se reanudan: vuelve a iniciarlas si las necesitas."
@@ -283,6 +289,7 @@ es:
         one: "un secreto"
         other: "%{count} secretos"
     notices:
+      same_file: "Este archivo ya se había subido y su resultado sigue vigente."
       activated: "%{version} es la versión activa."
       rolled_back: "Se regresó a %{version}."
       not_activatable: "No se puede activar %{version}. %{reason}."

@@ -73,7 +73,7 @@ class App
     scope = Run.filtered(**filters)
     runs = scope.filtered(before: params["before"]).newest_first.limit(Run::PER_PAGE)
       .includes(:package_version, :started_by, :package, :trigger).to_a
-    view "runs/index", locals: {runs:, filters:, page: runs_page(scope, runs), summary: Run.summary,
+    view "runs/index", locals: {runs:, filters:, page: runs_page(scope, runs), summary: Run.summary, unpriced: Run.unpriced_ids(runs),
                                 packages: Package.order(:name).limit(Package::PER_PAGE).pluck(:name)}
   end
 
