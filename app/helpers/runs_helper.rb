@@ -7,11 +7,14 @@ require "json"
 module RunsHelper
   STATUS_VARIANTS = {"queued" => "queued", "running" => "running", "cancelling" => "running", "suspended" => "waiting",
                      "done" => "done", "failed" => "failed", "cancelled" => "cancelled", "interrupted" => "off"}.freeze
-  TABS = %w[steps conversation input].freeze
+  TABS = %w[steps conversation input outputs].freeze
   # The trace dot each event kind shows (a tool's depends on whether it worked).
   EVENT_STATES = {"started" => "todo", "model_call" => "todo", "held" => "wait", "decided" => "ok", "limit" => "fail", "cancelled" => "todo",
                   "interrupted" => "fail", "failed" => "fail", "finished" => "ok", "memory_tainted" => "todo", "memory_dropped" => "todo",
-                  "memory_saved" => "ok", "memory_discarded" => "todo"}.freeze
+                  "memory_saved" => "ok", "memory_discarded" => "todo", "output_saved" => "ok"}.freeze
+  # [status variant, label key under runs.facts.delivery] for an OutputDelivery's status.
+  DELIVERY_STATUSES = {"pending" => %w[queued sending], "delivered" => %w[done delivered], "failed" => %w[failed failed],
+                       "dropped" => %w[off dropped]}.freeze
   # Keys a memory step's sub-line lists before "and N more".
   EVENT_KEYS_SHOWN = 10
 
@@ -19,6 +22,23 @@ module RunsHelper
   def run_status(run) = [STATUS_VARIANTS.fetch(run.status), t("runs.status.#{run.status}")]
 
   def run_path(run, tab = "steps") = (tab == "steps") ? "/runs/#{run.id}" : "/runs/#{run.id}/#{tab}"
+
+  # /runs/:id/outputs/:name: the download (always an attachment).
+  def run_output_path(run, output) = "/runs/#{run.id}/outputs/#{output.name}"
+
+  # "512 B", "12.3 KB" or "1.5 MB".
+  def output_size(bytes)
+    if bytes < 1024 then t("runs.outputs.bytes", count: bytes)
+    elsif bytes < 1024 * 1024 then t("runs.outputs.kilobytes", size: format("%.1f", bytes / 1024.0))
+    else t("runs.outputs.megabytes", size: format("%.1f", bytes / 1024.0 / 1024))
+    end
+  end
+
+  # [variant, label] for the Delivery fact.
+  def output_delivery_status(delivery)
+    variant, key = DELIVERY_STATUSES.fetch(delivery.status)
+    [variant, t("runs.facts.delivery_statuses.#{key}")]
+  end
 
   def run_tabs(run, current) = TABS.map { {label: t("runs.tabs.#{it}"), href: run_path(run, it), current: it == current} }
 
@@ -150,10 +170,14 @@ module RunsHelper
   def run_trigger_name(run) = run.trigger&.name || t("runs.deleted_trigger")
 
   def event_state(kind, data)
-    return EVENT_STATES.fetch(kind, "todo") unless kind == "tool"
-
-    (data["ok"] == false) ? "fail" : "ok"
+    case kind
+    when "tool" then (data["ok"] == false) ? "fail" : "ok"
+    when "output_delivery" then delivered?(data) ? "ok" : "fail"
+    else EVENT_STATES.fetch(kind, "todo")
+    end
   end
+
+  def delivered?(data) = OutputDelivery.delivered_status?(data["status"])
 
   def event_words(kind, data)
     case kind
@@ -170,6 +194,8 @@ module RunsHelper
     when "memory_dropped" then [t("runs.events.memory_dropped", limit: memory_limit(data["limit"])), memory_keys(data["keys"])]
     when "memory_saved" then memory_saved_words(data)
     when "memory_discarded" then [t("runs.events.memory_discarded", count: Array(data["keys"]).size), memory_keys(data["keys"])]
+    when "output_saved" then [t(data["replaced"] ? "runs.events.output_replaced" : "runs.events.output_saved", name: data["name"].to_s, size: output_size(data["byte_size"].to_i)), nil]
+    when "output_delivery" then delivery_words(data)
     else [t("runs.events.finished"), nil]
     end
   end
@@ -217,6 +243,14 @@ module RunsHelper
 
     shown = keys.first(EVENT_KEYS_SHOWN).join(", ")
     (keys.size > EVENT_KEYS_SHOWN) ? t("runs.events.and_more", list: shown, count: keys.size - EVENT_KEYS_SHOWN) : shown
+  end
+
+  # "Sent the result and files (attempt 1)" over "200", or "Couldn't send the result and files
+  # (attempt 2)" over why: the HTTP status or a reason word (private_address, too_large…).
+  def delivery_words(data)
+    status = data["status"].to_s[0, 40]
+    reason = I18n.exists?("runs.events.delivery_reasons.#{status}") ? t("runs.events.delivery_reasons.#{status}") : status
+    [t(delivered?(data) ? "runs.events.output_delivered" : "runs.events.output_delivery_failed", attempt: data["attempt"].to_i), reason]
   end
 
   def limit_text(data)

@@ -57,6 +57,7 @@ class AuditEvent < ActiveRecord::Base
     trigger.deleted
     memory.deleted
     memory.cleared
+    run.output_downloaded
   ].freeze
   FAILURES = %w[
     sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
@@ -97,7 +98,7 @@ class AuditEvent < ActiveRecord::Base
   def sentence
     values = data.to_h.stringify_keys
     I18n.t("team.audit.actions.#{sentence_key}", actor: actor&.display_name || I18n.t("team.former_member"),
-      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), tool: values["tool"], key: values["key"], **roles(values))
+      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), tool: values["tool"], key: values["key"], file: values["name"], **roles(values))
   end
 
   # The muted second line: codes left, the settings that changed, the version replaced, a
@@ -155,6 +156,7 @@ class AuditEvent < ActiveRecord::Base
     when ProviderConfig then subject.label
     when Decision then subject.tool
     when Package, Trigger then subject.name
+    when Run then subject.label
     else data.to_h.stringify_keys.values_at("name", "label").compact.first
     end
   end

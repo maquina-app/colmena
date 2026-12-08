@@ -20,6 +20,7 @@ App.hash_branch("triggers") do |r|
     next trigger_form_page(trigger, status: 422) unless trigger.persisted?
 
     flash["trigger_secret"] = trigger.revealed_secret if trigger.revealed_secret
+    flash["delivery_secret"] = trigger.revealed_delivery_secret if trigger.revealed_delivery_secret
     flash["notice"] = t("triggers.notices.created", name: trigger.name)
     r.redirect trigger_edit_path(trigger)
   end
@@ -40,7 +41,7 @@ App.hash_branch("triggers") do |r|
   end
 
   r.on Integer do |id|
-    trigger = Trigger.includes(:package, :secret).find_by(id:)
+    trigger = Trigger.includes(:package, :secret, :delivery_secret).find_by(id:)
     next unless trigger
 
     # GET /triggers/:id/edit.
@@ -54,6 +55,7 @@ App.hash_branch("triggers") do |r|
       authorize! :manage_triggers
       next trigger_form_page(trigger, status: 422) unless trigger.update_from(r.params, by: current_user)
 
+      flash["delivery_secret"] = trigger.revealed_delivery_secret if trigger.revealed_delivery_secret
       flash["notice"] = t("triggers.notices.updated", name: trigger.name)
       r.redirect trigger_edit_path(trigger)
     end
@@ -93,6 +95,16 @@ App.hash_branch("triggers") do |r|
       r.redirect trigger_edit_path(trigger)
     end
 
+    # POST /triggers/:id/delivery_secret: a new delivery secret, shown once. Only with a URL set.
+    r.post "delivery_secret" do
+      authorize! :manage_triggers
+      next unless trigger.replace_delivery_secret!(by: current_user)
+
+      flash["delivery_secret"] = trigger.revealed_delivery_secret
+      flash["notice"] = t("triggers.notices.delivery_secret_replaced")
+      r.redirect trigger_edit_path(trigger)
+    end
+
     # POST /triggers/:id/runs: Run now with the trigger's input (a webhook replays its last delivery).
     r.post "runs" do
       authorize! :run
@@ -118,7 +130,9 @@ class App
 
   def trigger_form_page(trigger, status: 200)
     response.status = status
+    shown_secret, shown_delivery_secret = flash["trigger_secret"], flash["delivery_secret"]
     view(trigger.persisted? ? "triggers/edit" : "triggers/new",
-      locals: {trigger:, packages: form_packages(trigger), shown_secret: flash["trigger_secret"]})
+      locals: {trigger:, packages: form_packages(trigger), shown_secret:, shown_delivery_secret:},
+      layout_opts: {locals: {no_cache: (shown_secret || shown_delivery_secret).present?}}) # shown once: Turbo keeps no copy
   end
 end

@@ -78,6 +78,26 @@ es:
       steps: "Pasos"
       conversation: "Conversación"
       input: "Entrada y resultado"
+      outputs: "Archivos"
+    outputs:
+      columns:
+        name: "Nombre"
+        type: "Tipo"
+        size: "Tamaño"
+      download: "Descargar"
+      download_file: "Descargar %{name}"
+      preview: "Vista previa"
+      preview_cut: "Se muestran los primeros 64 KB"
+      ended: "Guardados por una ejecución que terminó así; estos archivos se conservan, pero no se envían."
+      still_going: "La ejecución sigue en curso; pueden llegar más archivos."
+      empty:
+        title: "Sin archivos"
+        body: "Los agentes que declaran capabilities.outputs guardan archivos con Colmena.output."
+      bytes:
+        one: "1 B"
+        other: "%{count} B"
+      kilobytes: "%{size} KB"
+      megabytes: "%{size} MB"
     show:
       untrusted: ", entrada no confiable"
       on_date: "el %{date}"
@@ -125,6 +145,12 @@ es:
       decisions: "Decisiones"
       no_decisions: "Ninguna todavía"
       retry_of: "Reintento de"
+      delivery: "Envío"
+      delivery_statuses:
+        sending: "Enviando"
+        delivered: "Entregado"
+        failed: "Falló"
+        dropped: "No se envió"
       none: "—"
     events:
       started: "Empezó en la versión %{version}"
@@ -158,6 +184,17 @@ es:
         one: "Borró de la memoria: 1 clave"
         other: "Borró de la memoria: %{count} claves"
       memory_deleted_keys: "borró: %{keys}"
+      output_saved: "Guardó %{name} (%{size})"
+      output_replaced: "Guardó %{name} de nuevo (%{size})"
+      output_delivered: "Envió el resultado y los archivos (intento %{attempt})"
+      output_delivery_failed: "No pudo enviar el resultado y los archivos (intento %{attempt})"
+      delivery_reasons:
+        private_address: "La dirección apunta a una red privada"
+        unreachable: "No se pudo contactar al servidor"
+        refused: "La dirección no es https"
+        too_large: "Más de 15 MB: no se envió nada"
+        error: "Algo falló al preparar el envío"
+        dropped: "El disparador ya no tiene URL"
       and_more: "%{list} y %{count} más"
       memory_limits:
         keys: "200 claves"

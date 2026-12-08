@@ -55,6 +55,7 @@ Or run it from the clone without installing, in its own bundle, from `gems/nexo_
 | `capabilities.pay` | no | Tools with `capability: :pay`. |
 | `capabilities.fetch` | no | Host names (lowercase) the package may reach with `ctx.http` or the agent's `fetch_allow`. |
 | `capabilities.memory` | no | `true` when the package calls `Colmena.memory` (see [Memory between runs](#memory-between-runs)). Anything but `true` means no memory. |
+| `capabilities.outputs` | no | `true` when the package calls `Colmena.output` (see [Files a run saves](#files-a-run-saves)). Anything but `true` means no files. |
 | `mcp` | no | MCP servers by name, each with `allow:`, the list of that server's tools the package may call. Each server becomes a connection someone binds in Colmena. |
 | `secrets` | no | Secret names in `UPPER_SNAKE_CASE`. Each becomes a connection someone binds. |
 | `inputs.schema` | no | A JSON Schema file in the package. Every run's input is checked against it: Run now, schedules and webhooks. |
@@ -261,6 +262,29 @@ Offer only the ones the agent needs. They use the same store, keys, limits and s
 - **Reading untrusted entries makes the run untrusted.** A `recall` of a value an untrusted run saved, or a `memory_keys` listing that includes one of its keys, turns the run untrusted, as `get` does, and the Steps tab names the key.
 - The names `recall`, `memory_keys`, `remember` and `forget` belong to these tools: intake refuses a package tool that takes one, and a built-in declared with another capability or with none.
 
+## Files a run saves
+
+A package that declares `capabilities.outputs: true` can save files for a run: a rendered report, a JSON or CSV export. A workflow calls `Colmena.output`; a tool calls `ctx.output`. Both return `nil`.
+
+```ruby
+html = render_report(tickets)
+Colmena.output("report.html", html, type: "text/html")
+Colmena.output("tickets.json", JSON.generate(tickets), type: "application/json")
+```
+
+People download the files from the run's **Outputs** tab (always as a download, never shown in Colmena; text types get a short preview), API callers fetch them with `GET /api/runs/:id`, a `?wait=` webhook reply lists them, and a trigger with **Send outputs to** POSTs them, signed, to the team's own service when the run finishes done (see [Webhooks](webhooks.md)).
+
+- **Names** match `[a-z0-9_.-]`, 1 to 80 characters, and aren't only dots. Saving the same name again in a run replaces the file.
+- **Types** are a lowercase media type without parameters: `text/html`, `application/json`, `text/csv`, `image/png`. Not `text/html; charset=utf-8`.
+- **Content** is a `String`. Text and binary both work (read a binary file with `File.binread`).
+- **Limits:** 2 MB per file, and 10 files and 10 MB per run. A file over 2 MB raises `Colmena::OutputTooLarge` before anything is sent; so does a save past the run's limits, after Colmena checks them. A bad name, type or content raises `ArgumentError` before anything is sent.
+- **Delivery size:** a trigger's **Send outputs to** sends every file in one JSON body, base64-encoded, of at most 15 MiB, so a run within its 10 MB fits (base64 adds about a third). Tell whoever runs the receiving service to accept 15 MiB (see [Webhooks](webhooks.md#receiving-outputs)).
+- **Unavailable:** outside a run, without `capabilities.outputs: true`, or when Colmena doesn't answer, `Colmena::OutputUnavailable`.
+
+**Files hold real values.** When the content is UTF-8 text, placeholders the model saw (`<EMAIL_1>`) are put back to the real values before the file leaves the worker; binary content is saved as given. Colmena encrypts every file, never logs its content, and keeps the files whatever the run's ending (only a done run is sent to a trigger's URL) until the team's run retention deletes them with the rest of the run.
+
+Files are saved as each `output` call completes, so a run that fails later still keeps what it saved. A retry starts with no files.
+
 ## Permissions
 
 Nexo's `permissions` decides which tools the model is offered and which ones wait for a person. Colmena reads it from the code and shows the result on the agent's Overview (Runs, Asks a person, Never runs).
@@ -345,6 +369,7 @@ Each upload goes through the steps below. Blocking findings (critical, high) rej
 | `undeclared_host` | `ctx.http` reaches a host that isn't under `capabilities.fetch`. |
 | `dynamic_host` (warning) | A `ctx.http` host isn't a string literal, so lint can't check it. Use a literal. |
 | `undeclared_memory` | The code calls `Colmena.memory` or `ctx.memory`, or offers a memory tool, but `capabilities.memory` isn't `true`. Add `memory: true` under `capabilities`. |
+| `undeclared_outputs` | The code calls `Colmena.output` or `ctx.output`, but `capabilities.outputs` isn't `true`. Add `outputs: true` under `capabilities`. |
 | `builtin_tool_capability` | A memory tool is declared with the wrong capability or none: `recall` and `memory_keys` take `capability: :read`, `remember` and `forget` take `capability: :write`. See [Memory tools for the model](#memory-tools-for-the-model). |
 | `reserved_tool_name` | A tool class takes the name `recall`, `memory_keys`, `remember` or `forget`, which Colmena keeps for its memory tools. Rename it. |
 | `Nexo/NoEval` (critical) | `eval`, `instance_eval` with a string, `send` to a forbidden method or with a computed name, `const_get`, `RubyVM`, `Fiddle`, `FFI`, `ObjectSpace`. Call the method directly. |
@@ -385,7 +410,7 @@ Colmena starts the package's own worker and asks it what the agents declare, the
 
 ### Compare (S6)
 
-Against the active version, each addition is a finding: `new_capability` (medium, also when a version starts declaring `capabilities.memory`), `new_mcp_server` (medium), `new_mcp_tool` (low), `new_host` and `new_secret` (info). They aren't problems: they tell the reviewer what the new version can do that the old one couldn't, and a version that adds anything needs a second person's approval.
+Against the active version, each addition is a finding: `new_capability` (medium, also when a version starts declaring `capabilities.memory` or `capabilities.outputs`), `new_mcp_server` (medium), `new_mcp_tool` (low), `new_host` and `new_secret` (info). They aren't problems: they tell the reviewer what the new version can do that the old one couldn't, and a version that adds anything needs a second person's approval.
 
 ### Review (S7)
 

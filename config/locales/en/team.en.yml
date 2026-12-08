@@ -91,6 +91,8 @@ en:
           cleared:
             one: "%{actor} cleared %{subject}'s memory (1 key)"
             other: "%{actor} cleared %{subject}'s memory (%{count} keys)"
+        run:
+          output_downloaded: "%{actor} downloaded %{file} from %{subject}"
         trigger:
           created: "%{actor} created the trigger %{subject}"
           updated: "%{actor} changed the trigger %{subject}"

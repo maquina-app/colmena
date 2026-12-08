@@ -697,3 +697,28 @@ Re-read in the installed gems (nexo_ai 0.17.0, ruby_llm 2.2.3) before building
   `chat.rb:2442`) *before* the `before_request` callbacks run on the rendered payload, so clearing
   them in `before_request` would only reach the next request. `Worker::Run::Untrusted` therefore
   clears them in a prepended `provider_completion`, every request, while the run is untrusted.
+
+## Run outputs, spec 4/4: binary encryption and large deliveries (2026-12-08)
+
+Read in the installed gems (activerecord 8.1.4.1, net-http in Ruby 4.0) before building
+`RunOutput` and `Runtime::OutputSender`.
+
+- **`encrypts` on a binary column** (`run_outputs.content`): `EncryptedAttributeType` serializes
+  with the default `MessageSerializer` (JSON, base64 payload; `binary?` is false), then
+  `text_to_database_type` (`encrypted_attribute_type.rb:166`) wraps the ciphertext in
+  `ActiveModel::Type::Binary::Data` because the cast type is binary, and
+  `database_type_to_text` (`:174`) casts it back before decrypting. So arbitrary non-UTF-8
+  bytes round-trip; the line at `:138` would only refuse a *binary* serializer on a non-binary
+  column. Read the value back with `.b` (`test/models/run_output_test.rb`, "random bytes that
+  aren't UTF-8 round-trip encrypted"). Don't switch to the MessagePack serializer: `msgpack` isn't
+  in the bundle.
+- **Net::HTTP under the Async reactor** (`test/verify/output_delivery_http_test.rb`): a 15 MiB
+  String body (`OutputDelivery::MAX_BODY`) goes out whole through `Colmena::Webhook` while other
+  fibers keep running (the fiber scheduler makes the socket writes non-blocking). Its
+  `write_timeout` fires on a receiver that accepts but never reads (the kernel buffers fill), and
+  `read_timeout` on one that never answers; both surface as `Net::WriteTimeout` /
+  `Net::ReadTimeout` (`Timeout::Error`), which `Colmena::Webhook` answers as `:unreachable`. The
+  sender uses `timeout: 30` (open, read and write), but each read or write resets it, so a
+  receiver that trickles could hold the one sender indefinitely: `Runtime::OutputSender`'s client
+  also takes `deadline: OutputDelivery::DEADLINE` (120 s), an `Async::Task#with_timeout` around the
+  whole send (never `Timeout.timeout`), which the deadline test proves.

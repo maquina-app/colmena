@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "async"
 require "json"
 require "net/http"
 require "socket"
@@ -7,7 +8,8 @@ require "uri"
 require_relative "public_address"
 
 module Colmena
-  # One JSON POST to a chat webhook (Slack, Teams). The host is resolved here and every address
+  # One JSON POST to a chat webhook (Slack, Teams) or a run's outputs to a trigger's delivery URL
+  # (OutputDelivery: a String body sent verbatim, with its signature `headers:`). The host is resolved here and every address
   # must be public (Colmena::PublicAddress, checked again on each send since DNS can change); the
   # connection then goes to the address that was checked, so it can't change in between.
   # Redirects are not followed and the body of the answer is never read. Answers the HTTP status
@@ -15,13 +17,18 @@ module Colmena
   class Webhook
     TIMEOUT = 5
 
-    def initialize(resolver: Addrinfo, public_only: true, timeout: TIMEOUT)
+    # `timeout` bounds each connect, write and read; `deadline`, when given, the whole send inside
+    # the reactor (an Async timeout), so a receiver that trickles can't hold it for long. Outside a
+    # reactor (scripts) only the per-operation timeouts apply.
+    def initialize(resolver: Addrinfo, public_only: true, timeout: TIMEOUT, deadline: nil)
       @resolver = resolver
       @public_only = public_only
       @timeout = timeout
+      @deadline = deadline
     end
 
-    def post(url, payload)
+    # `payload` is JSON-encoded unless it is already a String.
+    def post(url, payload, headers: {})
       uri = URI.parse(url.to_s)
       allowed = uri.is_a?(URI::HTTPS) || (!@public_only && uri.is_a?(URI::HTTP))
       return :refused unless allowed
@@ -29,14 +36,19 @@ module Colmena
       address = address_of(uri.hostname)
       return address if address.is_a?(Symbol)
 
-      send_to(uri, address, payload)
+      within_deadline { send_to(uri, address, payload, headers) }
     rescue URI::InvalidURIError
       :refused
-    rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError
+    rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError, Async::TimeoutError
       :unreachable
     end
 
     private
+
+    def within_deadline(&)
+      task = Async::Task.current? if @deadline
+      task ? task.with_timeout(@deadline, &) : yield
+    end
 
     def address_of(host)
       addresses = @resolver.getaddrinfo(host.to_s, nil, nil, :STREAM).map(&:ip_address).uniq
@@ -48,13 +60,13 @@ module Colmena
       :unreachable
     end
 
-    def send_to(uri, address, payload)
+    def send_to(uri, address, payload, headers)
       http = Net::HTTP.new(uri.hostname, uri.port, nil) # nil: never an https_proxy from ENV, which would skip the address check
       http.ipaddr = address
       http.use_ssl = uri.scheme == "https"
       http.open_timeout = http.read_timeout = http.write_timeout = @timeout
-      request = Net::HTTP::Post.new(uri.request_uri, "content-type" => "application/json")
-      request.body = JSON.generate(payload)
+      request = Net::HTTP::Post.new(uri.request_uri, {"content-type" => "application/json", **headers})
+      request.body = payload.is_a?(String) ? payload : JSON.generate(payload)
       http.start { it.request(request) { |response| return response.code.to_i } }
     end
   end

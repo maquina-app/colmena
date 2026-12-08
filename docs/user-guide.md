@@ -157,11 +157,12 @@ The agent's **Overview** shows a version waiting to activate, and each row on **
 
 **Run now** on an agent's Overview (operator and above) runs the active version. Input is a JSON object up to 64 KB, checked against the agent's input schema; empty sends `{}`.
 
-**Runs** lists every run, newest first, filtered by status, agent and source (schedules, webhooks, by hand, retries). A run page updates live and has three tabs:
+**Runs** lists every run, newest first, filtered by status, agent and source (schedules, webhooks, by hand, retries). A run page updates live and has four tabs:
 
 - **Steps**: model calls, tools used, holds and decisions.
 - **Conversation**: the messages, with personal data shown as placeholders (`<EMAIL_1>`).
 - **Input and result**.
+- **Outputs**: the files the run saved (reports, exports), with their type and size. Everyone on the team can download them; a download always saves the file rather than opening it in Colmena, and each one is recorded in the audit log. Text files (plain text, JSON, XML, CSV and the like) also show a preview of their first 64 KB. A run keeps its files whatever its ending, until the retention period deletes them with the rest of its content. Agents save files only when their package declares `capabilities.outputs`.
 
 The side panel shows the version, duration, model and provider, tokens, cost, permissions, sandbox and decisions.
 
@@ -222,9 +223,15 @@ The trigger page shows **How to call it**: the headers each check expects, a cur
 
 **Run now** on a webhook trigger replays the newest accepted delivery's payload, with the trust the trigger has now.
 
+### Send outputs to
+
+Either kind of trigger can send each run that finishes **done** (its result and every file it saved) to a URL of yours: fill in **Send outputs to** on the trigger form (owners and maintainers). The URL must be `https://` on a public address; afterwards the form shows only its host and first path segment. The first time you save a URL, Colmena shows a **delivery secret** once: give it to the receiving service so it can check each POST's signature. **Replace secret** makes a new one (shown once); **Remove** clears the URL and its secret. A blank field keeps the stored URL.
+
+Colmena tries each delivery up to three times (again after 30 seconds and 5 minutes). The run's Details show the delivery as Sending, Delivered, Failed or Not sent (the URL was removed first), and its Steps tab lists every attempt. When three deliveries in a row fail, the team is notified and the trigger form says so until one gets through. Runs that fail, are cancelled or are interrupted keep their files but send nothing. The format and how to verify the signature are in [Webhooks](webhooks.md).
+
 ### Status
 
-A trigger is On, Paused, or "3 failures in a row" after three failed or interrupted runs in a row (the team is notified). Resuming resets the count. Deleting a trigger deletes its deliveries and secret; the runs it started stay.
+A trigger is On, Paused, or "3 failures in a row" after three failed or interrupted runs in a row (the team is notified). Resuming resets the count. Deleting a trigger deletes its deliveries and secrets; the runs it started stay.
 
 ## Usage and cost
 

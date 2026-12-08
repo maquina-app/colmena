@@ -6,7 +6,7 @@ module Colmena
   module Worker
     # The worker's state across host connections and what it does with each host message:
     # configure once, then execute, cancel, reflect and ping, and the host's answers to the
-    # worker's `token` and `memory` requests (Colmena::Host). Runs execute on their own threads
+    # worker's `token`, `memory` and `output` requests (Colmena::Host). Runs execute on their own threads
     # so cancel and ping still answer while they work.
     class Service
       attr_reader :outbox, :package
@@ -40,7 +40,7 @@ module Colmena
         when "cancel" then cancel(message)
         when "reflect" then reflect
         when "resume" then resume(message)
-        when "token", "memory" then Host.deliver(message)
+        when "token", "memory", "output" then Host.deliver(message)
         else error("unknown message type: #{message["type"].to_s[0, 40]}")
         end
       end

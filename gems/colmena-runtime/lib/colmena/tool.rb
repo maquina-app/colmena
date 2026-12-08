@@ -12,6 +12,9 @@ module Colmena
 
       # The agent's memory between runs, as Colmena.memory.
       def memory = Colmena.memory
+
+      # Saves a file for the run, as Colmena.output.
+      def output(name, content, type:) = Colmena.output(name, content, type:)
     end
 
     def call(tool_call: nil, **arguments)

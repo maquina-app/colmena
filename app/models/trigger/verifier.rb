@@ -22,6 +22,7 @@ class Trigger
       Check.new(problem:, delivery_id:)
     end
 
+    # Also signs Colmena's own outgoing deliveries (OutputDelivery.signed_headers).
     def self.hmac(secret, data) = OpenSSL::HMAC.hexdigest("SHA256", secret, data)
 
     def self.match?(expected, given) = given.is_a?(String) && Rack::Utils.secure_compare(expected, given)
@@ -75,6 +76,6 @@ class Trigger
       match?(secret, token) ? [nil, nil, headers["idempotency-key"]] : ["bad_signature"]
     end
 
-    private_class_method :colmena, :github, :stripe, :linear, :bearer, :hmac, :match?
+    private_class_method :colmena, :github, :stripe, :linear, :bearer, :match?
   end
 end

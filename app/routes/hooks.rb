@@ -67,8 +67,8 @@ class App
   end
 
   # Waits on "run:<id>" until the run finishes or is held, or the deadline passes. No
-  # transaction is open while waiting. 200 {run_id, status, result} once finished, else 202
-  # {run_id, status}.
+  # transaction is open while waiting. 200 {run_id, status, result, outputs} once finished
+  # (outputs: name, type and size of each saved file, never decrypted), else 202 {run_id, status}.
   def hook_wait(reception, seconds, broadcaster: Colmena::Broadcaster)
     run = reception.run
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
@@ -80,7 +80,10 @@ class App
       left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
       break unless left.positive? && queue.pop(timeout: left)
     end
-    return reception.with(status: 200, body: {"run_id" => run.id, "status" => run.status, "result" => run.result}) if run.finished?
+    if run.finished?
+      outputs = run.listed_outputs.map(&:summary)
+      return reception.with(status: 200, body: {"run_id" => run.id, "status" => run.status, "result" => run.result, "outputs" => outputs})
+    end
 
     reception.with(body: {"run_id" => run.id, "status" => run.status})
   ensure

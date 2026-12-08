@@ -98,9 +98,9 @@ class NotificationSetting < ActiveRecord::Base
     end
   end
 
-  # Tells the team `trigger` failed Trigger::FAILING_AT times in a row, on the same channels as
-  # a hold, with a link to its edit page. Answers the channels that failed.
-  def announce_trigger(trigger, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new)
+  # Tells the team `trigger` failed Trigger::FAILING_AT times in a row (or the block's text), on
+  # the same channels as a hold, with a link to its edit page. Answers the channels that failed.
+  def announce_trigger(trigger, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new, &text)
     base = Setting.current&.public_url
     if base.blank?
       log.info("notify.skipped", reason: "no_public_url", trigger_id: trigger.id)
@@ -108,10 +108,18 @@ class NotificationSetting < ActiveRecord::Base
     end
 
     link = "#{base.delete_suffix("/")}/triggers/#{trigger.id}/edit"
+    text ||= proc { I18n.t("notifications.trigger_failed", name: trigger.name, failures: Trigger::FAILING_AT) }
     enabled_channels.reject do |channel|
-      status = deliver(channel, link, http:, mailer:) { I18n.t("notifications.trigger_failed", name: trigger.name, failures: Trigger::FAILING_AT) }
+      status = deliver(channel, link, http:, mailer:, &text)
       log_delivery(log, channel, status, trigger_id: trigger.id)
     end
+  end
+
+  # Tells the team the last Trigger::DELIVERY_FAILING_AT deliveries of `trigger`'s outputs failed,
+  # on the same channels and with the same link as #announce_trigger. Answers the channels that
+  # failed.
+  def announce_delivery_failing(trigger, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new)
+    announce_trigger(trigger, http:, mailer:, log:) { I18n.t("notifications.delivery_failed", name: trigger.name, failures: Trigger::DELIVERY_FAILING_AT) }
   end
 
   # Tells the team the OAuth sign-in of `connection`'s MCP server expired (McpConnection#expire!),

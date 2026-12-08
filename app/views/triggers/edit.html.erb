@@ -1,4 +1,5 @@
-<%# Locals: trigger (errors after a 422), packages, shown_secret (a signing secret just made: shown once). %>
+<%# Locals: trigger (errors after a 422), packages, shown_secret (a signing secret just made: shown once),
+    shown_delivery_secret (a delivery secret just made: shown once). %>
 <% name = trigger.name_in_database %>
 <p data-page-part="crumbs"><a href="/triggers"><%= t("triggers.title") %></a> / <span><%= name %></span></p>
 <div data-page-part="head">
@@ -13,6 +14,9 @@
 <% if shown_secret %>
   <%== render("components/secret", locals: {title: t("triggers.form.secret_once"), value: shown_secret, label: trigger_secret_label(trigger)}) %>
 <% end %>
+<% if locals[:shown_delivery_secret] %>
+  <%== render("components/secret", locals: {title: t("triggers.form.delivery.secret_once"), value: locals[:shown_delivery_secret], label: t("triggers.form.delivery.secret")}) %>
+<% end %>
 
 <div data-agents-part="split">
   <div data-triggers-part="main">
@@ -21,6 +25,12 @@
       <%# The Replace field lives in the form above, bound here by form=, so the two forms stay siblings. %>
       <form id="trigger-secret-form" method="post" action="/triggers/<%= trigger.id %>/secret">
         <%== csrf_tag("/triggers/#{trigger.id}/secret") %>
+      </form>
+    <% end %>
+    <% if trigger.delivery_secret %>
+      <%# "Replace secret" in the form's Send outputs to section, bound here by form=. %>
+      <form id="trigger-delivery-secret-form" method="post" action="/triggers/<%= trigger.id %>/delivery_secret">
+        <%== csrf_tag("/triggers/#{trigger.id}/delivery_secret") %>
       </form>
     <% end %>
 

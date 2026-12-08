@@ -170,6 +170,27 @@ class ReviewTest < ColmenaTest
     assert_empty Intake::Review.changes(version, active).select { it["data"]["capability"] == "memory" }
   end
 
+  test "an added outputs capability is a medium new_capability finding that needs a second person" do
+    active = package_versions(:triage_140)
+    version = package_versions(:triage_150)
+    with_outputs = ->(v) { v.update_column(:manifest, v.manifest.merge("capabilities" => v.manifest["capabilities"].merge("outputs" => true))) }
+    with_outputs.call(version)
+
+    outputs = Intake::Review.changes(version, active).select { it["data"]["capability"] == "outputs" }
+    assert_equal [["s6", "new_capability", "medium", "nexo.yml"]], outputs.map { it.values_at("stage", "category", "severity", "path") }
+    assert_equal({"capability" => "outputs", "reason" => "outputs", "key" => "capabilities.outputs", "from" => "1.4.0"}, outputs.sole["data"])
+    assert_equal [true], version.diff_against(active).added_outputs
+    assert version.diff_against(active).additions?
+    I18n.with_locale(:en) { assert_includes version.diff_against(active).sentence, "saving files" }
+    I18n.with_locale(:es) { assert_includes version.diff_against(active).sentence, "guardar archivos" }
+    finding = Finding.new(category: "new_capability", severity: "medium", stage: "s6", message: "x", data: outputs.sole["data"])
+    I18n.with_locale(:en) { assert_equal ["New permission: saving files", true], [finding.headline, finding.detail.include?("1.4.0")] }
+    I18n.with_locale(:es) { assert_equal "Nuevo permiso: guardar archivos", finding.headline }
+
+    with_outputs.call(active)
+    assert_empty Intake::Review.changes(version, active).select { it["data"]["capability"] == "outputs" }
+  end
+
   private
 
   def turn_on!

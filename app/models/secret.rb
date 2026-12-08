@@ -6,7 +6,7 @@
 class Secret < ActiveRecord::Base
   include BindingTarget
 
-  SCOPES = %w[provider mcp package webhook].freeze
+  SCOPES = %w[provider mcp package webhook delivery].freeze
   NAME_FORMAT = /\A[a-z0-9][a-z0-9-]{0,62}\z/
   MAX_VALUE = 4096
   LAST_FOUR_MIN = 12

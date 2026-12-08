@@ -33,6 +33,13 @@
       </span>
     <% end %>
     <%== render("components/facts/item", locals: {term: t("runs.facts.decisions"), body: decisions}) %>
+    <% if (delivery = run.output_delivery) %>
+      <% variant, label = output_delivery_status(delivery) %>
+      <% status = capture_erb do %>
+        <%== render("components/status", locals: {variant:, label:}) %>
+      <% end %>
+      <%== render("components/facts/item", locals: {term: t("runs.facts.delivery"), body: status}) %>
+    <% end %>
     <% if run.retry_of %>
       <% link = capture_erb do %>
         <a href="<%= run_path(run.retry_of) %>" data-mono="true"><%= run.retry_of.label %></a>

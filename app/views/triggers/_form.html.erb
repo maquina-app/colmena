@@ -1,6 +1,8 @@
 <%# The new/edit form, id "trigger-form" (its submit button sits in the page's foot). Locals: trigger
     (errors after a 422), packages. A new trigger picks its kind with the switch (trigger-form
-    controller); on edit the kind and verifier are fixed and only that section is rendered. %>
+    controller); on edit the kind and verifier are fixed and only that section is rendered. Both kinds
+    end with "Send outputs to": its Replace secret button posts the sibling
+    trigger-delivery-secret-form (edit page) through form=. %>
 <% errors = trigger.errors %>
 <% editing = trigger.persisted? %>
 <% action = editing ? "/triggers/#{trigger.id}" : "/triggers" %>
@@ -161,4 +163,32 @@
       </fieldset>
     </fieldset>
   <% end %>
+
+  <fieldset data-triggers-part="delivery">
+    <legend data-team-part="field-label"><%= t("triggers.form.delivery.title") %></legend>
+    <% stored = editing && trigger.delivery_secret %>
+    <% if stored %>
+      <div data-triggers-part="saved-secret">
+        <span><%= t("triggers.form.delivery.stored") %></span>
+        <span data-mono="true"><%= trigger.delivery_url_hint %></span>
+        <label data-agents-part="choice">
+          <input type="checkbox" name="remove_delivery_url" value="1">
+          <span><%= t("triggers.form.delivery.remove") %></span>
+        </label>
+      </div>
+      <div data-triggers-part="saved-secret">
+        <span><%= t("triggers.form.delivery.secret") %></span>
+        <span data-mono="true"><%= trigger.delivery_secret.masked %></span>
+        <button type="submit" form="trigger-delivery-secret-form" data-component="button" data-variant="link"><%= t("triggers.form.delivery.replace_secret") %></button>
+      </div>
+    <% end %>
+    <% error = errors[:delivery_url].first %>
+    <% control = capture_erb do %>
+      <input data-component="input" data-mono="true" id="trigger-delivery-url" name="delivery_url" type="url" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://…" value="<%= error ? trigger.delivery_url : "" %>" aria-describedby="trigger-delivery-url-hint<% if error %> trigger-delivery-url-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
+    <% end %>
+    <%== render("components/field", locals: {label: t("triggers.form.delivery.url"), id: "trigger-delivery-url", body: control, hint: t("triggers.form.delivery.hint"), error:}) %>
+    <% if editing && trigger.delivery_failing? %>
+      <p><%== render("components/status", locals: {variant: "failed", label: t("triggers.form.delivery.failing")}) %></p>
+    <% end %>
+  </fieldset>
 </form>

@@ -74,6 +74,30 @@ class LintTest < Minitest::Test
     end
   end
 
+  def test_output_calls_need_capabilities_outputs
+    with_fixture("good_package") do |dir|
+      File.write(File.join(dir, "tools/report.rb"), <<~RUBY)
+        class Report < Colmena::Tool
+          def execute
+            ctx.output("report.html", "<p>hi</p>", type: "text/html")
+          end
+        end
+        Colmena.output("a.json", "{}", type: "application/json")
+        ::Colmena.output("b.txt", "b", type: "text/plain")
+        other.output
+      RUBY
+
+      found = NexoPack::Lint.run(dir).select { it.category == "undeclared_outputs" }
+      assert_equal [3, 6, 7], found.map(&:line)
+      assert found.all? { it.severity == "high" && it.stage == "s2" && it.path == "tools/report.rb" }
+      assert_equal "Colmena.output is called but capabilities.outputs is not true in nexo.yml", found.first.message
+
+      manifest = File.join(dir, "nexo.yml")
+      File.write(manifest, File.read(manifest).sub("  fetch:", "  outputs: true\n  fetch:"))
+      assert_empty NexoPack::Lint.run(dir).select { it.category == "undeclared_outputs" }
+    end
+  end
+
   def test_memory_calls_need_capabilities_memory
     with_fixture("good_package") do |dir|
       File.write(File.join(dir, "tools/remember.rb"), <<~RUBY)

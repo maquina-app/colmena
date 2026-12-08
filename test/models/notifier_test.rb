@@ -117,6 +117,18 @@ class NotifierTest < ColmenaTest
     assert_includes @log.string, "trigger_id=#{trigger.id}"
   end
 
+  test "failing output deliveries are announced with a link to the trigger" do
+    trigger = triggers(:daily_refunds)
+    mails = []
+    setting(slack_webhook_url: "#{@http.url}/slack", email_enabled: true)
+      .announce_delivery_failing(trigger, http: Colmena::Webhook.new(public_only: false), mailer: Colmena::Mailer.new(delivery: Delivery.new(mails)), log: Colmena::Log.new(@log))
+
+    text = JSON.parse(@http.requests.sole.body)["text"]
+    assert_equal "Los últimos 3 envíos de archivos del disparador `daily-refunds` fallaron\nhttps://colmena.example.com/triggers/#{trigger.id}/edit", text
+    assert_equal 3, mails.size, "owner, maintainer and operator"
+    assert_equal "The last 3 deliveries of the trigger `daily-refunds` failed", I18n.with_locale(:en) { I18n.t("notifications.delivery_failed", name: trigger.name, failures: 3) }
+  end
+
   test "an expired MCP sign-in is announced with a link to the MCP tab, and skipped without a public URL" do
     server = McpServer.new(name: "linear", transport: "http", url: "https://mcp.linear.example/mcp", auth_kind: "oauth", created_by: users(:owner))
     server.save!(validate: false)

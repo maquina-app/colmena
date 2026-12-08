@@ -1,0 +1,55 @@
+<%# The Outputs tab: the files the run saved (Colmena.output), by name, never decrypted for the
+    list. Each downloads as an attachment; a text file also shows an escaped preview, the only
+    place this page decrypts. Locals: run, outputs (RunOutput.listed), previews ({id => text or nil}). %>
+<%== render("runs/_head", locals: {run:, current: "outputs", after: run.events.maximum(:id)}) %>
+<div data-agents-part="split" data-runs-part="split">
+  <section aria-label="<%= t("runs.tabs.outputs") %>">
+    <% if run.purged? %>
+      <%== render("runs/_purged", locals: {run:}) %>
+    <% else %>
+      <% if !run.finished? %>
+        <p data-runs-part="muted"><%= t("runs.outputs.still_going") %></p>
+      <% elsif !run.done? && outputs.any? %>
+        <% variant, label = run_status(run) %>
+        <p data-runs-part="muted"><%== render("components/status", locals: {variant:, label:}) %> <%= t("runs.outputs.ended") %></p>
+      <% end %>
+      <% if outputs.empty? %>
+        <%== render("components/empty", locals: {title: t("runs.outputs.empty.title"), body: t("runs.outputs.empty.body")}) %>
+      <% else %>
+      <% rows = capture_erb do %>
+        <% outputs.each do |output| %>
+          <% path = run_output_path(run, output) %>
+          <% cells = capture_erb do %>
+            <td data-row-list-part="title">
+              <a href="<%= path %>" download data-turbo="false" data-mono="true"><%= output.name %></a>
+              <% if output.text? %>
+                <% preview = previews[output.id] %>
+                <% if preview %>
+                  <details data-runs-part="preview">
+                    <summary><%= t("runs.outputs.preview") %></summary>
+                    <pre data-agents-part="code" data-wrap="true"><%= preview %></pre>
+                    <% if output.preview_truncated? %>
+                      <p data-runs-part="muted"><%= t("runs.outputs.preview_cut") %></p>
+                    <% end %>
+                  </details>
+                <% end %>
+              <% end %>
+            </td>
+            <td data-agents-part="nowrap"><span data-mono="true"><%= output.content_type %></span></td>
+            <td data-agents-part="num"><%= output_size(output.byte_size) %></td>
+            <td data-row-list-part="end">
+              <%== render("components/button", locals: {label: t("runs.outputs.download"), variant: "ghost", size: "sm", href: path, download: true, aria_label: t("runs.outputs.download_file", name: output.name)}) %>
+            </td>
+          <% end %>
+          <%== render("components/row_list/row", locals: {body: cells}) %>
+        <% end %>
+      <% end %>
+      <% columns = %w[name type size].map { {label: t("runs.outputs.columns.#{it}")} } << {label: "", end: true} %>
+      <div data-runs-part="outputs">
+        <%== render("components/row_list", locals: {columns:, body: rows}) %>
+      </div>
+      <% end %>
+    <% end %>
+  </section>
+  <%== render("runs/_facts", locals: {run:}) %>
+</div>

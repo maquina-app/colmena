@@ -26,10 +26,17 @@ module Colmena
   # A put would take the agent's memory over its limits (200 keys, 1 MB).
   class MemoryFull < StandardError; end
 
+  # Colmena.output can't be reached: outside a run, capabilities.outputs not declared, or the host
+  # didn't answer or refused.
+  class OutputUnavailable < StandardError; end
+
+  # A file over 2 MiB, or a save that would take the run past 10 files or 10 MiB.
+  class OutputTooLarge < StandardError; end
+
   # Process-wide worker state package code reads: what `configure` bound (nil until then, and
   # always nil in reflect mode) and the redactor of the run on this fiber.
   module Runtime
-    Settings = Data.define(:providers, :mcp, :secrets, :hosts, :limits, :entry, :memory)
+    Settings = Data.define(:providers, :mcp, :secrets, :hosts, :limits, :entry, :memory, :outputs)
     # What `Colmena.mcp` answers while nothing is bound (reflect mode): never connected.
     UNBOUND_MCP = {transport: :http, url: "https://unbound.invalid/mcp"}.freeze
 
@@ -66,6 +73,11 @@ module Colmena
     # run every call raises MemoryUnavailable.
     def memory(timeout: Host::TIMEOUT) = Memory.new(Fiber[:colmena_run], timeout:)
 
+    # Saves a file for the run on this fiber (Colmena::Output#save): `Colmena.output("report.html",
+    # html, type: "text/html")`. Outside a run, or without capabilities.outputs, it raises
+    # OutputUnavailable. Returns nil.
+    def output(name, content, type:, timeout: Host::TIMEOUT) = Output.new(Fiber[:colmena_run], timeout:).save(name, content, type:)
+
     # A package secret bound by the owner (nexo.yml `secrets`). Empty while nothing is bound.
     def secret(name)
       settings = Runtime.settings or return ""
@@ -76,6 +88,7 @@ end
 
 require_relative "host"
 require_relative "memory"
+require_relative "output"
 require_relative "tool"
 require_relative "memory_tools"
 require_relative "mcp_tool"

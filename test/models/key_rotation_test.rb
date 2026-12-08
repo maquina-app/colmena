@@ -49,6 +49,15 @@ class KeyRotationTest < ColmenaTest
     assert_includes KeyRotation.models, Secret
   end
 
+  test "run outputs and trigger delivery URLs are rotated, files in small batches" do
+    assert_includes KeyRotation.models, RunOutput
+    assert_includes KeyRotation.models, Trigger
+    assert_equal [:content], RunOutput.encrypted_attributes.to_a
+    assert_includes Trigger.encrypted_attributes, :delivery_url
+    assert_equal 20, KeyRotation.batch_size(RunOutput)
+    assert_equal 1000, KeyRotation.batch_size(Secret)
+  end
+
   test "rotation clears the key backup confirmation" do
     Setting.current.confirm_key_backup!(by: users(:owner))
     Colmena::Encryption.configure!(NEW, previous_key: OLD)

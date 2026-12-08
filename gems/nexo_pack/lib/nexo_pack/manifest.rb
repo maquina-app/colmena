@@ -70,6 +70,9 @@ module NexoPack
     # capabilities.memory is literally true: the package may call Colmena.memory.
     def memory? = data["capabilities"].is_a?(Hash) && data["capabilities"]["memory"] == true
 
+    # capabilities.outputs is literally true: the package may call Colmena.output.
+    def outputs? = data["capabilities"].is_a?(Hash) && data["capabilities"]["outputs"] == true
+
     # The string list under capabilities.<capability>, [] when absent or malformed.
     def capability(capability)
       list = data["capabilities"].is_a?(Hash) ? data["capabilities"][capability.to_s] : nil

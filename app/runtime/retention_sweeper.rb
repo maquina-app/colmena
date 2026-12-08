@@ -5,7 +5,7 @@ require_relative "../../lib/colmena/log"
 
 module Runtime
   # Hourly: when Setting#run_retention_days is set, purges the content of runs finished before
-  # that many days ago (events, messages, payload, result, error), BATCH runs per short
+  # that many days ago (events, messages, saved files, payload, result, error), BATCH runs per short
   # transaction. Run rows and usage records stay: they are the cost history. With the same setting,
   # agent memory entries not written within that many days are deleted (#purge_memories). Webhook
   # deliveries are pruned every hour too (Delivery.prune!), whatever the setting, and so are
@@ -74,6 +74,7 @@ module Runtime
         Run.transaction do
           RunEvent.where(run_id: ids).delete_all
           RunMessage.where(run_id: ids).delete_all
+          RunOutput.where(run_id: ids).delete_all
           Run.where(id: ids).update_all(payload: nil, result: nil, error_message: nil, content_purged_at: now, updated_at: now)
         end
         purged += ids.size

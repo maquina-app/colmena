@@ -8,6 +8,7 @@ require_relative "../../lib/colmena/broadcaster"
 require_relative "../../lib/colmena/log"
 require_relative "token_broker"
 require_relative "memory_broker"
+require_relative "output_broker"
 
 module Runtime
   # The host's end of one worker's unix socket: NDJSON framing (lines capped like
@@ -29,6 +30,10 @@ module Runtime
   # writes live in @staged until its result: applied in Run#finish! when it is done, discarded on
   # every other ending (failed, cancelled, given up, interrupted, the connection closed). A
   # suspended run keeps them across hold and resume.
+  #
+  # An `output` request (Colmena.output) is answered inline too, so a saved file is committed
+  # before the run's `result` (Runtime::OutputBroker). A run's upload in progress is dropped at its
+  # result, when the host gives it up and when the connection closes.
   class WorkerConnection
     MAX_LINE = 1024**2
     WRITE_TIMEOUT = 10
@@ -49,9 +54,10 @@ module Runtime
     attr_reader :shell
 
     def initialize(socket, version_id:, concurrency: 1, backend: nil, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
-      write_timeout: WRITE_TIMEOUT, grace: GRACE, token_broker: TokenBroker.default, memory: false)
+      write_timeout: WRITE_TIMEOUT, grace: GRACE, token_broker: TokenBroker.default, memory: false, outputs: false)
       @socket = socket
       @memory_broker = MemoryBroker.new(version_id:, declared: memory, broadcaster:, log:)
+      @output_broker = OutputBroker.new(version_id:, declared: outputs, broadcaster:, log:)
       @staged = {}
       @token_broker = token_broker
       @version_id = version_id
@@ -92,6 +98,7 @@ module Runtime
     def close
       @socket.close
       @staged.clear
+      @output_broker.clear
       @inboxes.each_value { it.push(:closed) }
     end
 
@@ -145,8 +152,8 @@ module Runtime
     end
 
     # Routes one worker message to its run. Synchronous (no socket, no reactor needed), except a
-    # token request, answered from a child task of the read loop's, and a memory request,
-    # answered inline on the socket.
+    # token request, answered from a child task of the read loop's, and memory and output
+    # requests, answered inline on the socket.
     def handle(message)
       case message["type"]
       when "pong" then pong(message)
@@ -156,6 +163,7 @@ module Runtime
       when "event", "message", "usage", "result" then route(message)
       when "token" then Async::Task.current.async { answer_token(message) }
       when "memory" then answer_memory(message)
+      when "output" then answer_output(message)
       end
     end
 
@@ -179,6 +187,16 @@ module Runtime
     end
 
     def memory_reply(message) = @memory_broker.answer(message, run_id: run_id_of(message), claimed: @claimed, staged: @staged)
+
+    # Writes the answer to a worker's output request; a request without a valid request_id gets none.
+    def answer_output(message)
+      reply = output_reply(message)
+      write(reply) if reply
+    rescue IOError, SystemCallError, Async::TimeoutError # the worker went away
+      nil
+    end
+
+    def output_reply(message) = @output_broker.answer(message, run_id: run_id_of(message), claimed: @claimed)
 
     private
 
@@ -237,6 +255,7 @@ module Runtime
     # #route drops whatever the worker says about it later (it is no longer in a worker).
     def give_up(run_id)
       writes = @staged.delete(run_id)
+      @output_broker.drop(run_id)
       Run.find_by(id: run_id)&.finish!("cancelled", memory_writes: writes, broadcaster: @broadcaster)
       @log.info("run.finished", run_id:, status: "cancelled")
     end
@@ -254,8 +273,11 @@ module Runtime
       run_id = run_id_of(message)
       return unless run_id
 
-      # A result ends the run's staging whatever happens to it below.
-      writes = @staged.delete(run_id) if message["type"] == "result"
+      # A result ends the run's staging and upload whatever happens to it below.
+      if message["type"] == "result"
+        writes = @staged.delete(run_id)
+        @output_broker.drop(run_id)
+      end
 
       run = Run.find_by(id: run_id, package_version_id: @version_id, status: Run::IN_WORKER)
       return unless run

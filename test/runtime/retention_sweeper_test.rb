@@ -28,6 +28,24 @@ class RetentionSweeperTest < ColmenaTest
     assert_equal 0, Runtime::RetentionSweeper.new.sweep, "already purged"
   end
 
+  test "a purged run loses its saved files in the same pass" do
+    broadcaster = Colmena::Broadcaster.new
+    Setting.current.update_column(:run_retention_days, 30)
+    old, recent = Array.new(2) { Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:) }
+    [old, recent].each do |run|
+      Run.claim(run.id, broadcaster:)
+      RunOutput.store!(run:, name: "report.html", content_type: "text/html", content: "<p>report</p>")
+      run.reload.finish!("failed", error: "boom", broadcaster:)
+    end
+    old.update_columns(finished_at: 31.days.ago)
+
+    assert_equal 1, Runtime::RetentionSweeper.new(log: Colmena::Log.new(StringIO.new)).sweep
+
+    assert old.reload.purged?
+    assert_empty old.outputs
+    assert_equal ["report.html"], recent.outputs.pluck(:name), "a failed run's files are kept until retention"
+  end
+
   test "nothing is purged without a retention setting" do
     Setting.current.update_column(:run_retention_days, nil)
 

@@ -50,6 +50,18 @@ class AnnouncerTest < ColmenaTest
     assert_equal [triggers(:daily_refunds).id], announced
   end
 
+  test "a trigger whose deliveries keep failing is announced" do
+    announced = []
+    broadcaster = Colmena::Broadcaster.new
+    announcer = Runtime::Announcer.new(broadcaster:, delivery_notifier: ->(trigger) { announced << trigger.id })
+
+    assert announcer.delivery_failing(triggers(:daily_refunds).id)
+    refute announcer.delivery_failing(0)
+    assert_equal [triggers(:daily_refunds).id], announced
+    announcer.send(:announce, {delivery_failing: triggers(:monday_digest).id})
+    assert_equal [triggers(:daily_refunds).id, triggers(:monday_digest).id], announced
+  end
+
   test "an expired MCP sign-in is announced while it is expired" do
     announced = []
     announcer = Runtime::Announcer.new(mcp_notifier: ->(connection) { announced << connection.id })
