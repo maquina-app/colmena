@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000038) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000039) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -163,6 +163,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000038) do
     t.index ["created_by_id"], name: "index_mcp_servers_on_created_by_id"
     t.index ["name"], name: "index_mcp_servers_on_name", unique: true
     t.index ["secret_id"], name: "index_mcp_servers_on_secret_id"
+  end
+
+  create_table "model_prices", force: :cascade do |t|
+    t.integer "provider_config_id", null: false
+    t.string "model", limit: 200, null: false
+    t.integer "input_micros"
+    t.integer "cache_read_micros"
+    t.integer "output_micros"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["provider_config_id", "model"], name: "index_model_prices_on_provider_config_id_and_model", unique: true
   end
 
   create_table "notification_settings", force: :cascade do |t|
@@ -502,6 +513,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000038) do
   add_foreign_key "mcp_servers", "secrets"
   add_foreign_key "mcp_servers", "users", column: "approved_stdio_by_id"
   add_foreign_key "mcp_servers", "users", column: "created_by_id"
+  add_foreign_key "model_prices", "provider_configs", on_delete: :cascade
   add_foreign_key "notification_settings", "users", column: "updated_by_id"
   add_foreign_key "output_deliveries", "runs", on_delete: :cascade
   add_foreign_key "output_deliveries", "triggers", on_delete: :nullify

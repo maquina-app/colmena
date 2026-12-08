@@ -54,6 +54,15 @@ module RunsHelper
     stake&.any? ? t("connections.notices.with_interruptions", notice:, list: runs_at_stake(stake)) : notice
   end
 
+  # A model's prices per million tokens: "$0.30 in · $0.006 cached · $1.20 out", only those set.
+  def model_price_line(price)
+    ModelPrice::KINDS.filter_map do |kind|
+      dollars = price.dollars(kind) or next
+      whole, cents = dollars.split(".")
+      t("connections.prices.line.#{kind}", price: "$#{whole}.#{cents.to_s.ljust(2, "0")}")
+    end.join(" · ")
+  end
+
   # "$0.007" under a dollar, "$4.82" from one up, "—" without a price.
   def run_cost(micros)
     return "—" if micros.nil?

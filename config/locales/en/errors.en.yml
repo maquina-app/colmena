@@ -43,6 +43,8 @@ en:
       package_too_large: "The package is over %{count} MB."
       stdio_not_approved: "The owner hasn't allowed this server's command yet."
       mcp_not_connected: "Nobody has signed in to this server yet: connect it in Connections → MCP servers."
+      no_price: "Enter at least one price."
+      not_a_number: "Write a number, such as 0.30."
       one_owner: "A usage record belongs to one run or one package version."
       owner_only: "Only the owner sets the model provider."
       invalid_cron: "Write five fields: minute, hour, day, month and day of the week."

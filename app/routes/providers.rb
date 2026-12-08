@@ -26,6 +26,27 @@ App.hash_branch("providers") do |r|
       r.redirect "/connections"
     end
 
+    r.on "prices" do
+      # POST /providers/:id/prices with model, input, cache_read, output (USD per million tokens).
+      r.post true do
+        price = config.save_price(r.params.slice("model", *ModelPrice::KINDS), by: current_user)
+        next connections_providers_page(failed: price, open: "provider-#{config.id}-prices", status: 422) if price.errors.any?
+
+        flash["notice"] = restart_notice(t("connections.notices.price_saved", model: price.model), config)
+        r.redirect "/connections"
+      end
+
+      # DELETE /providers/:id/prices/:price_id.
+      r.delete Integer do |price_id|
+        price = config.model_prices.find_by(id: price_id)
+        next unless price
+
+        price.remove!(by: current_user)
+        flash["notice"] = restart_notice(t("connections.notices.price_removed", model: price.model), config)
+        r.redirect "/connections"
+      end
+    end
+
     r.is do
       # PATCH /providers/:id with base_url, default_model.
       r.patch do

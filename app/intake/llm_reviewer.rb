@@ -67,8 +67,7 @@ module Intake
       raise NoModel if provider_config.default_model.blank?
 
       request = self.class.request(version, locale:)
-      configure = {"type" => "configure", "providers" => [{"provider" => provider_config.provider, "api_key" => provider_config.secret&.value,
-                                                           "base_url" => provider_config.effective_base_url, "model" => provider_config.default_model}.compact]}
+      configure = {"type" => "configure", "providers" => [provider_config.worker_binding(provider_config.default_model)]}
       runtime = install
       Workers::Launch.socket_dir do |socket_dir|
         socket = File.join(socket_dir, "worker.sock")
