@@ -155,7 +155,9 @@ GEM
       net-smtp
     mini_mime (1.1.5)
     mini_portile2 (2.8.9)
-    minitest (5.27.0)
+    minitest (6.1.0)
+      drb (~> 2.0)
+      prism (>= 1.5, < 3)
     mxc (0.4.1)
       rb_sys (~> 0.9.130)
     mxc (0.4.1-aarch64-linux)
@@ -332,7 +334,7 @@ DEPENDENCIES
   kramdown-parser-gfm (~> 1.1)
   letter_opener (~> 1.10)
   mail (~> 2.8)
-  minitest (~> 5.25)
+  minitest (~> 6.1)
   mxc (>= 0.4.1)
   rack-attack (~> 6.7)
   rack-test (~> 2.2)
@@ -410,7 +412,7 @@ CHECKSUMS
   mail (2.9.1) sha256=06574eca475253d6c18145dd70af80d0eb970182d55053497c5f4d797ea160e8
   mini_mime (1.1.5) sha256=8681b7e2e4215f2a159f9400b5816d85e9d8c6c6b491e96a12797e798f8bccef
   mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
-  minitest (5.27.0) sha256=2d3b17f8a36fe7801c1adcffdbc38233b938eb0b4966e97a6739055a45fa77d5
+  minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
   mxc (0.4.1) sha256=ef4b40312781adcff98fa162d850fe0e410411dbe701be04f966350c5d8a541a
   mxc (0.4.1-aarch64-linux) sha256=b9aefd72d9ae4f54de938fcc1f7d442388361dd706eaca15d1d474e58e679a73
   mxc (0.4.1-aarch64-linux-musl) sha256=40e8c1538a75f3bb584a8ecb74a132f694250a50101c588542cceddb54b787f3
