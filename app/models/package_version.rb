@@ -303,8 +303,10 @@ class PackageVersion < ActiveRecord::Base
 
   def secrets = self.class.strings(manifest.is_a?(Hash) ? manifest["secrets"] : nil).uniq
 
-  # What changed from `other` (nil: nothing before). Reads reflection when both sides have one,
-  # else both manifests, so the two sides are always compared like with like.
+  # What changed from `other` (nil: nothing before). Capabilities and MCP come from reflection
+  # when both sides have one, else both manifests, so the two sides are always compared like
+  # with like. Hosts always come from capabilities.fetch: that is the list Colmena enforces, and
+  # reflection sees only the agents' fetch_allow, never the hosts tools reach with ctx.http.
   def diff_against(other)
     reflected = reflection && other&.reflection
     mine = reflected ? reflected_surface : declared_surface
@@ -317,11 +319,13 @@ class PackageVersion < ActiveRecord::Base
     mine_tools = mine.mcp_tools.select { shared.include?(it.first) }
     their_tools = theirs.mcp_tools.select { shared.include?(it.first) }
     their_secrets = other ? other.secrets : []
+    hosts = declared_surface.hosts
+    their_hosts = other ? other.declared_surface.hosts : []
     Diff.new(
       added_capabilities: mine.capabilities - theirs.capabilities, removed_capabilities: theirs.capabilities - mine.capabilities,
       added_mcp: mine.mcp.keys - theirs.mcp.keys, removed_mcp: theirs.mcp.keys - mine.mcp.keys,
       added_mcp_tools: mine_tools - their_tools, removed_mcp_tools: their_tools - mine_tools,
-      added_hosts: mine.hosts - theirs.hosts, removed_hosts: theirs.hosts - mine.hosts,
+      added_hosts: hosts - their_hosts, removed_hosts: their_hosts - hosts,
       added_secrets: secrets - their_secrets, removed_secrets: their_secrets - secrets,
       added_memory: (memory? && !other&.memory?) ? [true] : []
     )

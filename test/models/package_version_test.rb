@@ -240,6 +240,18 @@ class PackageVersionTest < ColmenaTest
     assert_equal "Sin cambios de capacidades", I18n.with_locale(:es) { package_versions(:triage_140).diff_against(package_versions(:triage_140)).sentence }
   end
 
+  test "a host a tool reaches with ctx.http counts as added even when both sides were reflected" do
+    tools = {"agents" => [{"tools" => [{"name" => "search_tickets", "capability" => "read"}]}]}
+    newer = package_versions(:triage_150)
+    newer.update!(reflection: tools)
+    package_versions(:triage_140).update!(reflection: tools)
+
+    diff = newer.diff_against(package_versions(:triage_140))
+
+    assert_equal ["status.linear.app"], diff.added_hosts
+    assert_empty diff.removed_hosts
+  end
+
   test "bindings complete requires every requirement" do
     version = package_versions(:triage_150)
     assert_equal [%w[provider model], %w[mcp linear], %w[secret HELPDESK_TOKEN]], version.requirements.map { [it.kind, it.name] }
@@ -458,8 +470,8 @@ class PackageVersionTest < ColmenaTest
     diff = version.diff_against(package_versions(:triage_140))
 
     assert_equal [%w[network probe]], diff.added_capabilities
-    assert_equal "Adds a tool under “network”", I18n.with_locale(:en) { diff.sentence }
-    assert_equal "Agrega una herramienta bajo «network»", I18n.with_locale(:es) { diff.sentence }
+    assert_equal "Adds a tool under “network” and a web host", I18n.with_locale(:en) { diff.sentence }
+    assert_equal "Agrega una herramienta bajo «network» y un sitio web", I18n.with_locale(:es) { diff.sentence }
   end
 
   test "versions show what blocks them" do
