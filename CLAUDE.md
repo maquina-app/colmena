@@ -72,6 +72,8 @@ They are skills, not agent types: as a `subagent_type` they fail with "Agent typ
 - `App.opts` is frozen once `config.ru` builds the app (`FrozenError`): give a route a Rack env seam instead, as `AuthHelper#plain_http?` reads `env["colmena.production"]`.
 - `Colmena.env` defaults to development without `RACK_ENV`, so `Colmena::Mailer.new(env: {})` counts as configured: a test of a mailer that can't send passes `env: {"RACK_ENV" => "production"}`.
 - fugit ignores the `from` time's zone, so a cron in a user zone carries it in the string (`"0 9 * * * America/Mexico_City"`; `test/verify/fugit_dst_test.rb`).
+- Models load alphabetically with no autoload, so a model's class body can't reference a later model's constant (`Run::MICROS` in `ModelPrice` raised `uninitialized constant ModelPrice::Run` at boot): copy the constant or use it inside a method.
+- Never hand typed text to `BigDecimal` unchecked: `BigDecimal("1e99999999")` then `.round` spent ~51 s building an Integer, stalling the one reactor. Match a plain-decimal pattern first (`ModelPrice::DOLLARS`).
 
 ## Tests: seams, not mocks
 
