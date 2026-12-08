@@ -29,7 +29,7 @@ class InboxPageTest < RouteTest
       get "/inbox/#{run.id}"
       body = last_response.body
       assert_includes body, %(data-controller="decline undo")
-      assert_equal 2, body.scan(%(data-action="submit->undo#hold")).size, "approve and approve always"
+      assert_equal 2, body.scan(%(data-action="submit->undo#hold turbo:submit-end->undo#settle")).size, "approve and approve always"
       assert_includes body, pending
     end
   end
