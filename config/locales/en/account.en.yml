@@ -1,0 +1,49 @@
+en:
+  account:
+    show:
+      title: "Your account"
+      name: "Name"
+      email_address: "Email"
+      role: "Role"
+      locale: "Language"
+      time_zone: "Time zone"
+      password_title: "Change password"
+      password_note: "Other browsers signed in as you will be signed out."
+      current_password: "Current password"
+      password: "New password"
+      password_hint: "At least 12 characters."
+      password_confirmation: "Repeat the new password"
+      submit: "Change password"
+    password_changed: "Password changed. Other browsers were signed out."
+  password:
+    new:
+      title: "Forgot your password?"
+      lede: "Enter your email and we'll send you a link to set a new one."
+      email_address: "Email"
+      submit: "Email me a link"
+      ask_owner: "Ask your team's owner for a reset link. They'll find it in Team and settings → People."
+      back: "Back to sign-in"
+    sent: "If that address belongs to someone on the team, we've emailed them a link. It works for 60 minutes."
+    edit:
+      title: "Set a new password for %{email}"
+      lede: "Then sign in with it and your authenticator code, as usual."
+      email_address: "Email"
+      password: "New password"
+      password_hint: "At least 12 characters."
+      password_confirmation: "Repeat the new password"
+      submit: "Set password"
+    done: "Password set. Sign in with it and your authenticator code."
+    gone:
+      title: "This link no longer works."
+      body: "Ask your team's owner for a new one."
+    mail:
+      subject: "Reset your %{team} password"
+      body: |
+        Someone asked to reset your password for %{team} on Colmena.
+
+        Set a new one here:
+        %{link}
+
+        The link works once, for 60 minutes. You'll still need your authenticator code to sign in.
+
+        If you didn't ask for this, ignore it: your password stays the same.

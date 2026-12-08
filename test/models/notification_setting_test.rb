@@ -6,7 +6,7 @@ class NotificationSettingTest < ColmenaTest
   PUBLIC = FakeResolver.new(["93.184.216.34"])
   SLACK = "https://hooks.slack.com/services/T000/B000/abcdefSECRET"
 
-  def save(params, resolver: PUBLIC, mailer: Colmena::Mailer.new(env: {}))
+  def save(params, resolver: PUBLIC, mailer: Colmena::Mailer.new(env: {"RACK_ENV" => "production"}))
     @setting ||= NotificationSetting.current
     @setting.update_by(params, by: users(:owner), resolver:, mailer:)
   end
@@ -77,5 +77,6 @@ class NotificationSettingTest < ColmenaTest
     assert_equal ["mail.example.com", 2525, "ana@x.mx", "p@ss", :auto, 5, 5], settings.values_at(:address, :port, :user_name, :password, :enable_starttls, :open_timeout, :read_timeout)
     assert_equal "bandeja@x.mx", mailer.from
     refute Colmena::Mailer.new(env: {"RACK_ENV" => "production"}).configured?
+    assert Colmena::Mailer.new(env: {"RACK_ENV" => "development"}).configured?, "development writes to tmp/letter_opener"
   end
 end

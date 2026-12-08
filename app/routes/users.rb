@@ -1,12 +1,24 @@
 # frozen_string_literal: true
 
-# /users/:id: the owner changes a role, exports a person's data or removes them.
+# /users/:id: the owner changes a role, exports a person's data, issues a password reset link or
+# removes them.
 App.hash_branch("users") do |r|
   authorize! :manage_team
 
   r.on Integer do |id|
     user = User.find_by(id:)
     next unless user
+
+    # POST /users/:id/password_resets: a one-time link the owner sends by hand, shown once on
+    # /team. Anyone active, the owner included; a removed person is a 404.
+    r.post "password_resets" do
+      next if user.deactivated?
+
+      reset = PasswordReset.issue!(user:, by: current_user, via: "owner")
+      flash["password_reset_link"] = reset.url(secret_base_url)
+      flash["notice"] = t("team.notices.password_reset_issued", name: user.display_name)
+      r.redirect "/team"
+    end
 
     # GET /users/:id/export: a JSON download, recorded as user.exported.
     r.get "export" do

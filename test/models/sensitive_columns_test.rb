@@ -17,6 +17,7 @@ class SensitiveColumnsTest < ColmenaTest
     "sessions.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
     "invitations.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
     "api_tokens.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
+    "password_resets.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
     "api_tokens.token_hint" => "12-character public prefix of a 32-character random token",
     "settings.team_name" => "organization name, shown on the public sign-in page",
     "secrets.name" => "identifier the team chooses, not personal data",

@@ -94,6 +94,7 @@ Record non-obvious, likely-to-recur repo behaviour the moment you hit it, withou
 - A production image answers plain HTTP but sends `upgrade-insecure-requests` and HSTS, so behind no TLS every redirect after a form post goes to `https://` and the browser stays put (setup still consumes the token). Test a local container behind a TLS proxy (Caddy `tls internal`, `agent-browser --ignore-https-errors`).
 - `/help` and `/help/webhooks` serve `app/help/*.html`, generated from `docs/user-guide.md` and `docs/webhooks.md` by `mise exec -- bin/rake help:build` (kramdown, development and test groups only); after editing either guide run it, or the stale-output test fails. The help pages are English only by the user's decision, an exception to the es+en rule: only the "?" label and context link text are translated.
 - `agent-browser screenshot <relative path>` resolves the path against the cwd of the agent-browser daemon (where its first command ran), not the shell's: shots meant for `/tmp` landed in the repo root. Always pass an absolute path, and `git status` for stray `*.png` before finishing.
+- `Colmena.env` defaults to development when `RACK_ENV` is missing, so `Colmena::Mailer.new(env: {})` counts as configured (development's tmp/letter_opener): a test that needs a mailer that can't send passes `env: {"RACK_ENV" => "production"}`. To try the forgot-password email locally, set Team → Instance's public URL and start `bin/dev` with `LAUNCHY_DRY_RUN=true`; the message lands in `tmp/letter_opener/<id>/plain.html`.
 
 ## Definition of done
 

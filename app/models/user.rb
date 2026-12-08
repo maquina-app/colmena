@@ -36,6 +36,7 @@ class User < ActiveRecord::Base
   has_many :recovery_codes, dependent: :delete_all
   has_many :api_tokens
   has_many :accepted_invitations, class_name: "Invitation", foreign_key: :accepted_user_id
+  has_one :password_reset, dependent: :delete
 
   scope :active, -> { where(deactivated_at: nil) }
   # Who may approve a version someone else uploaded (PackageVersion#approvable_by?).
@@ -43,6 +44,9 @@ class User < ActiveRecord::Base
 
   # The setup token as typed on /setup (never stored), so the form can show its error.
   attr_accessor :setup_token
+
+  # Never stored: only so change_password! can put its error on the current-password field.
+  attr_reader :current_password
 
   # A removed user keeps no name, and its rewritten email may repeat.
   validates :name, presence: true, length: {maximum: 80}, unless: :deactivated?
@@ -148,6 +152,7 @@ class User < ActiveRecord::Base
       now = Time.current
       sessions.delete_all
       recovery_codes.delete_all
+      PasswordReset.where(user: self).delete_all
       api_tokens.where(revoked_at: nil).update_all(revoked_at: now, updated_at: now)
       accepted_invitations.each do |invitation|
         invitation.email_address = self.class.redacted_email(invitation.email_address)
@@ -157,6 +162,40 @@ class User < ActiveRecord::Base
         totp_secret: nil, totp_enabled_at: nil, totp_last_used_step: nil, deactivated_at: now)
       AuditEvent.record!(actor: by, action: "user.deactivated", subject: self)
     end
+  end
+
+  # PATCH /account/password. A new password that is invalid only adds its errors (the current one
+  # isn't checked, so nothing counts as a failed sign-in). A wrong current password adds
+  # errors[:current_password] and counts as a failed sign-in. Otherwise saves the password, ends
+  # every other session (keep is the one making the change), deletes any reset link and records
+  # password.changed. The failure counters and the second factor stay as they were. True on success.
+  def change_password!(current:, password:, password_confirmation:, keep:)
+    current_ok = authenticate_password(current.to_s)
+    return false unless assign_new_password(password, password_confirmation)
+
+    unless current_ok
+      errors.add(:current_password, :wrong_password)
+      register_failed_sign_in!
+      return false
+    end
+
+    transaction do
+      save!
+      sessions.where.not(id: keep.id).delete_all
+      PasswordReset.where(user: self).delete_all
+      AuditEvent.record!(actor: self, action: "password.changed", subject: nil)
+    end
+    true
+  end
+
+  # A new password typed twice (a change or a reset). has_secure_password ignores "", which would
+  # pass as "no change", so blank is an error here. True when the user is valid with it.
+  def assign_new_password(password, confirmation)
+    self.password = password
+    self.password_confirmation = confirmation
+    valid?
+    errors.add(:password, :blank) if password.to_s.empty?
+    errors.empty?
   end
 
   # The otpauth:// URI for a secret being enrolled (Session#enrollment_secret!), shown as a QR.

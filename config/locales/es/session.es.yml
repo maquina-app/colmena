@@ -10,6 +10,7 @@ es:
       password: "Contraseña"
       submit: "Continuar"
       invalid: "Correo o contraseña incorrectos."
+      forgot: "¿Olvidaste tu contraseña?"
     totp:
       title: "Escribe tu código"
       lede: "Los 6 dígitos que muestra tu app de autenticación para Colmena."

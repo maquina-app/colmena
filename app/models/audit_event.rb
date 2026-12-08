@@ -9,6 +9,9 @@ class AuditEvent < ActiveRecord::Base
     sign_in.locked
     two_factor.enabled
     two_factor.recovery_code_used
+    password.changed
+    password.reset_issued
+    password.reset
     invitation.created
     invitation.revoked
     invitation.accepted
@@ -89,7 +92,7 @@ class AuditEvent < ActiveRecord::Base
   # person reads "Former member" and their old address never comes back.
   def sentence
     values = data.to_h.stringify_keys
-    I18n.t("team.audit.actions.#{action}", actor: actor&.display_name || I18n.t("team.former_member"),
+    I18n.t("team.audit.actions.#{sentence_key}", actor: actor&.display_name || I18n.t("team.former_member"),
       subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), tool: values["tool"], **roles(values))
   end
 
@@ -113,6 +116,9 @@ class AuditEvent < ActiveRecord::Base
   end
 
   private
+
+  # A reset link from the forgot email or the CLI has no actor: "A reset link was issued for Pia".
+  def sentence_key = (action == "password.reset_issued" && actor_id.nil?) ? "password.reset_issued_unattended" : action
 
   # Connections carried over at intake from the active version, or a provider copied by a save.
   def bindings_detail(values)

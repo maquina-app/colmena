@@ -1,0 +1,4 @@
+<%# 404 for a password reset link that is unknown, expired, used or a removed person's: all look the same. %>
+<h1><%= t("password.gone.title") %></h1>
+<p data-auth-part="lede"><%= t("password.gone.body") %></p>
+<p data-auth-part="foot"><a href="/session/new"><%= t("password.new.back") %></a></p>

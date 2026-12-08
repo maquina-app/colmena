@@ -36,15 +36,16 @@ App.hash_branch("team") do |r|
 end
 
 # The tab pages, also re-rendered with 422 by the routes that post to them. A shown-once secret
-# (invitation link, API token) arrives in the flash and keeps the page out of Turbo's cache.
+# (invitation link, password reset link, API token) arrives in the flash and keeps the page out of Turbo's cache.
 class App
   private
 
   def team_people_page(invitation: Invitation.new(role: "operator"), status: 200)
     response.status = status
     link = flash["invitation_link"]
-    view "team/people", locals: {users: User.active.order(:created_at), invitations: Invitation.pending.order(:created_at), invitation:, link:},
-      layout_opts: {locals: {no_cache: link.present?}}
+    reset_link = flash["password_reset_link"]
+    view "team/people", locals: {users: User.active.order(:created_at), invitations: Invitation.pending.order(:created_at), invitation:, link:, reset_link:},
+      layout_opts: {locals: {no_cache: link.present? || reset_link.present?}}
   end
 
   def team_tokens_page(api_token: ApiToken.new, status: 200)

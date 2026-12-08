@@ -43,6 +43,10 @@ en:
         other: "Invitation expires in %{count} days"
       revoke_invitation: "Revoke invitation"
       roles_title: "Roles"
+      reset_password: "Reset password"
+      reset_password_for: "Reset the password of %{name}"
+      reset_secret_title: "Copy this reset link now. It's shown once and works for 60 minutes."
+      reset_secret_label: "Password reset link"
       secret_title: "Copy this link now. It won't be shown again."
       secret_label: "Invitation link"
       invite_dialog:
@@ -95,6 +99,11 @@ en:
         two_factor:
           enabled: "%{actor} turned on two-step sign-in"
           recovery_code_used: "%{actor} used a recovery code"
+        password:
+          changed: "%{actor} changed their password"
+          reset_issued: "%{actor} issued a password reset for %{subject}"
+          reset_issued_unattended: "A reset link was issued for %{subject}"
+          reset: "%{actor} reset their password"
         invitation:
           created: "%{actor} invited %{subject} as %{role}"
           revoked: "%{actor} revoked the invitation for %{subject}"
@@ -162,6 +171,7 @@ en:
         confirmed: "Backup confirmed by %{name}, %{date}"
     notices:
       invitation_created: "Invitation created for %{email}."
+      password_reset_issued: "Reset link for %{name} ready. Send it yourself; it works for 60 minutes."
       invitation_revoked: "Invitation for %{email} revoked."
       role_changed: "%{name} is now %{role}."
       user_removed: "%{name} is no longer on the team."

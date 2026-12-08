@@ -95,6 +95,12 @@ It prints one line per check (`ok`, `FAIL` or `todo`) with the sandbox's reasons
 
     bin/kamal app exec --reuse "setpriv --reuid=1000 --regid=1000 --init-groups bin/colmena backup"
 
+**A password reset link** for someone locked out (the owner, usually) writes the database, so it runs as uid 1000 too:
+
+    bin/kamal app exec --reuse "setpriv --reuid=1000 --regid=1000 --init-groups bin/colmena reset-password <email>"
+
+It prints only the link, built from the public URL in Team → Instance (or pass `--base https://colmena.example.com`), and exits 64 when there is neither, 1 for an email that isn't an active person. Send the link to the person: it works once, for 60 minutes, and replaces any older link. Two-step sign-in is unchanged: after setting a password they still enter their authenticator code or a recovery code.
+
 `bin/kamal console` opens IRB with the app loaded (an alias in `config/deploy.yml`), and `bin/kamal logs` follows the logs.
 
 ## Backups

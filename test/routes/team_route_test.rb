@@ -109,4 +109,45 @@ class TeamRouteTest < RouteTest
     assert_equal "/team", URI(last_response.location).path
     assert users(:viewer).deactivated?
   end
+
+  test "the owner issues a reset link, shown once, for anyone including themselves" do
+    sign_in_as users(:owner)
+    get "/team"
+    assert_equal 4, last_response.body.scan("Restablecer contraseña").size
+    assert_includes last_response.body, %(action="/users/#{users(:owner).id}/password_resets")
+
+    post "/users/#{users(:operator).id}/password_resets", {}, SAME_ORIGIN
+    assert_equal "/team", URI(last_response.location).path
+    follow_redirect!
+    link = last_response.body[%r{http://example\.org/password/reset/col_pwr_\w+}]
+    assert_equal users(:operator), PasswordReset.find_usable(link.split("/").last).user
+    assert_includes last_response.body, "El enlace para Olga Operator está listo. Envíaselo tú; sirve durante 60 minutes.".sub("minutes", "minutos")
+    assert_includes last_response.body, "Solo se muestra una vez y sirve durante 60 minutos."
+    assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
+    get "/team"
+    refute_includes last_response.body, link
+
+    post "/users/#{users(:owner).id}/password_resets", {}, SAME_ORIGIN
+    assert_equal "/team", URI(last_response.location).path
+    assert PasswordReset.exists?(user_id: users(:owner).id)
+  end
+
+  test "a reset link for a removed or unknown person is a 404" do
+    users(:viewer).update_column(:deactivated_at, Time.current)
+    sign_in_as users(:owner)
+
+    post "/users/#{users(:viewer).id}/password_resets", {}, SAME_ORIGIN
+    assert_equal 404, last_response.status
+    post "/users/999999/password_resets", {}, SAME_ORIGIN
+    assert_equal 404, last_response.status
+    refute PasswordReset.exists?
+  end
+
+  test "only the owner issues reset links" do
+    sign_in_as users(:maintainer)
+
+    post "/users/#{users(:operator).id}/password_resets", {}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+    refute PasswordReset.exists?
+  end
 end

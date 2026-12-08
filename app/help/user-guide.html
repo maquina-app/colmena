@@ -82,6 +82,20 @@
 
 <p>The owner can change a role, export a person’s data as JSON, or remove a person. Removing erases their personal data and closes their sessions; their history stays.</p>
 
+<h3 id="passwords">Passwords</h3>
+
+<p><strong>Change your password</strong> from the account menu (your initials, top right) → <strong>Your account</strong>. Type your current password and the new one twice (at least 12 characters). Every other browser signed in as you is signed out; this one stays signed in. A wrong current password counts as a failed sign-in.</p>
+
+<p><strong>Forgot your password?</strong> Nobody is removed and invited again. There are three ways back in, and none of them changes two-step sign-in: after setting a new password you still enter the code from your authenticator app (or a recovery code).</p>
+
+<ul>
+  <li><strong>The owner’s reset link.</strong> In <strong>Team and settings → People</strong>, the owner clicks <strong>Reset password</strong> on the person’s row (their own row too). Colmena shows the link once: copy it and send it yourself. It works once, for 60 minutes. Issuing a new link replaces the old one.</li>
+  <li><strong>By email</strong>, only when the server can send email and the public URL is set. The sign-in page’s <strong>Forgot your password?</strong> asks for your email and sends a link (same 60 minutes, once). The answer is the same whether or not the address is on the team. Without email, that page tells you to ask the owner.</li>
+  <li><strong>A locked-out owner</strong> asks whoever runs the server for <code>bin/colmena reset-password &lt;email&gt;</code> (see the deploy guide). It prints a link that works the same way.</li>
+</ul>
+
+<p>Setting a new password signs that person out everywhere. Lost your authenticator app <em>and</em> your recovery codes? A password reset doesn’t help with that.</p>
+
 <p>Other tabs:</p>
 
 <ul>
