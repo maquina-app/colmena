@@ -477,7 +477,10 @@
 
   /* Your account: facts, then the password change under a hairline. */
   [data-account-page-part="page"] { max-width: 640px; }
-  [data-account-page-part="password"] { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+  [data-account-page-part="section"] { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+  [data-account-page-part="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  [data-account-page-part="grid"] > [data-component="field"] + [data-component="field"] { margin-top: 0; }
+  @media (max-width: 480px) { [data-account-page-part="grid"] { grid-template-columns: 1fr; } }
   [data-account-page-part="note"] { margin: 6px 0 18px; color: var(--muted-foreground); }
   [data-account-page-part="submit"] { margin-top: 24px; }
 

@@ -7,6 +7,9 @@ es:
       role: "Rol"
       locale: "Idioma"
       time_zone: "Zona horaria"
+      preferences_title: "Idioma y zona horaria"
+      preferences_note: "Solo cambian lo que ves tú: las fechas y horas se muestran en tu zona."
+      preferences_submit: "Guardar"
       password_title: "Cambiar contraseña"
       password_note: "Se cerrará la sesión en los demás navegadores donde entraste."
       current_password: "Contraseña actual"
@@ -14,6 +17,7 @@ es:
       password_hint: "Al menos 12 caracteres."
       password_confirmation: "Repite la contraseña nueva"
       submit: "Cambiar contraseña"
+    preferences_saved: "Guardamos tu idioma y zona horaria."
     password_changed: "Cambiaste tu contraseña. Se cerró la sesión en los demás navegadores."
   password:
     new:
