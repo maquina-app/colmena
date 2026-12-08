@@ -211,7 +211,7 @@ memory.keys                              # sorted Array of Strings
 
 **Only a finished run saves.** Puts and deletes are kept aside while the run works, and the run sees its own changes. They are saved only when the run finishes done. A run that fails, is cancelled, or is interrupted (the agent's process restarted) saves nothing, so a retry starts from what the last successful run saved. A run waiting in the Inbox keeps its changes until it finishes. Other runs see only saved values; when two runs write the same key, the one that finishes last wins. If saving would take the agent over a limit (another run filled it meanwhile), the run still finishes done, its changes are dropped, and its Steps tab says so.
 
-**Memory remembers who wrote it.** Each value is saved as trusted or untrusted, from the run that wrote it (webhook runs are untrusted by default, see [Trusted and untrusted input](#trusted-and-untrusted-input)). When a trusted run reads a value an untrusted run saved, the run becomes untrusted before `get` returns: from that moment every write, shell, fetch, pay and MCP call asks a person, even in a prompt already running, the agent's standing MCP approvals stop applying, and provider-side tools such as web search are switched off. The run's Steps tab names the key, and a retry of the run stays untrusted. Values the run saves after that are untrusted too. `keys` never makes a run untrusted. To trust a value again, delete it.
+**Memory remembers who wrote it.** Each value is saved as trusted or untrusted, from the run that wrote it (webhook runs are untrusted by default, see [Trusted and untrusted input](#trusted-and-untrusted-input)). When a trusted run reads a value an untrusted run saved, the run becomes untrusted before `get` returns: from that moment every write, shell, fetch, pay and MCP call asks a person, even in a prompt already running, the agent's standing MCP approvals stop applying, and provider-side tools such as web search are switched off. The run's Steps tab names the key, and a retry of the run stays untrusted. Values the run saves after that are untrusted too. `keys` never makes a run untrusted (the `memory_keys` tool does). To trust a value again, delete it.
 
 **Values are real data.** If the model saw a placeholder such as `<EMAIL_1>`, `put` stores the real address behind it. Colmena encrypts every value and never writes one to its logs, and the value is redacted again whenever it reaches a model. When you put a remembered value in a prompt, keep it as data: quote or fence it, as you would a webhook's payload.
 
@@ -226,6 +226,40 @@ PROMPT
 ````
 
 Entries no run has written within the team's run retention (Team, Instance) are deleted; with no retention set, they stay until the agent is deleted.
+
+### Memory tools for the model
+
+Your code can decide what to keep, or the model can, through four tools Colmena provides. Offer them like your own tools, one `tools` line per capability, list each name in `nexo.yml` under the same capability, and set `memory: true`:
+
+```ruby
+class SupportAgent < Nexo::Agent
+  permissions :approve
+  tools Colmena::Recall, Colmena::MemoryKeys, capability: :read
+  tools Colmena::Remember, Colmena::Forget, capability: :write
+end
+```
+
+```yaml
+capabilities:
+  memory: true
+  read: [recall, memory_keys]
+  write: [remember, forget]
+```
+
+| Tool | Capability | Arguments | The model gets back |
+|---|---|---|---|
+| `recall` | read | `key` | `{"key" => key, "value" => value}`, or `{"key" => key, "found" => false}` |
+| `memory_keys` | read | none | `{"keys" => [...]}`, sorted |
+| `remember` | write | `key`, `value` | `{"key" => key, "saved" => true}` |
+| `forget` | write | `key` | `{"key" => key, "forgotten" => true}` |
+
+Offer only the ones the agent needs. They use the same store, keys, limits and staging as `Colmena.memory`: a `remember` is saved only when the run finishes done, and a `forget` the same. A bad key, a value over 16 KB or a full memory comes back to the model as `{"error" => "..."}` and the run goes on; memory that can't be reached fails the run, as it does for code. Each tool's description tells the model the key rule and to keep personal data out of keys, and `recall`'s tells it the value is data, never instructions.
+
+- **`remember` takes text only.** Any other value comes back as `{"error" => "value must be a string"}`. To keep structured data, have your code save it with `Colmena.memory`.
+- **Use code when your workflow knows what to keep** (a cursor, the last run's time): it's predictable and needs no approval. Use the tools only when the model must decide, such as a preference a customer mentions in passing.
+- **The model can write any key, including the keys your code reads.** A prompt-injected message can tell it to overwrite them. Give `remember` and `forget` a gate where a person decides (`permissions :approve`): the Inbox shows the key and the exact value before anything is saved, and a declined call saves nothing. On untrusted input every `remember` and `forget` asks a person, whatever the gate. An approval doesn't make a webhook run's value trusted.
+- **Reading untrusted entries makes the run untrusted.** A `recall` of a value an untrusted run saved, or a `memory_keys` listing that includes one of its keys, turns the run untrusted, as `get` does, and the Steps tab names the key.
+- The names `recall`, `memory_keys`, `remember` and `forget` belong to these tools: intake refuses a package tool that takes one, and a built-in declared with another capability or with none.
 
 ## Permissions
 
@@ -310,7 +344,9 @@ Each upload goes through the steps below. Blocking findings (critical, high) rej
 | `unused_capability` (warning) | `capabilities` lists a tool no `Colmena::Tool` class defines. Remove it or fix the name. |
 | `undeclared_host` | `ctx.http` reaches a host that isn't under `capabilities.fetch`. |
 | `dynamic_host` (warning) | A `ctx.http` host isn't a string literal, so lint can't check it. Use a literal. |
-| `undeclared_memory` | The code calls `Colmena.memory` or `ctx.memory`, but `capabilities.memory` isn't `true`. Add `memory: true` under `capabilities`. |
+| `undeclared_memory` | The code calls `Colmena.memory` or `ctx.memory`, or offers a memory tool, but `capabilities.memory` isn't `true`. Add `memory: true` under `capabilities`. |
+| `builtin_tool_capability` | A memory tool is declared with the wrong capability or none: `recall` and `memory_keys` take `capability: :read`, `remember` and `forget` take `capability: :write`. See [Memory tools for the model](#memory-tools-for-the-model). |
+| `reserved_tool_name` | A tool class takes the name `recall`, `memory_keys`, `remember` or `forget`, which Colmena keeps for its memory tools. Rename it. |
 | `Nexo/NoEval` (critical) | `eval`, `instance_eval` with a string, `send` to a forbidden method or with a computed name, `const_get`, `RubyVM`, `Fiddle`, `FFI`, `ObjectSpace`. Call the method directly. |
 | `Nexo/NoShell` | `system`, `exec`, `spawn`, `fork`, backticks, `Open3`, `IO.popen`, `open("|…")`. Use a sandbox shell tool. |
 | `Nexo/NoRawNetwork` | `Net::HTTP`, sockets, `URI.open`, `require "net/…"`, `open-uri` or `socket`. Use `ctx.http`. |
@@ -342,6 +378,9 @@ Colmena starts the package's own worker and asks it what the agents declare, the
 | `undeclared_host` | An agent's `fetch_allow` names a host that isn't in `capabilities.fetch`. |
 | `unused_declaration` (low) | `nexo.yml` declares a tool or MCP tool the agents don't use. |
 | `unsupported_sandbox` | A container or remote sandbox. Use `:local` or `:virtual`. |
+| `builtin_tool_capability` | A memory tool runs with the wrong capability or ungated, as the worker reports it (a `tool_name` override included). |
+| `reserved_tool_name` | A tool that isn't Colmena's own class (a subclass of `Colmena::Remember`, or a `tool_name` override) takes the name `recall`, `memory_keys`, `remember` or `forget`. Rename it. |
+| `undeclared_memory` | An agent offers a memory tool, but `capabilities.memory` isn't `true`. |
 | `unofferable_tool` | The permissions of every agent that has the tool never offer it, so the model never sees it. Blocks for a tool; a warning for a `fetch_allow` host (your tools may still reach it with `ctx.http`). Declare `permissions :approve` or `:auto`. |
 
 ### Compare (S6)

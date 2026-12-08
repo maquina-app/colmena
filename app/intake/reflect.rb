@@ -26,7 +26,7 @@ module Intake
 
       version.update!(reflection:)
       findings = self.class.compare(version.declared_surface, version.reflected_surface) + self.class.unsupported_sandboxes(reflection) +
-        self.class.unofferable(version.reflected_agents)
+        self.class.unofferable(version.reflected_agents) + self.class.builtin_tools(version)
       [(findings.any? { it["severity"] == "high" }) ? "fail" : "ok", findings]
     end
 
@@ -95,6 +95,33 @@ module Intake
         unofferable_finding("medium", "fetch #{host}", owners, "host" => host, "reason" => "fetch", "key" => "capabilities.fetch")
       end
       tools + hosts
+    end
+
+    # Colmena's memory tools by the names the worker reflected, so a tool_name override is caught
+    # too. A tool with one of their names that isn't Colmena's own class (the worker marks those
+    # `builtin`: a subclass or a renamed package tool isn't) would show in the Inbox as a memory
+    # change while running anything; one with any capability but its fixed one, ungated included,
+    # would let a memory write past the gate; and any of them without capabilities.memory can only
+    # fail. All high.
+    def self.builtin_tools(version)
+      reflected = Array(version.reflection.to_h["agents"]).grep(Hash).flat_map { Array(it["tools"]).grep(Hash) }
+        .select { AgentMemory::TOOLS.key?(it["name"]) }.uniq
+      impostors = reflected.reject { it["builtin"] == true }.map { it["name"] }.uniq.map do |tool|
+        finding("reserved_tool_name", "high", "#{tool} is a package tool, but Colmena reserves the name for its memory tool", "tool" => tool)
+      end
+      miscast = reflected.map { [it["capability"].to_s, it["name"]] }.uniq.filter_map do |capability, tool|
+        expected = AgentMemory::TOOLS[tool]
+        next if capability == expected
+
+        finding("builtin_tool_capability", "high", "#{tool} is Colmena's memory tool and must be declared with capability: :#{expected}",
+          "tool" => tool, "reason" => expected, "key" => "capabilities.#{expected}")
+      end
+      return impostors + miscast if version.memory?
+
+      impostors + miscast + reflected.map { it["name"] }.uniq.map do |tool|
+        finding("undeclared_memory", "high", "#{tool} is Colmena's memory tool, but capabilities.memory is not true in nexo.yml",
+          "tool" => tool, "reason" => "tool", "key" => "capabilities.memory")
+      end
     end
 
     def self.unofferable_finding(severity, tool, agents, data)

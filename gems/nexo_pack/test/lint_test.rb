@@ -99,6 +99,56 @@ class LintTest < Minitest::Test
     end
   end
 
+  def test_builtin_memory_tools_keep_their_capability_and_names
+    with_fixture("good_package") do |dir|
+      File.write(File.join(dir, "tools/memory.rb"), <<~RUBY)
+        class Remembering
+          tools Colmena::Remember, capability: :read
+          tools ::Colmena::Forget
+          tools Colmena::Recall, ::Colmena::MemoryKeys, capability: :read
+        end
+        class Recall < Colmena::Tool
+        end
+      RUBY
+      manifest = File.join(dir, "nexo.yml")
+      File.write(manifest, File.read(manifest).sub("  read:  [search_tickets]", "  read:  [search_tickets, recall, memory_keys, remember]"))
+
+      findings = NexoPack::Lint.run(dir).select { it.stage == "s2" }
+      miscast = findings.select { it.category == "builtin_tool_capability" }
+      assert_equal [[2, "remember", "write"], [3, "forget", "write"]], miscast.map { [it.line, it.data[:tool], it.data[:reason]] }
+      assert_equal "remember is Colmena's memory tool and must be declared with capability: :write", miscast.first.message
+      assert miscast.all? { it.severity == "high" && it.path == "tools/memory.rb" }
+
+      reserved = findings.select { it.category == "reserved_tool_name" }
+      assert_equal [[6, "recall", "high"]], reserved.map { [it.line, it.data[:tool], it.severity] }
+
+      undeclared = findings.select { it.category == "undeclared_memory" }
+      assert_equal %w[forget memory_keys recall remember], undeclared.map { it.data[:tool] }.sort
+      assert undeclared.all? { it.severity == "high" && it.data[:reason] == "tool" }
+
+      unused = findings.select { it.category == "unused_capability" }.map { it.data[:tool] }
+      refute_includes unused, "memory_keys", "a built-in listed under its own capability and named in tools is in use"
+      assert_includes unused, "remember", "remember isn't a read tool"
+    end
+  end
+
+  def test_correctly_declared_builtin_memory_tools_are_clean
+    with_fixture("good_package") do |dir|
+      File.write(File.join(dir, "tools/memory.rb"), <<~RUBY)
+        class Remembering
+          tools Colmena::Recall, capability: :read
+          tools ::Colmena::Remember, Colmena::Forget, capability: :write
+        end
+      RUBY
+      manifest = File.join(dir, "nexo.yml")
+      File.write(manifest, File.read(manifest)
+        .sub("  read:  [search_tickets]", "  memory: true\n  read:  [search_tickets, recall]")
+        .sub("  write: [reply_to_ticket, update_ticket_status]", "  write: [reply_to_ticket, update_ticket_status, remember, forget]"))
+
+      assert_empty NexoPack::Lint.run(dir).select { it.stage == "s2" }
+    end
+  end
+
   def test_finding_value_object
     finding = NexoPack::Finding.new(stage: :s3, category: "Nexo/NoShell", severity: :high, path: "a.rb", line: 2, message: "m", data: {tool: "x"})
 

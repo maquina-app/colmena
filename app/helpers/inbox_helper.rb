@@ -8,6 +8,9 @@ require "json"
 module InboxHelper
   # Capabilities with their own "why it waits" line; anything else reads as a tool.
   WHY = %w[write pay shell fetch mcp tool].freeze
+  # Colmena's memory write tools: intake reserves their names and fixes them to write, so a write
+  # hold by one of these names is a memory change.
+  MEMORY_TOOLS = AgentMemory::TOOLS.select { |_, capability| capability == "write" }.keys.freeze
   BEFORE = 3
   ARG_TEXT = 200
   RECIPIENT_KEYS = %w[customer recipient to].freeze
@@ -25,6 +28,7 @@ module InboxHelper
   # who decides reads it; everyone else sees that a question waits.
   def hold_title(hold)
     data = hold_data(hold)
+    return t("inbox.decision.#{data["tool"]}", key: data["args"]["key"]) if memory_hold?(hold)
     return t("inbox.decision.use", tool: data["tool"].to_s) unless question?(hold)
 
     (can?(:decide) && data["message"].to_s.presence) || t("inbox.decision.question")
@@ -32,6 +36,7 @@ module InboxHelper
 
   def hold_why(hold)
     return t("inbox.why.input") if question?(hold)
+    return t("inbox.why.memory") if memory_hold?(hold)
 
     capability = hold_data(hold)["capability"].to_s
     t("inbox.why.#{WHY.include?(capability) ? capability : "tool"}")
@@ -62,6 +67,7 @@ module InboxHelper
 
     args = data["args"]
     return Effect.new(:generic, {}) unless args.is_a?(Hash)
+    return Effect.new(:memory, {"op" => data["tool"], "key" => args["key"], "value" => text_value(args["value"])}) if memory_hold?(hold)
     return Effect.new(:amount, amount_values(args)) if amount?(data["capability"], args)
 
     body = BODY_KEYS.map { args[it] }.find { it.is_a?(String) }
@@ -75,6 +81,16 @@ module InboxHelper
   def pretty_args(args) = JSON.pretty_generate(args)
 
   private
+
+  # A held remember or forget with the key it changes (a hold without a String key reads as any
+  # other tool).
+  def memory_hold?(hold)
+    data = hold_data(hold)
+    !question?(hold) && data["capability"] == "write" && MEMORY_TOOLS.include?(data["tool"]) &&
+      data["args"].is_a?(Hash) && data["args"]["key"].is_a?(String)
+  end
+
+  def text_value(value) = (value.nil? || value.is_a?(String)) ? value : JSON.generate(value)
 
   def amount?(capability, args)
     capability == "pay" && args["amount"].is_a?(Integer) && args["currency"].is_a?(String) && args["currency"].match?(/\A[A-Za-z]{3}\z/)

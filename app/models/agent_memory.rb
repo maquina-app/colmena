@@ -13,6 +13,10 @@ class AgentMemory < ActiveRecord::Base
   # (the key page and Delete couldn't reach "." or "..").
   KEY = /\A(?!\.+\z)[a-z0-9_.-]{1,64}\z/
   MAX_VALUE_BYTES = 16_384
+  # Colmena's memory tools for the model (colmena-runtime's Colmena::Recall and friends) and the one
+  # capability each runs with. Intake reserves the names (Intake::Reflect, and nexo_pack's own
+  # NexoPack::Manifest::BUILTIN_TOOLS in the cell), so the Inbox can tell a memory write by name.
+  TOOLS = {"recall" => "read", "memory_keys" => "read", "remember" => "write", "forget" => "write"}.freeze
   MAX_KEYS = 200
   MAX_BYTES = 1_048_576
 

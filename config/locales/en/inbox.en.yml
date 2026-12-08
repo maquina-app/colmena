@@ -9,6 +9,8 @@ en:
       wants: "wants to do this"
       use: "Use %{tool}"
       question: "The agent has a question"
+      remember: "Save “%{key}” to memory"
+      forget: "Delete “%{key}” from memory"
       why: "Why it's waiting"
       before: "Before this"
       nothing_before: "Nothing yet"
@@ -23,6 +25,7 @@ en:
       fetch: "It connects to an internet address that needs approval."
       mcp: "It uses an MCP server tool that needs approval."
       tool: "This tool needs approval before it runs."
+      memory: "It changes what this agent remembers for its next runs, so a person checks it first."
       input: "The agent needs something that isn't in its configuration."
     effect:
       moves: "Moves"
@@ -33,6 +36,9 @@ en:
       answer: "Your answer"
       answer_hint: "The question includes a link: check it before you answer."
       arguments: "Arguments"
+      remember: "Saves to memory"
+      forget: "Deletes from memory"
+      key: "Key"
     number:
       delimiter: ","
       separator: "."

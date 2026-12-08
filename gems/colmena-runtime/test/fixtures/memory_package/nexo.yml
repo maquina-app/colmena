@@ -1,0 +1,11 @@
+name: remembering-support
+version: 0.1.0
+description: Gives its model the memory tools, for the colmena-runtime tests.
+runtime:
+  ruby: ">= 4.0, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb
+capabilities:
+  memory: true
+  read: [recall, memory_keys]
+  write: [remember, forget]

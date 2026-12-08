@@ -301,15 +301,18 @@ class Run < ActiveRecord::Base
   # The limit ("keys" or "bytes") that dropped the memory writes of the last #finish!, else nil.
   attr_reader :memory_dropped
 
-  # The run read a memory entry an untrusted run wrote: from here on its input is untrusted
-  # (trusted_input false, the one record of it; a retry keeps it). Decided on the database's
-  # value, so the memory_tainted event is written once. True when it moved.
-  def taint!(key:, broadcaster: Colmena::Broadcaster)
+  # The run read a memory entry an untrusted run wrote, or listed its key for the model
+  # (`listing: true`, the memory_keys tool): from here on its input is untrusted (trusted_input
+  # false, the one record of it; a retry keeps it). Decided on the database's value, so the
+  # memory_tainted event is written once. True when it moved.
+  def taint!(key:, listing: false, broadcaster: Colmena::Broadcaster)
     now = Time.current
     return false unless self.class.where(id:, trusted_input: true).update_all(trusted_input: false, updated_at: now) == 1
 
     reload
-    record_event!("memory_tainted", {"key" => key.to_s}, at: now, broadcaster:)
+    data = {"key" => key.to_s}
+    data["listing"] = true if listing
+    record_event!("memory_tainted", data, at: now, broadcaster:)
     broadcaster.publish("runs", {run_id: id})
     broadcaster.publish("inbox", {tainted: id})
     true
