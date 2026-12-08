@@ -53,4 +53,12 @@ class DailyDigestTest < Minitest::Test
     offered = DailyDigestAgent.new.chat.tools.keys.map(&:to_s)
     %w[recall remember repo_activity].each { assert_includes offered, it }
   end
+
+  def test_the_window_is_a_checkpoint_so_a_resumed_run_asks_the_same_prompt
+    RubyLLM::Test.stub_response("A quiet day.")
+
+    run = DailyDigest.run({repo: "rails/rails"})
+
+    assert_equal run.result.slice("since", "until"), run.state["window"]
+  end
 end

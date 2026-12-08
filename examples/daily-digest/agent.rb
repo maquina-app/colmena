@@ -27,7 +27,8 @@ end
 
 # One digest per run. Colmena.memory keeps, per repository, when the last finished run ended:
 # it is saved only when the run finishes done, so a failed run leaves the next one starting
-# from the same point. The first run covers the last 24 hours. Each run saves the digest as
+# from the same point. The first run covers the last 24 hours. The window is a checkpoint, so a
+# run resumed after an Inbox decision asks the same prompt and continues where it paused. Each run saves the digest as
 # digest.md and digest.json for people to download and for a trigger's "Send outputs to".
 class DailyDigest < Nexo::Workflow
   agent DailyDigestAgent
@@ -39,19 +40,24 @@ class DailyDigest < Nexo::Workflow
     slug = repo.downcase.tr("/", ".")
     memory = Colmena.memory
     since_key = "since.#{slug}"[0, 64]
-    now = Time.now.utc
-    since = memory.get(since_key) || (now - FIRST_SPAN).iso8601
-    reply = run_agent(prompt(repo, since, now, "focus.#{slug}"[0, 64], payload[:focus].to_s.strip))
-    memory.put(since_key, now.iso8601)
-    result = {repo:, since:, until: now.iso8601, digest: reply.content}
+    # Decided once per run: a run that waits in the Inbox starts call over when a person decides,
+    # and Nexo carries the paused conversation on only when the prompt is the same text.
+    window = checkpoint(:window) do
+      now = Time.now.utc
+      {"since" => memory.get(since_key) || (now - FIRST_SPAN).iso8601, "until" => now.iso8601}
+    end
+    since, until_time = window.values_at("since", "until")
+    reply = run_agent(prompt(repo, since, until_time, "focus.#{slug}"[0, 64], payload[:focus].to_s.strip))
+    memory.put(since_key, until_time)
+    result = {repo:, since:, until: until_time, digest: reply.content}
     save_files(result)
     result
   end
 
   private
 
-  def prompt(repo, since, now, focus_key, focus)
-    lines = ["Repository: #{repo}", "Since: #{since}", "Until: #{now.iso8601}", "Focus key: #{focus_key}"]
+  def prompt(repo, since, until_time, focus_key, focus)
+    lines = ["Repository: #{repo}", "Since: #{since}", "Until: #{until_time}", "Focus key: #{focus_key}"]
     lines << "New focus from the team: #{focus}" unless focus.empty?
     lines.join("\n")
   end

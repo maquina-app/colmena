@@ -301,6 +301,13 @@ The default, `:read_only`, leaves write, shell, fetch and search tools out of wh
 
 Note that `:read_only` and `:auto` let a `:pay` tool run without a person on trusted input. Use `:approve` for anything that pays.
 
+**When a person decides, your workflow's `call` runs again from the top.** Nexo then carries the paused conversation on, and the model isn't asked again, only if `run_agent` gets exactly the same prompt text. Anything in the prompt that changes between passes, such as the current time, makes it a new prompt: the model starts over and repeats the calls it already made. Compute such values inside `checkpoint`, which keeps the first pass's value (from `examples/daily-digest`):
+
+```ruby
+window = checkpoint(:window) { {"since" => memory.get(key) || yesterday, "until" => Time.now.utc.iso8601} }
+reply = run_agent("Since: #{window["since"]}\nUntil: #{window["until"]}")
+```
+
 ### Trusted and untrusted input
 
 Webhook triggers default to untrusted input; schedules and Run now from an agent's page are trusted. A retry keeps the trust of the run it repeats; Run now on a webhook trigger uses the trigger's current setting. With untrusted input:
