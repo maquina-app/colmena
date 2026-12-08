@@ -4,6 +4,7 @@
 <% warnings = findings.count { Finding::WARNING.include?(it.severity) } %>
 
 <p data-agents-part="note"><%= t("agents.findings.header", version: version.version, date: format_time(version.created_at), name: version.uploaded_by.display_name) %></p>
+<p data-page-part="help"><%== render("components/help_link", locals: {topic: :findings}) %></p>
 <% if findings.any? %>
   <div data-agents-part="findings">
     <% findings.each do |finding| %>

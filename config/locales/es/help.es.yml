@@ -1,0 +1,14 @@
+es:
+  help:
+    # El "?" de la barra superior (aria-label y tooltip). Las guías están solo en inglés.
+    open: "Ayuda (en inglés)"
+    # Enlaces de contexto a las guías (HelpHelper::TOPICS).
+    links:
+      inbox: "Ayuda sobre la bandeja (en inglés)"
+      runs: "Ayuda sobre ejecuciones (en inglés)"
+      triggers: "Ayuda sobre disparadores (en inglés)"
+      schedules: "Ayuda sobre horarios (en inglés)"
+      webhooks: "Ayuda para llamar un webhook (en inglés)"
+      providers: "Ayuda sobre proveedores de modelos (en inglés)"
+      secrets: "Ayuda sobre secretos y servidores MCP (en inglés)"
+      findings: "Ayuda sobre hallazgos (en inglés)"

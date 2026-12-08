@@ -1,0 +1,2 @@
+<%# A quiet link to this screen's section of the guide, never a button. Locals: topic (a HelpHelper::TOPICS key). %>
+<a href="<%= help_path(topic) %>" data-component="help-link"><%== icon_for("help-circle", size: 14) %><span><%= t("help.links.#{topic}") %></span></a>

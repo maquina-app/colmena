@@ -6,6 +6,7 @@
     <h1><%= name %></h1>
     <% variant, label = trigger_status(trigger) %>
     <p data-page-part="lede"><%== render("components/status", locals: {variant:, label:}) %></p>
+    <p data-page-part="help"><%== render("components/help_link", locals: {topic: trigger.webhook? ? :webhooks : :schedules}) %></p>
   </div>
 </div>
 

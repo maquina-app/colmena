@@ -39,6 +39,9 @@ group :development, :test do
   gem "standard", ">= 1.35.1", require: false
   gem "bundler-audit", "~> 0.9", require: false
   gem "archspec", "~> 1.3", require: false
+  # In-app help: `rake help:build` renders docs/*.md to committed HTML; never loaded at run time
+  gem "kramdown", "~> 2.6", require: false
+  gem "kramdown-parser-gfm", "~> 1.1", require: false
 end
 
 group :development do

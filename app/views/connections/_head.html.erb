@@ -8,6 +8,7 @@
   <div>
     <h1><%= t("connections.title") %></h1>
     <p data-page-part="lede"><%= t("connections.lede") %></p>
+    <p data-page-part="help"><%== render("components/help_link", locals: {topic: (current == "providers") ? :providers : :secrets}) %></p>
   </div>
 </div>
 <%== render("components/tabs", locals: {items:}) %>

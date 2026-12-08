@@ -28,6 +28,9 @@
         <%== render("components/button", locals: {label: t("layout.doctor"), variant: "ghost", size: "sm", href: "/doctor", current: current_path?("/doctor")}) %>
       </div>
     <% end %>
+    <% if user %>
+      <%== render("components/button", locals: {label: nil, variant: "ghost", size: "icon", icon: "help-circle", href: "/help", aria_label: t("help.open"), title: t("help.open"), current: current_path?("/help")}) %>
+    <% end %>
     <%== render("components/button", locals: {label: nil, variant: "ghost", size: "icon", icon: %w[moon sun], controller: "theme", action: "theme#toggle", aria_label: t("layout.theme")}) %>
     <% if user %>
       <button type="button" data-layout-part="avatar" popovertarget="account-menu" aria-label="<%= t("team.topbar.account") %>"><%= user.initials %></button>
@@ -53,6 +56,7 @@
     <% if doctor %>
       <a href="/doctor"><%= t("layout.doctor") %></a>
     <% end %>
+    <a href="/help"><%= t("help.open") %></a>
     <%== render("layouts/_sign_out") %>
   </nav>
 <% end %>

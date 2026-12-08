@@ -293,6 +293,51 @@
   [data-page-part="head"] { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
   [data-page-part="lede"] { margin-top: 6px; color: var(--muted-foreground); max-width: 62ch; }
   [data-page-part="actions"] { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  [data-page-part="help"] { margin-top: 6px; }
+
+  /* ---------- Help link: a quiet pointer into the guide, never a button ---------- */
+  [data-component="help-link"] { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-component="help-link"]:hover { color: var(--foreground); }
+  [data-component="help-link"] [data-component="icon"] { width: 14px; height: 14px; }
+  [data-queue-part="foot"] [data-component="help-link"] { margin-left: auto; font-size: 12px; line-height: 16px; }
+
+  /* ---------- Help prose: app/help/*.html, generated from docs/ (no classes, only elements) ---------- */
+  [data-component="prose"] { max-width: 72ch; }
+  [data-component="prose"] :is(h1, h2, h3, h4)[id] { scroll-margin-top: 72px; }
+  [data-component="prose"] h1 { margin-bottom: 12px; }
+  [data-component="prose"] h2 { font-size: 17px; line-height: 24px; margin: 40px 0 10px; padding-top: 20px; border-top: 1px solid var(--border); }
+  [data-component="prose"] h3 { font-size: 15px; line-height: 22px; font-weight: 600; margin: 28px 0 8px; }
+  [data-component="prose"] h4 { font-weight: 600; margin: 20px 0 6px; }
+  [data-component="prose"] p,
+  [data-component="prose"] ul,
+  [data-component="prose"] ol,
+  [data-component="prose"] pre,
+  [data-component="prose"] blockquote { margin: 0 0 12px; }
+  [data-component="prose"] ul { list-style: disc; padding-left: 22px; }
+  [data-component="prose"] ol { list-style: decimal; padding-left: 22px; }
+  [data-component="prose"] li { margin: 4px 0; }
+  [data-component="prose"] li > p { margin-bottom: 6px; }
+  [data-component="prose"] li::marker { color: var(--muted-foreground); }
+  [data-component="prose"] strong { font-weight: 600; }
+  [data-component="prose"] a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+  [data-component="prose"] a:hover { text-decoration-color: currentColor; }
+  [data-component="prose"] blockquote { padding-left: 14px; border-left: 1px solid var(--border); color: var(--muted-foreground); }
+  [data-component="prose"] :not(pre) > code { font-size: 12.5px; padding: 1px 4px; border-radius: 4px; background: var(--muted); overflow-wrap: anywhere; }
+  [data-component="prose"] pre { padding: 12px 14px; background: var(--muted); border-radius: var(--radius-sm); overflow-x: auto; line-height: 20px; }
+  [data-component="prose"] pre code { font-size: 12.5px; white-space: pre; }
+  [data-component="prose"] table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 16px; font-size: 13px; line-height: 18px; }
+  [data-component="prose"] th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted-foreground); padding: 8px 20px 8px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  [data-component="prose"] td { padding: 10px 20px 10px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  [data-component="prose"] :is(th, td):last-child { padding-right: 0; }
+  /* A header name in a table's first column stays on one line; the table scrolls instead. */
+  [data-component="prose"] td:first-child code { white-space: nowrap; overflow-wrap: normal; }
+  [data-component="prose"] hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
+  /* The generated "Contents": the guide's sections as one hairline list. */
+  [data-help-part="toc"] { margin: 20px 0 8px; border-top: 1px solid var(--border); }
+  [data-help-part="toc"] ul { list-style: none; padding: 0; margin: 0; columns: 2 220px; column-gap: 32px; }
+  [data-help-part="toc"] li { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--border); break-inside: avoid; }
+  [data-help-part="toc"] a { text-decoration: none; }
+  [data-help-part="toc"] a:hover { text-decoration: underline; }
 
   /* ---------- Auth layout: one centered column, no top bar, no card ---------- */
   [data-layout-part="auth"] { width: 100%; max-width: var(--container-auth); margin: 0 auto; padding: 64px 16px 72px; }
