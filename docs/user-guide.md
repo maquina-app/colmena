@@ -145,7 +145,7 @@ The agent's **Memory** tab lists every key with its size, its trust and the run 
 
 **Retention.** When Team, Instance sets a retention period, entries not updated within it are deleted with old run content. Without one, they are kept until someone deletes them.
 
-**On the run page.** A run's Steps show which keys it saved and deleted ("Saved to memory: 2 keys"), or, for a failed or cancelled run, which changes weren't saved ("Memory changes weren't saved: 1 key"). A run that finishes when the agent's memory is full (200 keys or 1 MB) saves nothing and says so.
+**On the run page.** A run's Steps show which keys it saved and deleted ("Saved to memory: 2 keys", or "Deleted from memory: 1 key" when it only deleted), or, for a failed or cancelled run, which changes weren't saved ("Memory changes weren't saved: 1 key"). A run that finishes when the agent's memory is full (200 keys or 1 MB) saves nothing and says so.
 
 ### Approving and activating (four eyes)
 

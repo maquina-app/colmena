@@ -9,7 +9,9 @@ require "json"
 # values. `trusted` records whether the run that wrote it had trusted input; reading an untrusted
 # entry makes the reader untrusted (Run#taint!).
 class AgentMemory < ActiveRecord::Base
-  KEY = /\A[a-z0-9_.-]{1,64}\z/
+  # Like the worker's Colmena::Memory::KEY: never only dots, which a URL path treats as a step
+  # (the key page and Delete couldn't reach "." or "..").
+  KEY = /\A(?!\.+\z)[a-z0-9_.-]{1,64}\z/
   MAX_VALUE_BYTES = 16_384
   MAX_KEYS = 200
   MAX_BYTES = 1_048_576

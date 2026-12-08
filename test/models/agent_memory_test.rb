@@ -140,6 +140,8 @@ class AgentMemoryTest < ColmenaTest
     refute_includes raw, "maria@example.com"
     assert_equal({"email" => "maria@example.com"}, memory.reload.value)
     refute AgentMemory.new(package: @version.package, key: "Bad Key", value: 1, byte_size: 1).valid?
+    [".", "..", "..."].each { refute AgentMemory.valid_key?(it), it }
+    assert AgentMemory.valid_key?("customer.42")
     refute AgentMemory.new(package: @version.package, key: "big", value: "x" * 16_384, byte_size: 16_386).valid?
     assert_nil AgentMemory.byte_size_of(Float::NAN)
   end

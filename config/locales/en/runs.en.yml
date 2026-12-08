@@ -153,6 +153,9 @@ en:
       memory_discarded:
         one: "Memory changes weren't saved: 1 key"
         other: "Memory changes weren't saved: %{count} keys"
+      memory_deleted:
+        one: "Deleted from memory: 1 key"
+        other: "Deleted from memory: %{count} keys"
       memory_deleted_keys: "deleted: %{keys}"
       and_more: "%{list} and %{count} more"
       memory_limits:

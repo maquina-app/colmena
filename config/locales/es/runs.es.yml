@@ -153,6 +153,9 @@ es:
       memory_discarded:
         one: "Los cambios a la memoria no se guardaron: 1 clave"
         other: "Los cambios a la memoria no se guardaron: %{count} claves"
+      memory_deleted:
+        one: "Borró de la memoria: 1 clave"
+        other: "Borró de la memoria: %{count} claves"
       memory_deleted_keys: "borró: %{keys}"
       and_more: "%{list} y %{count} más"
       memory_limits:

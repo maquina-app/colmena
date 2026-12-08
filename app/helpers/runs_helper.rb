@@ -199,12 +199,15 @@ module RunsHelper
   # "200 keys" or "1 MB": the agent memory limit a done run's writes went over.
   def memory_limit(limit) = t((limit == "keys") ? "runs.events.memory_limits.keys" : "runs.events.memory_limits.bytes")
 
-  # "Saved to memory: 2 keys" over "last_seen_at, cursor; deleted: draft".
+  # "Saved to memory: 2 keys" (the keys saved) over "last_seen_at, cursor; deleted: draft"; a run
+  # that only deleted reads "Deleted from memory: 1 key" over "draft".
   def memory_saved_words(data)
     saved = Array(data["saved"])
     deleted = Array(data["deleted"])
+    return [t("runs.events.memory_deleted", count: deleted.size), memory_keys(deleted)] if saved.empty?
+
     sub = [memory_keys(saved), deleted.any? ? t("runs.events.memory_deleted_keys", keys: memory_keys(deleted)) : nil].compact.join("; ")
-    [t("runs.events.memory_saved", count: saved.size + deleted.size), sub.presence]
+    [t("runs.events.memory_saved", count: saved.size), sub]
   end
 
   # "a, b, c", the first EVENT_KEYS_SHOWN then "and N more"; nil without keys.
