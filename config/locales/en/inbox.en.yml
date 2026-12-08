@@ -55,6 +55,7 @@ en:
         one: "Sending in %{count} second. Until then you can undo it."
         other: "Sending in %{count} seconds. Until then you can undo it."
       undo: "Undo"
+      not_sent: "Nothing was sent."
       send_answer: "Send answer"
       approval_note: "Nothing runs until you approve."
       pay_note: "Payments can't be approved always."

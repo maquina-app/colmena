@@ -31,6 +31,9 @@ class InboxPageTest < RouteTest
       assert_includes body, %(data-controller="decline undo")
       assert_equal 2, body.scan(%(data-action="submit->undo#hold turbo:submit-end->undo#settle")).size, "approve and approve always"
       assert_includes body, pending
+      assert_includes body, %(data-undo-target="count"), "the pending line counts down"
+      assert_includes body, "turbo:before-visit@document->undo#flush pagehide@window->undo#flush", "leaving mid-window sends, never drops"
+      assert_includes body, %(<p class="sr-only" role="status" data-undo-target="status"></p>)
     end
   end
 
