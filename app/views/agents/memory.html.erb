@@ -1,5 +1,5 @@
 <%# The Memory tab: the agent's Colmena.memory entries by key, never their values (only the key
-    page decrypts one). Locals: package, memories (AgentMemory.listed, at most MAX_KEYS). %>
+    page decrypts one, and only owners and maintainers open it). Locals: package, memories (AgentMemory.listed, at most MAX_KEYS). %>
 <%== render("agents/_head", locals: {package:, current: "memory", memory_count: memories.size}) %>
 <% manage = can?(:manage_packages) %>
 
@@ -18,7 +18,13 @@
     <% memories.each do |memory| %>
       <% variant, label = memory_trust(memory) %>
       <% cells = capture_erb do %>
-        <td data-row-list-part="title"><a href="<%= memory_path(package, memory.key) %>" data-mono="true"><%= memory.key %></a></td>
+        <td data-row-list-part="title">
+          <% if manage %>
+            <a href="<%= memory_path(package, memory.key) %>" data-mono="true"><%= memory.key %></a>
+          <% else %>
+            <span data-mono="true"><%= memory.key %></span>
+          <% end %>
+        </td>
         <td data-agents-part="num"><%= memory_size(memory.byte_size) %></td>
         <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
         <td data-agents-part="nowrap">

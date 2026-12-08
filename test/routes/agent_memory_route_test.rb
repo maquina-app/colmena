@@ -2,8 +2,8 @@
 
 require "test_helper"
 
-# The agent's Memory tab: every role reads keys and values; owners and maintainers delete a key
-# or clear them all, each with its audit event.
+# The agent's Memory tab: every role reads keys; owners and maintainers read a value, delete a
+# key or clear them all, each with its audit event.
 class AgentMemoryRouteTest < RouteTest
   VALUE = "Laura prefers WhatsApp"
   ROLES = %i[owner maintainer operator viewer].freeze
@@ -17,7 +17,7 @@ class AgentMemoryRouteTest < RouteTest
 
   def manage_markup = %(commandfor="clear-memory")
 
-  test "every role reads the list and a key's value; only owners and maintainers see Delete and Clear" do
+  test "every role reads the list; only owners and maintainers open a value and see Delete and Clear" do
     ROLES.each do |role|
       users(role).update_column(:locale, "en")
       sign_in_as users(role)
@@ -25,7 +25,7 @@ class AgentMemoryRouteTest < RouteTest
       get "/agents/support-triage/memory"
       assert_equal 200, last_response.status, role
       body = last_response.body
-      assert_includes body, %(href="/agents/support-triage/memory/customer_note"), role
+      assert_includes body, "customer_note", role
       assert_includes body, "1.2 KB", role
       assert_includes body, "10 B", role
       assert_includes body, "from a webhook", role
@@ -34,18 +34,24 @@ class AgentMemoryRouteTest < RouteTest
       assert_match %r{Memory <span data-tabs-part="count">2</span>}, body, role
       refute_includes body, "Laura", "the list never shows a value (#{role})"
       manager = %i[owner maintainer].include?(role)
+      assert_equal manager, body.include?(%(href="/agents/support-triage/memory/customer_note")), role
       assert_equal manager, body.include?(manage_markup), role
       assert_equal manager, body.include?(%(aria-label="Delete cursor")), role
 
       get "/agents/support-triage/memory/customer_note"
-      assert_equal 200, last_response.status, role
-      assert_includes last_response.body, VALUE, role
-      assert_equal manager, last_response.body.include?(%(action="/agents/support-triage/memory/customer_note")), role
+      if manager
+        assert_equal 200, last_response.status, role
+        assert_includes last_response.body, VALUE, role
+        assert_includes last_response.body, %(action="/agents/support-triage/memory/customer_note"), role
+      else
+        assert_equal 403, last_response.status, role
+        refute_includes last_response.body, VALUE, role
+      end
     end
   end
 
   test "a structured value is pretty JSON; an unknown or malformed key is 404" do
-    sign_in_as users(:viewer)
+    sign_in_as users(:maintainer)
     get "/agents/support-triage/memory/cursor"
     assert_includes last_response.body, %(<pre data-agents-part="code">{\n  &quot;page&quot;: 4\n}</pre>)
 

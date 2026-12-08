@@ -137,7 +137,7 @@ Each version asks for a model provider and model, plus every MCP server and secr
 
 Packages that declare `capabilities.memory` keep small JSON values between runs with `Colmena.memory`: a cursor, the last time they looked, a note about a customer. Memory belongs to the agent, not to a version, so a new version reads what the old one saved. How a package uses it is in the author guide's [Memory between runs](package-author-guide.md#memory-between-runs).
 
-The agent's **Memory** tab lists every key with its size, its trust and the run that last saved it. Click a key to see its value. Everyone on the team can read memory, values included.
+The agent's **Memory** tab lists every key with its size, its trust and the run that last saved it. Everyone on the team sees the keys; owners and maintainers can click a key to see its value, since a value may hold personal data an agent saved.
 
 **Trust.** A green dot, **trusted**, means a run with trusted input saved it. A grey dot, **from a webhook**, means a run with untrusted input (a webhook) saved it, and any run that reads it becomes untrusted from then on: its writes, shell commands, fetches and MCP calls ask a person first. There is no way to mark an entry trusted; deleting it is the only way to clear it, and the next run that needs it saves it again.
 
