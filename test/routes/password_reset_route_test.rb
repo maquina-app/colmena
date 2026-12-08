@@ -189,6 +189,16 @@ class PasswordResetRouteTest < RouteTest
     assert_equal({"via" => "email"}, AuditEvent.where(action: "password.reset_issued").last.data)
   end
 
+  # The per-email throttle (config/rack_attack.rb) reads only the form body, so the route must too.
+  test "an address in the query string sends nothing" do
+    Setting.current.update_column(:public_url, PUBLIC_URL)
+    post "/password/reset?email_address=victor%40example.com", {}, SAME_ORIGIN.merge("colmena.mailer" => @mailer)
+
+    assert last_response.redirect?
+    assert_empty @outbox.sent
+    assert_equal 0, PasswordReset.count
+  end
+
   test "a failing delivery is logged by class only and still redirects" do
     Setting.current.update_column(:public_url, PUBLIC_URL)
     io = StringIO.new

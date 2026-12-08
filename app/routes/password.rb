@@ -50,7 +50,8 @@ App.hash_branch(:public, "password") do |r|
     r.post true do
       next unless password_email?(mailer, public_url)
 
-      email_address = r.params["email_address"].to_s.strip
+      # The body only, never the query string: the per-email throttle (LOGIN_EMAIL) reads the body.
+      email_address = r.POST["email_address"].to_s.strip
       user = User.active.find_by(email_address:) unless email_address.empty?
       if user
         message = PasswordReset.issue!(user:, by: nil, via: "email").email(base: public_url, team: team_name)
