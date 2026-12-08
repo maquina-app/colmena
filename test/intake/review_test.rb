@@ -153,7 +153,6 @@ class ReviewTest < ColmenaTest
     FileUtils.rm_rf(app) if app
   end
 
-
   test "an added memory capability is a medium new_capability finding, none when both declare it" do
     active = package_versions(:triage_140)
     version = package_versions(:triage_150)

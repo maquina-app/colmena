@@ -40,5 +40,4 @@ class ToolCtxTest < Minitest::Test
     assert_instance_of Colmena::Memory, ctx.memory
     assert_raises(Colmena::MemoryUnavailable, "outside a run") { ctx.memory.get("k") }
   end
-
 end

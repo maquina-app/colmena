@@ -161,7 +161,6 @@ class RunTest < ColmenaTest
     assert_equal [nil, :schema, {pointer: "/"}], Run.parse_input(%({}), version:)
   end
 
-
   test "taint! flips trusted_input once and records memory_tainted" do
     broadcaster = Colmena::Broadcaster.new
     inbox = broadcaster.subscribe("inbox")

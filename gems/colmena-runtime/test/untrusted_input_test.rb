@@ -132,5 +132,4 @@ class UntrustedInputTest < Minitest::Test
     assert_includes trusted_tools, "web_search"
     assert_empty untrusted_tools
   end
-
 end

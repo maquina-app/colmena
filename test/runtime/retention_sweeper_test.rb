@@ -58,5 +58,4 @@ class RetentionSweeperTest < ColmenaTest
     assert_equal %w[fresh], AgentMemory.pluck(:key)
     assert_includes log.string, "event=retention.memories_purged count=1"
   end
-
 end
