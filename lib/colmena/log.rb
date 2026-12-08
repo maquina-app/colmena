@@ -6,7 +6,7 @@ module Colmena
   # data or a secret, as a backstop for what an allowlisted key may carry (an exception message,
   # a path). Never log bodies, params, headers, prompts, completions or tool arguments.
   class Log
-    ALLOWED_KEYS = %i[event method host path status duration_ms count bytes locale error_class error_message backtrace run_id package_version_id channel reason].freeze
+    ALLOWED_KEYS = %i[event method host path status duration_ms count bytes locale error_class error_message backtrace run_id package_version_id channel reason memory_key].freeze
     FILTERED = "[FILTERED]"
 
     # Order matters: the long, specific shapes go before the shorter ones they contain.

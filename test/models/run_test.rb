@@ -161,6 +161,21 @@ class RunTest < ColmenaTest
     assert_equal [nil, :schema, {pointer: "/"}], Run.parse_input(%({}), version:)
   end
 
+
+  test "taint! flips trusted_input once and records memory_tainted" do
+    broadcaster = Colmena::Broadcaster.new
+    inbox = broadcaster.subscribe("inbox")
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)
+    Run.claim(run.id, broadcaster:)
+
+    assert run.reload.taint!(key: "last_seen_at", broadcaster:)
+    refute run.taint!(key: "other", broadcaster:), "already untrusted"
+
+    refute run.reload.trusted_input
+    assert_equal [["memory_tainted", {"key" => "last_seen_at"}]], run.events.where(kind: "memory_tainted").map { [it.kind, it.payload] }
+    assert_equal({tainted: run.id}, inbox.pop(timeout: 0))
+  end
+
   private
 
   def start(payload: {}) = Run.start!(version: @version, payload:, started_by: users(:operator), broadcaster: @broadcaster)

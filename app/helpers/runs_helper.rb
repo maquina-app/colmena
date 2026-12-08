@@ -10,7 +10,7 @@ module RunsHelper
   TABS = %w[steps conversation input].freeze
   # The trace dot each event kind shows (a tool's depends on whether it worked).
   EVENT_STATES = {"started" => "todo", "model_call" => "todo", "held" => "wait", "decided" => "ok", "limit" => "fail", "cancelled" => "todo",
-                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok"}.freeze
+                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok", "memory_tainted" => "todo", "memory_dropped" => "todo"}.freeze
 
   # [variant, label] for components/status.
   def run_status(run) = [STATUS_VARIANTS.fetch(run.status), t("runs.status.#{run.status}")]
@@ -163,6 +163,8 @@ module RunsHelper
     when "cancelled" then [data["by"] ? t("runs.events.cancelled_by", name: data["by"]) : t("runs.events.cancelled"), nil]
     when "interrupted" then [t("runs.events.interrupted"), nil]
     when "failed" then [t("runs.events.failed"), data["error"].to_s.presence]
+    when "memory_tainted" then [t("runs.events.memory_tainted", key: data["key"].to_s), nil]
+    when "memory_dropped" then [t("runs.events.memory_dropped", limit: memory_limit(data["limit"])), nil]
     else [t("runs.events.finished"), nil]
     end
   end
@@ -188,6 +190,9 @@ module RunsHelper
     verb = PackageVersion::TOOL_CAPABILITIES.include?(capability) ? t("runs.events.verbs.#{capability}") : capability
     [t("runs.events.held", tool:), t("runs.events.held_sub", tool:, verb:)]
   end
+
+  # "200 keys" or "1 MB": the agent memory limit a done run's writes went over.
+  def memory_limit(limit) = t((limit == "keys") ? "runs.events.memory_limits.keys" : "runs.events.memory_limits.bytes")
 
   def limit_text(data)
     if data["reason"] == "max_cost" then t("runs.events.limit_cost", usd: format("$%.2f", data["usd"].to_f))

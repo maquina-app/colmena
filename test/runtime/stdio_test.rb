@@ -28,6 +28,7 @@ class StdioTest < ColmenaTest
     assert_nil problem
     assert_equal({"transport" => "stdio", "command" => "npx -y @modelcontextprotocol/server-filesystem /srv/data",
                   "allow" => %w[get_issue list_comments]}, configuration["mcp"]["linear"])
+    assert_equal false, configuration["memory"], "capabilities.memory isn't declared"
 
     assert @server.update_by({"command" => "npx -y @modelcontextprotocol/server-filesystem /srv/other"}, by: users(:maintainer))
     assert_equal({reconfigure: [@version.id]}, @supervisors.pop(timeout: 0), "a command edit restarts the worker")

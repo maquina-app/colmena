@@ -153,6 +153,24 @@ class ReviewTest < ColmenaTest
     FileUtils.rm_rf(app) if app
   end
 
+
+  test "an added memory capability is a medium new_capability finding, none when both declare it" do
+    active = package_versions(:triage_140)
+    version = package_versions(:triage_150)
+    with_memory = ->(v) { v.update_column(:manifest, v.manifest.merge("capabilities" => v.manifest["capabilities"].merge("memory" => true))) }
+    with_memory.call(version)
+
+    memory = Intake::Review.changes(version, active).select { it["data"]["capability"] == "memory" }
+    assert_equal [["s6", "new_capability", "medium", "nexo.yml"]], memory.map { it.values_at("stage", "category", "severity", "path") }
+    assert_equal({"capability" => "memory", "reason" => "memory", "key" => "capabilities.memory", "from" => "1.4.0"}, memory.sole["data"])
+    assert version.diff_against(active).additions?
+    I18n.with_locale(:en) { assert_includes version.diff_against(active).sentence, "memory between runs" }
+    I18n.with_locale(:es) { assert_includes version.diff_against(active).sentence, "memoria entre corridas" }
+
+    with_memory.call(active)
+    assert_empty Intake::Review.changes(version, active).select { it["data"]["capability"] == "memory" }
+  end
+
   private
 
   def turn_on!

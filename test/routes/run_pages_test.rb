@@ -42,6 +42,24 @@ class RunPagesTest < RouteTest
     end
   end
 
+  test "memory events render in es and en" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    run.reload.taint!(key: "last_seen_at")
+    run.record_event!("memory_dropped", {"limit" => "keys"})
+    texts = {"es" => ["Leyó “last_seen_at” de la memoria, guardada por una corrida no confiable.", "la memoria del agente está llena (200 claves)"],
+             "en" => ["Read “last_seen_at” from memory, saved by an untrusted run. From here on it asks before acting.",
+               "Its memory changes weren&#39;t saved: the agent&#39;s memory is full (200 keys)."]}
+    owner = users(:owner)
+    texts.each do |locale, expected|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      assert_equal 200, last_response.status
+      expected.each { assert_includes last_response.body, it, locale }
+    end
+  end
+
   test "event partials render each type" do
     run = finished_run
     users(:viewer).update_column(:locale, "en")

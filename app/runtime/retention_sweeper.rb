@@ -6,8 +6,9 @@ require_relative "../../lib/colmena/log"
 module Runtime
   # Hourly: when Setting#run_retention_days is set, purges the content of runs finished before
   # that many days ago (events, messages, payload, result, error), BATCH runs per short
-  # transaction. Run rows and usage records stay: they are the cost history. Webhook deliveries
-  # are pruned every hour too (Delivery.prune!), whatever the setting.
+  # transaction. Run rows and usage records stay: they are the cost history. With the same setting,
+  # agent memory entries not written within that many days are deleted (#purge_memories). Webhook
+  # deliveries are pruned every hour too (Delivery.prune!), whatever the setting.
   class RetentionSweeper
     EVERY = 3600
     BATCH = 500
@@ -41,11 +42,23 @@ module Runtime
       pruned
     end
 
+    # Agent memory entries whose last write is older than run_retention_days; none while the
+    # setting is nil. Returns how many were deleted.
+    def purge_memories(now: Time.current)
+      days = Setting.current&.run_retention_days
+      return 0 unless days
+
+      purged = AgentMemory.where(updated_at: ...(now - days.days)).delete_all
+      @log.info("retention.memories_purged", count: purged) if purged.positive?
+      purged
+    end
+
     # Returns how many runs were purged.
     def sweep(now: Time.current)
       days = Setting.current&.run_retention_days
       return 0 unless days
 
+      purge_memories(now:)
       cutoff = now - days.days
       purged = 0
       loop do
