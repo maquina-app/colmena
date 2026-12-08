@@ -20,6 +20,7 @@ es:
     dialog:
       close: "Cerrar"
   layout:
+    skip: "Ir al contenido"
     doctor: "Diagnóstico"
     theme: "Cambiar tema"
     menu: "Menú"

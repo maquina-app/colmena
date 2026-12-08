@@ -5,7 +5,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><%= document_title %></title>
+    <title><%= document_title(yield) %></title>
     <meta name="turbo-refresh-method" content="morph">
     <meta name="turbo-refresh-scroll" content="preserve">
     <% if locals[:no_cache] %>
@@ -18,6 +18,7 @@
     <%== javascript_importmap_tags %>
   </head>
   <body class="min-h-screen bg-background text-foreground">
+    <a href="#main" data-layout-part="skip"><%= t("layout.skip") %></a>
     <%== render("layouts/_topbar") %>
     <div data-layout-part="flash">
       <% if flash["notice"] %>
@@ -28,13 +29,13 @@
       <turbo-stream-source id="inbox-count-source" src="/inbox/count" data-turbo-permanent></turbo-stream-source>
     <% end %>
     <% if locals[:desk] %>
-      <div data-layout-part="desk">
+      <main id="main" data-layout-part="desk">
         <%== yield %>
-      </div>
+      </main>
     <% else %>
-      <div data-layout-part="page">
+      <main id="main" data-layout-part="page">
         <%== yield %>
-      </div>
+      </main>
     <% end %>
   </body>
 </html>

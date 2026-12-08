@@ -304,6 +304,9 @@
   [data-layout-part="mobile-nav"] a { padding: 8px 0; color: var(--foreground); }
 
   /* ---------- Page ---------- */
+  /* Skip link: off-screen until focused, then the first thing in the top-left corner. */
+  [data-layout-part="skip"] { position: absolute; left: 8px; top: -48px; z-index: 50; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-foreground); font-size: 14px; }
+  [data-layout-part="skip"]:focus { top: 8px; }
   [data-layout-part="page"] { max-width: var(--container-page); margin: 0 auto; padding: 40px 32px 72px; }
   [data-layout-part="narrow"] { max-width: var(--container-narrow); margin-inline: auto; }
   [data-page-part="head"] { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }

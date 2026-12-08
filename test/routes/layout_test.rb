@@ -11,7 +11,19 @@ class LayoutTest < RouteTest
     assert_includes last_response.body, %(href="/doctor")
     assert_includes last_response.body, "Diagnóstico"
     assert_includes last_response.body, %(aria-label="Cambiar tema")
-    assert_includes last_response.body, %(<div data-layout-part="page">)
+    assert_includes last_response.body, %(<main id="main" data-layout-part="page">)
+  end
+
+  test "each page's title leads with its heading, and a skip link reaches the one main landmark" do
+    sign_in_as users(:viewer)
+    get "/runs"
+    body = last_response.body
+    assert_includes body, "<title>Runs · Equipo Maquina · Colmena</title>"
+    assert_includes body, %(<a href="#main" data-layout-part="skip">Skip to content</a>)
+    assert_equal 1, body.scan("<main").size
+
+    get "/inbox"
+    assert_equal 1, last_response.body.scan("<main").size, "the Inbox desk is the main landmark, its pane is not another"
   end
 
   test "top bar renders in English" do
