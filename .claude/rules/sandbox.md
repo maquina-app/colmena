@@ -1,0 +1,22 @@
+---
+paths:
+  - "app/intake/**"
+  - "app/workers/**"
+  - "gems/colmena-runtime/**"
+  - "gems/nexo_pack/lib/nexo_pack/archive.rb"
+  - "lib/colmena/doctor.rb"
+  - "Dockerfile"
+---
+
+# Sandbox and worker gotchas
+
+- Inside `Intake::Sandbox` on Landlock, path-based `File.chmod`/`File.utime` fail with `Errno::EPERM` while `File#chmod` on an open descriptor works (nexo_pack's `Archive` uses it). A grant for a path that doesn't exist raises `MXC::UnsupportedError` ("cannot be granted"), so grant only existing paths (`Intake::Cell` skips a missing package file).
+- A sandboxed command starts with an empty environment and sees only system dirs plus its grants: without Ruby's prefix in `readable`, `ruby` itself is "Permission denied".
+- On macOS, Seatbelt refuses `/etc/resolv.conf` unless granted, and nexo_pack loads it via json_schemer → net/http → resolv (every intake ended `cell_failed` with `Errno::EPERM`); the policy grants that file. Seatbelt blocks loopback even with `network true`, so a test can't build a leaky sandbox there: override `network_escape?` in a subclass.
+- The same Landlock refusal hits a package's `bundle install` in the worker sandbox: the linker's chmod (mkmf: "The compiler failed to generate an executable file"), `/usr/bin/install -m`, and a utime on a missing file (EPERM, so `FileUtils.touch` never creates it). `Colmena::FdChmod` handles them and rides into child Rubies through `RUBYOPT`.
+- Without `CAP_KILL`, `MXC::Process#kill` silently does nothing to the worker user's processes and `#wait` hangs: the image's CMD grants `+kill`.
+- Landlock works in OrbStack's native arm64 containers but not under `--platform linux/amd64` emulation ("this kernel was built without it"): prove Landlock behaviour with a native build.
+- mxc sandboxes don't nest on Bubblewrap ("No permissions to create a new namespace") or Seatbelt (`sandbox_init` "Operation not permitted"). Landlock stacks inside either, so `Workers::Launch::NESTED` sends a Bubblewrap worker's shell commands to Landlock; on macOS they're refused (doctor: to do).
+- Bubblewrap mounts a private `/tmp` per command, so a write there exits 0 without reaching the host: assert on the host's files. mxc's Landlock backend gives each command its own `TMPDIR` (`/tmp/mxc-landlock-…`), so a test of a sandboxed command's environment must allow `TMPDIR`.
+- `colmena/worker` requires `mxc` (for `Colmena::ShellRunner`): a sibling gem whose tests load the worker needs `mxc` in its test group, or `LoadError: cannot load such file -- mxc`.
+- An `install_failed` or `reflect_failed` finding keeps only the exit code or error class. To see the real message, run `Workers::Launch.new(version.runtime_path, socket_dir:, install: true).run(*Intake::Installer::BUNDLE, timeout: 600) { nil }` (with a `Workers::Egress` broker, as `Installer#bundle` does) and print `result.stderr`, or send `{"type":"reflect"}` to an unsandboxed `colmena-worker --socket`.
