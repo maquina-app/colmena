@@ -505,6 +505,7 @@
   [data-home-part="title"] { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
   [data-home-part="title"] a { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-home-part="title"] a:hover { color: var(--foreground); }
+  [data-home-part="reason"] { max-width: 72ch; overflow-wrap: anywhere; }
   [data-home-part="line"] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 }
 

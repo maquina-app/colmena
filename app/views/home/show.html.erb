@@ -1,10 +1,17 @@
-<%# GET /: what needs a person, the latest runs and the agents. Locals: waiting (runs held for a
-    person), summary (Run::Summary), runs and packages (the first App::HOME_ROWS of each). %>
+<%# GET /: what needs a person (held runs, then recent failures), the latest runs and the agents.
+    Locals: waiting (runs held for a person), summary (Run::Summary), failures (Run.recent_failures),
+    runs and packages (the first App::HOME_ROWS of each). With nothing waiting, running an agent
+    is the page's one primary action. %>
 <div data-page-part="head">
   <div>
     <h1><%= team_name %></h1>
     <p data-page-part="lede"><%= runs_lede(summary) %></p>
   </div>
+  <% if waiting.zero? && can?(:run) && packages.any? %>
+    <div data-page-part="actions">
+      <%== render("components/button", locals: {label: t("runs.run_agent"), variant: "primary", href: "/agents"}) %>
+    </div>
+  <% end %>
 </div>
 
 <section data-home-part="section" aria-labelledby="home-inbox">
@@ -18,6 +25,31 @@
     <% end %>
   </div>
 </section>
+
+<% if failures.any? %>
+  <section data-home-part="section" aria-labelledby="home-failures">
+    <h2 id="home-failures"><%= t("home.failures") %></h2>
+    <% rows = capture_erb do %>
+      <% failures.each do |run| %>
+        <% variant, label = run_status(run) %>
+        <% cells = capture_erb do %>
+          <td data-row-list-part="lead">
+            <span data-row-list-part="title"><%= run.package.name %></span>
+            <% if (reason = run_failure_reason(run)) %>
+              <span data-row-list-part="sub" data-home-part="reason"><%= reason.truncate(140) %></span>
+            <% end %>
+          </td>
+          <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+          <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
+          <td data-row-list-part="end" data-muted="true" data-agents-part="nowrap"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(run.created_at) %></time></td>
+        <% end %>
+        <%== render("components/row_list/row", locals: {body: cells}) %>
+      <% end %>
+    <% end %>
+    <% columns = %w[agent status id].map { {label: t("runs.index.columns.#{it}")} } + [{label: t("runs.index.columns.when"), end: true}] %>
+    <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
+  </section>
+<% end %>
 
 <section data-home-part="section" aria-labelledby="home-runs">
   <div data-home-part="title">

@@ -9,6 +9,7 @@ en:
       other: "%{count} runs wait for a person"
     open_inbox: "Open the Inbox"
     nothing_waiting: "Nothing waits for a person."
+    failures: "Failed in the last 7 days"
     runs: "Recent runs"
     all_runs: "All runs"
     no_runs: "No runs yet."

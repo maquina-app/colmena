@@ -115,7 +115,7 @@ es:
       retry: "Reintentar"
       no_steps: "Todavía no hay pasos."
       reason: "Motivo:"
-      interrupted_reason: "El proceso del agente se detuvo antes de terminar, por un reinicio del servidor o una falla del proceso. Reintentar la vuelve a correr desde el principio."
+      interrupted_reason: "El proceso del agente se detuvo antes de terminar: el servidor se reinició o el proceso falló."
       no_steps_finished: "La ejecución terminó sin registrar pasos."
       earlier_steps: "Se muestran los últimos %{count} pasos."
       purged: "El contenido se borró después de %{days} días."

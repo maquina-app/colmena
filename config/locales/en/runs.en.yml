@@ -115,7 +115,7 @@ en:
       retry: "Retry"
       no_steps: "No steps yet."
       reason: "Reason:"
-      interrupted_reason: "The agent's process stopped before it finished, because the server restarted or the process crashed. Retrying runs it again from the start."
+      interrupted_reason: "The agent's process stopped before it finished: the server restarted or the process crashed."
       no_steps_finished: "The run finished without recording any steps."
       earlier_steps: "Showing the last %{count} steps."
       purged: "The content was deleted after %{days} days."

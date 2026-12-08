@@ -138,6 +138,7 @@ class App < Roda
         r.root do
           authorize! :read
           view "home/show", locals: {waiting: Run.suspended.count, summary: Run.summary,
+                                     failures: Run.recent_failures.limit(HOME_ROWS).includes(:package).to_a,
                                      runs: Run.newest_first.limit(HOME_ROWS).includes(:package, :package_version).to_a,
                                      packages: Package.includes(:active_version).order(:name).limit(HOME_ROWS).to_a}
         end

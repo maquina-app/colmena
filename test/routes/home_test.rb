@@ -21,6 +21,22 @@ class HomeTest < RouteTest
     assert_includes last_response.body, %(<table data-component="row_list">), "layout must output the view unescaped"
   end
 
+  test "home lists the week's failures with their reason and offers running an agent when nothing waits, in es and en" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    run.reload.finish!("failed", error: "Linear API returned 401 Unauthorized")
+    owner = users(:owner)
+    {"es" => ["Fallaron en los últimos 7 días", "Ejecutar un agente"], "en" => ["Failed in the last 7 days", "Run an agent"]}.each do |locale, (title, action)|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/"
+      body = last_response.body
+      assert_includes body, title, locale
+      assert_includes body, "Linear API returned 401 Unauthorized", locale
+      assert_includes body, action, locale
+    end
+  end
+
   test "renders in English for a user who chose it" do
     sign_in_as users(:viewer)
     get "/"

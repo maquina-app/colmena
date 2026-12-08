@@ -9,6 +9,7 @@ es:
       other: "%{count} ejecuciones esperan a una persona"
     open_inbox: "Abrir la bandeja"
     nothing_waiting: "Nada espera a una persona."
+    failures: "Fallaron en los últimos 7 días"
     runs: "Ejecuciones recientes"
     all_runs: "Todas las ejecuciones"
     no_runs: "Aún no hay ejecuciones."
