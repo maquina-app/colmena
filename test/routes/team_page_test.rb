@@ -30,7 +30,7 @@ class TeamPageTest < RouteTest
       sign_in_as users(name)
       get "/team/audit"
 
-      assert_includes last_response.body, %(href="#{path}" data-component="button")
+      assert_includes last_response.body, %(<a href="#{path}" aria-current="page">)
       assert_equal tabs, last_response.body[%r{<nav data-component="tabs">.*?</nav>}m].scan("<a ").size
     end
   end

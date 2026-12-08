@@ -51,7 +51,7 @@
               </form>
               <% unless user.owner? %>
                 <%== render("components/button", locals: {label: t("team.people.export"), variant: "ghost", size: "sm", href: "/users/#{user.id}/export"}) %>
-                <button type="button" data-component="button" data-variant="destructive" data-size="sm" command="show-modal" commandfor="remove-user-<%= user.id %>"><%= t("team.people.remove") %></button>
+                <button type="button" data-component="button" data-variant="destructive" data-size="sm" command="show-modal" commandfor="remove-user-<%= user.id %>" aria-label="<%= t("team.people.remove_for", name: user.display_name) %>"><%= t("team.people.remove_short") %></button>
               <% end %>
             </div>
           </td>

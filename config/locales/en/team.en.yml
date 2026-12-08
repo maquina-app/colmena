@@ -36,6 +36,8 @@ en:
       role_of: "Role of %{name}"
       export: "Export data"
       remove: "Remove from team"
+      remove_short: "Remove"
+      remove_for: "Remove %{name} from the team"
       remove_title: "Remove %{name}?"
       remove_body: "Their personal data is erased and their sessions are closed. Their history stays."
       invitation_expires:

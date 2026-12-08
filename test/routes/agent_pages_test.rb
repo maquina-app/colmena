@@ -19,7 +19,7 @@ class AgentPagesTest < RouteTest
 
     assert_equal 200, last_response.status
     body = last_response.body
-    assert_includes body, %(<span data-finding-part="word" class="text-attention">Warning</span>)
+    assert_includes body, %(<span data-finding-part="word" class="text-running-text">Warning</span>)
     assert_includes body, %(<span data-finding-part="word" class="text-muted-foreground">Note</span>)
     assert_includes body, "New write permission: update_ticket_status"
     assert_includes body, "Not in 1.4.0."

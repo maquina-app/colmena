@@ -203,7 +203,8 @@
   [data-component="row_list"] th:last-child,
   [data-component="row_list"] td:last-child { padding-right: 0; }
   [data-component="row_list"] tbody tr:hover td { background: var(--muted); }
-  [data-row-list-part="end"] { text-align: right; }
+  [data-row-list-part="end"],
+  [data-component="row_list"] th[data-row-list-part="end"] { text-align: right; }
   [data-row-list-part="title"] { font-weight: 500; color: var(--foreground); }
   [data-row-list-part="sub"] { display: block; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   /* A stacked list under 640px: each row is a wrapped block (lead cell on its own line first,
@@ -294,6 +295,7 @@
   [data-layout-part="nav"] a:hover { color: var(--foreground); text-decoration: none; }
   [data-layout-part="nav"] a[aria-current="page"] { color: var(--foreground); font-weight: 500; border-bottom-color: var(--brand); }
   [data-layout-part="end"] { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  [data-layout-part="end"] > [data-layout-part="nav"] { align-self: stretch; margin-right: 12px; }
 
   /* Mobile nav: a popover sheet under the top bar. */
   #mobile-nav[popover],
@@ -452,7 +454,8 @@
   [data-team-part="aside"] [data-component="facts"] { grid-template-columns: 110px minmax(0, 1fr); font-size: 13px; line-height: 18px; }
   [data-team-part="role"] { width: auto; height: 32px; }
   [data-team-part="seen"] { white-space: nowrap; }
-  [data-team-part="actions"] { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  [data-team-part="actions"] { display: inline-flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-end; }
+  [data-team-part="actions"] [data-component="button"][data-variant="destructive"] { border-color: transparent; }
   [data-team-part="dialog-form"] { margin-top: 16px; }
 
   [data-team-part="audit"] [data-trace-part="step"] { grid-template-columns: 128px 16px minmax(0, 1fr); }
@@ -499,8 +502,6 @@
     [data-team-part="split"],
     [data-team-part="grid"] { grid-template-columns: minmax(0, 1fr); }
     [data-team-part="audit"] [data-trace-part="step"] { grid-template-columns: 88px 16px minmax(0, 1fr); }
-    /* The list scrolls sideways here anyway: keep each row's actions on one line. */
-    [data-team-part="actions"] { flex-wrap: nowrap; }
   }
 }
 
