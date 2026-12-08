@@ -95,7 +95,7 @@ intent: >
 
 Colmena loads `entry` and looks at the Nexo classes it defined:
 
-- **One `Nexo::Workflow`**: Colmena runs it. `call(payload)` gets the run's input as a Hash with Symbol top-level keys, and what it returns is the run's result.
+- **One `Nexo::Workflow`**: Colmena runs it. `call(payload)` gets the run's input as a Hash with Symbol top-level keys, and what it returns is the run's result: any JSON value (an object, an array, a string such as a rendered report, a number or a boolean), at most 1 MiB once encoded. A string shows on the run page as text.
 - **No workflow and one `Nexo::Agent`**: Colmena runs the agent with the input as a fenced JSON block, and the agent's reply is the result.
 - **Anything else** (two workflows, or two agents and no workflow): every run fails with `target_ambiguous`.
 

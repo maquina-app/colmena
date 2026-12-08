@@ -59,6 +59,27 @@ class RunFlowTest < RouteTest
     assert_includes last_response.body, "$0.004"
   end
 
+  test "a workflow's text result is kept and shown as text" do
+    report = "# Weekly report\n\nTwo issues closed & one opened."
+    run = Run.create!(package: @version.package, package_version: @version, source: "manual", started_by: users(:operator), payload: {})
+
+    dispatch(connect(FakeWorker.done(result: report)), replies: 5)
+
+    assert_equal ["done", report], [run.reload.status, run.result]
+    sign_in_as users(:operator)
+    get "/runs/#{run.id}/input"
+    assert_includes last_response.body, %(<pre data-agents-part="code" data-wrap="true"># Weekly report\n\nTwo issues closed &amp; one opened.</pre>)
+    refute_includes last_response.body, %("# Weekly report)
+  end
+
+  test "a workflow's number or boolean result is kept" do
+    run = Run.create!(package: @version.package, package_version: @version, source: "manual", started_by: users(:operator), payload: {})
+
+    dispatch(connect(FakeWorker.done(result: false)), replies: 5)
+
+    assert_equal ["done", false], [run.reload.status, run.result]
+  end
+
   test "worker crash interrupts then retry" do
     sign_in_as users(:operator)
     post "/agents/support-triage/runs", {"input" => ""}, SAME_ORIGIN
