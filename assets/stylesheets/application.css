@@ -564,6 +564,8 @@
   [data-runs-part="pager"] { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding-top: 12px; font-size: 13px; color: var(--muted-foreground); }
   [data-runs-part="pager-buttons"] { display: flex; gap: 8px; }
   [data-runs-part="head"] { margin-bottom: 16px; }
+  [data-runs-part="reason"] { margin-top: 8px; max-width: 72ch; overflow-wrap: anywhere; }
+  [data-runs-part="reason"] > span { font-weight: 600; color: var(--destructive); }
   [data-runs-part="split"] { margin-top: 24px; }
   [data-runs-part="split"] section > [data-runs-part="muted"] { margin-bottom: 12px; }
   [data-runs-part="aside-title"] { margin-bottom: 8px; font-size: 13px; font-weight: 600; }

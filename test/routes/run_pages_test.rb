@@ -42,6 +42,38 @@ class RunPagesTest < RouteTest
     end
   end
 
+  test "a failed run names its error in the head, beyond the 200 characters its step keeps" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    error = "Linear API returned 401 Unauthorized. " + ("x" * 220) + " END"
+    run.reload.finish!("failed", error:)
+    owner = users(:owner)
+    {"es" => "Motivo:", "en" => "Reason:"}.each do |locale, label|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      assert_equal 200, last_response.status
+      assert_includes last_response.body, label, locale
+      assert_includes last_response.body, "x END", locale
+    end
+  end
+
+  test "an interrupted run explains itself and a run with no steps says so" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    run.reload.finish!("interrupted")
+    run.events.delete_all
+    owner = users(:owner)
+    {"es" => ["El proceso del agente se detuvo", "La ejecución terminó sin registrar pasos."],
+     "en" => ["The agent&#39;s process stopped", "The run finished without recording any steps."]}.each do |locale, expected|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      assert_equal 200, last_response.status
+      expected.each { assert_includes last_response.body, it, locale }
+    end
+  end
+
   test "memory saved and discarded steps render in es and en" do
     run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
     Run.claim(run.id)

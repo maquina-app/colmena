@@ -140,6 +140,14 @@ module RunsHelper
       run: "run_#{run.retry_of_id}", trigger: run_trigger_name(run), trust: run.trusted_input ? "" : t("runs.show.untrusted"))
   end
 
+  # Why a failed or interrupted run stopped, for the head: the stored error (the failed step keeps
+  # only its first 200 characters), or what an interruption means. Nil for any other run.
+  def run_failure_reason(run)
+    if run.failed? then run.error_message.presence
+    elsif run.interrupted? then t("runs.show.interrupted_reason")
+    end
+  end
+
   # [state, text, sub] for an event's trace step.
   def run_event_line(event)
     data = event.data
