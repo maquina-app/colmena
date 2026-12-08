@@ -233,6 +233,7 @@ en:
         unofferable_tool: "The permissions of %{name} never allow it, so Nexo leaves it out of what the model sees. Declare permissions :approve so a person decides each call, or :auto to let it run."
         unofferable_tool_fetch: "The permissions of %{name} never allow fetch, so Nexo gives the model no fetch tool. Declare permissions :approve or :auto, or drop the host from fetch_allow if only the package's own tools reach it."
         new_capability: "Not in %{from}. Webhook runs will ask a person before using it."
+        new_capability_read: "Not in %{from}. It's declared as a read, so webhook runs use it without asking a person."
         new_capability_memory: "Not in %{from}. Runs can keep values between runs; one saved by a webhook run makes the next run that reads it ask before acting."
         undeclared_memory: "The code calls Colmena.memory, but capabilities.memory isn't true in nexo.yml."
         new_capability_outputs: "Not in %{from}. Runs can save files that people download and that a trigger's \"Send outputs to\" URL receives."

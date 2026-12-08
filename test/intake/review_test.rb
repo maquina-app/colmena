@@ -153,6 +153,19 @@ class ReviewTest < ColmenaTest
     FileUtils.rm_rf(app) if app
   end
 
+  test "a new read tool says webhook runs use it without asking; a new write tool says they ask" do
+    finding = ->(capability, tool) { Finding.new(category: "new_capability", severity: "medium", stage: "s6", message: "x", data: Intake::Review.data_for(:added_capabilities, [capability, tool]).merge("from" => "1.4.0")) }
+
+    read, write = finding.call("read", "recall"), finding.call("write", "remember")
+    assert_equal "read", read.data["reason"]
+    refute write.data.key?("reason")
+    I18n.with_locale(:en) do
+      assert_equal ["New read permission: recall", "Not in 1.4.0. It's declared as a read, so webhook runs use it without asking a person."], [read.headline, read.detail]
+      assert_equal "Not in 1.4.0. Webhook runs will ask a person before using it.", write.detail
+    end
+    I18n.with_locale(:es) { assert_includes read.detail, "sin preguntar" }
+  end
+
   test "an added memory capability is a medium new_capability finding, none when both declare it" do
     active = package_versions(:triage_140)
     version = package_versions(:triage_150)

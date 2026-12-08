@@ -233,6 +233,7 @@ es:
         unofferable_tool: "Los permisos de %{name} nunca la permiten, así que Nexo no se la ofrece al modelo. Declara permissions :approve para que una persona decida cada llamada, o :auto para que se ejecute sin preguntar."
         unofferable_tool_fetch: "Los permisos de %{name} nunca permiten fetch, así que Nexo no le da al modelo la herramienta fetch. Declara permissions :approve o :auto, o quita el sitio de fetch_allow si solo lo usan las herramientas del paquete."
         new_capability: "No estaba en %{from}. Las ejecuciones por webhook pedirán a una persona antes de usarlo."
+        new_capability_read: "No estaba en %{from}. Está declarado como lectura, así que las ejecuciones por webhook lo usan sin preguntar a nadie."
         new_capability_memory: "No estaba en %{from}. Las ejecuciones pueden guardar valores para las siguientes; uno guardado por una ejecución de webhook hace que la siguiente que lo lea pregunte antes de actuar."
         undeclared_memory: "El código llama a Colmena.memory, pero capabilities.memory no es true en nexo.yml."
         new_capability_outputs: "No estaba en %{from}. Las ejecuciones pueden guardar archivos que las personas descargan y que recibe la URL de \"Enviar archivos a\" de un disparador."

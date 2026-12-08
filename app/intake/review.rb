@@ -15,6 +15,11 @@ module Intake
       added_outputs: ["new_capability", "medium"]
     }.freeze
 
+    # Capabilities a webhook (untrusted) run uses without asking a person: the worker's
+    # Colmena::Worker::Hooks::UntrustedPermissions::ALLOW. Their finding says so instead of
+    # "will ask a person" (reason "read").
+    UNASKED_WHEN_UNTRUSTED = %w[read glob].freeze
+
     # The yes/no capabilities a diff reports as [true], by name.
     CAPABILITY_FLAGS = {added_memory: "memory", added_outputs: "outputs"}.freeze
 
@@ -34,7 +39,9 @@ module Intake
 
     def self.data_for(field, item)
       case field
-      when :added_capabilities then {"capability" => item[0], "tool" => item[1], "key" => "capabilities.#{item[0]}"}
+      when :added_capabilities
+        data = {"capability" => item[0], "tool" => item[1], "key" => "capabilities.#{item[0]}"}
+        UNASKED_WHEN_UNTRUSTED.include?(item[0]) ? data.merge("reason" => "read") : data
       when :added_mcp then {"mcp" => item, "key" => "mcp"}
       when :added_mcp_tools then {"mcp" => item[0], "tool" => item[1], "key" => "mcp.#{item[0]}.allow"}
       when :added_hosts then {"host" => item, "key" => "capabilities.fetch"}
