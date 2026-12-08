@@ -337,6 +337,11 @@ trigger form; removing the URL removes the secret.</p>
   </tbody>
 </table>
 
+<p><strong>Accept bodies up to 15 MiB</strong> (15,728,640 bytes). A run may save 10 MiB of files, and base64
+plus the JSON around them makes that about 14 MiB, so a receiver capped at 10 MB would refuse a
+run that saved more than about 7 MiB. A body over 15 MiB is never sent: the attempt is recorded
+as too large on the run’s Steps tab.</p>
+
 <p>Verify it before trusting the body, on the raw bytes you received:</p>
 
 <pre><code class="language-ruby">require "openssl"
@@ -352,7 +357,7 @@ halt 401 unless fresh &amp;&amp; Rack::Utils.secure_compare(expected, given)
 <p>Answer any <strong>2xx</strong> to accept it; Colmena never reads your answer’s body. Anything else (another
 status, a redirect, no answer within 30 seconds, an address that now resolves to a private
 network) fails the attempt. Colmena tries <strong>3 times</strong>: again after 30 seconds, then after 5
-minutes. A body over 15 MB is not sent at all. When three deliveries of a trigger fail in a row,
+minutes. When three deliveries of a trigger fail in a row,
 the team is told on the notification channels, and the trigger form says so until one succeeds.
 Each attempt shows on the run’s Steps tab, and the run’s Details list the delivery’s status.</p>
 

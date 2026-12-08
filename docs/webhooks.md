@@ -179,6 +179,11 @@ The body is JSON:
 | `X-Colmena-Signature` | `v1=` followed by the hex HMAC-SHA256 of `<timestamp>.<body>`, keyed with the delivery secret. The same scheme Colmena checks on incoming webhooks. |
 | `X-Colmena-Delivery` | A UUID for this delivery, **the same on every attempt**. Use it to ignore a repeat. |
 
+**Accept bodies up to 15 MiB** (15,728,640 bytes). A run may save 10 MiB of files, and base64
+plus the JSON around them makes that about 14 MiB, so a receiver capped at 10 MB would refuse a
+run that saved more than about 7 MiB. A body over 15 MiB is never sent: the attempt is recorded
+as too large on the run's Steps tab.
+
 Verify it before trusting the body, on the raw bytes you received:
 
 ```ruby
@@ -195,7 +200,7 @@ halt 401 unless fresh && Rack::Utils.secure_compare(expected, given)
 Answer any **2xx** to accept it; Colmena never reads your answer's body. Anything else (another
 status, a redirect, no answer within 30 seconds, an address that now resolves to a private
 network) fails the attempt. Colmena tries **3 times**: again after 30 seconds, then after 5
-minutes. A body over 15 MB is not sent at all. When three deliveries of a trigger fail in a row,
+minutes. When three deliveries of a trigger fail in a row,
 the team is told on the notification channels, and the trigger form says so until one succeeds.
 Each attempt shows on the run's Steps tab, and the run's Details list the delivery's status.
 

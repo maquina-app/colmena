@@ -278,6 +278,7 @@ People download the files from the run's **Outputs** tab (always as a download, 
 - **Types** are a lowercase media type without parameters: `text/html`, `application/json`, `text/csv`, `image/png`. Not `text/html; charset=utf-8`.
 - **Content** is a `String`. Text and binary both work (read a binary file with `File.binread`).
 - **Limits:** 2 MB per file, and 10 files and 10 MB per run. A file over 2 MB raises `Colmena::OutputTooLarge` before anything is sent; so does a save past the run's limits, after Colmena checks them. A bad name, type or content raises `ArgumentError` before anything is sent.
+- **Delivery size:** a trigger's **Send outputs to** sends every file in one JSON body, base64-encoded, of at most 15 MiB, so a run within its 10 MB fits (base64 adds about a third). Tell whoever runs the receiving service to accept 15 MiB (see [Webhooks](webhooks.md#receiving-outputs)).
 - **Unavailable:** outside a run, without `capabilities.outputs: true`, or when Colmena doesn't answer, `Colmena::OutputUnavailable`.
 
 **Files hold real values.** When the content is UTF-8 text, placeholders the model saw (`<EMAIL_1>`) are put back to the real values before the file leaves the worker; binary content is saved as given. Colmena encrypts every file, never logs its content, and keeps the files whatever the run's ending (only a done run is sent to a trigger's URL) until the team's run retention deletes them with the rest of the run.
