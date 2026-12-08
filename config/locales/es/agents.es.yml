@@ -7,7 +7,7 @@ es:
     run_now:
       button: "Ejecutar ahora"
       title: "Ejecutar %{name}"
-      body: "Corre la versión activa, %{version}, con esta entrada. Déjala vacía si el agente no necesita nada."
+      body: "Ejecuta la versión activa, %{version}, con esta entrada. Déjala vacía si el agente no necesita nada."
       input: "Entrada (JSON)"
       hint: "Un objeto JSON, hasta 64 KB."
       submit: "Ejecutar"

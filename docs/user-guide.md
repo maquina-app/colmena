@@ -185,7 +185,7 @@ When an agent calls a tool that needs a person, its run waits in the **Inbox** w
 
 - **Approve**: the tool runs and the run continues.
 - **Decline**, with an optional reason: the tool doesn't run, and the agent gets the reason.
-- **Always approve**: only for MCP tools. That tool runs without asking on that agent in every run that starts afterwards, except runs with untrusted input. The agent's Overview lists these under "Always approved", with **Revoke**.
+- **Approve always**: only for MCP tools. That tool runs without asking on that agent in every run that starts afterwards, except runs with untrusted input. The agent's Overview lists these under "Always approved", with **Revoke**.
 - **Send answer**: when the agent asked a question instead of calling a tool.
 
 If someone else decided first, you see who. A run waits with no expiry until someone decides, it is cancelled, or its worker restarts.

@@ -35,7 +35,7 @@
         <% cells = capture_erb do %>
           <td data-row-list-part="lead">
             <span data-row-list-part="title"><%= run.package.name %></span>
-            <% if (reason = run_failure_reason(run)) %>
+            <% if (reason = run_failure_hint(run) || run_failure_reason(run)) %>
               <span data-row-list-part="sub" data-home-part="reason"><%= reason.truncate(140) %></span>
             <% end %>
           </td>

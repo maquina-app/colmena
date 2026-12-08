@@ -55,6 +55,9 @@ class RunPagesTest < RouteTest
       assert_equal 200, last_response.status
       assert_includes last_response.body, label, locale
       assert_includes last_response.body, "x END", locale
+      assert_includes last_response.body, {"es" => "reintentar no basta", "en" => "retrying won't be enough"}.fetch(locale).gsub("'", "&#39;"), locale
+      assert_match %r{href="/connections/mcp" data-component="button" data-variant="primary"}, last_response.body, "a rejected key: fix the connection first"
+      assert_match %r{data-variant="outline">(Reintentar|Retry)</button>}, last_response.body
     end
   end
 

@@ -50,7 +50,7 @@ en:
       separator: "."
     bar:
       approve: "Approve"
-      approve_always: "Always approve"
+      approve_always: "Approve always"
       decline: "Decline"
       back: "Back"
       reason_label: "Reason"
@@ -63,7 +63,7 @@ en:
       send_answer: "Send answer"
       approval_note: "Nothing runs until you approve."
       pay_note: "Payments can't be approved always."
-      mcp_note: "Always approve applies to %{tool} on this agent."
+      mcp_note: "Approve always applies to %{tool} on this agent."
       question_note: "The run continues as soon as you answer."
     empty:
       title: "Nothing is waiting for you"

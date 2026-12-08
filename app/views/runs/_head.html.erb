@@ -7,6 +7,9 @@
     <p data-page-part="lede"><%= run_lede(run) %></p>
     <% if (reason = run_failure_reason(run)) %>
       <p data-runs-part="reason"><span><%= t("runs.show.reason") %></span> <%= reason %></p>
+      <% if (hint = run_failure_hint(run)) %>
+        <p data-runs-part="hint"><%= hint %></p>
+      <% end %>
     <% end %>
   </div>
   <%== render("runs/_actions", locals: {run:}) %>

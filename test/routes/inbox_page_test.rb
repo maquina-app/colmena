@@ -84,7 +84,7 @@ class InboxPageTest < RouteTest
       assert_includes body, "<p>Prefiere español.</p>"
       assert_includes body, "<p>Escribir a laura@example.com</p>", "the real value, for the person deciding"
       refute_includes body, "Aprobar siempre"
-      refute_includes body, "Always approve"
+      refute_includes body, "Approve always"
     end
   end
 
