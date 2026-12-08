@@ -10,7 +10,7 @@
   <% end %>
   <% foot = capture_erb do %>
     <% if queue.any? %>
-      <kbd data-component="kbd">J</kbd><kbd data-component="kbd">K</kbd> <span><%= t("inbox.queue.foot") %></span>
+      <span data-inbox-part="keys"><kbd data-component="kbd">J</kbd><kbd data-component="kbd">K</kbd> <span><%= t("inbox.queue.foot") %></span></span>
     <% end %>
     <%== render("components/help_link", locals: {topic: :inbox}) %>
   <% end %>
