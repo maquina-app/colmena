@@ -49,6 +49,10 @@ es:
       back: "Volver"
       reason_label: "Motivo"
       reason_placeholder: "Motivo para el agente (opcional)"
+      pending:
+        one: "Se envía en %{count} segundo. Hasta entonces puedes deshacerlo."
+        other: "Se envía en %{count} segundos. Hasta entonces puedes deshacerlo."
+      undo: "Deshacer"
       send_answer: "Enviar respuesta"
       approval_note: "Nada se ejecuta hasta que apruebes."
       pay_note: "Los pagos no se pueden aprobar siempre."

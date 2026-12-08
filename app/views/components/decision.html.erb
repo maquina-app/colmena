@@ -63,7 +63,7 @@
   <% if decide %>
     <% action = "/runs/#{run.id}/decisions" %>
     <% token = csrf_tag(action) %>
-    <div data-decision-part="bar" data-controller="decline">
+    <div data-decision-part="bar" data-controller="<%= question ? "decline" : "decline undo" %>"<% unless question %> data-undo-delay-value="<%= InboxHelper::UNDO_SECONDS * 1000 %>" data-action="keydown.esc@document->undo#cancel"<% end %>>
       <% if question %>
         <div data-decision-part="choices">
           <form id="<%= form_id %>" method="post" action="<%= action %>" data-decision-part="form">
@@ -75,15 +75,15 @@
           <span data-decision-part="note"><%= hold_note(hold) %></span>
         </div>
       <% else %>
-        <div data-decision-part="choices" data-decline-target="choices"<% if declining %> hidden<% end %>>
-          <form method="post" action="<%= action %>" data-decision-part="form">
+        <div data-decision-part="choices" data-decline-target="choices" data-undo-target="choices"<% if declining %> hidden<% end %>>
+          <form method="post" action="<%= action %>" data-decision-part="form" data-action="submit->undo#hold">
             <%== token %>
             <input type="hidden" name="kind" value="approve">
             <input type="hidden" name="held_event_id" value="<%= hold.id %>">
             <button type="submit" data-component="button" data-variant="primary" data-size="lg" data-inbox-target="approve"><%= t("inbox.bar.approve") %> <kbd data-component="kbd">A</kbd></button>
           </form>
           <% if approve_always?(hold) %>
-            <form method="post" action="<%= action %>" data-decision-part="form">
+            <form method="post" action="<%= action %>" data-decision-part="form" data-action="submit->undo#hold">
               <%== token %>
               <input type="hidden" name="kind" value="approve_always">
               <input type="hidden" name="held_event_id" value="<%= hold.id %>">
@@ -92,6 +92,10 @@
           <% end %>
           <button type="button" data-component="button" data-variant="destructive" data-size="lg" data-inbox-target="decline" data-decline-target="trigger" data-action="decline#start"><%= t("inbox.bar.decline") %> <kbd data-component="kbd">D</kbd></button>
           <span data-decision-part="note"><%= hold_note(hold) %></span>
+        </div>
+        <div data-decision-part="choices" data-undo-target="pending" role="status" hidden>
+          <span><%= t("inbox.bar.pending", count: InboxHelper::UNDO_SECONDS) %></span>
+          <button type="button" data-component="button" data-variant="outline" data-size="lg" data-undo-target="undo" data-action="undo#cancel"><%= t("inbox.bar.undo") %> <kbd data-component="kbd">Esc</kbd></button>
         </div>
         <div data-decision-part="choices" data-decline-target="reason"<% unless declining %> hidden<% end %>>
           <label class="sr-only" for="<%= form_id %>-reason"><%= t("inbox.bar.reason_label") %></label>
