@@ -12,9 +12,10 @@ App.hash_branch(:public, "session") do |r|
   end
 
   # Same answer for an unknown email and a wrong password; only known users count failures.
+  # The body only, never the query string: the per-email throttle (LOGIN_EMAIL) reads the body.
   r.post true do
-    email_address = r.params["email_address"].to_s.strip
-    user = User.authenticate_by(email_address:, password: r.params["password"].to_s, deactivated_at: nil)
+    email_address = r.POST["email_address"].to_s.strip
+    user = User.authenticate_by(email_address:, password: r.POST["password"].to_s, deactivated_at: nil)
 
     if user
       start_session!(user, verified: false)

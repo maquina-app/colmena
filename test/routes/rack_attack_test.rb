@@ -28,6 +28,14 @@ class RackAttackTest < RouteTest
     assert last_response.headers["retry-after"].to_i.positive?
   end
 
+  test "an email in the query string never signs in, so it can't step around the per-email limit" do
+    email = users(:owner).email_address
+    query = Rack::Utils.build_query("email_address" => email, "password" => ColmenaTest::PASSWORD)
+    post "/session?#{query}", {}, {"REMOTE_ADDR" => "203.0.113.7", "HTTP_SEC_FETCH_SITE" => "same-origin"}
+
+    assert_equal 422, last_response.status
+  end
+
   test "one address gets ten sign-in attempts per three minutes, across emails" do
     10.times { |i| sign_in("user#{i}@example.com") }
     refute_equal 429, last_response.status
