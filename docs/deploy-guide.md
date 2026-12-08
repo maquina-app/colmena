@@ -1,6 +1,6 @@
 # Deploy guide
 
-How to run Colmena on a server with Kamal 2: what the host needs, secrets, HTTPS, the first deploy, one-off commands, backups, key rotation and upgrades. The commands run from a clone of the repository on your machine; `bin/kamal` is Kamal from the app's bundle (prefix it with `mise exec --` if you use mise).
+How to run Colmena on a server with Kamal 2: what the host needs, secrets, HTTPS, the first deploy, one-off commands, backups, key rotation and upgrades, plus reaching a development instance through a tunnel. The commands run from a clone of the repository on your machine; `bin/kamal` is Kamal from the app's bundle (prefix it with `mise exec --` if you use mise).
 
 ## What you need
 
@@ -149,3 +149,42 @@ The image has one Ruby (4.0.10, from `.ruby-version`). Packages whose `runtime.r
 To check a `Dockerfile` change before deploying, build exactly what Kamal will see:
 
     git archive HEAD | docker build -t colmena:check -
+
+## Development: reaching a local instance through a tunnel
+
+To test webhooks from outside services, or OAuth MCP servers, against `bin/dev` on your machine, give it a public HTTPS address with a tunnel. Calls to remote MCP servers go out from Colmena and need no tunnel. These steps use Cloudflare Tunnel (`cloudflared`); ngrok and Tailscale Funnel work the same way for Colmena.
+
+**A quick tunnel** needs no account. Its address changes every time it starts:
+
+    brew install cloudflared
+    cloudflared tunnel --url http://localhost:4015   # prints https://<random>.trycloudflare.com
+
+**A named tunnel** keeps one address, which matters once webhook URLs are registered with GitHub, Stripe or Linear. It needs a domain whose DNS is on Cloudflare. With `example.com` there, and `colmena-dev.example.com` as the address:
+
+    cloudflared tunnel login                                         # pick example.com in the browser
+    cloudflared tunnel create colmena-dev                            # prints the tunnel's UUID
+    cloudflared tunnel route dns colmena-dev colmena-dev.example.com # creates the CNAME
+
+Then `~/.cloudflared/config.yml`, with that UUID:
+
+    tunnel: colmena-dev
+    credentials-file: /Users/<you>/.cloudflared/<UUID>.json
+
+    ingress:
+      - hostname: colmena-dev.example.com
+        service: http://localhost:4015
+      - service: http_status:404
+
+Run the tunnel, and start Colmena with the tunnel's host name allowed (any other `Host` gets a blank 403, logged as `event=host.refused`):
+
+    cloudflared tunnel run colmena-dev
+    COLMENA_HOSTS=localhost,colmena-dev.example.com mise exec -- bin/dev
+
+Open `https://colmena-dev.example.com` and, in Team and settings → Instance, set the public URL to it: webhook URLs and invitation links use it, and OAuth MCP servers need it to be `https`.
+
+The tunnel puts a development instance on the internet:
+
+- Finish setup before you start the tunnel: until the first account exists, anyone with the setup token can claim the instance.
+- Development mode reads `.env`, and has no HTTPS-only cookie or HSTS. Keep it to test data.
+- To restrict it, put Cloudflare Access in front of the host name, with a bypass for `/hooks/*` so webhooks, which carry their own signatures, still arrive.
+- Run the tunnel only while you test. Use a different host name from production's.
