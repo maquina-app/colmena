@@ -9,6 +9,7 @@ es:
       other: "%{count} ejecuciones esperan a una persona"
     open_inbox: "Abrir la bandeja"
     nothing_waiting: "Nada espera a una persona."
+    failures: "Fallaron en los últimos 7 días"
     runs: "Ejecuciones recientes"
     all_runs: "Todas las ejecuciones"
     no_runs: "Aún no hay ejecuciones."
@@ -19,6 +20,7 @@ es:
     dialog:
       close: "Cerrar"
   layout:
+    skip: "Ir al contenido"
     doctor: "Diagnóstico"
     theme: "Cambiar tema"
     menu: "Menú"
@@ -32,6 +34,7 @@ es:
       triggers: "Disparadores"
       connections: "Conexiones"
       label: "Principal"
+      admin_label: "Equipo y diagnóstico"
   date:
     abbr_day_names: ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
     abbr_month_names: [~, "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]

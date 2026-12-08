@@ -1,5 +1,6 @@
 ruby_version: 4.0
 ignore:
   - "vendor/**/*"
+  - "storage/**/*" # a dev instance installs package runtimes (whole bundles) here
   - "db/schema.rb"
   - "gems/nexo_pack/test/fixtures/bad_package/**/*"

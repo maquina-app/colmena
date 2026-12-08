@@ -6,6 +6,8 @@ require "json"
 # Words for the Inbox: a hold's title, why it waits, what the agent did before it and the effect
 # the decider sees (an amount, a message, an answer field or the plain arguments).
 module InboxHelper
+  # Approve and Approve always wait this long in the browser before sending, with an undo.
+  UNDO_SECONDS = 5
   # Capabilities with their own "why it waits" line; anything else reads as a tool.
   WHY = %w[write pay shell fetch mcp tool].freeze
   # Colmena's memory write tools: intake reserves their names and fixes them to write, so a write

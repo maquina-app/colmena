@@ -1,4 +1,5 @@
-<%# GET /account. Locals: user (current_user; errors on current_password and password after a 422). %>
+<%# GET /account. Locals: user (current_user; errors on current_password and password, or on locale
+    and time_zone, after a 422). %>
 <% errors = user.errors %>
 <% first_error = %i[current_password password password_confirmation].find { errors[it].any? } %>
 <div data-page-part="head">
@@ -12,12 +13,42 @@
     <%== render("components/facts/item", locals: {term: t("account.show.name"), value: user.display_name}) %>
     <%== render("components/facts/item", locals: {term: t("account.show.email_address"), value: user.email_address}) %>
     <%== render("components/facts/item", locals: {term: t("account.show.role"), value: t("team.roles.#{user.role}")}) %>
-    <%== render("components/facts/item", locals: {term: t("account.show.locale"), value: t("team.locales.#{user.locale}")}) %>
-    <%== render("components/facts/item", locals: {term: t("account.show.time_zone"), value: user.time_zone}) %>
   <% end %>
   <%== render("components/facts", locals: {body: facts}) %>
 
-  <section data-account-page-part="password" aria-labelledby="account-password-title">
+  <section data-account-page-part="section" aria-labelledby="account-preferences-title">
+    <h2 id="account-preferences-title"><%= t("account.show.preferences_title") %></h2>
+    <p data-account-page-part="note"><%= t("account.show.preferences_note") %></p>
+    <form method="post" action="/account/preferences">
+      <%== csrf_tag("/account/preferences", "PATCH") %>
+      <input type="hidden" name="_method" value="patch">
+      <div data-account-page-part="grid">
+        <% error = errors[:locale].first %>
+        <% control = capture_erb do %>
+          <select data-component="select" required id="account-locale" name="locale"<% if error %> aria-invalid="true" aria-describedby="account-locale-error"<% end %>>
+            <% User::LOCALES.each do |code| %>
+              <option value="<%= code %>"<% if code == user.locale %> selected<% end %>><%= t("team.locales.#{code}") %></option>
+            <% end %>
+          </select>
+        <% end %>
+        <%== render("components/field", locals: {label: t("account.show.locale"), id: "account-locale", body: control, error:}) %>
+        <% error = errors[:time_zone].first %>
+        <% control = capture_erb do %>
+          <select data-component="select" required id="account-time-zone" name="time_zone"<% if error %> aria-invalid="true" aria-describedby="account-time-zone-error"<% end %>>
+            <% User::TIME_ZONES.each do |zone| %>
+              <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= zone %></option>
+            <% end %>
+          </select>
+        <% end %>
+        <%== render("components/field", locals: {label: t("account.show.time_zone"), id: "account-time-zone", body: control, error:}) %>
+      </div>
+      <div data-account-page-part="submit">
+        <%== render("components/button", locals: {label: t("account.show.preferences_submit"), variant: "outline", type: "submit"}) %>
+      </div>
+    </form>
+  </section>
+
+  <section data-account-page-part="section" aria-labelledby="account-password-title">
     <h2 id="account-password-title"><%= t("account.show.password_title") %></h2>
     <p data-account-page-part="note"><%= t("account.show.password_note") %></p>
     <form method="post" action="/account/password">

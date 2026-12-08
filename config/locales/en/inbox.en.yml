@@ -49,6 +49,10 @@ en:
       back: "Back"
       reason_label: "Reason"
       reason_placeholder: "Reason for the agent (optional)"
+      pending:
+        one: "Sending in %{count} second. Until then you can undo it."
+        other: "Sending in %{count} seconds. Until then you can undo it."
+      undo: "Undo"
       send_answer: "Send answer"
       approval_note: "Nothing runs until you approve."
       pay_note: "Payments can't be approved always."

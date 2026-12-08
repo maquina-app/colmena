@@ -1,7 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The Inbox desk's keyboard: J/K move between waiting items, A approves, D starts a decline, and
-// Ctrl/Cmd+Enter sends an answer. Keys are ignored while typing in a field or with a modifier.
+// The Inbox desk's keyboard: J/K move between waiting items (not while an approval waits to be
+// sent), A approves, D starts a decline, and Ctrl/Cmd+Enter sends an answer. Keys are ignored
+// while typing in a field or with a modifier.
 //
 // <div data-controller="inbox" data-action="keydown@document->inbox#keydown"> …
 //   <a data-inbox-target="item" aria-current="true"> …
@@ -14,8 +15,8 @@ export default class extends Controller {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || this.typing(event.target)) return
 
     switch (event.key.toLowerCase()) {
-      case "j": return this.move(event, 1)
-      case "k": return this.move(event, -1)
+      case "j": return this.waiting() || this.move(event, 1)
+      case "k": return this.waiting() || this.move(event, -1)
       case "a": return this.press(event, this.hasApproveTarget && this.approveTarget)
       case "d": return this.press(event, this.hasDeclineTarget && this.declineTarget)
     }
@@ -46,6 +47,11 @@ export default class extends Controller {
 
     event.preventDefault()
     button.click()
+  }
+
+  // An approval in its undo window (undo controller): J/K would leave it unsent without a word.
+  waiting() {
+    return this.element.querySelector("[data-undo-target='pending']:not([hidden])") !== null
   }
 
   typing(element) {

@@ -4,7 +4,7 @@ ENV["RACK_ENV"] = "test"
 ENV["COLMENA_DB"] = ":memory:"
 ENV["COLMENA_KEY"] ||= "0" * 64
 ENV["COLMENA_SESSION_SECRET"] ||= "test-session-secret-" * 4
-ENV["COLMENA_HOSTS"] ||= "example.org" # Rack::Test's default host
+ENV["COLMENA_HOSTS"] = "example.org" # Rack::Test's default host; rake loads .env first, so never ||=
 ENV["COLMENA_LOG"] ||= File::NULL # tests that read the log pass their own IO
 require "tmpdir"
 ENV["COLMENA_PACKAGES"] = Dir.mktmpdir("colmena-packages") # uploaded .nexo files, never storage/

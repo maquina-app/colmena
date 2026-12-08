@@ -20,6 +20,20 @@ class InboxPageTest < RouteTest
     refute_includes body, "autofocus", "Enter after J/K must never approve"
   end
 
+  test "approve and approve always go through the undo window in es and en" do
+    run = runs(:held_mcp)
+    operator = users(:operator)
+    {"es" => "Se envía en 5 segundos. Hasta entonces puedes deshacerlo.", "en" => "Sending in 5 seconds. Until then you can undo it."}.each do |locale, pending|
+      operator.update_column(:locale, locale)
+      sign_in_as operator if locale == "es"
+      get "/inbox/#{run.id}"
+      body = last_response.body
+      assert_includes body, %(data-controller="decline undo")
+      assert_equal 2, body.scan(%(data-action="submit->undo#hold turbo:submit-end->undo#settle")).size, "approve and approve always"
+      assert_includes body, pending
+    end
+  end
+
   test "mcp hold shows approve always" do
     run = runs(:held_mcp)
     sign_in_as users(:operator)

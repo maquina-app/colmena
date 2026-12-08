@@ -7,6 +7,9 @@ en:
       role: "Role"
       locale: "Language"
       time_zone: "Time zone"
+      preferences_title: "Language and time zone"
+      preferences_note: "They only change what you see: dates and times show in your zone."
+      preferences_submit: "Save"
       password_title: "Change password"
       password_note: "Other browsers signed in as you will be signed out."
       current_password: "Current password"
@@ -14,6 +17,7 @@ en:
       password_hint: "At least 12 characters."
       password_confirmation: "Repeat the new password"
       submit: "Change password"
+    preferences_saved: "Saved your language and time zone."
     password_changed: "Password changed. Other browsers were signed out."
   password:
     new:

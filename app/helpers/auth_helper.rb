@@ -91,8 +91,13 @@ module AuthHelper
   # This instance's team name, nil before setup: the top bar shows it after "Colmena".
   def instance_name = Setting.current&.team_name.presence
 
-  # The <title>: "maquina · Colmena", so tabs of different instances tell apart.
-  def document_title = [instance_name, t("app.name")].compact.join(" · ")
+  # The <title>: the page's first <h1> as text, then "maquina · Colmena", so tabs of different pages
+  # and instances tell apart and a screen reader announces where a visit landed.
+  def document_title(page = nil)
+    heading = page.to_s[%r{<h1\b[^>]*>(.*?)</h1>}m, 1]
+    heading = CGI.unescapeHTML(heading.gsub(/<[^>]*>/, " ")).squish if heading
+    [heading.presence, instance_name, t("app.name")].compact.uniq.join(" · ")
+  end
 
   # The API token from Authorization: Bearer, or a 401 JSON halt. The session cookie never counts.
   def authenticate_api!

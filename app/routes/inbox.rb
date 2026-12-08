@@ -59,7 +59,7 @@ class App
     frame = lambda do
       I18n.with_locale(locale) do
         count = Run.suspended.count
-        [%w[inbox-count inbox-count-mobile].map { turbo_stream("replace", it, render("layouts/_inbox_count", locals: {count:, id: it})) }, false]
+        [%w[inbox-count inbox-count-mobile inbox-count-bar].map { turbo_stream("replace", it, render("layouts/_inbox_count", locals: {count:, id: it})) }, false]
       end
     end
     body = Colmena::EventStream.new("inbox", snapshot: frame, update: ->(_message) { frame.call })

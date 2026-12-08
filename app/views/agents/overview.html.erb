@@ -29,22 +29,23 @@
         <% body = capture_erb do %>
           <% rows.each do |tool, word, *gates| %>
             <% cells = capture_erb do %>
-              <td data-mono="true"><%= tool %></td>
+              <td data-mono="true" data-row-list-part="lead"><%= tool %></td>
               <td><%= word %></td>
-              <% gates.each do |gate| %>
+              <% gates.zip(%w[trusted untrusted]).each do |gate, column| %>
+                <% label = t("agents.overview.columns.#{column}") %>
                 <% if gate == "asks" %>
-                  <td class="text-attention"><%= gate_word(gate) %></td>
+                  <td class="text-attention" data-label="<%= label %>"><%= gate_word(gate) %></td>
                 <% elsif gate == "never" %>
-                  <td><%= gate_word(gate) %></td>
+                  <td data-label="<%= label %>"><%= gate_word(gate) %></td>
                 <% else %>
-                  <td class="text-muted-foreground"><%= gate_word(gate) %></td>
+                  <td class="text-muted-foreground" data-label="<%= label %>"><%= gate_word(gate) %></td>
                 <% end %>
               <% end %>
             <% end %>
             <%== render("components/row_list/row", locals: {body: cells}) %>
           <% end %>
         <% end %>
-        <%== render("components/row_list", locals: {columns: %w[tool capability trusted untrusted].map { {label: t("agents.overview.columns.#{it}")} }, body:}) %>
+        <%== render("components/row_list", locals: {columns: %w[tool capability trusted untrusted].map { {label: t("agents.overview.columns.#{it}")} }, body:, stack: true}) %>
       <% else %>
         <p data-agents-part="note"><%= t("agents.overview.nothing") %></p>
       <% end %>

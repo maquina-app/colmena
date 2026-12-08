@@ -9,6 +9,7 @@ en:
       other: "%{count} runs wait for a person"
     open_inbox: "Open the Inbox"
     nothing_waiting: "Nothing waits for a person."
+    failures: "Failed in the last 7 days"
     runs: "Recent runs"
     all_runs: "All runs"
     no_runs: "No runs yet."
@@ -19,6 +20,7 @@ en:
     dialog:
       close: "Close"
   layout:
+    skip: "Skip to content"
     doctor: "Doctor"
     theme: "Switch theme"
     menu: "Menu"
@@ -28,6 +30,7 @@ en:
       https_body: "Over plain HTTP the browser drops the session and every form stops once sent. Put TLS in front of the app (in Kamal, proxy ssl: true) and open this page with https://."
     nav:
       label: "Main"
+      admin_label: "Team and diagnostics"
       runs: "Runs"
       agents: "Agents"
       triggers: "Triggers"

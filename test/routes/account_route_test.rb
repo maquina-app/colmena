@@ -23,6 +23,37 @@ class AccountRouteTest < RouteTest
     assert_equal 1, last_response.body.scan(%(data-variant="primary")).size
   end
 
+  test "you change your own language and time zone; the next page uses them" do
+    olga = users(:operator)
+    sign_in_as olga
+    post "/account/preferences", {"_method" => "patch", "locale" => "en", "time_zone" => "Europe/Madrid"}, SAME_ORIGIN
+
+    assert_equal "/account", URI(last_response.location).path
+    olga.reload
+    assert_equal ["en", "Europe/Madrid"], [olga.locale, olga.time_zone]
+    follow_redirect!
+    assert_includes last_response.body, "Saved your language and time zone."
+    assert_includes last_response.body, %(<option value="Europe/Madrid" selected>)
+  end
+
+  test "an unknown time zone is a 422 with the error inline and changes nothing" do
+    olga = users(:operator)
+    sign_in_as olga
+    post "/account/preferences", {"_method" => "patch", "locale" => "es", "time_zone" => "Mars/Olympus"}, SAME_ORIGIN
+
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, %(id="account-time-zone-error")
+    assert_equal "America/Mexico_City", olga.reload.time_zone
+  end
+
+  test "changing preferences needs the CSRF token or a same-origin fetch" do
+    sign_in_as users(:operator)
+    post "/account/preferences", {"_method" => "patch", "locale" => "en", "time_zone" => "UTC"}
+
+    assert_equal 403, last_response.status
+    assert_equal "es", users(:operator).reload.locale
+  end
+
   test "signed out, /account goes to sign-in" do
     get "/account"
     assert_equal AuthHelper::SIGN_IN_PATH, URI(last_response.location).path

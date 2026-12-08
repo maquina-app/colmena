@@ -21,15 +21,16 @@
     </nav>
   <% end %>
   <div data-layout-part="end">
-    <% if user %>
-      <div data-layout-part="desktop-only">
-        <%== render("components/button", locals: {label: t("team.topbar.team"), variant: "ghost", size: "sm", href: team_path_for(user), current: current_path?("/team")}) %>
-      </div>
+    <% if user && can?(:read) %>
+      <a href="/inbox" data-layout-part="mobile-inbox"><%= t("layout.nav.inbox") %><%== render("layouts/_inbox_count", locals: {count: inbox_count, id: "inbox-count-bar"}) %></a>
     <% end %>
-    <% if doctor %>
-      <div data-layout-part="desktop-only">
-        <%== render("components/button", locals: {label: t("layout.doctor"), variant: "ghost", size: "sm", href: "/doctor", current: current_path?("/doctor")}) %>
-      </div>
+    <% if user %>
+      <nav data-layout-part="nav" aria-label="<%= t("layout.nav.admin_label") %>">
+        <a href="<%= team_path_for(user) %>" aria-current="<%= current_path?("/team") ? "page" : "false" %>"><%= t("team.topbar.team") %></a>
+        <% if doctor %>
+          <a href="/doctor" aria-current="<%= current_path?("/doctor") ? "page" : "false" %>"><%= t("layout.doctor") %></a>
+        <% end %>
+      </nav>
     <% end %>
     <% if user %>
       <%== render("components/button", locals: {label: nil, variant: "ghost", size: "icon", icon: "help-circle", href: "/help", aria_label: t("help.open"), title: t("help.open"), current: current_path?("/help")}) %>

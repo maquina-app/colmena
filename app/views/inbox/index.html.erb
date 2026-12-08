@@ -14,7 +14,7 @@
     <% end %>
     <%== render("components/help_link", locals: {topic: :inbox}) %>
   <% end %>
-  <main data-inbox-part="pane">
+  <div data-inbox-part="pane">
     <% if selected && hold %>
       <%== render("components/decision", locals: {run: selected, hold:, decision:}) %>
     <% else %>
@@ -23,7 +23,7 @@
       <% end %>
       <%== render("components/empty", locals: {title: t("inbox.empty.title"), body: t("inbox.empty.body"), action:}) %>
     <% end %>
-  </main>
+  </div>
   <%# After the pane in the markup, so Tab reaches Aprobar before the queue rows; CSS puts the
       queue on the left from 821px up, and below the pane on phones. %>
   <%== render("components/queue", locals: {title: t("inbox.queue.title"), decided: t("inbox.queue.decided_today", count: decided_today), body: items, foot:}) %>

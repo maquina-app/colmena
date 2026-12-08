@@ -1,11 +1,11 @@
-<%# One finding as a hairline row: severity word (Bloquea in destructive, Aviso in attention, Nota
-    muted), headline, detail and where. Locals: finding (a Finding). %>
+<%# One finding as a hairline row: severity word (Bloquea in destructive, Aviso in amber as the
+    Overview's warnings, Nota muted; rosa stays for "a person is needed"), headline, detail and where. Locals: finding (a Finding). %>
 <div data-component="finding">
   <% case finding.word %>
   <% when "blocks" %>
     <span data-finding-part="word" class="text-destructive"><%= t("agents.findings.words.blocks") %></span>
   <% when "warning" %>
-    <span data-finding-part="word" class="text-attention"><%= t("agents.findings.words.warning") %></span>
+    <span data-finding-part="word" class="text-running-text"><%= t("agents.findings.words.warning") %></span>
   <% else %>
     <span data-finding-part="word" class="text-muted-foreground"><%= t("agents.findings.words.note") %></span>
   <% end %>

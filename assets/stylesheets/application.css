@@ -203,9 +203,22 @@
   [data-component="row_list"] th:last-child,
   [data-component="row_list"] td:last-child { padding-right: 0; }
   [data-component="row_list"] tbody tr:hover td { background: var(--muted); }
-  [data-row-list-part="end"] { text-align: right; }
+  [data-row-list-part="end"],
+  [data-component="row_list"] th[data-row-list-part="end"] { text-align: right; }
   [data-row-list-part="title"] { font-weight: 500; color: var(--foreground); }
   [data-row-list-part="sub"] { display: block; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  /* A stacked list under 640px: each row is a wrapped block (lead cell on its own line first,
+     the rest inline), the head is hidden, and a cell's data-label names it. */
+  @media (max-width: 640px) {
+    [data-component="row_list"][data-stack] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    [data-component="row_list"][data-stack],
+    [data-component="row_list"][data-stack] tbody { display: block; }
+    [data-component="row_list"][data-stack] tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    [data-component="row_list"][data-stack] td { display: block; padding: 0; border: 0; text-align: left; }
+    [data-component="row_list"][data-stack] tbody tr:hover td { background: none; }
+    [data-component="row_list"][data-stack] [data-row-list-part="lead"] { flex-basis: 100%; order: -1; }
+    [data-component="row_list"][data-stack] td[data-label]::before { content: attr(data-label) ": "; color: var(--muted-foreground); }
+  }
 
   /* ---------- Facts: definition list with hairlines ---------- */
   [data-component="facts"] { display: grid; grid-template-columns: 140px minmax(0, 1fr); border-top: 1px solid var(--border); }
@@ -282,6 +295,7 @@
   [data-layout-part="nav"] a:hover { color: var(--foreground); text-decoration: none; }
   [data-layout-part="nav"] a[aria-current="page"] { color: var(--foreground); font-weight: 500; border-bottom-color: var(--brand); }
   [data-layout-part="end"] { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  [data-layout-part="end"] > [data-layout-part="nav"] { align-self: stretch; margin-right: 12px; }
 
   /* Mobile nav: a popover sheet under the top bar. */
   #mobile-nav[popover],
@@ -292,6 +306,9 @@
   [data-layout-part="mobile-nav"] a { padding: 8px 0; color: var(--foreground); }
 
   /* ---------- Page ---------- */
+  /* Skip link: off-screen until focused, then the first thing in the top-left corner. */
+  [data-layout-part="skip"] { position: absolute; left: 8px; top: -48px; z-index: 50; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-foreground); font-size: 14px; }
+  [data-layout-part="skip"]:focus { top: 8px; }
   [data-layout-part="page"] { max-width: var(--container-page); margin: 0 auto; padding: 40px 32px 72px; }
   [data-layout-part="narrow"] { max-width: var(--container-narrow); margin-inline: auto; }
   [data-page-part="head"] { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
@@ -390,6 +407,8 @@
 
   /* Visibility by width: after the button rules so they win at equal specificity. */
   [data-layout-part="mobile-only"] { display: none; }
+  /* Phone top bar: "Bandeja 2" stays in view while something waits (hidden at 0 with its count). */
+  [data-layout-part="mobile-inbox"] { display: none; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; color: var(--foreground); white-space: nowrap; }
 
   /* ---------- Under 820px ---------- */
   @media (max-width: 820px) {
@@ -397,10 +416,17 @@
     [data-layout-part="nav"] { display: none; }
     [data-layout-part="desktop-only"] { display: none; }
     [data-layout-part="mobile-only"] { display: inline-flex; }
+    [data-layout-part="mobile-inbox"] { display: inline-flex; }
+    [data-layout-part="mobile-inbox"]:has([data-layout-part="count"][hidden]) { display: none; }
     [data-layout-part="page"] { padding: 24px 16px 56px; }
     [data-component="facts"] { grid-template-columns: 1fr; }
     [data-component="facts"] dt { border-bottom: 0; padding-bottom: 0; }
     body { overflow-x: hidden; }
+  }
+
+  /* Phone: the team name gives way to the top bar's controls (home's heading names it). */
+  @media (max-width: 480px) {
+    [data-layout-part="instance"] { display: none; }
   }
 
   /* ---------- Reduced motion: no pulse, and the toast stays put ---------- */
@@ -428,7 +454,8 @@
   [data-team-part="aside"] [data-component="facts"] { grid-template-columns: 110px minmax(0, 1fr); font-size: 13px; line-height: 18px; }
   [data-team-part="role"] { width: auto; height: 32px; }
   [data-team-part="seen"] { white-space: nowrap; }
-  [data-team-part="actions"] { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  [data-team-part="actions"] { display: inline-flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-end; }
+  [data-team-part="actions"] [data-component="button"][data-variant="destructive"] { border-color: transparent; }
   [data-team-part="dialog-form"] { margin-top: 16px; }
 
   [data-team-part="audit"] [data-trace-part="step"] { grid-template-columns: 128px 16px minmax(0, 1fr); }
@@ -456,7 +483,10 @@
 
   /* Your account: facts, then the password change under a hairline. */
   [data-account-page-part="page"] { max-width: 640px; }
-  [data-account-page-part="password"] { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+  [data-account-page-part="section"] { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+  [data-account-page-part="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  [data-account-page-part="grid"] > [data-component="field"] + [data-component="field"] { margin-top: 0; }
+  @media (max-width: 480px) { [data-account-page-part="grid"] { grid-template-columns: 1fr; } }
   [data-account-page-part="note"] { margin: 6px 0 18px; color: var(--muted-foreground); }
   [data-account-page-part="submit"] { margin-top: 24px; }
 
@@ -472,8 +502,6 @@
     [data-team-part="split"],
     [data-team-part="grid"] { grid-template-columns: minmax(0, 1fr); }
     [data-team-part="audit"] [data-trace-part="step"] { grid-template-columns: 88px 16px minmax(0, 1fr); }
-    /* The list scrolls sideways here anyway: keep each row's actions on one line. */
-    [data-team-part="actions"] { flex-wrap: nowrap; }
   }
 }
 
@@ -484,6 +512,7 @@
   [data-home-part="title"] { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
   [data-home-part="title"] a { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-home-part="title"] a:hover { color: var(--foreground); }
+  [data-home-part="reason"] { max-width: 72ch; overflow-wrap: anywhere; }
   [data-home-part="line"] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 }
 
@@ -564,6 +593,8 @@
   [data-runs-part="pager"] { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding-top: 12px; font-size: 13px; color: var(--muted-foreground); }
   [data-runs-part="pager-buttons"] { display: flex; gap: 8px; }
   [data-runs-part="head"] { margin-bottom: 16px; }
+  [data-runs-part="reason"] { margin-top: 8px; max-width: 72ch; overflow-wrap: anywhere; }
+  [data-runs-part="reason"] > span { font-weight: 600; color: var(--destructive); }
   [data-runs-part="split"] { margin-top: 24px; }
   [data-runs-part="split"] section > [data-runs-part="muted"] { margin-bottom: 12px; }
   [data-runs-part="aside-title"] { margin-bottom: 8px; font-size: 13px; font-weight: 600; }

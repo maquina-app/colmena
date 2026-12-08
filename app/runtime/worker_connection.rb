@@ -345,7 +345,7 @@ module Runtime
 
     def result(run, message, writes)
       status = Run::WORKER_RESULTS.include?(message["status"]) ? message["status"] : "failed"
-      error = message["error"].is_a?(String) ? message["error"][0, 200] : nil
+      error = worker_error(message["error"])
       # Any JSON value a workflow returned: an object, an array, a string (a rendered report), a
       # number or a boolean. The line was parsed from JSON, so nothing else can arrive here.
       result = message["result"]
@@ -354,6 +354,23 @@ module Runtime
       @log.info("run.finished", run_id: run.id, status:) if finished
       log_memory(run, writes) if finished && status == "done" && writes && !writes.empty?
       @inboxes[run.id]&.push(:result)
+    end
+
+    # The worker's own error shapes, the only text a run page and home show as a failure's reason:
+    # an exception or workflow class name, a code ("target_ambiguous", "not_configured: Class"),
+    # or an MCP server's sign-in or start failure. Package code shares the worker's socket, so any
+    # other text (unredacted, perhaps quoting input) is stored as "failed".
+    WORKER_ERRORS = [
+      /\A[A-Z]\w*(::\w+)*\z/,
+      /\A[a-z]+(_[a-z]+)*(: [A-Z]\w*(::[A-Z]\w*)*)?\z/,
+      /\Amcp [a-z0-9][a-z0-9_-]{0,62}: (sign-in expired|sign-in unavailable|not bound|couldn't start)\z/,
+      /\Amcp server: not bound\z/
+    ].freeze
+
+    def worker_error(error)
+      return unless error.is_a?(String) && !error.empty?
+
+      (WORKER_ERRORS.any? { error.match?(it) }) ? error[0, 200] : "failed"
     end
 
     def log_memory(run, writes)
