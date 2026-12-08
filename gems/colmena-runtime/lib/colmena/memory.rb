@@ -47,8 +47,14 @@ module Colmena
       nil
     end
 
-    # Every key, sorted.
-    def keys = Array(ask("keys")["keys"]).grep(String).sort
+    # Every key, sorted. `taint: true` (the memory_keys tool, whose names reach the model) asks the
+    # host to make this run untrusted when an untrusted run saved any of them; package code's own
+    # listing never taints.
+    def keys(taint: false)
+      reply = taint ? ask("keys", taint: true) : ask("keys")
+      @run.taint! if reply["trusted"] == false
+      Array(reply["keys"]).grep(String).sort
+    end
 
     private
 

@@ -77,5 +77,6 @@ end
 require_relative "host"
 require_relative "memory"
 require_relative "tool"
+require_relative "memory_tools"
 require_relative "mcp_tool"
 require_relative "agent_run"

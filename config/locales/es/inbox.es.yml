@@ -9,6 +9,8 @@ es:
       wants: "quiere hacer esto"
       use: "Usar %{tool}"
       question: "El agente tiene una pregunta"
+      remember: "Guardar “%{key}” en la memoria"
+      forget: "Borrar “%{key}” de la memoria"
       why: "Por qué espera"
       before: "Antes de esto"
       nothing_before: "Nada todavía"
@@ -23,6 +25,7 @@ es:
       fetch: "Se conecta a una dirección de internet que pide aprobación."
       mcp: "Usa una herramienta de un servidor MCP que pide aprobación."
       tool: "Esta herramienta pide aprobación antes de ejecutarse."
+      memory: "Cambia lo que este agente recuerda para sus próximas ejecuciones, así que una persona lo revisa primero."
       input: "El agente necesita un dato que no está en su configuración."
     effect:
       moves: "Mueve"
@@ -33,6 +36,9 @@ es:
       answer: "Tu respuesta"
       answer_hint: "La pregunta incluye un enlace: revísalo antes de responder."
       arguments: "Argumentos"
+      remember: "Guarda en la memoria"
+      forget: "Borra de la memoria"
+      key: "Clave"
     number:
       delimiter: ","
       separator: "."

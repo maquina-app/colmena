@@ -79,6 +79,21 @@ class RunPagesTest < RouteTest
     end
   end
 
+  test "a listing taint renders in es and en" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    run.reload.taint!(key: "customer.42.note", listing: true)
+    texts = {"es" => "Listó las claves de memoria, entre ellas “customer.42.note”, guardada por una ejecución no confiable. A partir de aquí pregunta antes de actuar.",
+             "en" => "Listed memory keys, including “customer.42.note” saved by an untrusted run. From here on it asks before acting."}
+    owner = users(:owner)
+    texts.each do |locale, expected|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      assert_includes last_response.body, expected, locale
+    end
+  end
+
   test "event partials render each type" do
     run = finished_run
     users(:viewer).update_column(:locale, "en")

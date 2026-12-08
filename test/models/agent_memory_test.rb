@@ -23,6 +23,11 @@ class AgentMemoryTest < ColmenaTest
     end
   end
 
+  test "the memory tool table is nexo_pack's, which intake runs in the cell" do
+    manifest = Colmena.root.join("gems/nexo_pack/lib/nexo_pack/manifest.rb").read
+    assert_includes manifest, "BUILTIN_TOOLS = #{AgentMemory::TOOLS.inspect}.freeze"
+  end
+
   test "a done run applies its puts and deletes in the finish transaction" do
     package = @version.package
     AgentMemory.create!(package:, key: "stale", value: "x", byte_size: 3)

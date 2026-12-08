@@ -166,7 +166,7 @@ module RunsHelper
     when "cancelled" then [data["by"] ? t("runs.events.cancelled_by", name: data["by"]) : t("runs.events.cancelled"), nil]
     when "interrupted" then [t("runs.events.interrupted"), nil]
     when "failed" then [t("runs.events.failed"), data["error"].to_s.presence]
-    when "memory_tainted" then [t("runs.events.memory_tainted", key: data["key"].to_s), nil]
+    when "memory_tainted" then [t((data["listing"] == true) ? "runs.events.memory_tainted_listing" : "runs.events.memory_tainted", key: data["key"].to_s), nil]
     when "memory_dropped" then [t("runs.events.memory_dropped", limit: memory_limit(data["limit"])), memory_keys(data["keys"])]
     when "memory_saved" then memory_saved_words(data)
     when "memory_discarded" then [t("runs.events.memory_discarded", count: Array(data["keys"]).size), memory_keys(data["keys"])]

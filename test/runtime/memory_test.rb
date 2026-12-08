@@ -176,6 +176,66 @@ class MemoryTest < ColmenaTest
     assert_equal false, AgentMemory.find_by(key: "summary").trusted
   end
 
+  test "a tainting keys listing over an untrusted key taints a trusted run once; a plain listing doesn't" do
+    conn = connection
+    webhook = claimed_run(conn, trusted_input: false)
+    ask(conn, webhook, "put", "zeta", "from a webhook")
+    ask(conn, webhook, "put", "beta", "from a webhook")
+    done(conn, webhook)
+    AgentMemory.create!(package_id: @version.package_id, key: "alpha", value: "ours", byte_size: 6)
+
+    reader = claimed_run(conn)
+    assert_equal({"keys" => %w[alpha beta zeta]}, ask(conn, reader, "keys"))
+    assert reader.reload.trusted_input, "package code's listing never taints"
+
+    message = {"type" => "memory", "request_id" => SecureRandom.hex(16), "run_id" => reader.id.to_s, "op" => "keys", "taint" => true}
+    assert_equal({"keys" => %w[alpha beta zeta], "trusted" => false}, conn.memory_reply(message).except("type", "request_id"))
+    refute reader.reload.trusted_input
+    assert_equal [{"key" => "beta", "listing" => true}], reader.events.where(kind: "memory_tainted").map(&:payload), "the first untrusted key, sorted"
+    assert_includes @log.string, "event=memory.tainted run_id=#{reader.id} package_id=#{@version.package_id} memory_key=beta"
+
+    conn.memory_reply(message.merge("request_id" => SecureRandom.hex(16)))
+    assert_equal 1, reader.events.where(kind: "memory_tainted").count, "written once"
+  end
+
+  test "a tainting listing of trusted keys, or of this run's own staged untrusted put" do
+    conn = connection
+    AgentMemory.create!(package_id: @version.package_id, key: "alpha", value: "ours", byte_size: 6)
+    run = claimed_run(conn)
+    tainting = ->(target) { conn.memory_reply({"type" => "memory", "request_id" => SecureRandom.hex(16), "run_id" => target.id.to_s, "op" => "keys", "taint" => true}).except("type", "request_id") }
+
+    assert_equal({"keys" => ["alpha"]}, tainting.call(run))
+    assert run.reload.trusted_input
+
+    ask(conn, run, "delete", "alpha")
+    assert_equal({"keys" => []}, tainting.call(run), "a staged delete hides the key")
+
+    webhook = claimed_run(conn, trusted_input: false)
+    ask(conn, webhook, "put", "note", "x")
+    assert_equal({"keys" => %w[alpha note], "trusted" => false}, tainting.call(webhook))
+    assert_empty webhook.events.where(kind: "memory_tainted"), "an untrusted run has nothing to lower"
+  end
+
+  test "an approved remember is staged and saved only when the run finishes done" do
+    conn = connection
+    held = claimed_run(conn)
+    ask(conn, held, "put", "customer.42.language", "es")
+    conn.handle({"type" => "result", "run_id" => held.id.to_s, "status" => "failed", "error" => "boom"})
+    assert_empty AgentMemory.where(key: "customer.42.language")
+    assert_equal [{"keys" => ["customer.42.language"]}], held.events.where(kind: "memory_discarded").map(&:payload)
+
+    approved = claimed_run(conn)
+    ask(conn, approved, "put", "customer.42.language", "es")
+    done(conn, approved)
+    assert_equal [["customer.42.language", "es", true]], AgentMemory.pluck(:key, :value, :trusted)
+    assert_equal [{"saved" => ["customer.42.language"], "deleted" => []}], approved.events.where(kind: "memory_saved").map(&:payload)
+
+    webhook = claimed_run(conn, trusted_input: false)
+    ask(conn, webhook, "put", "customer.42.language", "en")
+    done(conn, webhook)
+    assert_equal [["en", false]], AgentMemory.pluck(:value, :trusted), "a person's approval doesn't make an untrusted write trusted"
+  end
+
   test "the host checks keys, sizes and limits again" do
     conn = connection
     run = claimed_run(conn)

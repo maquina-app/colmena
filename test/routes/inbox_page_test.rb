@@ -47,6 +47,60 @@ class InboxPageTest < RouteTest
     refute_includes last_response.body, "Rechazar"
   end
 
+  test "a held remember shows the key and the value to an operator in es and en" do
+    run = runs(:held_remember)
+    operator = users(:operator)
+    texts = {"es" => ["Guardar “customer.42.language” en la memoria", "Guarda en la memoria", "Clave",
+      "Cambia lo que este agente recuerda para sus próximas ejecuciones, así que una persona lo revisa primero."],
+             "en" => ["Save “customer.42.language” to memory", "Saves to memory", "Key",
+               "It changes what this agent remembers for its next runs, so a person checks it first."]}
+    texts.each do |locale, expected|
+      operator.update_column(:locale, locale)
+      sign_in_as operator if locale == "es"
+      get "/inbox/#{run.id}"
+
+      body = last_response.body
+      expected.each { assert_includes body, it, locale }
+      assert_includes body, %(<span data-mono="true">customer.42.language</span>)
+      assert_includes body, "<p>Prefiere español.</p>"
+      assert_includes body, "<p>Escribir a laura@example.com</p>", "the real value, for the person deciding"
+      refute_includes body, "Aprobar siempre"
+      refute_includes body, "Always approve"
+    end
+  end
+
+  test "a viewer sees a held remember's key in the title, never its value" do
+    users(:viewer).update_column(:locale, "en")
+    sign_in_as users(:viewer)
+
+    get "/inbox/#{runs(:held_remember).id}"
+
+    body = last_response.body
+    assert_includes body, "Save “customer.42.language” to memory"
+    assert_includes body, "Read only: Operators and Maintainers decide."
+    refute_includes body, "laura@example.com"
+    refute_includes body, "Prefiere"
+  end
+
+  test "a held forget names the key; a remember without a key reads as any tool" do
+    users(:operator).update_column(:locale, "en")
+    sign_in_as users(:operator)
+
+    get "/inbox/#{runs(:held_forget).id}"
+    body = last_response.body
+    assert_includes body, "Delete “customer.42.language” from memory"
+    assert_includes body, "Deletes from memory"
+    assert_includes body, %(<span data-mono="true">customer.42.language</span>)
+    refute_includes body, %(data-decision-part="panel")
+
+    get "/inbox/#{runs(:held_remember_keyless).id}"
+    body = last_response.body
+    assert_includes body, "Use remember"
+    assert_includes body, "It writes outside Colmena, so a person checks it first."
+    assert_includes body, "Arguments"
+    refute_includes body, "Saves to memory"
+  end
+
   test "the pane says where the run came from, as the runs list does" do
     manual = runs(:held_reply)
     webhook = runs(:held_refund)

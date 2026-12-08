@@ -14,7 +14,7 @@ module Colmena
       def describe(agent)
         {
           class: agent.name,
-          tools: agent.tools.flat_map { |entry| tool_names(entry[:tool]).map { {name: it, capability: (entry[:capability] || "ungated").to_s} } },
+          tools: agent.tools.flat_map { |entry| tool_entries(entry) },
           mcp: agent.mcp.map { {name: it[:name].to_s, allow: agent.mcp_allow} },
           fetch_allow: agent.fetch_allow,
           sandbox: plain(agent.sandbox),
@@ -35,6 +35,15 @@ module Colmena
         capabilities.uniq.select { gate.never_allows?(it) }.map(&:to_s).uniq
       rescue ArgumentError # an unknown mode: the agent can't be built, and reflect says nothing more
         []
+      end
+
+      # One {name, capability} per tool the entry names. Colmena's own memory tools say `builtin: true`,
+      # so intake can refuse a package tool that only takes one of their names (a subclass, or a
+      # tool_name override): the Inbox shows a memory write by its name.
+      def tool_entries(entry)
+        tool = entry[:tool]
+        builtin = MemoryTool::BUILT_IN.any? { it.equal?(tool) || it.equal?(tool.class) }
+        tool_names(tool).map { {name: it, capability: (entry[:capability] || "ungated").to_s, **({builtin: true} if builtin)} }
       end
 
       # A tool class or instance names itself; a lambda is only known once an agent is built.

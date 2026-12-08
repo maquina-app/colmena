@@ -11,6 +11,14 @@ module NexoPack
     FILE = "nexo.yml"
     SCHEMA_PATH = File.expand_path("../../schema/nexo.schema.json", __dir__)
     TOOL_CAPABILITIES = %w[read write shell pay].freeze
+    # Colmena's memory tools (colmena-runtime's Colmena::Recall and friends) and the one capability
+    # each must be declared with: the Inbox and the gate rely on these names, so no package tool
+    # may take them.
+    BUILTIN_TOOLS = {"recall" => "read", "memory_keys" => "read", "remember" => "write", "forget" => "write"}.freeze
+    BUILTIN_CLASSES = {"Colmena::Recall" => "recall", "Colmena::MemoryKeys" => "memory_keys", "Colmena::Remember" => "remember", "Colmena::Forget" => "forget"}.freeze
+
+    # The built-in tool a constant names ("::Colmena::Remember" => "remember"), else nil.
+    def self.builtin_tool(constant) = BUILTIN_CLASSES[constant.to_s.delete_prefix("::")]
 
     def self.load(dir)
       path = File.join(dir, FILE)

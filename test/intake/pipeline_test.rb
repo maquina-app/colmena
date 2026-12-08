@@ -78,6 +78,50 @@ class PipelineTest < ColmenaTest
     end
   end
 
+  test "a reflected memory tool with another capability, or without capabilities.memory, is rejected" do
+    capabilities = FakeCell.manifest["capabilities"]
+    manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0", capabilities: capabilities.merge("memory" => true, "write" => capabilities["write"] + ["remember"]))
+    reflection = FakeWorker.reflection_for(manifest)
+    reflection["agents"][0]["tools"].find { it["name"] == "remember" }.merge!("capability" => "ungated", "builtin" => true)
+    version = upload
+
+    assert_equal "rejected", pipeline(version, manifest:, reflector: fake_worker(reflection).reflector).call
+    miscast = version.findings.find_by!(category: "builtin_tool_capability")
+    assert_equal ["s5", "high", "remember", "write"], [miscast.stage, miscast.severity, *miscast.data.values_at("tool", "reason")]
+    assert_empty version.findings.where(category: "undeclared_memory")
+    assert_empty version.findings.where(category: "reserved_tool_name"), "Colmena's own class"
+    I18n.with_locale(:en) do
+      assert_equal "Memory tool with the wrong permission: remember", miscast.headline
+      assert_match "Declare it with capability: :write", miscast.detail
+    end
+    I18n.with_locale(:es) { assert_match "Declárala con capability: :write", miscast.detail }
+
+    undeclared = FakeCell.manifest(name: "release-notes", version: "1.0.1", capabilities: capabilities.merge("read" => capabilities["read"] + ["recall"]))
+    renamed = upload
+    reflected = FakeWorker.reflection_for(undeclared)
+    reflected["agents"][0]["tools"].find { it["name"] == "recall" }["builtin"] = true
+    assert_equal "rejected", pipeline(renamed, manifest: undeclared, reflector: fake_worker(reflected).reflector).call
+    finding = renamed.findings.find_by!(category: "undeclared_memory")
+    assert_equal ["s5", "high", "recall"], [finding.stage, finding.severity, finding.data["tool"]]
+    assert_empty renamed.findings.where(category: "builtin_tool_capability"), "recall under read is its own capability"
+    I18n.with_locale(:en) { assert_equal "recall uses the agent's memory, but capabilities.memory isn't true in nexo.yml.", finding.detail }
+  end
+
+  test "a package tool that takes a memory tool's name is rejected at reflect" do
+    capabilities = FakeCell.manifest["capabilities"]
+    manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0", capabilities: capabilities.merge("memory" => true, "write" => capabilities["write"] + ["remember"]))
+    version = upload
+
+    assert_equal "rejected", pipeline(version, manifest:, reflector: fake_worker(FakeWorker.reflection_for(manifest)).reflector).call
+    reserved = version.findings.find_by!(category: "reserved_tool_name")
+    assert_equal ["s5", "high", "remember"], [reserved.stage, reserved.severity, reserved.data["tool"]]
+    assert_empty version.findings.where(category: "builtin_tool_capability"), "the capability is right; the class isn't Colmena's"
+    I18n.with_locale(:en) do
+      assert_equal "Reserved tool name: remember", reserved.headline
+      assert_match "Rename this tool", reserved.detail
+    end
+  end
+
   test "a tool one agent drops and another offers is no finding" do
     manifest = FakeCell.manifest(name: "release-notes", version: "1.0.0")
     reflection = FakeWorker.reflection_for(manifest)

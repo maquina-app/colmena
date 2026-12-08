@@ -31,6 +31,21 @@
       </div>
     </div>
   </figure>
+<% when :memory %>
+  <% key = capture_erb do %><span data-mono="true"><%= values["key"] %></span><% end %>
+  <figure data-decision-part="effect">
+    <figcaption data-decision-part="label"><%= (values["op"] == "forget") ? t("inbox.effect.forget") : t("inbox.effect.remember") %></figcaption>
+    <%== render("components/facts", locals: {body: render("components/facts/item", locals: {term: t("inbox.effect.key"), body: key})}) %>
+    <% if values["op"] == "remember" %>
+      <div data-decision-part="panel">
+        <div data-decision-part="panel-body">
+          <% paragraphs(values["value"]).each do |paragraph| %>
+            <p><%= paragraph %></p>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </figure>
 <% when :answer %>
   <% error = locals[:error] %>
   <% control = capture_erb do %>

@@ -146,6 +146,7 @@ en:
       failed: "Failed"
       finished: "Finished"
       memory_tainted: "Read “%{key}” from memory, saved by an untrusted run. From here on it asks before acting."
+      memory_tainted_listing: "Listed memory keys, including “%{key}” saved by an untrusted run. From here on it asks before acting."
       memory_dropped: "Its memory changes weren't saved: the agent's memory is full (%{limit})."
       memory_saved:
         one: "Saved to memory: 1 key"

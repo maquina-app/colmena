@@ -95,10 +95,11 @@ module NexoPack
       def record_tools(node)
         return unless node.receiver.nil? && node.arguments
 
-        names = node.arguments.arguments.filter_map { |argument| constant_name(argument) }.map { Facts.tool_name(it) }
+        constants = node.arguments.arguments.filter_map { |argument| constant_name(argument) }
         capability = keyword(node, :capability)
         capability = capability.unescaped if capability.is_a?(Prism::SymbolNode)
-        @facts["tools"] << {"names" => names, "capability" => (capability if capability.is_a?(String)), "path" => @path, "line" => node.location.start_line}
+        @facts["tools"] << {"names" => constants.map { Facts.tool_name(it) }, "builtins" => constants.filter_map { Manifest.builtin_tool(it) },
+                            "capability" => (capability if capability.is_a?(String)), "path" => @path, "line" => node.location.start_line}
       end
 
       # `ctx.http("host")`: the receiver is `ctx` (a method call or a local) or `@ctx`.

@@ -146,6 +146,7 @@ es:
       failed: "Falló"
       finished: "Terminó"
       memory_tainted: "Leyó “%{key}” de la memoria, guardada por una ejecución no confiable. Desde aquí pregunta antes de actuar."
+      memory_tainted_listing: "Listó las claves de memoria, entre ellas “%{key}”, guardada por una ejecución no confiable. A partir de aquí pregunta antes de actuar."
       memory_dropped: "Sus cambios a la memoria no se guardaron: la memoria del agente está llena (%{limit})."
       memory_saved:
         one: "Guardó en la memoria: 1 clave"
