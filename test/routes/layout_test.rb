@@ -21,6 +21,14 @@ class LayoutTest < RouteTest
     assert_includes last_response.body, %(aria-label="Switch theme")
   end
 
+  test "the brand names the product, then this instance's team" do
+    sign_in_as users(:viewer)
+    get "/"
+
+    assert_match %r{<span>Colmena</span>\s*<span data-layout-part="instance">Equipo Maquina</span>}, last_response.body
+    assert_includes last_response.body, "<title>Equipo Maquina · Colmena</title>"
+  end
+
   test "renders the theme from the cookie" do
     sign_in_as users(:owner)
     set_cookie "colmena_theme=dark"

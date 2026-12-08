@@ -86,7 +86,13 @@ module AuthHelper
   def secret_base_url = Setting.current&.public_url.presence || request.base_url
 
   # "Colmena" until setup names the team.
-  def team_name = Setting.current&.team_name || t("app.name")
+  def team_name = instance_name || t("app.name")
+
+  # This instance's team name, nil before setup: the top bar shows it after "Colmena".
+  def instance_name = Setting.current&.team_name.presence
+
+  # The <title>: "maquina · Colmena", so tabs of different instances tell apart.
+  def document_title = [instance_name, t("app.name")].compact.join(" · ")
 
   # The API token from Authorization: Bearer, or a 401 JSON halt. The session cookie never counts.
   def authenticate_api!
