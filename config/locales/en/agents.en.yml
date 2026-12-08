@@ -29,8 +29,11 @@ en:
       starts: "Starts"
       can: "Can"
       last_run: "Last run"
+    cant_start_hint: "Version %{version} can't start: its connections no longer pass review. No run of this agent starts until it's fixed."
+    cant_start_fix: "Check its connections"
     status:
       active: "Active"
+      cant_start: "Can't start"
       needs_review: "Needs review"
       checking: "Checking"
       rejected: "Rejected"

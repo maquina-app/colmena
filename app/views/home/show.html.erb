@@ -84,7 +84,7 @@
   <% if packages.any? %>
     <% rows = capture_erb do %>
       <% packages.each do |package| %>
-        <% variant, key = package.status %>
+        <% variant, key = package.status(stuck_version_ids) %>
         <% cells = capture_erb do %>
           <td><a href="<%= agent_path(package) %>" data-row-list-part="title"><%= package.name %></a></td>
           <td data-mono="true" data-agents-part="nowrap"><%= (package.active_version || package.latest_version)&.version %></td>

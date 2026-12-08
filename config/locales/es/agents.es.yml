@@ -29,8 +29,11 @@ es:
       starts: "Se activa"
       can: "Puede"
       last_run: "Última"
+    cant_start_hint: "La versión %{version} no puede arrancar: sus conexiones ya no pasan la revisión. Ninguna ejecución de este agente arranca hasta que se arregle."
+    cant_start_fix: "Revisar sus conexiones"
     status:
       active: "Activo"
+      cant_start: "No puede arrancar"
       needs_review: "Por revisar"
       checking: "Revisando"
       rejected: "Rechazada"

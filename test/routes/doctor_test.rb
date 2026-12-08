@@ -16,6 +16,7 @@ class DoctorRouteTest < RouteTest
       assert_includes last_response.body, "<h1>#{title}</h1>"
       assert_includes last_response.body, "<code>bin/colmena doctor</code>"
       assert_includes last_response.body, %(data-component="trace")
+      assert_includes last_response.body, %(<span class="sr-only">#{I18n.t("components.trace.states.todo", locale:)}:</span>), "the state is a word, not only a dot's color"
       # Plus shell commands (no worker pinged), the active version's isolation and backups.
       assert_equal 11, last_response.body.scan(%(data-trace-part="dot")).size
       assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.shell.todo", locale:))

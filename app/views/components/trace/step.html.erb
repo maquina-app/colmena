@@ -10,6 +10,7 @@
   <% end %>
   <span data-trace-part="dot"></span>
   <span data-trace-part="text">
+    <span class="sr-only"><%= t("components.trace.states.#{state}") %>:</span>
     <span><%= text %></span>
     <% if locals[:sub] %>
       <span data-trace-part="sub"><%= locals[:sub] %></span>

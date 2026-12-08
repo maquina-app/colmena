@@ -61,6 +61,8 @@ class PackageTest < ColmenaTest
   test "status for the agents list" do
     package = packages(:support_triage)
     assert_equal %w[done active], package.status
+    assert_equal %w[failed cant_start], package.status([package.active_version_id]), "its worker can't be configured"
+    assert_equal %w[done active], package.status([package.active_version_id + 1000])
     assert_equal package_versions(:triage_150), package.default_version
 
     package.update!(active_version: nil)

@@ -9,7 +9,8 @@
     </div>
   </div>
   <% steps = capture_erb do %>
-    <% checks.each do |check| %>
+    <%# What needs fixing first: failures, then to-dos, then what's fine (stable within each). %>
+    <% checks.sort_by.with_index { |check, i| [%i[fail todo ok].index(check.state) || 3, i] }.each do |check| %>
       <%== render("components/trace/step", locals: {state: check.state.to_s, text: check.text, sub: check.detail}) %>
     <% end %>
   <% end %>

@@ -41,9 +41,11 @@ module Runtime
 
     # "support-triage 1.4.0" for each version whose worker can't be configured (Doctor).
     def unconfigured
-      ids = @running.select { |_id, (supervisor, _task)| supervisor.problem == :unconfigured }.keys
-      PackageVersion.includes(:package).where(id: ids).map { "#{it.package&.name} #{it.version}" }
+      PackageVersion.includes(:package).where(id: unconfigured_ids).map { "#{it.package&.name} #{it.version}" }
     end
+
+    # The ids of the versions whose worker can't be configured: their agents read "can't start".
+    def unconfigured_ids = @running.select { |_id, (supervisor, _task)| supervisor.problem == :unconfigured }.keys
 
     # Every running worker's shell sandbox, from its latest pong (Doctor): nil before any pinged,
     # unsupported when one says so, else supported on the first backend reported.

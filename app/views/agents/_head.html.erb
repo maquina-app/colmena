@@ -3,8 +3,8 @@
     run_error (optional: the Run now dialog reopened with its error after a 422), crumb (optional:
     a mono last crumb, such as a memory key), memory_count (optional, else counted here). %>
 <% version = locals[:version] %>
-<% variant, key = package.status %>
-<% label = package.active_version ? t("agents.active_version", version: package.active_version.version) : t("agents.status.#{key}") %>
+<% variant, key = package.status(stuck_version_ids) %>
+<% label = (package.active_version && key == "active") ? t("agents.active_version", version: package.active_version.version) : t("agents.status.#{key}") %>
 <p data-page-part="crumbs"><a href="/agents"><%= t("agents.title") %></a> / <% if locals[:crumb] %><a href="<%= agent_path(package, current) %>"><%= package.name %></a> / <span data-mono="true"><%= locals[:crumb] %></span><% else %><span><%= package.name %></span><% end %></p>
 <div data-page-part="head">
   <div>
@@ -12,9 +12,14 @@
     <% if package.description.present? %>
       <p data-page-part="lede"><%= package.description %></p>
     <% end %>
+    <% if key == "cant_start" %>
+      <p data-runs-part="hint"><%= t("agents.cant_start_hint", version: package.active_version.version) %>
+        <% if can?(:manage_packages) %><a href="<%= agent_path(package, "connections", version: package.active_version) %>"><%= t("agents.cant_start_fix") %></a><% end %></p>
+    <% end %>
   </div>
-  <%# Run now is the Overview's one primary; the other tabs have their own. %>
-  <% runnable = current == "overview" && can?(:run) && package.active_version %>
+  <%# Run now is the Overview's one primary; the other tabs have their own. A version that can't
+      start would only queue a run that waits, so it offers none. %>
+  <% runnable = current == "overview" && can?(:run) && package.active_version && key != "cant_start" %>
   <% if can?(:manage_packages) || runnable %>
     <div data-page-part="actions">
       <% if can?(:manage_packages) %>

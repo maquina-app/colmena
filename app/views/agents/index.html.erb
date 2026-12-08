@@ -15,7 +15,7 @@
   <% rows = capture_erb do %>
     <% packages.each do |package| %>
       <% shown = package.active_version || package.latest_version %>
-      <% variant, key = package.status %>
+      <% variant, key = package.status(stuck_version_ids) %>
       <% cells = capture_erb do %>
         <td>
           <a href="<%= agent_path(package) %>" data-row-list-part="title"><%= package.name %></a>
