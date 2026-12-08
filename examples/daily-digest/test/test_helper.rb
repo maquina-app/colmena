@@ -6,9 +6,10 @@ require "ruby_llm/test"
 # Every model call goes to ruby_llm-test's stub provider: offline, no keys.
 RubyLLM::Models.singleton_class.prepend(RubyLLM::Test::ResolveWithTestProvider)
 
-# Colmena::Tool and Colmena.memory come from colmena-runtime, which Colmena's worker loads before the package
-# and which isn't on rubygems; outside a run it raises. Tests use this Hash-backed stand-in,
-# which saves at once (in Colmena, only a run that finishes done saves).
+# Colmena::Tool, Colmena.memory, its tools (Recall, Remember) and Colmena.output come from
+# colmena-runtime, which Colmena's worker loads before the package and which isn't on rubygems;
+# outside a run they raise. Tests use these Hash-backed stand-ins, which save at once (in
+# Colmena, only a run that finishes done saves, and remember waits for a person first).
 unless defined?(Colmena::Memory)
   module Colmena
     # ctx.http answers from FakeHttp: set Colmena::Tool.http to one with canned responses.
@@ -36,9 +37,39 @@ unless defined?(Colmena::Memory)
       def keys = @values.keys.sort
     end
 
+    # The memory tools under their short names, as the model sees them in Colmena.
+    class MemoryTool < RubyLLM::Tool
+      def self.tool_name = self::NAME
+    end
+
+    class Recall < MemoryTool
+      NAME = "recall"
+      description "Reads the value saved in this agent's memory under a key."
+      parameter :key, type: :string, description: "The key to read"
+
+      def execute(key:)
+        value = Colmena.memory.get(key)
+        value.nil? ? {"key" => key, "found" => false} : {"key" => key, "value" => value}
+      end
+    end
+
+    class Remember < MemoryTool
+      NAME = "remember"
+      description "Saves a text value in this agent's memory under a key."
+      parameter :key, type: :string, description: "The key to save under"
+      parameter :value, type: :string, description: "The text to save"
+
+      def execute(key:, value:) = Colmena.memory.put(key, value) && {"key" => key, "saved" => true}
+    end
+
     def self.memory = @memory ||= Memory.new
 
-    def self.forget! = @memory = nil
+    # {name => [type, content]} of the files this run saved.
+    def self.outputs = @outputs ||= {}
+
+    def self.output(name, content, type:) = (outputs[name] = [type, content]) && nil
+
+    def self.forget! = @memory = @outputs = nil
   end
 end
 
