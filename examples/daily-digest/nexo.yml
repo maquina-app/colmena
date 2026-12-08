@@ -1,14 +1,21 @@
 name: daily-digest
-version: 0.1.0
-description: Writes a one-paragraph note covering the time since its last finished run.
+version: 0.2.0
+description: Writes a one-paragraph digest of a GitHub repository's activity since its last finished run.
 runtime:
   ruby: ">= 4.0, < 4.2"
   nexo_ai: "~> 0.17"
 entry: agent.rb        # DailyDigest < Nexo::Workflow
+model:
+  needs: [tools]
 capabilities:
-  memory: true         # remembers last_seen_at between runs
+  read: [repo_activity]
+  fetch: [api.github.com]
+  memory: true         # remembers, per repository, when the last finished run ended
+inputs:
+  schema: schemas/input.json
 limits: { timeout: 300, concurrency: 1, max_cost_usd: 0.20 }
 intent: >
-  On a schedule, reads when its last finished run ended from memory, asks the
-  model for a one-paragraph note covering that span, and saves the new end time.
-  It uses no tools and reaches no hosts.
+  On a schedule, reads from memory when its last finished run for a repository ended,
+  lists that repository's commits, issues and pull requests since then from the public
+  GitHub API, asks the model for a one-paragraph digest and saves the new end time.
+  It only reads: it writes nothing outside its own memory.
