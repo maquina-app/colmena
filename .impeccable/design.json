@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T23:36:52Z",
+  "title": "Design System: Colmena",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#1B1F24",
+        "tonalRamp": [
+          "#121417",
+          "#22272E",
+          "#2A2F36",
+          "#444B55",
+          "#5E6672",
+          "#9AA1AB",
+          "#DDE0E4",
+          "#F4F5F6"
+        ]
+      },
+      "anil": {
+        "role": "primary",
+        "displayName": "Añil",
+        "canonical": "#4A5F82",
+        "tonalRamp": [
+          "#191F2B",
+          "#283346",
+          "#3C4D6A",
+          "#4A5F82",
+          "#7E8FAF",
+          "#A9B6CC",
+          "#E3E8F0",
+          "#F2F4F8"
+        ]
+      },
+      "rosa": {
+        "role": "secondary",
+        "displayName": "Rosa (needs a person)",
+        "canonical": "#8A4C7D",
+        "tonalRamp": [
+          "#4A2944",
+          "#6F3D65",
+          "#8A4C7D",
+          "#A6629A",
+          "#CF9CC2",
+          "#EBD9E6",
+          "#F2E6EF",
+          "#F6EEF4"
+        ]
+      },
+      "jade": {
+        "role": "secondary",
+        "displayName": "Jade (done)",
+        "canonical": "#3D7266",
+        "tonalRamp": [
+          "#1E3B34",
+          "#2F5A50",
+          "#3D7266",
+          "#5E9A8B",
+          "#8EC1B2",
+          "#D6EBE4",
+          "#E4F1EC",
+          "#EEF6F3"
+        ]
+      },
+      "chile": {
+        "role": "secondary",
+        "displayName": "Chile (failed)",
+        "canonical": "#A8434F",
+        "tonalRamp": [
+          "#5A242A",
+          "#87363F",
+          "#A8434F",
+          "#C66874",
+          "#E39AA5",
+          "#F0C9CF",
+          "#F4DDE1",
+          "#F8ECEE"
+        ]
+      },
+      "miel": {
+        "role": "secondary",
+        "displayName": "Miel (running)",
+        "canonical": "#E2C46E",
+        "tonalRamp": [
+          "#5E4A10",
+          "#8A6B12",
+          "#B08A1E",
+          "#D2B04E",
+          "#E2C46E",
+          "#EDD69A",
+          "#F3E6BF",
+          "#F8EFD3"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#FFFFFF"
+      },
+      "paper-muted": {
+        "role": "neutral",
+        "displayName": "Paper Muted",
+        "canonical": "#F6F7F8"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#E4E6EA"
+      },
+      "input-stroke": {
+        "role": "neutral",
+        "displayName": "Input Stroke",
+        "canonical": "#8A919C"
+      },
+      "piedra-muted-text": {
+        "role": "neutral",
+        "displayName": "Piedra Muted Text",
+        "canonical": "#5E6672"
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night (dark background)",
+        "canonical": "#0E1012"
+      }
+    },
+    "typographyMeta": {
+      "decision-amount": {
+        "displayName": "Decision amount",
+        "purpose": "The money at stake on a held call; used only there."
+      },
+      "decision-headline": {
+        "displayName": "Decision headline",
+        "purpose": "The plain-language summary of a held call."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles (h1)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section titles (h2), queue heading, empty-state titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text; prose capped at 62–72ch."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Meta lines, hints, errors, crumbs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers, sentence case, muted."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Run ids, tool names, cron, arguments, secrets."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 8px 28px rgb(16 18 22 / .14)",
+        "purpose": "Only layers above the page: dialog, toast, account menu, mobile nav. Dark: 0 8px 28px rgb(0 0 0 / .5)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "pulse-running",
+        "value": "colmena-pulse 1.6s ease-in-out infinite",
+        "purpose": "The running dot; off under prefers-reduced-motion."
+      },
+      {
+        "name": "toast-out",
+        "value": "fades out after 2.4s",
+        "purpose": "Flash messages; stays put under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "stack",
+        "value": "640px"
+      },
+      {
+        "name": "tablet",
+        "value": "820px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one ink action per screen.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Aprobar <kbd class=\"ds-kbd\">A</kbd></button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 6px; font: inherit; font-size: 14px; font-weight: 500; border: 1px solid transparent; cursor: pointer; } .ds-btn-primary { background: var(--primary, #1B1F24); color: var(--primary-foreground, #FFFFFF); } .ds-btn-primary:hover { opacity: .88; } .ds-btn:focus-visible { outline: 2px solid var(--ring, #4A5F82); outline-offset: 2px; } .ds-kbd { font-family: ui-monospace, Menlo, monospace; font-size: 11px; line-height: 16px; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; opacity: .8; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Every secondary action.",
+      "html": "<button class=\"ds-btn-outline\">Ejecutar ahora</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 6px; font: inherit; font-size: 14px; font-weight: 500; background: var(--background, #FFFFFF); color: var(--foreground, #1B1F24); border: 1px solid var(--input, #8A919C); cursor: pointer; } .ds-btn-outline:hover { background: var(--muted, #F6F7F8); } .ds-btn-outline:focus-visible { outline: 2px solid var(--ring, #4A5F82); outline-offset: 2px; }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Outline with chile text; never a filled red block.",
+      "html": "<button class=\"ds-btn-destructive\">Rechazar</button>",
+      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 6px; font: inherit; font-size: 14px; font-weight: 500; background: var(--background, #FFFFFF); color: var(--destructive, #A8434F); border: 1px solid var(--input, #8A919C); cursor: pointer; } .ds-btn-destructive:hover { background: var(--muted, #F6F7F8); } .ds-btn-destructive:focus-visible { outline: 2px solid var(--ring, #4A5F82); outline-offset: 2px; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Field with label, control and hint.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Nombre</span><input class=\"ds-input\" value=\"Soporte\"><span class=\"ds-field-hint\">Lo ve todo el equipo.</span></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--foreground, #1B1F24); } .ds-field-label { font-weight: 500; } .ds-input { font: inherit; height: 36px; padding: 0 10px; border: 1px solid var(--input, #8A919C); border-radius: 6px; background: var(--background, #FFFFFF); color: inherit; } .ds-input:focus-visible { outline: 2px solid var(--ring, #4A5F82); outline-offset: 1px; } .ds-field-hint { font-size: 13px; line-height: 18px; color: var(--muted-foreground, #5E6672); }"
+    },
+    {
+      "name": "Status",
+      "kind": "chip",
+      "refersTo": "status-waiting",
+      "description": "8px dot plus a word; never a badge.",
+      "html": "<span class=\"ds-status ds-waiting\">Espera</span> <span class=\"ds-status ds-running\">Ejecutando</span> <span class=\"ds-status ds-done\">Lista</span> <span class=\"ds-status ds-failed\">Falló</span>",
+      "css": ".ds-status { display: inline-flex; align-items: center; gap: 8px; margin-right: 16px; font-size: 14px; } .ds-status::before { content: \"\"; width: 8px; height: 8px; border-radius: 9999px; background: currentColor; } .ds-waiting { color: var(--attention, #8A4C7D); } .ds-running { color: var(--running-text, #8A6B12); } .ds-running::before { background: var(--running, #B08A1E); } .ds-done { color: var(--success, #3D7266); } .ds-failed { color: var(--destructive, #A8434F); }"
+    },
+    {
+      "name": "Row list",
+      "kind": "custom",
+      "refersTo": "row-list",
+      "description": "Rows and hairlines instead of cards.",
+      "html": "<table class=\"ds-rows\"><thead><tr><th>Agente</th><th>Estado</th><th>Hace</th></tr></thead><tbody><tr><td><b>Soporte</b><span>webhook new-ticket</span></td><td><span class=\"ds-dot\"></span>Espera</td><td>2 min</td></tr><tr><td><b>Resumen diario</b><span>lunes a viernes, 9:00</span></td><td>Lista</td><td>1 h</td></tr></tbody></table>",
+      "css": ".ds-rows { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--foreground, #1B1F24); } .ds-rows th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted-foreground, #5E6672); padding: 8px 24px 8px 0; border-bottom: 1px solid var(--border, #E4E6EA); } .ds-rows td { padding: 14px 24px 14px 0; border-bottom: 1px solid var(--border, #E4E6EA); } .ds-rows tbody tr:hover td { background: var(--muted, #F6F7F8); } .ds-rows b { font-weight: 500; display: block; } .ds-rows td span:not(.ds-dot) { display: block; font-size: 13px; color: var(--muted-foreground, #5E6672); } .ds-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; background: var(--attention, #8A4C7D); margin-right: 8px; }"
+    },
+    {
+      "name": "Top bar nav",
+      "kind": "nav",
+      "refersTo": "topbar",
+      "description": "Muted text items; the current one ink with an añil underline. The Maquina credit (12px muted) lives only on signed-out pages and in the account menu.",
+      "html": "<nav class=\"ds-nav\"><a aria-current=\"page\">Bandeja</a><a>Ejecuciones</a><a>Agentes</a><a>Disparadores</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 24px; height: 56px; align-items: stretch; border-bottom: 1px solid var(--border, #E4E6EA); font-size: 14px; } .ds-nav a { display: flex; align-items: center; color: var(--muted-foreground, #5E6672); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; } .ds-nav a:hover { color: var(--foreground, #1B1F24); } .ds-nav a[aria-current=page] { color: var(--foreground, #1B1F24); font-weight: 500; border-bottom-color: var(--brand, #4A5F82); }"
+    },
+    {
+      "name": "Decision",
+      "kind": "custom",
+      "refersTo": "decision-panel",
+      "description": "The held-call decision: meta, headline, amount, choices.",
+      "html": "<div class=\"ds-decision\"><div class=\"ds-meta\"><b>Soporte</b> · webhook new-ticket · espera hace 3 min</div><div class=\"ds-headline\">Soporte quiere reembolsar en A-1001</div><div class=\"ds-amount\">$129.00</div><div class=\"ds-bar\"><button class=\"ds-p\">Aprobar</button><button class=\"ds-o\">Aprobar siempre</button><button class=\"ds-d\">Rechazar</button></div></div>",
+      "css": ".ds-decision { display: flex; flex-direction: column; gap: 16px; color: var(--foreground, #1B1F24); font-size: 14px; } .ds-meta { font-size: 13px; color: var(--muted-foreground, #5E6672); } .ds-meta b { font-weight: 500; color: var(--foreground, #1B1F24); } .ds-headline { font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.015em; } .ds-amount { font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; } .ds-bar { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--border, #E4E6EA); } .ds-bar button { height: 40px; padding: 0 16px; border-radius: 6px; font: inherit; font-weight: 500; border: 1px solid var(--input, #8A919C); background: var(--background, #FFFFFF); color: var(--foreground, #1B1F24); cursor: pointer; } .ds-bar .ds-p { background: var(--primary, #1B1F24); color: var(--primary-foreground, #FFFFFF); border-color: transparent; } .ds-bar .ds-d { color: var(--destructive, #A8434F); } .ds-bar button:focus-visible { outline: 2px solid var(--ring, #4A5F82); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Desk",
+    "overview": "Colmena is a well-kept work surface, not a dashboard. Things that ran sit in rows on white paper, separated by hairlines; the one thing that needs a person waits at the top of the desk in rosa. The page is almost entirely ink, paper and a mid-grey, so that the few colored marks on it (a dot, a word, an underline) are read as meaning, never as decoration. A visitor should be able to answer \"is anything waiting for me, and did anything fail?\" from a glance at the dots.\n\nThe density is that of a careful operations log: 14px body text, 36px controls, rows with 14px of vertical air, a 1200px page. Hierarchy comes from weight, size and spacing in the operating system's own sans, never from boxes. The single exception is the decision pane on the Inbox desk, where the one panel that shows what a held call would send is allowed a border, and the amount at stake is set larger than anything else in the app.\n\nThe brand's Mexican warmth lives in the palette's origins (añil dye, jade, honey, the dusty pinks of a market awning) and in the bilingual voice, not in ornament. The system rejects cards as the default container, filled badges and pills, stat tiles, colored left borders, and any literal bee or hexagon imagery.",
+    "keyCharacteristics": [
+      "Ink-on-paper, with color reserved for state.",
+      "Rows and hairlines instead of cards; status as an 8px dot plus a word.",
+      "One primary (ink) button per screen.",
+      "System fonts only; monospace for ids, tool names, cron expressions and calls.",
+      "Light and dark are equal citizens; every screen ships in Spanish and English."
+    ],
+    "rules": [
+      {
+        "name": "The Rosa Rule",
+        "body": "Rosa means \"a person is needed\" and nothing else. It is never an error, never a highlight, never decoration. If nothing waits for a person, no rosa is on screen.",
+        "section": "colors"
+      },
+      {
+        "name": "The Color Is Meaning Rule",
+        "body": "Every hue on a screen must name a state or a place (rosa, jade, chile, miel, añil). A color used only to make something look nicer is removed.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Variable Rule",
+        "body": "Components read --foreground, --border, --attention and friends, never a palette step. Palette steps live only in application.css, which is what lets dark mode swap a whole screen at once.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Hierarchy comes from weight (400 / 500 / 600), size and tracking, never a second typeface. No @font-face, no font CDN.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Every label, header, button and tab is sentence case, in both languages. No uppercase captions.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Tokens, cost, durations, counts and money use tabular-nums, so columns of numbers line up.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Page Rule",
+        "body": "Nothing that lives in the page's flow casts a shadow. If an element needs separation, it gets a hairline or the muted fill.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do separate content with 1px hairlines and whitespace; reach for a bordered container only for the decision panel, dialogs, notices and code.",
+      "Do show every state as an 8px dot plus a word, in the state's color.",
+      "Do keep exactly one ink primary button per screen; everything else is outline, ghost or link.",
+      "Do read semantic variables (--foreground, --border, --attention) in components, and check every screen in light and dark, Spanish and English.",
+      "Do set ids, tool names, cron expressions, arguments and secrets in the system monospace at 13px, and numbers in tabular-nums.",
+      "Do let Spanish labels wrap; never truncate a button.",
+      "Do stop the running pulse and the toast's animation under prefers-reduced-motion."
+    ],
+    "donts": [
+      "Don't use rosa for anything except \"a person is needed\".",
+      "Don't use cards as the default container, or filled badges, pills, stat tiles or colored left borders.",
+      "Don't fill a destructive button red; chile is the text color of an outline button.",
+      "Don't add a shadow to anything that lives in the page's flow.",
+      "Don't add a web font, an @font-face or a font CDN, or uppercase captions.",
+      "Don't use bees, hexagons, honey drips or folkloric decoration.",
+      "Don't interpolate a Tailwind class name from a variable; write class names out in full."
+    ]
+  }
+}
