@@ -110,7 +110,7 @@ module Runtime
 
     def live(task, process, socket, configuration, found, limits)
       output = task.async { log_output(process) }
-      connection = connect(socket, found, limits, configuration["memory"] == true)
+      connection = connect(socket, found, limits, memory: configuration["memory"] == true, outputs: configuration["outputs"] == true)
       return :no_ready unless connection
       # A restart asked for while this worker started: its configuration may be stale.
       return :restarted unless @wake.empty?
@@ -135,12 +135,13 @@ module Runtime
     end
 
     # Connects once the worker created its socket, and reads its `ready` line.
-    # `memory`: whether the version declares capabilities.memory (Runtime::MemoryBroker).
-    def connect(socket, found, limits, memory)
+    # `memory`: whether the version declares capabilities.memory (Runtime::MemoryBroker); `outputs`:
+    # capabilities.outputs (Runtime::OutputBroker).
+    def connect(socket, found, limits, memory:, outputs:)
       Async::Task.current.with_timeout(BOOT_TIMEOUT) do
         sleep 0.05 until File.socket?(socket)
         connection = WorkerConnection.new(UNIXSocket.new(socket), version_id: @version_id, concurrency: limits["concurrency"],
-          backend: found.backend, broadcaster: @broadcaster, log: @log, memory:)
+          backend: found.backend, broadcaster: @broadcaster, log: @log, memory:, outputs:)
         (connection.read.to_h["type"] == "ready") ? connection : nil
       end
     rescue Async::TimeoutError, SystemCallError

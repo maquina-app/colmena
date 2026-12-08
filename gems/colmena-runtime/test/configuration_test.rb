@@ -27,6 +27,13 @@ class ConfigurationTest < Minitest::Test
     assert_equal({"Authorization" => "Bearer ollama-cloud-key"}, RubyLLM::Providers::Ollama.new(config).headers)
   end
 
+  def test_memory_and_outputs_are_on_only_when_configure_says_true
+    settings = Colmena::Worker::Configuration.settings(ColmenaRuntimeTest::CONFIGURE.merge("memory" => true, "outputs" => true))
+    assert_equal [true, true], [settings.memory, settings.outputs]
+    settings = Colmena::Worker::Configuration.settings(ColmenaRuntimeTest::CONFIGURE.merge("outputs" => "yes"))
+    assert_equal [false, false], [settings.memory, settings.outputs]
+  end
+
   def test_an_unknown_provider_is_refused
     error = assert_raises(ArgumentError) { Configuration.provider(RubyLLM::Configuration.new, {"provider" => "mystery"}) }
     assert_equal "unknown provider mystery", error.message

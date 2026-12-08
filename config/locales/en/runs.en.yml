@@ -78,6 +78,26 @@ en:
       steps: "Steps"
       conversation: "Conversation"
       input: "Input and result"
+      outputs: "Outputs"
+    outputs:
+      columns:
+        name: "Name"
+        type: "Type"
+        size: "Size"
+      download: "Download"
+      download_file: "Download %{name}"
+      preview: "Preview"
+      preview_cut: "Showing the first 64 KB"
+      ended: "Saved by a run that ended this way; these files are kept but not delivered."
+      still_going: "The run is still going; more files may arrive."
+      empty:
+        title: "No files"
+        body: "Agents that declare capabilities.outputs save files with Colmena.output."
+      bytes:
+        one: "1 B"
+        other: "%{count} B"
+      kilobytes: "%{size} KB"
+      megabytes: "%{size} MB"
     show:
       untrusted: ", untrusted input"
       on_date: "on %{date}"
@@ -125,6 +145,12 @@ en:
       decisions: "Decisions"
       no_decisions: "None yet"
       retry_of: "Retry of"
+      delivery: "Delivery"
+      delivery_statuses:
+        sending: "Sending"
+        delivered: "Delivered"
+        failed: "Failed"
+        dropped: "Not sent"
       none: "—"
     events:
       started: "Started on version %{version}"
@@ -158,6 +184,17 @@ en:
         one: "Deleted from memory: 1 key"
         other: "Deleted from memory: %{count} keys"
       memory_deleted_keys: "deleted: %{keys}"
+      output_saved: "Saved %{name} (%{size})"
+      output_replaced: "Saved %{name} again (%{size})"
+      output_delivered: "Sent the result and files (attempt %{attempt})"
+      output_delivery_failed: "Couldn't send the result and files (attempt %{attempt})"
+      delivery_reasons:
+        private_address: "The address points inside a private network"
+        unreachable: "Couldn't reach the server"
+        refused: "The address isn't https"
+        too_large: "Over 15 MB: nothing was sent"
+        error: "Something went wrong building the delivery"
+        dropped: "The trigger no longer has a URL"
       and_more: "%{list} and %{count} more"
       memory_limits:
         keys: "200 keys"

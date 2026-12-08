@@ -28,3 +28,33 @@ App.hash_branch(:api, "packages") do |r|
     {error: I18n.with_locale(api_user.locale) { version.errors[:package].first }, findings: []}
   end
 end
+
+# GET /api/runs/:id: a run's status, result and saved files (any role's token).
+# GET /api/runs/:id/outputs/:name: one file, as the run page sends it (attachment, nosniff),
+# audited with the token's user. Unknown runs and names answer 404 {"error":"not_found"}.
+App.hash_branch(:api, "runs") do |r|
+  api_error(403, "forbidden") unless Policy.can?(api_user, :read)
+
+  r.on Integer do |id|
+    run = Run.includes(:package).find_by(id:) or api_error(404, "not_found")
+
+    r.get(true) do
+      outputs = run.listed_outputs.map { it.summary.merge("path" => "/api/runs/#{run.id}/outputs/#{it.name}") }
+      {id: run.id, agent: run.package.name, status: run.status, result: run.result, finished_at: run.finished_at&.utc&.iso8601,
+       purged: run.purged?, outputs:}
+    end
+
+    r.get("outputs", String) do |name|
+      output = run.download_output!(name, by: api_user) or api_error(404, "not_found")
+      send_output(output)
+    end
+  end
+  api_error(404, "not_found")
+end
+
+class App
+  private
+
+  # A JSON error for /api: {"error": code}.
+  def api_error(status, code) = request.halt([status, {"content-type" => "application/json", "cache-control" => "no-store"}, [JSON.generate({error: code})]])
+end

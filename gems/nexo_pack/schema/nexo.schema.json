@@ -105,6 +105,10 @@
         "memory": {
           "type": "boolean",
           "description": "The package calls Colmena.memory: small values kept between runs of this agent."
+        },
+        "outputs": {
+          "type": "boolean",
+          "description": "The package calls Colmena.output: files a run saves for people to download and for delivery."
         }
       }
     },

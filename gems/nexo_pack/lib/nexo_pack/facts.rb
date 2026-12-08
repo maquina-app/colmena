@@ -13,7 +13,7 @@ module NexoPack
 
     # A JSON-safe Hash. `syntax_errors` lists files Prism could not parse.
     def collect(dir, files = Tree.files(dir))
-      facts = {"requires" => [], "constants" => [], "tool_classes" => [], "tools" => [], "http_hosts" => [], "memory_calls" => [], "syntax_errors" => []}
+      facts = {"requires" => [], "constants" => [], "tool_classes" => [], "tools" => [], "http_hosts" => [], "memory_calls" => [], "output_calls" => [], "syntax_errors" => []}
       ruby_sources(dir, files).each do |path, source|
         result = Prism.parse(source)
         if result.success?
@@ -61,7 +61,8 @@ module NexoPack
         when :require, :require_relative then record_require(node)
         when :tools then record_tools(node)
         when :http then record_http(node)
-        when :memory then record_memory(node)
+        when :memory then record_colmena_call(node, "memory_calls")
+        when :output then record_colmena_call(node, "output_calls")
         end
         super
       end
@@ -111,13 +112,14 @@ module NexoPack
         @facts["http_hosts"] << {"host" => host, "path" => @path, "line" => node.location.start_line}
       end
 
-      # `Colmena.memory` / `::Colmena.memory`, or `ctx.memory` matched as #record_http matches.
-      def record_memory(node)
+      # `Colmena.memory` / `::Colmena.memory` (or `.output`), or `ctx.memory` (`ctx.output`) matched
+      # as #record_http matches, recorded under `fact`.
+      def record_colmena_call(node, fact)
         receiver = node.receiver
         colmena = (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && %w[Colmena ::Colmena].include?(receiver.slice)
         return unless colmena || ctx?(receiver)
 
-        @facts["memory_calls"] << {"path" => @path, "line" => node.location.start_line}
+        @facts[fact] << {"path" => @path, "line" => node.location.start_line}
       end
 
       def ctx?(receiver)

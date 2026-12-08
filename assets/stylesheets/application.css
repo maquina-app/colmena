@@ -569,9 +569,14 @@
   [data-runs-part="aside-title"] { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
   [data-runs-part="message"] { white-space: pre-wrap; word-break: break-word; }
   [data-runs-part="block"] { margin-bottom: 24px; }
+  [data-runs-part="preview"] { margin-top: 6px; font-size: 13px; }
+  [data-runs-part="preview"] summary { cursor: pointer; color: var(--muted-foreground); }
+  [data-runs-part="preview"] [data-agents-part="code"] { margin-top: 8px; max-width: 72ch; max-height: 320px; overflow: auto; font-size: 12px; }
+  [data-runs-part="preview"] [data-runs-part="muted"] { margin-top: 4px; }
 
   @media (max-width: 480px) {
     [data-runs-part="filters"] [data-component="select"] { flex: 1 1 100%; }
+    [data-runs-part="outputs"] tr > :nth-child(2) { display: none; } /* the type: name, size and Download fit a phone */
   }
 
   /* ---------- Inbox desk: queue column + decision pane (mocks/inbox.html) ---------- */
@@ -663,6 +668,9 @@
 
   [data-triggers-part="trust"] { border: 0; padding: 0; margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; }
   [data-triggers-part="trust"] legend { margin-bottom: 8px; }
+  [data-triggers-part="delivery"] { border: 0; padding: 18px 0 0; margin: 24px 0 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  [data-triggers-part="delivery"] legend { float: left; width: 100%; margin-bottom: 4px; }
+  [data-triggers-part="delivery"] [data-component="field"] { margin-top: 0; }
   [data-triggers-part="choice"] { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   [data-triggers-part="choice"] input { width: 16px; height: 16px; margin-top: 3px; accent-color: var(--primary); }
   [data-triggers-part="choice"] > span { display: flex; flex-direction: column; gap: 2px; }

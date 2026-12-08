@@ -9,8 +9,9 @@ module Runtime
   # announced while the run still waits; every EVERY seconds, holds older than the setting's
   # reminder_minutes get one reminder each, claimed with a conditional UPDATE on reminded_at so a
   # hold is reminded once. A {trigger_failing:} (Run#finish!, a trigger's third failure in a row)
-  # and an {mcp_expired:} (McpConnection#expire!, an OAuth sign-in the server refused to refresh)
-  # are announced once. Errors are logged per iteration and the loops go on.
+  # an {mcp_expired:} (McpConnection#expire!, an OAuth sign-in the server refused to refresh)
+  # and a {delivery_failing:} (OutputDelivery, a trigger's third failed delivery in a row) are
+  # announced once. Errors are logged per iteration and the loops go on.
   class Announcer
     EVERY = 60
 
@@ -23,10 +24,12 @@ module Runtime
     def initialize(every: EVERY, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
       notifier: ->(run, reminder:) { NotificationSetting.current.announce(run, reminder:) },
       trigger_notifier: ->(trigger) { NotificationSetting.current.announce_trigger(trigger) },
-      mcp_notifier: ->(connection) { NotificationSetting.current.announce_mcp_expired(connection) })
+      mcp_notifier: ->(connection) { NotificationSetting.current.announce_mcp_expired(connection) },
+      delivery_notifier: ->(trigger) { NotificationSetting.current.announce_delivery_failing(trigger) })
       @every = every
       @trigger_notifier = trigger_notifier
       @mcp_notifier = mcp_notifier
+      @delivery_notifier = delivery_notifier
       @broadcaster = broadcaster
       @log = log
       @notifier = notifier
@@ -57,6 +60,13 @@ module Runtime
       true
     end
 
+    # Announces a trigger whose last DELIVERY_FAILING_AT output deliveries failed. True when announced.
+    def delivery_failing(trigger_id)
+      trigger = Trigger.find_by(id: trigger_id) or return false
+      @delivery_notifier.call(trigger)
+      true
+    end
+
     # Announces an MCP server whose OAuth sign-in expired, while it still is. True when announced.
     def mcp_expired(connection_id)
       connection = McpConnection.where.not(expired_at: nil).find_by(id: connection_id) or return false
@@ -84,6 +94,7 @@ module Runtime
       held(message[:held]) if message[:held]
       trigger_failing(message[:trigger_failing]) if message[:trigger_failing]
       mcp_expired(message[:mcp_expired]) if message[:mcp_expired]
+      delivery_failing(message[:delivery_failing]) if message[:delivery_failing]
     rescue => error
       @log.error("notify.failed", error_class: error.class.name)
     end

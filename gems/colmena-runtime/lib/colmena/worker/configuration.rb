@@ -22,7 +22,8 @@ module Colmena
           hosts: list(message["hosts"] || [], "hosts").map { it.to_s.downcase },
           limits: object(message["limits"] || {}, "limits"),
           entry: message["entry"].to_s,
-          memory: message["memory"] == true
+          memory: message["memory"] == true,
+          outputs: message["outputs"] == true
         )
       end
 

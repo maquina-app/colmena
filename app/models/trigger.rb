@@ -5,11 +5,15 @@ require "json"
 require "securerandom"
 require_relative "../../lib/colmena/broadcaster"
 require_relative "../../lib/colmena/log"
+require_relative "../../lib/colmena/public_address"
 
 # Starts a package's active version on a cron schedule (in the trigger's own zone) or from a
 # signed webhook (POST /hooks/:slug). The version is read when it fires, never stored. A
 # webhook's signing secret is a Secret (scope "webhook"); its input is untrusted unless the
 # maintainer says otherwise, and that flag travels with each run (Run#trusted_input).
+# Either kind may send each done run's result and files to a "Send outputs to" URL
+# (OutputDelivery), signed with its own delivery secret (Secret scope "delivery", never the
+# incoming one); the URL is encrypted and shown only as its hint.
 class Trigger < ActiveRecord::Base
   include Counted
 
@@ -20,6 +24,11 @@ class Trigger < ActiveRecord::Base
   # These senders sign with a secret they issue: it is pasted on create. The rest get ours.
   PASTED = %w[stripe linear].freeze
   SECRET_PREFIX = "col_whsec_"
+  DELIVERY_SECRET_PREFIX = "col_dlsec_"
+  MAX_DELIVERY_URL = 2048
+  HIDDEN = /[\p{Cc}\p{Cf}]/
+  # A trigger's deliveries failing this many times in a row tell the team once.
+  DELIVERY_FAILING_AT = 3
   NAME_FORMAT = /\A[a-z0-9-]+\z/
   MAX_NAME = 60
   MAX_CRON = 100
@@ -30,7 +39,7 @@ class Trigger < ActiveRecord::Base
   # A run of the trigger in one of these is still going: overlap "skip" starts nothing.
   BUSY = %w[queued running suspended cancelling].freeze
   # The editable fields recorded in trigger.updated's `changed` list.
-  EDITABLE = %w[name package_id cron time_zone input overlap trusted_input].freeze
+  EDITABLE = %w[name package_id cron time_zone input overlap trusted_input delivery_url].freeze
 
   # What POST /hooks/:slug answers: the HTTP status, the JSON body (nil: empty), the run it
   # started and the Delivery it recorded.
@@ -38,6 +47,7 @@ class Trigger < ActiveRecord::Base
 
   belongs_to :package
   belongs_to :secret, optional: true
+  belongs_to :delivery_secret, class_name: "Secret", optional: true
   belongs_to :created_by, class_name: "User"
   belongs_to :paused_by, class_name: "User", optional: true
   has_many :deliveries, -> { order(id: :desc) }, dependent: :delete_all
@@ -46,12 +56,17 @@ class Trigger < ActiveRecord::Base
   # serialize first: encryption wraps the JSON text, as on Run#payload.
   serialize :input, coder: JSON
   encrypts :input
+  encrypts :delivery_url
 
   # The input field's text (schedule) and a pasted signing secret (stripe, linear), from the form.
   attr_writer :input_text
   attr_accessor :secret_value
   # A secret Colmena generated in this request: shown once, through the flash.
   attr_reader :revealed_secret
+  # A delivery secret generated in this request (the first URL saved, or Replace): shown once.
+  attr_reader :revealed_delivery_secret
+  # Resolves the delivery URL's host for the public-address check (a test seam).
+  attr_writer :resolver
 
   normalizes :name, with: -> { it.strip }
   normalizes :cron, with: -> { it.squish }
@@ -71,9 +86,11 @@ class Trigger < ActiveRecord::Base
   validate :input_is_valid, if: :schedule?
   validates :verifier, inclusion: {in: VERIFIERS}, if: :webhook?
   validate :pasted_secret_given, on: :create, if: :webhook?
+  validate :delivery_url_is_public_https
 
   before_validation :generate_slug, on: :create, if: :webhook?
   before_save :schedule_next_fire, if: :schedule?
+  before_save { self.delivery_url_hint = NotificationSetting.hint(delivery_url) if will_save_change_to_delivery_url? }
 
   # Exactly five space-separated fields that fugit parses, with no zone or shortcut of its own.
   def self.valid_cron?(cron)
@@ -103,6 +120,7 @@ class Trigger < ActiveRecord::Base
       next unless trigger.save
 
       trigger.store_secret!(by:)
+      trigger.sync_delivery_secret!(by:)
       AuditEvent.record!(actor: by, action: "trigger.created", subject: trigger, data: {name: trigger.name, kind: trigger.kind})
     end
     trigger
@@ -118,6 +136,9 @@ class Trigger < ActiveRecord::Base
   def paused? = paused_at.present?
 
   def failing? = consecutive_failures >= FAILING_AT
+
+  # The last DELIVERY_FAILING_AT deliveries to the "Send outputs to" URL all failed.
+  def delivery_failing? = consecutive_delivery_failures >= DELIVERY_FAILING_AT
 
   def pasted_secret? = PASTED.include?(verifier)
 
@@ -152,6 +173,15 @@ class Trigger < ActiveRecord::Base
       self.secret_value = params["secret"].to_s if new_record?
       self.trusted_input = params["trusted_input"] == "1"
     end
+    assign_delivery_url(params)
+  end
+
+  # "Send outputs to": a blank field keeps the stored URL, remove_delivery_url=1 clears it.
+  def assign_delivery_url(params)
+    url = params["delivery_url"].to_s.strip
+    if params["remove_delivery_url"] == "1" then self.delivery_url = nil
+    elsif url.present? then self.delivery_url = url
+    end
   end
 
   # PATCH /triggers/:id: recorded as trigger.updated with the changed fields. False with errors.
@@ -160,10 +190,14 @@ class Trigger < ActiveRecord::Base
     return false unless valid? # input is parsed into place by validation
 
     changed_fields = changed & EDITABLE
+    data = {name:, changed: changed_fields}
+    # Only the hint (host and first path segment), never the URL.
+    data[:delivery_url_hint] = NotificationSetting.hint(delivery_url) if changed_fields.include?("delivery_url")
 
     transaction do
       save!
-      AuditEvent.record!(actor: by, action: "trigger.updated", subject: self, data: {name:, changed: changed_fields})
+      sync_delivery_secret!(by:)
+      AuditEvent.record!(actor: by, action: "trigger.updated", subject: self, data:)
     end
     true
   rescue ActiveRecord::RecordNotUnique
@@ -189,6 +223,30 @@ class Trigger < ActiveRecord::Base
 
   def self.generate_secret = "#{SECRET_PREFIX}#{SecureRandom.base58(32)}"
 
+  def self.generate_delivery_secret = "#{DELIVERY_SECRET_PREFIX}#{SecureRandom.base58(32)}"
+
+  # After a save: the first URL gets a generated delivery secret (in #revealed_delivery_secret,
+  # shown once); clearing the URL removes it (secret.deleted).
+  def sync_delivery_secret!(by:)
+    if delivery_url.present? && !delivery_secret
+      @revealed_delivery_secret = self.class.generate_delivery_secret
+      update_column(:delivery_secret_id, Secret.store_for!(self, scope: "delivery", value: @revealed_delivery_secret, by:).id)
+    elsif delivery_url.blank? && (stored = delivery_secret)
+      update_column(:delivery_secret_id, nil)
+      self.delivery_secret = nil
+      stored.remove!(by:)
+    end
+  end
+
+  # POST /triggers/:id/delivery_secret: a new generated value (in #revealed_delivery_secret)
+  # through Secret#replace! (secret.replaced). False when there is no URL, so no secret.
+  def replace_delivery_secret!(by:)
+    return false unless delivery_url.present? && delivery_secret
+
+    @revealed_delivery_secret = self.class.generate_delivery_secret
+    delivery_secret.replace!(@revealed_delivery_secret, by:)
+  end
+
   # PUT /triggers/:id/pause.
   def pause!(by:)
     transaction do
@@ -209,12 +267,13 @@ class Trigger < ActiveRecord::Base
     end
   end
 
-  # DELETE /triggers/:id: the trigger, its deliveries and its secret. Its runs stay, unlinked.
+  # DELETE /triggers/:id: the trigger, its deliveries and its secrets. Its runs stay, unlinked,
+  # and a pending output delivery ends dropped (its trigger_id is nullified).
   def remove!(by:)
     transaction do
-      stored = secret
+      stored = [secret, delivery_secret]
       destroy!
-      stored&.destroy!
+      stored.compact.each(&:destroy!)
       AuditEvent.record!(actor: by, action: "trigger.deleted", subject: self, data: {name:})
     end
   end
@@ -360,6 +419,26 @@ class Trigger < ActiveRecord::Base
     else
       self.input = payload.presence
     end
+  end
+
+  # https only, at most MAX_DELIVERY_URL characters, no control or format characters, and every
+  # address the host resolves to public (checked again at send time: DNS can change).
+  def delivery_url_is_public_https
+    url = delivery_url
+    return if url.blank? || !will_save_change_to_delivery_url?
+    return errors.add(:delivery_url, :too_long, count: MAX_DELIVERY_URL) if url.size > MAX_DELIVERY_URL
+    return errors.add(:delivery_url, :hidden_characters) if url.match?(HIDDEN)
+    return errors.add(:delivery_url, :https_only) unless https?(url)
+
+    problem = Colmena::PublicAddress.check(url, resolver: @resolver || Addrinfo)
+    errors.add(:delivery_url, problem, host: URI.parse(url).host) if problem
+  end
+
+  def https?(url)
+    uri = URI.parse(url)
+    uri.is_a?(URI::HTTPS) && uri.host.present?
+  rescue URI::InvalidURIError
+    false
   end
 
   def pasted_secret_given

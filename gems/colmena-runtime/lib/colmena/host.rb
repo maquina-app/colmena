@@ -5,7 +5,7 @@ module Colmena
   # host's reply of the same type and request_id, back through Worker::Service#handle into
   # #deliver. `token` asks for an OAuth MCP server's access token (the host keeps the refresh
   # tokens and the worker never stores a token beyond the scrub list); `memory` reaches the
-  # agent's memory (Colmena::Memory).
+  # agent's memory (Colmena::Memory); `output` saves a run's files (Colmena::Output).
   module Host
     TIMEOUT = 15
     # Tokens handed out, newest last, kept only to scrub them from error text.

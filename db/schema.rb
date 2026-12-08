@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000038) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -178,6 +178,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
     t.check_constraint "id = 1", name: "notification_settings_single_row"
   end
 
+  create_table "output_deliveries", force: :cascade do |t|
+    t.integer "run_id", null: false
+    t.integer "trigger_id"
+    t.string "status", default: "pending", null: false
+    t.integer "attempts", default: 0, null: false
+    t.datetime "next_attempt_at"
+    t.string "last_status"
+    t.string "delivery_id", null: false
+    t.datetime "delivered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["delivery_id"], name: "index_output_deliveries_on_delivery_id", unique: true
+    t.index ["run_id"], name: "index_output_deliveries_on_run_id", unique: true
+    t.index ["status", "next_attempt_at"], name: "index_output_deliveries_on_status_and_next_attempt_at"
+  end
+
   create_table "package_bindings", force: :cascade do |t|
     t.integer "package_version_id", null: false
     t.string "kind", null: false
@@ -277,6 +293,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
     t.string "tool_name"
     t.datetime "created_at", null: false
     t.index ["run_id", "position"], name: "index_run_messages_on_run_id_and_position", unique: true
+  end
+
+  create_table "run_outputs", force: :cascade do |t|
+    t.integer "run_id", null: false
+    t.string "name", limit: 80, null: false
+    t.string "content_type", null: false
+    t.integer "byte_size", null: false
+    t.binary "content", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["run_id", "name"], name: "index_run_outputs_on_run_id_and_name", unique: true
   end
 
   create_table "runs", force: :cascade do |t|
@@ -397,7 +424,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
     t.integer "created_by_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "delivery_url"
+    t.string "delivery_url_hint"
+    t.integer "delivery_secret_id"
+    t.integer "consecutive_delivery_failures", default: 0, null: false
     t.index ["created_by_id"], name: "index_triggers_on_created_by_id"
+    t.index ["delivery_secret_id"], name: "index_triggers_on_delivery_secret_id"
     t.index ["kind", "next_fire_at"], name: "index_triggers_on_kind_and_next_fire_at"
     t.index ["name"], name: "index_triggers_on_name", unique: true
     t.index ["package_id"], name: "index_triggers_on_package_id"
@@ -471,6 +503,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
   add_foreign_key "mcp_servers", "users", column: "approved_stdio_by_id"
   add_foreign_key "mcp_servers", "users", column: "created_by_id"
   add_foreign_key "notification_settings", "users", column: "updated_by_id"
+  add_foreign_key "output_deliveries", "runs", on_delete: :cascade
+  add_foreign_key "output_deliveries", "triggers", on_delete: :nullify
   add_foreign_key "package_bindings", "package_bindings", column: "copied_from_id", on_delete: :nullify
   add_foreign_key "package_bindings", "package_versions"
   add_foreign_key "package_bindings", "users", column: "bound_by_id"
@@ -483,6 +517,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
   add_foreign_key "recovery_codes", "users"
   add_foreign_key "run_events", "runs"
   add_foreign_key "run_messages", "runs"
+  add_foreign_key "run_outputs", "runs", on_delete: :cascade
   add_foreign_key "runs", "package_versions"
   add_foreign_key "runs", "packages"
   add_foreign_key "runs", "runs", column: "retry_of_id"
@@ -498,6 +533,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
   add_foreign_key "standing_approvals", "users", column: "created_by_id"
   add_foreign_key "triggers", "packages"
   add_foreign_key "triggers", "secrets"
+  add_foreign_key "triggers", "secrets", column: "delivery_secret_id"
   add_foreign_key "triggers", "users", column: "created_by_id"
   add_foreign_key "triggers", "users", column: "paused_by_id"
   add_foreign_key "usage_records", "package_versions", on_delete: :cascade

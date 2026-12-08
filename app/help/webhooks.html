@@ -11,6 +11,8 @@
     <li><a href="#how-requests-are-checked">How requests are checked</a></li>
     <li><a href="#answers">Answers</a></li>
     <li><a href="#waiting-for-the-result">Waiting for the result</a></li>
+    <li><a href="#fetching-a-run-and-its-files-api">Fetching a run and its files (API)</a></li>
+    <li><a href="#receiving-outputs">Receiving outputs</a></li>
     <li><a href="#duplicates">Duplicates</a></li>
     <li><a href="#untrusted-input">Untrusted input</a></li>
   </ul>
@@ -210,7 +212,7 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
     </tr>
     <tr>
       <td>200</td>
-      <td><code>{"run_id": 42, "status": "done", "result": {…}}</code></td>
+      <td><code>{"run_id": 42, "status": "done", "result": {…}, "outputs": […]}</code></td>
       <td>With <code>?wait=</code>, the run finished in time.</td>
     </tr>
     <tr>
@@ -266,11 +268,93 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
 </code></pre>
 
 <ul>
-  <li>If the run finishes in time: <strong>200</strong> with <code>{"run_id", "status", "result"}</code>. <code>status</code> is <code>done</code>, <code>failed</code>, <code>cancelled</code> or <code>interrupted</code>; <code>result</code> is what the agent returned, or null.</li>
+  <li>If the run finishes in time: <strong>200</strong> with <code>{"run_id", "status", "result", "outputs"}</code>. <code>status</code> is <code>done</code>, <code>failed</code>, <code>cancelled</code> or <code>interrupted</code>; <code>result</code> is what the agent returned, or null; <code>outputs</code> lists the files the run saved, as <code>{"name", "type", "size"}</code> (bytes), and is <code>[]</code> when it saved none. Fetch a file’s bytes through the API (below).</li>
   <li>If it stops to wait for a person in the Inbox, or the time runs out: <strong>202</strong> with <code>{"run_id", "status"}</code> (<code>suspended</code>, <code>queued</code> or <code>running</code>).</li>
 </ul>
 
 <p><code>wait</code> applies only to a newly accepted delivery. A duplicate answers at once.</p>
+
+<h2 id="fetching-a-run-and-its-files-api">Fetching a run and its files (API)</h2>
+
+<p>With a personal access token (Team → Tokens, it starts with <code>col_pat_</code>), any role can read a run:</p>
+
+<pre><code>curl -H "Authorization: Bearer $TOKEN" https://colmena.example.com/api/runs/42
+</code></pre>
+
+<pre><code class="language-json">{"id": 42, "agent": "daily-digest", "status": "done", "result": {"summary": "…"},
+ "finished_at": "2026-12-08T15:04:05Z", "purged": false,
+ "outputs": [{"name": "report.html", "type": "text/html", "size": 12288, "path": "/api/runs/42/outputs/report.html"}]}
+</code></pre>
+
+<p><code>GET</code> the <code>path</code> (with the same header) to download a file. It always comes as an attachment
+(<code>content-disposition: attachment</code>, <code>x-content-type-options: nosniff</code>), and each download is
+recorded in the audit log with the token’s person. An unknown run or file answers 404
+<code>{"error": "not_found"}</code>, and a revoked token 401. Once retention purges a run, <code>purged</code> is true and
+its files are gone.</p>
+
+<h2 id="receiving-outputs">Receiving outputs</h2>
+
+<p>A schedule or webhook trigger can send each run that finishes <strong>done</strong> to your own service: set
+<strong>Send outputs to</strong> on the trigger (an <code>https://</code> URL on a public address; owners and maintainers
+only). Colmena POSTs the result and every file the run saved, signed, after the run finishes.
+Failed, cancelled and interrupted runs keep their files on the run page but send nothing, and
+manual runs without a trigger are never sent.</p>
+
+<p>The first time a URL is saved, Colmena shows a <strong>delivery secret</strong> once (it starts with
+<code>col_dlsec_</code>). It is separate from the trigger’s incoming signing secret. Replace it from the
+trigger form; removing the URL removes the secret.</p>
+
+<p>The body is JSON:</p>
+
+<pre><code class="language-json">{"run_id": 42, "agent": "daily-digest", "status": "done", "result": {"summary": "…"},
+ "outputs": [{"name": "report.html", "type": "text/html", "content_base64": "PGgxPk…"}]}
+</code></pre>
+
+<table>
+  <thead>
+    <tr>
+      <th>Header</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Content-Type</code></td>
+      <td><code>application/json</code></td>
+    </tr>
+    <tr>
+      <td><code>X-Colmena-Timestamp</code></td>
+      <td>Unix time in seconds when this attempt was signed.</td>
+    </tr>
+    <tr>
+      <td><code>X-Colmena-Signature</code></td>
+      <td><code>v1=</code> followed by the hex HMAC-SHA256 of <code>&lt;timestamp&gt;.&lt;body&gt;</code>, keyed with the delivery secret. The same scheme Colmena checks on incoming webhooks.</td>
+    </tr>
+    <tr>
+      <td><code>X-Colmena-Delivery</code></td>
+      <td>A UUID for this delivery, <strong>the same on every attempt</strong>. Use it to ignore a repeat.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Verify it before trusting the body, on the raw bytes you received:</p>
+
+<pre><code class="language-ruby">require "openssl"
+require "rack/utils"
+
+ts = request.get_header("HTTP_X_COLMENA_TIMESTAMP").to_s
+given = request.get_header("HTTP_X_COLMENA_SIGNATURE").to_s.delete_prefix("v1=")
+expected = OpenSSL::HMAC.hexdigest("SHA256", ENV.fetch("COLMENA_DELIVERY_SECRET"), "#{ts}.#{raw_body}")
+fresh = (Time.now.to_i - ts.to_i).abs &lt;= 300
+halt 401 unless fresh &amp;&amp; Rack::Utils.secure_compare(expected, given)
+</code></pre>
+
+<p>Answer any <strong>2xx</strong> to accept it; Colmena never reads your answer’s body. Anything else (another
+status, a redirect, no answer within 30 seconds, an address that now resolves to a private
+network) fails the attempt. Colmena tries <strong>3 times</strong>: again after 30 seconds, then after 5
+minutes. A body over 15 MB is not sent at all. When three deliveries of a trigger fail in a row,
+the team is told on the notification channels, and the trigger form says so until one succeeds.
+Each attempt shows on the run’s Steps tab, and the run’s Details list the delivery’s status.</p>
 
 <h2 id="duplicates">Duplicates</h2>
 

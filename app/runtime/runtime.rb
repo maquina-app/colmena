@@ -9,13 +9,14 @@ require_relative "supervisors"
 require_relative "dispatcher"
 require_relative "retention_sweeper"
 require_relative "announcer"
+require_relative "output_sender"
 require_relative "cron_scheduler"
 require_relative "backup_scheduler"
 
 # Long-lived background tasks (dispatcher, cron scheduler, worker supervisors) that
 # share the server's reactor. Each entry responds to `run(task)`.
 module Runtime
-  TASKS = [IntakeRunner, Supervisors, Dispatcher, RetentionSweeper, Announcer, CronScheduler, BackupScheduler].freeze
+  TASKS = [IntakeRunner, Supervisors, Dispatcher, RetentionSweeper, Announcer, CronScheduler, BackupScheduler, OutputSender].freeze
 
   READY_POLL = 5
 

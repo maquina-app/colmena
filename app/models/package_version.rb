@@ -44,11 +44,13 @@ class PackageVersion < ActiveRecord::Base
   NO_SURFACE = Surface.new(capabilities: [], mcp: {}, hosts: [])
 
   # What changed between two versions (#diff_against). Capabilities are [capability, tool] pairs,
-  # MCP tools [server, tool] pairs on servers both versions use. added_memory is [true] when this
-  # version declares capabilities.memory and the other doesn't (always from the manifests).
+  # MCP tools [server, tool] pairs on servers both versions use. added_memory (added_outputs) is
+  # [true] when this version declares capabilities.memory (capabilities.outputs) and the other
+  # doesn't (always from the manifests).
   Diff = Data.define(:added_capabilities, :removed_capabilities, :added_mcp, :removed_mcp, :added_mcp_tools,
-    :removed_mcp_tools, :added_hosts, :removed_hosts, :added_secrets, :removed_secrets, :added_memory) do
-    def additions? = [added_capabilities, added_mcp, added_mcp_tools, added_hosts, added_secrets, added_memory].any?(&:any?)
+    :removed_mcp_tools, :added_hosts, :removed_hosts, :added_secrets, :removed_secrets, :added_memory,
+    :added_outputs) do
+    def additions? = [added_capabilities, added_mcp, added_mcp_tools, added_hosts, added_secrets, added_memory, added_outputs].any?(&:any?)
 
     def removals? = [removed_capabilities, removed_mcp, removed_mcp_tools, removed_hosts, removed_secrets].any?(&:any?)
 
@@ -60,6 +62,7 @@ class PackageVersion < ActiveRecord::Base
       parts << I18n.t("agents.changes.host", count: added_hosts.size) if added_hosts.any?
       parts << I18n.t("agents.changes.secret", count: added_secrets.size) if added_secrets.any?
       parts << I18n.t("agents.changes.memory") if added_memory.any?
+      parts << I18n.t("agents.changes.outputs") if added_outputs.any?
       return I18n.t("agents.changes.adds", list: join(parts)) if parts.any?
 
       removals? ? I18n.t("agents.changes.removes_only") : I18n.t("agents.changes.none")
@@ -228,7 +231,8 @@ class PackageVersion < ActiveRecord::Base
     [{"providers" => [{"provider" => config.provider, "api_key" => config.secret&.value, "base_url" => config.effective_base_url, "model" => provider.model}],
       "mcp" => servers,
       "secrets" => secrets.to_h { [it, saved[["secret", it]].target.value] },
-      "hosts" => declared_surface.hosts, "limits" => limits, "entry" => manifest.to_h["entry"], "memory" => memory?}, nil]
+      "hosts" => declared_surface.hosts, "limits" => limits, "entry" => manifest.to_h["entry"], "memory" => memory?,
+      "outputs" => outputs?}, nil]
   end
 
   # Where a configured worker may connect (Workers::Egress), each only at a public address: its
@@ -301,6 +305,9 @@ class PackageVersion < ActiveRecord::Base
   # nexo.yml's capabilities.memory is literally true: the package may call Colmena.memory.
   def memory? = manifest.is_a?(Hash) && manifest["capabilities"].is_a?(Hash) && manifest["capabilities"]["memory"] == true
 
+  # nexo.yml's capabilities.outputs is literally true: the package may call Colmena.output.
+  def outputs? = manifest.is_a?(Hash) && manifest["capabilities"].is_a?(Hash) && manifest["capabilities"]["outputs"] == true
+
   def secrets = self.class.strings(manifest.is_a?(Hash) ? manifest["secrets"] : nil).uniq
 
   # What changed from `other` (nil: nothing before). Capabilities and MCP come from reflection
@@ -327,7 +334,8 @@ class PackageVersion < ActiveRecord::Base
       added_mcp_tools: mine_tools - their_tools, removed_mcp_tools: their_tools - mine_tools,
       added_hosts: hosts - their_hosts, removed_hosts: their_hosts - hosts,
       added_secrets: secrets - their_secrets, removed_secrets: their_secrets - secrets,
-      added_memory: (memory? && !other&.memory?) ? [true] : []
+      added_memory: (memory? && !other&.memory?) ? [true] : [],
+      added_outputs: (outputs? && !other&.outputs?) ? [true] : []
     )
   end
 

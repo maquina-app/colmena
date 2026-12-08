@@ -49,6 +49,10 @@ class Run < ActiveRecord::Base
   has_many :events, -> { order(:id) }, class_name: "RunEvent", dependent: :delete_all
   has_many :messages, -> { order(:position) }, class_name: "RunMessage", dependent: :delete_all
   has_many :usage_records, dependent: :delete_all
+  # Files the run saved (Colmena.output), kept for every ending; a retry doesn't copy them.
+  has_many :outputs, class_name: "RunOutput", dependent: :delete_all
+  # The "Send outputs to" POST of a done run of a trigger with a delivery URL.
+  has_one :output_delivery, dependent: :delete
   has_many :decisions, -> { order(:id) }, inverse_of: :run
 
   # serialize first: encryption wraps the JSON text (test/verify/VERIFICATION.md, Workers & runs).
@@ -157,6 +161,9 @@ class Run < ActiveRecord::Base
   def retryable? = RETRYABLE.include?(status)
 
   def purged? = content_purged_at.present?
+
+  # The run's files without their content; none once purged.
+  def listed_outputs = purged? ? RunOutput.none : outputs.listed
 
   # Seconds from start to finish, nil while unfinished or never started.
   def duration = (finished_at && started_at) ? (finished_at - started_at) : nil
@@ -273,6 +280,8 @@ class Run < ActiveRecord::Base
   # and a memory_dropped event names the limit (#memory_dropped). Any other status never applies
   # them. Before the terminal event, a step names the keys: memory_saved when they were applied,
   # memory_discarded when a failed or cancelled run drops them (key names only, never values).
+  # A done run of a trigger with a delivery URL gets its pending OutputDelivery in the same
+  # transaction, and Runtime::OutputSender is woken on "deliveries"; no other status sends.
   # False when another path finished it first.
   def finish!(status, result: nil, error: nil, memory_writes: nil, broadcaster: Colmena::Broadcaster)
     now = Time.current
@@ -285,7 +294,9 @@ class Run < ActiveRecord::Base
       if status == "done" && memory_writes && !memory_writes.empty?
         @memory_dropped = AgentMemory.commit!(package_id:, writes: memory_writes, run_id: id, now:)
       end
-      true
+      delivering = status == "done" && trigger&.delivery_url.present?
+      OutputDelivery.enqueue!(self, now:) if delivering
+      delivering ? :delivering : true
     end
     return false unless finished
 
@@ -295,7 +306,19 @@ class Run < ActiveRecord::Base
     broadcaster.publish("runs", {run_id: id})
     broadcaster.publish("inbox", {finished: id})
     count_for_trigger(status, broadcaster:) if trigger_id
+    broadcaster.publish("deliveries", {run_id: id}) if finished == :delivering
     true
+  end
+
+  # GET /runs/:id/outputs/:name and the API's: the saved file named `name`, with a
+  # run.output_downloaded audit event naming it (never its content) for `by`. Nil for an unknown
+  # name, or once retention purged the run.
+  def download_output!(name, by:)
+    return if purged? || !RunOutput.valid_name?(name)
+
+    output = outputs.find_by(name:) or return
+    AuditEvent.record!(actor: by, action: "run.output_downloaded", subject: self, data: {name:})
+    output
   end
 
   # The limit ("keys" or "bytes") that dropped the memory writes of the last #finish!, else nil.

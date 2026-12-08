@@ -112,7 +112,7 @@ Checks run in this order: size, signature, timestamp, body and delivery ID, acti
 |---|---|---|
 | 202 | `{"run_id": 42}` | Accepted: a run was queued. |
 | 200 | `{"duplicate": true, "run_id": 42}` | The delivery ID was already accepted. Nothing new starts; `run_id` is the first run. |
-| 200 | `{"run_id": 42, "status": "done", "result": {…}}` | With `?wait=`, the run finished in time. |
+| 200 | `{"run_id": 42, "status": "done", "result": {…}, "outputs": […]}` | With `?wait=`, the run finished in time. |
 | 400 | `{"error": "invalid_body"}` | Not a JSON object in UTF-8. |
 | 400 | `{"error": "invalid_delivery_id"}` | The delivery ID is missing (where it's required) or invalid. |
 | 401 | empty | Bad signature or token, or the timestamp is too old or too far ahead. |
@@ -130,10 +130,74 @@ Add `?wait=N` to the URL (1 to 30 seconds; more counts as 30) to wait for the ru
 
     POST /hooks/col-1a2b3c4d5e?wait=20
 
-- If the run finishes in time: **200** with `{"run_id", "status", "result"}`. `status` is `done`, `failed`, `cancelled` or `interrupted`; `result` is what the agent returned, or null.
+- If the run finishes in time: **200** with `{"run_id", "status", "result", "outputs"}`. `status` is `done`, `failed`, `cancelled` or `interrupted`; `result` is what the agent returned, or null; `outputs` lists the files the run saved, as `{"name", "type", "size"}` (bytes), and is `[]` when it saved none. Fetch a file's bytes through the API (below).
 - If it stops to wait for a person in the Inbox, or the time runs out: **202** with `{"run_id", "status"}` (`suspended`, `queued` or `running`).
 
 `wait` applies only to a newly accepted delivery. A duplicate answers at once.
+
+## Fetching a run and its files (API)
+
+With a personal access token (Team → Tokens, it starts with `col_pat_`), any role can read a run:
+
+    curl -H "Authorization: Bearer $TOKEN" https://colmena.example.com/api/runs/42
+
+```json
+{"id": 42, "agent": "daily-digest", "status": "done", "result": {"summary": "…"},
+ "finished_at": "2026-12-08T15:04:05Z", "purged": false,
+ "outputs": [{"name": "report.html", "type": "text/html", "size": 12288, "path": "/api/runs/42/outputs/report.html"}]}
+```
+
+`GET` the `path` (with the same header) to download a file. It always comes as an attachment
+(`content-disposition: attachment`, `x-content-type-options: nosniff`), and each download is
+recorded in the audit log with the token's person. An unknown run or file answers 404
+`{"error": "not_found"}`, and a revoked token 401. Once retention purges a run, `purged` is true and
+its files are gone.
+
+## Receiving outputs
+
+A schedule or webhook trigger can send each run that finishes **done** to your own service: set
+**Send outputs to** on the trigger (an `https://` URL on a public address; owners and maintainers
+only). Colmena POSTs the result and every file the run saved, signed, after the run finishes.
+Failed, cancelled and interrupted runs keep their files on the run page but send nothing, and
+manual runs without a trigger are never sent.
+
+The first time a URL is saved, Colmena shows a **delivery secret** once (it starts with
+`col_dlsec_`). It is separate from the trigger's incoming signing secret. Replace it from the
+trigger form; removing the URL removes the secret.
+
+The body is JSON:
+
+```json
+{"run_id": 42, "agent": "daily-digest", "status": "done", "result": {"summary": "…"},
+ "outputs": [{"name": "report.html", "type": "text/html", "content_base64": "PGgxPk…"}]}
+```
+
+| Header | Value |
+|---|---|
+| `Content-Type` | `application/json` |
+| `X-Colmena-Timestamp` | Unix time in seconds when this attempt was signed. |
+| `X-Colmena-Signature` | `v1=` followed by the hex HMAC-SHA256 of `<timestamp>.<body>`, keyed with the delivery secret. The same scheme Colmena checks on incoming webhooks. |
+| `X-Colmena-Delivery` | A UUID for this delivery, **the same on every attempt**. Use it to ignore a repeat. |
+
+Verify it before trusting the body, on the raw bytes you received:
+
+```ruby
+require "openssl"
+require "rack/utils"
+
+ts = request.get_header("HTTP_X_COLMENA_TIMESTAMP").to_s
+given = request.get_header("HTTP_X_COLMENA_SIGNATURE").to_s.delete_prefix("v1=")
+expected = OpenSSL::HMAC.hexdigest("SHA256", ENV.fetch("COLMENA_DELIVERY_SECRET"), "#{ts}.#{raw_body}")
+fresh = (Time.now.to_i - ts.to_i).abs <= 300
+halt 401 unless fresh && Rack::Utils.secure_compare(expected, given)
+```
+
+Answer any **2xx** to accept it; Colmena never reads your answer's body. Anything else (another
+status, a redirect, no answer within 30 seconds, an address that now resolves to a private
+network) fails the attempt. Colmena tries **3 times**: again after 30 seconds, then after 5
+minutes. A body over 15 MB is not sent at all. When three deliveries of a trigger fail in a row,
+the team is told on the notification channels, and the trigger form says so until one succeeds.
+Each attempt shows on the run's Steps tab, and the run's Details list the delivery's status.
 
 ## Duplicates
 

@@ -2,7 +2,7 @@
 
 module NexoPack
   module Stages
-    # S2: syntax, and the code's tools, hosts and memory calls against what nexo.yml declares.
+    # S2: syntax, and the code's tools, hosts, memory and output calls against what nexo.yml declares.
     # The cross-checks need a loaded manifest.
     module Facts
       module_function
@@ -14,7 +14,7 @@ module NexoPack
         end
         return findings unless manifest.loaded?
 
-        findings + tool_findings(facts, manifest) + host_findings(facts, manifest) + memory_findings(facts, manifest) + builtin_findings(facts)
+        findings + tool_findings(facts, manifest) + host_findings(facts, manifest) + memory_findings(facts, manifest) + output_findings(facts, manifest) + builtin_findings(facts)
       end
 
       def memory_findings(facts, manifest)
@@ -51,6 +51,14 @@ module NexoPack
 
       # [declaration, built-in tool name] for every built-in a `tools` call names.
       def builtin_uses(facts) = facts["tools"].flat_map { |declaration| declaration["builtins"].map { [declaration, it] } }
+
+      def output_findings(facts, manifest)
+        return [] if manifest.outputs?
+
+        facts["output_calls"].map do |call|
+          finding("undeclared_outputs", "high", call["path"], "Colmena.output is called but capabilities.outputs is not true in nexo.yml", line: call["line"])
+        end
+      end
 
       def tool_findings(facts, manifest)
         undeclared = facts["tools"].flat_map do |declaration|

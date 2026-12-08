@@ -49,6 +49,24 @@ class ManifestTest < Minitest::Test
     end
   end
 
+  def test_capabilities_outputs_is_a_boolean
+    with_fixture("good_package") do |dir|
+      manifest = File.join(dir, "nexo.yml")
+      original = File.read(manifest)
+      refute NexoPack::Manifest.load(dir).outputs?
+
+      File.write(manifest, original.sub("  fetch:", "  outputs: true\n  fetch:"))
+      loaded = NexoPack::Manifest.load(dir)
+      assert_empty loaded.findings
+      assert loaded.outputs?
+
+      File.write(manifest, original.sub("  fetch:", "  outputs: [report]\n  fetch:"))
+      loaded = NexoPack::Manifest.load(dir)
+      assert_equal ["/capabilities/outputs"], loaded.findings.map { it.data[:pointer] }
+      refute loaded.outputs?
+    end
+  end
+
   def test_capabilities_memory_is_a_boolean
     with_fixture("good_package") do |dir|
       manifest = File.join(dir, "nexo.yml")

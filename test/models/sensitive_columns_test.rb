@@ -38,6 +38,8 @@ class SensitiveColumnsTest < ColmenaTest
     "standing_approvals.key" => "Nexo's approval key for a tool, mcp:<tool>:*, not a credential",
     "triggers.name" => "identifier the team chooses ([a-z0-9-]), not personal data",
     "triggers.secret_id" => "foreign key, not a value",
+    "triggers.delivery_secret_id" => "foreign key, not a value",
+    "run_outputs.name" => "identifier package code chooses, [a-z0-9_.-]{1,80}; plaintext for the unique index",
     "triggers.trusted_input" => "a flag",
     "mcp_connections.token_endpoint" => "public URL from server metadata",
     "mcp_authorizations.token_endpoint" => "public URL from server metadata"

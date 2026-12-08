@@ -17,10 +17,20 @@ App.hash_branch("runs") do |r|
     run = Run.includes(:package, :package_version, :started_by, :retry_of, :cancel_requested_by, :trigger).find_by(id:)
     next unless run
 
-    # GET /runs/:id (Steps), /runs/:id/conversation, /runs/:id/input.
+    # GET /runs/:id (Steps), /runs/:id/conversation, /runs/:id/input, /runs/:id/outputs.
     r.get(true) { view "runs/show", locals: {run:, events: run.recent_events} }
     r.get("conversation") { view "runs/conversation", locals: {run:} }
     r.get("input") { view "runs/input", locals: {run:} }
+    r.get("outputs") do
+      outputs = run.listed_outputs.to_a
+      view "runs/outputs", locals: {run:, outputs:, previews: RunOutput.previews(outputs)}
+    end
+
+    # GET /runs/:id/outputs/:name: the file, always as an attachment (every role reads it).
+    r.get("outputs", String) do |name|
+      output = run.download_output!(name, by: current_user)
+      send_output(output) if output
+    end
 
     # GET /runs/:id/events?after=<event id>: SSE, the same partials as the page.
     r.get("events") { run_events(run, after: r.params["after"]) }
@@ -130,6 +140,14 @@ class App
     return [frames, false] unless run.finished?
 
     [frames << turbo_stream("remove", "run-source") << %(<turbo-stream action="refresh"></turbo-stream>), true]
+  end
+
+  # A run's saved file: always an attachment with nosniff, never cached, so package-made HTML can't
+  # run on Colmena's origin (shared with GET /api/runs/:id/outputs/:name).
+  def send_output(output)
+    headers = {"content-type" => output.content_type, "content-disposition" => %(attachment; filename="#{output.name}"),
+               "x-content-type-options" => "nosniff", "cache-control" => "no-store"}
+    request.halt [200, headers, [output.content.to_s.b]]
   end
 
   # Who workers run as here: what the supervisors' probe found, else the configured user.

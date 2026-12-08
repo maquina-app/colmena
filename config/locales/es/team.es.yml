@@ -91,6 +91,8 @@ es:
           cleared:
             one: "%{actor} vació la memoria de %{subject} (1 clave)"
             other: "%{actor} vació la memoria de %{subject} (%{count} claves)"
+        run:
+          output_downloaded: "%{actor} descargó %{file} de %{subject}"
         trigger:
           created: "%{actor} creó el disparador %{subject}"
           updated: "%{actor} cambió el disparador %{subject}"

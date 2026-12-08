@@ -4,6 +4,7 @@ es:
       approval: "%{agent} espera una decisión: quiere usar %{tool}"
       input: "%{agent} tiene una pregunta"
     trigger_failed: "El disparador `%{name}` falló %{failures} veces seguidas"
+    delivery_failed: "Los últimos %{failures} envíos de archivos del disparador `%{name}` fallaron"
     mcp_expired: "Venció la sesión del servidor MCP `%{name}`: los agentes no pueden usarlo hasta que alguien vuelva a entrar"
     reminder: "Recordatorio: %{text}"
     open_inbox: "Abrir en la Bandeja"
