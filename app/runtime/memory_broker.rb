@@ -47,14 +47,20 @@ module Runtime
       return {"keys" => keys(staged[run_id])} if op == "keys"
       return {"error" => "invalid"} unless AgentMemory.valid_key?(key)
 
-      run = Run.find_by(id: run_id, package_version_id: @version_id) or return refuse(run_id, "unclaimed")
+      # A run whose result already came (its memory line raced the result) is no longer here.
+      run = Run.find_by(id: run_id, package_version_id: @version_id, status: Run::IN_WORKER) or return refuse(run_id, "unclaimed")
       case op
       when "get" then get(run, key, staged[run_id])
       when "put" then put(run, key, message["value"], staged[run_id] ||= AgentMemory::Staged.new)
-      else
-        (staged[run_id] ||= AgentMemory::Staged.new).delete(key)
-        {"ok" => true}
+      else delete(key, staged[run_id] ||= AgentMemory::Staged.new)
       end
+    end
+
+    # Staged only when there is something to delete (a committed entry or this run's own put), so
+    # a run's staging never outgrows the committed keys plus the puts the limits let through.
+    def delete(key, writes)
+      writes.delete(key) if writes[key] || AgentMemory.exists?(package_id:, key:)
+      {"ok" => true}
     end
 
     def keys(writes)

@@ -42,13 +42,10 @@ module Runtime
       pruned
     end
 
-    # Agent memory entries whose last write is older than run_retention_days; none while the
-    # setting is nil. Returns how many were deleted.
-    def purge_memories(now: Time.current)
-      days = Setting.current&.run_retention_days
-      return 0 unless days
-
-      purged = AgentMemory.where(updated_at: ...(now - days.days)).delete_all
+    # Agent memory entries whose last write is before `cutoff` (#sweep's, so only while
+    # run_retention_days is set). Returns how many were deleted.
+    def purge_memories(cutoff)
+      purged = AgentMemory.where(updated_at: ...cutoff).delete_all
       @log.info("retention.memories_purged", count: purged) if purged.positive?
       purged
     end
@@ -58,8 +55,8 @@ module Runtime
       days = Setting.current&.run_retention_days
       return 0 unless days
 
-      purge_memories(now:)
       cutoff = now - days.days
+      purge_memories(cutoff)
       purged = 0
       loop do
         ids = Run.where(content_purged_at: nil, finished_at: ...cutoff).order(:id).limit(BATCH).pluck(:id)

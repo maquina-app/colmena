@@ -113,7 +113,7 @@ module NexoPack
       # `Colmena.memory` / `::Colmena.memory`, or `ctx.memory` matched as #record_http matches.
       def record_memory(node)
         receiver = node.receiver
-        colmena = %w[Colmena ::Colmena].include?(receiver&.slice) && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
+        colmena = (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && %w[Colmena ::Colmena].include?(receiver.slice)
         return unless colmena || ctx?(receiver)
 
         @facts["memory_calls"] << {"path" => @path, "line" => node.location.start_line}

@@ -328,7 +328,7 @@ module Runtime
       # number or a boolean. The line was parsed from JSON, so nothing else can arrive here.
       result = message["result"]
       @suspended.delete(run.id)
-      finished = run.finish!(status, result:, error:, memory_writes: (writes if status == "done"), broadcaster: @broadcaster)
+      finished = run.finish!(status, result:, error:, memory_writes: writes, broadcaster: @broadcaster)
       @log.info("run.finished", run_id: run.id, status:) if finished
       log_memory(run, writes) if finished && status == "done" && writes && !writes.empty?
       @inboxes[run.id]&.push(:result)

@@ -118,6 +118,17 @@ class MemoryTest < ColmenaTest
     assert_equal({"value" => 10, "trusted" => true}, ask(conn, retry_run, "get", "cursor"))
   end
 
+  test "a delete of nothing stages nothing, and a finished run's late line is refused" do
+    conn = connection
+    run = claimed_run(conn)
+    1000.times { ask(conn, run, "delete", "missing_#{it}") }
+    assert_nil conn.instance_variable_get(:@staged)[run.id]&.then { it.empty? ? nil : it }, "nothing to delete, nothing staged"
+
+    done(conn, run)
+    assert_equal({"error" => "memory_unavailable"}, ask(conn, run, "put", "late", 1), "its result already came")
+    assert_empty conn.instance_variable_get(:@staged)
+  end
+
   test "a closed connection drops every staged write" do
     conn = connection
     run = claimed_run(conn)
