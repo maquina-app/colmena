@@ -9,6 +9,7 @@ require "securerandom"
 require "socket"
 require "uri"
 require "zlib"
+require_relative "pinned_http"
 require_relative "public_address"
 require_relative "log"
 
@@ -65,9 +66,9 @@ module Colmena
       # sent as JSON.
       def call(method, url, form: nil, json: nil)
         uri = OAuth.https_uri(url) or raise Failure, :unreachable
-        address = address_of(uri.hostname)
+        addresses = addresses_of(uri.hostname)
         started = clock
-        response = within_deadline { exchange(uri, address, request_for(method, uri, form:, json:)) }
+        response = within_deadline { exchange(uri, addresses, request_for(method, uri, form:, json:)) }
         @log.info("oauth.request", method: method.to_s.upcase, status: response.status, duration_ms: ((clock - started) * 1000).round)
         response
       rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError, Net::HTTPBadResponse, URI::InvalidURIError,
@@ -85,11 +86,11 @@ module Colmena
         task ? task.with_timeout(@timeouts[:total], &) : yield
       end
 
-      def address_of(host)
+      def addresses_of(host)
         addresses = @resolver.getaddrinfo(host.to_s, nil, nil, :STREAM).map(&:ip_address).uniq
         raise Failure, :unreachable if addresses.empty? || addresses.any? { PublicAddress.private?(it) }
 
-        addresses.first
+        addresses
       end
 
       def request_for(method, uri, form:, json:)
@@ -104,18 +105,14 @@ module Colmena
         request
       end
 
-      # The connection goes to the address that was checked; nil proxy: never one from ENV.
-      def exchange(uri, address, request)
-        http = Net::HTTP.new(uri.hostname, uri.port, nil)
-        http.ipaddr = address
-        http.use_ssl = true
-        http.open_timeout = @timeouts[:open]
-        http.read_timeout = http.write_timeout = @timeouts[:read]
-        http.start do
-          it.request(request) do |answer|
-            return Response.new(answer.code.to_i, {"www-authenticate" => answer["www-authenticate"]}, capped(answer))
-          end
+      # The connection goes to an address that was checked (PinnedHttp: each in turn until one connects).
+      def exchange(uri, addresses, request)
+        http = PinnedHttp.start(uri, addresses, open_timeout: @timeouts[:open], read_timeout: @timeouts[:read])
+        http.request(request) do |answer|
+          return Response.new(answer.code.to_i, {"www-authenticate" => answer["www-authenticate"]}, capped(answer))
         end
+      ensure
+        http&.finish if http&.started?
       end
 
       def capped(answer)
