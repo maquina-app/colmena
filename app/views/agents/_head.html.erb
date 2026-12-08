@@ -1,10 +1,11 @@
 <%# An agent's crumbs, name and status, description, actions and tabs (one URL each).
     Locals: package, current (tab), version (the version the tabs carry, optional), run_input and
-    run_error (optional: the Run now dialog reopened with its error after a 422). %>
+    run_error (optional: the Run now dialog reopened with its error after a 422), crumb (optional:
+    a mono last crumb, such as a memory key), memory_count (optional, else counted here). %>
 <% version = locals[:version] %>
 <% variant, key = package.status %>
 <% label = package.active_version ? t("agents.active_version", version: package.active_version.version) : t("agents.status.#{key}") %>
-<p data-page-part="crumbs"><a href="/agents"><%= t("agents.title") %></a> / <span><%= package.name %></span></p>
+<p data-page-part="crumbs"><a href="/agents"><%= t("agents.title") %></a> / <% if locals[:crumb] %><a href="<%= agent_path(package, current) %>"><%= package.name %></a> / <span data-mono="true"><%= locals[:crumb] %></span><% else %><span><%= package.name %></span><% end %></p>
 <div data-page-part="head">
   <div>
     <h1 data-agents-part="title"><%= package.name %> <span data-agents-part="status"><%== render("components/status", locals: {variant:, label:}) %></span></h1>
@@ -44,4 +45,5 @@
   <%== render("components/dialog", locals: {id: "run-now-dialog", title: t("agents.run_now.title", name: package.name), body:, footer:, open: error.present?}) %>
 <% end %>
 <% findings_count = (version || package.default_version)&.findings&.count %>
-<%== render("components/tabs", locals: {items: agent_tabs(package, current, version:, findings_count:)}) %>
+<% memory_count = locals.fetch(:memory_count) { package.memories.count } %>
+<%== render("components/tabs", locals: {items: agent_tabs(package, current, version:, findings_count:, memory_count:)}) %>

@@ -4,7 +4,7 @@ require "yaml"
 
 # Words and paths for the agent pages: tabs, status words and the capability sentence.
 module AgentsHelper
-  TABS = %w[overview findings versions manifest connections].freeze
+  TABS = %w[overview findings versions memory manifest connections].freeze
   # Tabs that take ?version=.
   VERSIONED_TABS = %w[findings manifest connections].freeze
 
@@ -14,13 +14,15 @@ module AgentsHelper
     version ? "#{path}?version=#{Rack::Utils.escape(version.version)}" : path
   end
 
-  # The tab items for components/tabs; Connections only for those who bind.
-  def agent_tabs(package, current, version: nil, findings_count: nil)
+  # The tab items for components/tabs; Connections only for those who bind. Findings and Memory
+  # carry a muted count.
+  def agent_tabs(package, current, version: nil, findings_count: nil, memory_count: nil)
     TABS.filter_map do |tab|
       next if tab == "connections" && !can?(:manage_packages)
 
       item = {label: t("agents.tabs.#{tab}"), href: agent_path(package, tab, version: VERSIONED_TABS.include?(tab) ? version : nil), current: tab == current}
       item[:count] = findings_count if tab == "findings" && findings_count
+      item[:count] = memory_count if tab == "memory" && memory_count
       item
     end
   end
@@ -106,6 +108,15 @@ module AgentsHelper
 
   # nexo.yml as stored (parsed at intake), re-serialised for the Manifest tab.
   def manifest_yaml(version) = version.manifest.is_a?(Hash) ? YAML.dump(version.manifest).delete_prefix("---\n") : ""
+
+  # "/agents/support-triage/memory/last_seen_at". Keys follow AgentMemory::KEY (URL-safe).
+  def memory_path(package, key) = "/agents/#{package.name}/memory/#{key}"
+
+  # A memory entry's size: "312 B" below 1,024 bytes, else "1.2 KB" (one decimal).
+  def memory_size(bytes) = (bytes < 1024) ? t("agents.memory.bytes", count: bytes) : t("agents.memory.kilobytes", size: format("%.1f", bytes / 1024.0))
+
+  # [variant, label] for a memory entry's trust: never rosa, as an untrusted entry asks nothing.
+  def memory_trust(memory) = memory.trusted ? ["done", t("agents.memory.trust.trusted")] : ["off", t("agents.memory.trust.untrusted")]
 
   def kilobytes(bytes) = (bytes / 1024.0).ceil
 end

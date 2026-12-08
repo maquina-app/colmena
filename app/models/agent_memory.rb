@@ -9,7 +9,9 @@ require "json"
 # values. `trusted` records whether the run that wrote it had trusted input; reading an untrusted
 # entry makes the reader untrusted (Run#taint!).
 class AgentMemory < ActiveRecord::Base
-  KEY = /\A[a-z0-9_.-]{1,64}\z/
+  # Like the worker's Colmena::Memory::KEY: never only dots, which a URL path treats as a step
+  # (the key page and Delete couldn't reach "." or "..").
+  KEY = /\A(?!\.+\z)[a-z0-9_.-]{1,64}\z/
   MAX_VALUE_BYTES = 16_384
   MAX_KEYS = 200
   MAX_BYTES = 1_048_576
@@ -23,6 +25,9 @@ class AgentMemory < ActiveRecord::Base
 
   validates :key, format: {with: KEY}
   validate :value_fits
+
+  # The Memory tab's rows, by key: every column but `value`, so no row is decrypted.
+  scope :listed, -> { select(:id, :package_id, :key, :byte_size, :trusted, :written_by_run_id, :updated_at).includes(:written_by_run).order(:key) }
 
   def self.valid_key?(key) = key.is_a?(String) && key.match?(KEY)
 
@@ -62,6 +67,15 @@ class AgentMemory < ActiveRecord::Base
       raise ActiveRecord::Rollback if over
     end
     over
+  end
+
+  # DELETE /agents/:name/memory/:key: removes the entry with its memory.deleted event (the key,
+  # never the value) in one transaction. A run in progress that staged a put still commits it.
+  def forget!(by:)
+    transaction do
+      destroy!
+      AuditEvent.record!(actor: by, action: "memory.deleted", subject: package, data: {key:})
+    end
   end
 
   # One run's puts and deletes, staged on the host until the run finishes done. The last write to

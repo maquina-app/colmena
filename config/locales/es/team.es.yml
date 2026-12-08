@@ -84,7 +84,13 @@ es:
         own_upload: "La subió esa persona; la aprueba otra persona con rol Propietaria o Mantenimiento"
         not_needed: "No necesitaba aprobación"
         provider_owner_only: "Solo la persona Propietaria elige el proveedor del modelo"
+      and_more: "%{list} y %{count} más"
       actions:
+        memory:
+          deleted: "%{actor} borró “%{key}” de la memoria de %{subject}"
+          cleared:
+            one: "%{actor} vació la memoria de %{subject} (1 clave)"
+            other: "%{actor} vació la memoria de %{subject} (%{count} claves)"
         trigger:
           created: "%{actor} creó el disparador %{subject}"
           updated: "%{actor} cambió el disparador %{subject}"

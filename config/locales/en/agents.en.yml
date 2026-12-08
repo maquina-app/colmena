@@ -55,10 +55,45 @@ en:
         write: "write"
         shell: "shell"
         pay: "pay"
+    memory:
+      columns:
+        key: "Key"
+        size: "Size"
+        trust: "Trust"
+        saved_by: "Saved by"
+      updated: "Updated"
+      bytes:
+        one: "1 B"
+        other: "%{count} B"
+      kilobytes: "%{size} KB"
+      trust:
+        trusted: "trusted"
+        untrusted: "from a webhook"
+      deleted_run: "a deleted run"
+      delete: "Delete"
+      delete_key: "Delete %{key}"
+      empty:
+        title: "This agent hasn't remembered anything yet"
+        body: "Packages that declare capabilities.memory keep small values between runs with Colmena.memory."
+      clear:
+        button: "Clear memory"
+        title: "Clear %{name}'s memory?"
+        body:
+          one: "Deletes its 1 key. Runs in progress may save keys again when they finish."
+          other: "Deletes all %{count} keys. Runs in progress may save keys again when they finish."
+        keep: "Keep"
+      notices:
+        deleted: "Deleted “%{key}” from memory."
+        already_gone: "That key is already gone."
+        cleared:
+          one: "Cleared %{name}'s memory (1 key)."
+          other: "Cleared %{name}'s memory (%{count} keys)."
+        already_empty: "Memory was already empty."
     tabs:
       overview: "Overview"
       findings: "Findings"
       versions: "Versions"
+      memory: "Memory"
       manifest: "Manifest"
       connections: "Connections"
     new:

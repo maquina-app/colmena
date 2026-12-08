@@ -29,6 +29,19 @@ class Package < ActiveRecord::Base
   # It has a version that runs: triggers and Run now can start it.
   def runnable? = active_version_id.present?
 
+  # DELETE /agents/:name/memory: removes every memory entry with one memory.cleared event naming
+  # the keys and count. Returns the count; an empty store changes nothing and writes no event.
+  def clear_memory!(by:)
+    transaction do
+      keys = memories.order(:key).pluck(:key)
+      next 0 if keys.empty?
+
+      memories.delete_all
+      AuditEvent.record!(actor: by, action: "memory.cleared", subject: self, data: {keys:, count: keys.size})
+      keys.size
+    end
+  end
+
   # PUT /agents/:name/active_version: makes `version` the one that runs, in one transaction with
   # its audit event (package.rolled_back when it was active before, else package.activated).
   # False, changing nothing, when it isn't this package's or isn't activatable (that one records

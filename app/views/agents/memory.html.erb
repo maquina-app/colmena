@@ -1,0 +1,64 @@
+<%# The Memory tab: the agent's Colmena.memory entries by key, never their values (only the key
+    page decrypts one). Locals: package, memories (AgentMemory.listed, at most MAX_KEYS). %>
+<%== render("agents/_head", locals: {package:, current: "memory", memory_count: memories.size}) %>
+<% manage = can?(:manage_packages) %>
+
+<% if memories.empty? %>
+  <% action = capture_erb do %>
+    <%== render("components/help_link", locals: {topic: :memory}) %>
+  <% end %>
+  <%== render("components/empty", locals: {title: t("agents.memory.empty.title"), body: t("agents.memory.empty.body"), action:}) %>
+<% else %>
+  <% if manage %>
+    <div data-agents-part="toolbar">
+      <button type="button" data-component="button" data-variant="destructive" data-size="sm" command="show-modal" commandfor="clear-memory"><%= t("agents.memory.clear.button") %></button>
+    </div>
+  <% end %>
+  <% rows = capture_erb do %>
+    <% memories.each do |memory| %>
+      <% variant, label = memory_trust(memory) %>
+      <% cells = capture_erb do %>
+        <td data-row-list-part="title"><a href="<%= memory_path(package, memory.key) %>" data-mono="true"><%= memory.key %></a></td>
+        <td data-agents-part="num"><%= memory_size(memory.byte_size) %></td>
+        <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+        <td data-agents-part="nowrap">
+          <% if memory.written_by_run %>
+            <a href="<%= run_path(memory.written_by_run) %>" data-mono="true"><%= memory.written_by_run.label %></a>
+          <% else %>
+            <span data-muted="true"><%= t("agents.memory.deleted_run") %></span>
+          <% end %>
+          <span data-muted="true"><time datetime="<%= memory.updated_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(memory.updated_at) %></time></span>
+        </td>
+        <% if manage %>
+          <% path = memory_path(package, memory.key) %>
+          <td data-row-list-part="end">
+            <form method="post" action="<%= path %>" data-agents-part="inline">
+              <%== csrf_tag(path, "DELETE") %>
+              <input type="hidden" name="_method" value="delete">
+              <%== render("components/button", locals: {label: t("agents.memory.delete"), variant: "ghost", size: "sm", type: "submit", aria_label: t("agents.memory.delete_key", key: memory.key)}) %>
+            </form>
+          </td>
+        <% end %>
+      <% end %>
+      <%== render("components/row_list/row", locals: {body: cells}) %>
+    <% end %>
+  <% end %>
+  <% columns = %w[key size trust saved_by].map { {label: t("agents.memory.columns.#{it}")} } %>
+  <% columns << {label: "", end: true} if manage %>
+  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+
+  <% if manage %>
+    <% path = agent_path(package, "memory") %>
+    <% footer = capture_erb do %>
+      <form method="post" action="<%= path %>" data-agents-part="inline">
+        <%== csrf_tag(path, "DELETE") %>
+        <input type="hidden" name="_method" value="delete">
+        <%== render("components/button", locals: {label: t("agents.memory.clear.button"), variant: "destructive", type: "submit"}) %>
+      </form>
+    <% end %>
+    <% body = capture_erb do %>
+      <p><%= t("agents.memory.clear.body", count: memories.size) %></p>
+    <% end %>
+    <%== render("components/dialog", locals: {id: "clear-memory", title: t("agents.memory.clear.title", name: package.name), body:, footer:, close_label: t("agents.memory.clear.keep")}) %>
+  <% end %>
+<% end %>

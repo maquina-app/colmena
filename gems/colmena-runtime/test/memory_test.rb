@@ -113,7 +113,7 @@ class MemoryTest < Minitest::Test
 
     @run.within do
       memory = Colmena.memory
-      ["Bad", "", "x" * 65, :sym, nil, "a/b"].each { |key| assert_raises(ArgumentError) { memory.get(key) } }
+      ["Bad", "", "x" * 65, :sym, nil, "a/b", ".", "..", "..."].each { |key| assert_raises(ArgumentError) { memory.get(key) } }
       assert_raises(ArgumentError) { memory.put("k", nil) }
       assert_raises(ArgumentError) { memory.put("k", "x" * 16_383) } # 16,385 bytes with its quotes
       assert_raises(ArgumentError) { memory.put("k", Float::NAN) }

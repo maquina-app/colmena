@@ -271,7 +271,9 @@ class Run < ActiveRecord::Base
   # memory writes (AgentMemory::Staged) are applied in the same transaction, decided on the
   # database's values (rule 18): over a limit they are rolled back, the run still finishes done
   # and a memory_dropped event names the limit (#memory_dropped). Any other status never applies
-  # them. False when another path finished it first.
+  # them. Before the terminal event, a step names the keys: memory_saved when they were applied,
+  # memory_discarded when a failed or cancelled run drops them (key names only, never values).
+  # False when another path finished it first.
   def finish!(status, result: nil, error: nil, memory_writes: nil, broadcaster: Colmena::Broadcaster)
     now = Time.current
     @memory_dropped = nil
@@ -287,7 +289,7 @@ class Run < ActiveRecord::Base
     end
     return false unless finished
 
-    record_event!("memory_dropped", {"limit" => @memory_dropped}, at: now, broadcaster:) if @memory_dropped
+    memory_event(status, memory_writes)&.then { |kind, payload| record_event!(kind, payload, at: now, broadcaster:) }
     terminal_event(status, error)&.then { |kind, payload| record_event!(kind, payload, at: now, broadcaster:) }
     broadcaster.publish("run:#{id}", {status:})
     broadcaster.publish("runs", {run_id: id})
@@ -323,6 +325,19 @@ class Run < ActiveRecord::Base
       broadcaster.publish("notifications", {trigger_failing: trigger_id}) if failures == Trigger::FAILING_AT
     elsif status == "done"
       Trigger.where(id: trigger_id).update_all(consecutive_failures: 0)
+    end
+  end
+
+  # The step that names a run's staged memory keys: saved (done), dropped over a limit (done) or
+  # discarded (failed, cancelled). An interrupted run's writes are already gone: nothing.
+  def memory_event(status, writes)
+    return if writes.nil? || writes.empty?
+
+    keys = (writes.puts.keys + writes.deletes).sort
+    case status
+    when "done"
+      @memory_dropped ? ["memory_dropped", {"limit" => @memory_dropped, "keys" => keys}] : ["memory_saved", {"saved" => writes.puts.keys.sort, "deleted" => writes.deletes.sort}]
+    when "failed", "cancelled" then ["memory_discarded", {"keys" => keys}]
     end
   end
 

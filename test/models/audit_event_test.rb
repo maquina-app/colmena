@@ -46,6 +46,22 @@ class AuditEventTest < ColmenaTest
     end
   end
 
+  test "memory deletions read in es and en, as removals" do
+    package = packages(:support_triage)
+    deleted = AuditEvent.record!(actor: users(:maintainer), action: "memory.deleted", subject: package, data: {key: "cursor"})
+    keys = 23.times.map { "k#{it.to_s.rjust(2, "0")}" }
+    cleared = AuditEvent.record!(actor: users(:owner), action: "memory.cleared", subject: package, data: {keys:, count: keys.size})
+    shown = keys.first(20).join(", ")
+    {"es" => ["Mario Maintainer borró “cursor” de la memoria de support-triage", "Ana Owner vació la memoria de support-triage (23 claves)", "#{shown} y 3 más"],
+     "en" => ["Mario Maintainer deleted “cursor” from support-triage's memory", "Ana Owner cleared support-triage's memory (23 keys)", "#{shown} and 3 more"]}.each do |locale, (one, all, detail)|
+      I18n.with_locale(locale) do
+        assert_equal [one, nil], [deleted.sentence, deleted.detail]
+        assert_equal [all, detail], [cleared.sentence, cleared.detail]
+      end
+    end
+    assert_equal [:fail, :fail], [deleted.state, cleared.state]
+  end
+
   test "an unknown action raises" do
     assert_raises(ArgumentError) { AuditEvent.record!(actor: nil, action: "user.hacked", subject: nil) }
   end

@@ -129,6 +129,24 @@ class MemoryTest < ColmenaTest
     assert_empty conn.instance_variable_get(:@staged)
   end
 
+  # The host's give-up (#give_up) finishes the run whether the grace period ran out or the run was
+  # cancelled before its turn; the latter needs no reactor (the test database is per fiber).
+  test "a run the host gives up on lists its discarded keys" do
+    conn = connection
+    run = claimed_run(conn)
+    ask(conn, run, "put", "cursor", 10)
+    ask(conn, run, "put", "draft", "x")
+    run.cancel!(by: users(:operator), broadcaster: @broadcaster)
+    conn.cancel(run.id)
+
+    conn.execute(run.id, payload: {}, timeout: 5)
+
+    assert_equal "cancelled", run.reload.status
+    assert_equal({"keys" => %w[cursor draft]}, run.events.find_by!(kind: "memory_discarded").payload)
+    assert_equal 0, AgentMemory.count
+    assert_empty conn.instance_variable_get(:@staged)
+  end
+
   test "a closed connection drops every staged write" do
     conn = connection
     run = claimed_run(conn)

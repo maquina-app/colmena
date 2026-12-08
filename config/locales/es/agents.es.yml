@@ -55,10 +55,45 @@ es:
         write: "de escritura"
         shell: "de terminal"
         pay: "de pago"
+    memory:
+      columns:
+        key: "Clave"
+        size: "Tamaño"
+        trust: "Confianza"
+        saved_by: "Guardada por"
+      updated: "Actualizada"
+      bytes:
+        one: "1 B"
+        other: "%{count} B"
+      kilobytes: "%{size} KB"
+      trust:
+        trusted: "de confianza"
+        untrusted: "de un webhook"
+      deleted_run: "una ejecución borrada"
+      delete: "Borrar"
+      delete_key: "Borrar %{key}"
+      empty:
+        title: "Este agente todavía no recuerda nada"
+        body: "Los paquetes que declaran capabilities.memory guardan valores pequeños entre ejecuciones con Colmena.memory."
+      clear:
+        button: "Vaciar memoria"
+        title: "¿Vaciar la memoria de %{name}?"
+        body:
+          one: "Borra su única clave. Las ejecuciones en curso pueden volver a guardar claves al terminar."
+          other: "Borra las %{count} claves. Las ejecuciones en curso pueden volver a guardar claves al terminar."
+        keep: "Conservar"
+      notices:
+        deleted: "Se borró “%{key}” de la memoria."
+        already_gone: "Esa clave ya no existe."
+        cleared:
+          one: "Se vació la memoria de %{name} (1 clave)."
+          other: "Se vació la memoria de %{name} (%{count} claves)."
+        already_empty: "La memoria ya estaba vacía."
     tabs:
       overview: "Resumen"
       findings: "Hallazgos"
       versions: "Versiones"
+      memory: "Memoria"
       manifest: "Manifiesto"
       connections: "Conexiones"
     new:

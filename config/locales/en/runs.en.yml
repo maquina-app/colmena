@@ -147,6 +147,17 @@ en:
       finished: "Finished"
       memory_tainted: "Read “%{key}” from memory, saved by an untrusted run. From here on it asks before acting."
       memory_dropped: "Its memory changes weren't saved: the agent's memory is full (%{limit})."
+      memory_saved:
+        one: "Saved to memory: 1 key"
+        other: "Saved to memory: %{count} keys"
+      memory_discarded:
+        one: "Memory changes weren't saved: 1 key"
+        other: "Memory changes weren't saved: %{count} keys"
+      memory_deleted:
+        one: "Deleted from memory: 1 key"
+        other: "Deleted from memory: %{count} keys"
+      memory_deleted_keys: "deleted: %{keys}"
+      and_more: "%{list} and %{count} more"
       memory_limits:
         keys: "200 keys"
         bytes: "1 MB"

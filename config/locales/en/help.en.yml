@@ -12,3 +12,4 @@ en:
       providers: "Help on model providers"
       secrets: "Help on secrets and MCP servers"
       findings: "Help on findings"
+      memory: "Help on memory"

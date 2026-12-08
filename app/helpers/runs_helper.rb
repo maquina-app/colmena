@@ -10,7 +10,10 @@ module RunsHelper
   TABS = %w[steps conversation input].freeze
   # The trace dot each event kind shows (a tool's depends on whether it worked).
   EVENT_STATES = {"started" => "todo", "model_call" => "todo", "held" => "wait", "decided" => "ok", "limit" => "fail", "cancelled" => "todo",
-                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok", "memory_tainted" => "todo", "memory_dropped" => "todo"}.freeze
+                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok", "memory_tainted" => "todo", "memory_dropped" => "todo",
+                  "memory_saved" => "ok", "memory_discarded" => "todo"}.freeze
+  # Keys a memory step's sub-line lists before "and N more".
+  EVENT_KEYS_SHOWN = 10
 
   # [variant, label] for components/status.
   def run_status(run) = [STATUS_VARIANTS.fetch(run.status), t("runs.status.#{run.status}")]
@@ -164,7 +167,9 @@ module RunsHelper
     when "interrupted" then [t("runs.events.interrupted"), nil]
     when "failed" then [t("runs.events.failed"), data["error"].to_s.presence]
     when "memory_tainted" then [t("runs.events.memory_tainted", key: data["key"].to_s), nil]
-    when "memory_dropped" then [t("runs.events.memory_dropped", limit: memory_limit(data["limit"])), nil]
+    when "memory_dropped" then [t("runs.events.memory_dropped", limit: memory_limit(data["limit"])), memory_keys(data["keys"])]
+    when "memory_saved" then memory_saved_words(data)
+    when "memory_discarded" then [t("runs.events.memory_discarded", count: Array(data["keys"]).size), memory_keys(data["keys"])]
     else [t("runs.events.finished"), nil]
     end
   end
@@ -193,6 +198,26 @@ module RunsHelper
 
   # "200 keys" or "1 MB": the agent memory limit a done run's writes went over.
   def memory_limit(limit) = t((limit == "keys") ? "runs.events.memory_limits.keys" : "runs.events.memory_limits.bytes")
+
+  # "Saved to memory: 2 keys" (the keys saved) over "last_seen_at, cursor; deleted: draft"; a run
+  # that only deleted reads "Deleted from memory: 1 key" over "draft".
+  def memory_saved_words(data)
+    saved = Array(data["saved"])
+    deleted = Array(data["deleted"])
+    return [t("runs.events.memory_deleted", count: deleted.size), memory_keys(deleted)] if saved.empty?
+
+    sub = [memory_keys(saved), deleted.any? ? t("runs.events.memory_deleted_keys", keys: memory_keys(deleted)) : nil].compact.join("; ")
+    [t("runs.events.memory_saved", count: saved.size), sub]
+  end
+
+  # "a, b, c", the first EVENT_KEYS_SHOWN then "and N more"; nil without keys.
+  def memory_keys(keys)
+    keys = Array(keys).map(&:to_s)
+    return if keys.empty?
+
+    shown = keys.first(EVENT_KEYS_SHOWN).join(", ")
+    (keys.size > EVENT_KEYS_SHOWN) ? t("runs.events.and_more", list: shown, count: keys.size - EVENT_KEYS_SHOWN) : shown
+  end
 
   def limit_text(data)
     if data["reason"] == "max_cost" then t("runs.events.limit_cost", usd: format("$%.2f", data["usd"].to_f))
