@@ -273,6 +273,10 @@
   [data-layout-part="brand"] { display: flex; align-items: center; gap: 10px; color: var(--foreground); font-weight: 600; white-space: nowrap; }
   [data-layout-part="brand"]:hover { text-decoration: none; }
   [data-layout-part="brand"] svg { width: 20px; height: 20px; flex: none; }
+  /* The product, then this instance's team name, muted after a slash: "Colmena / maquina". */
+  [data-layout-part="brand"] { min-width: 0; }
+  [data-layout-part="instance"] { color: var(--muted-foreground); font-weight: 400; overflow: hidden; text-overflow: ellipsis; max-width: 24ch; }
+  [data-layout-part="instance"]::before { content: "/" / ""; margin-right: 10px; color: var(--border); }
   [data-layout-part="nav"] { display: flex; align-items: stretch; gap: 24px; }
   [data-layout-part="nav"] a { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); border-bottom: 2px solid transparent; margin-bottom: -1px; }
   [data-layout-part="nav"] a:hover { color: var(--foreground); text-decoration: none; }

@@ -8,7 +8,10 @@
       <path d="M30 6a22 22 0 0 0 0 44Z" class="fill-brand" />
       <path d="M34 14v44a22 22 0 0 0 0-44Z" class="fill-brand-soft" />
     </svg>
-    <span><%= team_name %></span>
+    <span><%= t("app.name") %></span>
+    <% if instance_name %>
+      <span data-layout-part="instance"><%= instance_name %></span>
+    <% end %>
   </a>
   <% if navigation_items.any? %>
     <nav data-layout-part="nav" aria-label="<%= t("layout.nav.label") %>">
