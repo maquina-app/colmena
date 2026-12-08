@@ -52,6 +52,7 @@
     </p>
     <a data-account-part="link" href="/account"<% if current_path?("/account") %> aria-current="page"<% end %>><%= t("team.topbar.account") %></a>
     <%== render("layouts/_sign_out") %>
+    <%== render("layouts/_made_by") %>
   </div>
   <nav id="mobile-nav" data-layout-part="mobile-nav" popover="auto" aria-label="<%= t("layout.nav.label") %>">
     <% navigation_items.each do |item| %>
