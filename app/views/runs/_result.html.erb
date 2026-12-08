@@ -4,6 +4,8 @@
     <p data-runs-part="muted"><%= t("runs.input.pending") %></p>
   <% elsif run.result.nil? %>
     <p data-runs-part="muted"><%= t("runs.input.no_result") %></p>
+  <% elsif run.result.is_a?(String) %>
+    <pre data-agents-part="code" data-wrap="true"><%= run.result %></pre>
   <% else %>
     <pre data-agents-part="code"><%= pretty_json(run.result) %></pre>
   <% end %>

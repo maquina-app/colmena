@@ -491,6 +491,8 @@
   [data-agents-part="split"] h2 { margin-bottom: 2px; }
   [data-agents-part="aside"] [data-component="facts"] { grid-template-columns: 120px minmax(0, 1fr); font-size: 13px; line-height: 18px; }
   [data-agents-part="code"] { margin: 0; padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); overflow-x: auto; white-space: pre; line-height: 20px; }
+  /* A text result (a rendered report): its paragraphs wrap instead of scrolling sideways. */
+  [data-agents-part="code"][data-wrap="true"] { white-space: pre-wrap; overflow-wrap: anywhere; }
   [data-agents-part="bindings"] { max-width: 640px; }
   [data-agents-part="bindings"] > [data-component="field"] { margin-top: 18px; }
   [data-agents-part="warning"] { margin-top: 24px; }

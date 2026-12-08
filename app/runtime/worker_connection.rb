@@ -297,7 +297,9 @@ module Runtime
     def result(run, message)
       status = Run::WORKER_RESULTS.include?(message["status"]) ? message["status"] : "failed"
       error = message["error"].is_a?(String) ? message["error"][0, 200] : nil
-      result = message["result"] if message["result"].is_a?(Hash) || message["result"].is_a?(Array)
+      # Any JSON value a workflow returned: an object, an array, a string (a rendered report), a
+      # number or a boolean. The line was parsed from JSON, so nothing else can arrive here.
+      result = message["result"]
       @suspended.delete(run.id)
       finished = run.finish!(status, result:, error:, broadcaster: @broadcaster)
       @log.info("run.finished", run_id: run.id, status:) if finished

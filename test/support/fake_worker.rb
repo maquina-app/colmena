@@ -29,9 +29,10 @@ class FakeWorker
 
   attr_reader :requests
 
-  # The lines a well-behaved worker sends for an execute: a model call, the conversation, usage, done.
-  # Like colmena-worker, it echoes the run id as a string.
-  def self.done(cost: "0.0042")
+  # The lines a well-behaved worker sends for an execute: a model call, the conversation, usage, done
+  # with `result` (any JSON value a workflow may return). Like colmena-worker, it echoes the run id
+  # as a string.
+  def self.done(cost: "0.0042", result: {"reply" => "Matches LIN-4790."})
     lambda do |request|
       next [{"type" => "pong", "shell" => {"supported" => true, "backend" => "landlock"}}] if request["type"] == "ping"
       next [] unless request["type"] == "execute"
@@ -41,7 +42,7 @@ class FakeWorker
         {"type" => "message", "run_id" => id, "position" => 0, "role" => "user", "content" => "Triage LIN-4821 from <EMAIL_1>"},
         {"type" => "message", "run_id" => id, "position" => 1, "role" => "assistant", "content" => "Matches LIN-4790."},
         {"type" => "usage", "run_id" => id, "provider" => "openai", "model" => "gpt-4.1-mini", "input_tokens" => 1842, "output_tokens" => 312, "cost" => cost},
-        {"type" => "result", "run_id" => id, "status" => "done", "result" => {"reply" => "Matches LIN-4790."}, "error" => nil}]
+        {"type" => "result", "run_id" => id, "status" => "done", "result" => result, "error" => nil}]
     end
   end
 
