@@ -101,6 +101,10 @@
             "type": "string",
             "pattern": "^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$"
           }
+        },
+        "memory": {
+          "type": "boolean",
+          "description": "The package calls Colmena.memory: small values kept between runs of this agent."
         }
       }
     },

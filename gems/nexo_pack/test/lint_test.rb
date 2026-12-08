@@ -74,6 +74,31 @@ class LintTest < Minitest::Test
     end
   end
 
+  def test_memory_calls_need_capabilities_memory
+    with_fixture("good_package") do |dir|
+      File.write(File.join(dir, "tools/remember.rb"), <<~RUBY)
+        class Remember < Colmena::Tool
+          def execute
+            ctx.memory.put("seen", 1)
+            ::Colmena.memory.get("seen")
+            @ctx.memory.keys
+          end
+        end
+        Colmena.memory.keys
+        other.memory
+      RUBY
+
+      found = NexoPack::Lint.run(dir).select { it.category == "undeclared_memory" }
+      assert_equal [3, 4, 5, 8], found.map(&:line)
+      assert found.all? { it.severity == "high" && it.stage == "s2" && it.path == "tools/remember.rb" }
+      assert_equal "Colmena.memory is called but capabilities.memory is not true in nexo.yml", found.first.message
+
+      manifest = File.join(dir, "nexo.yml")
+      File.write(manifest, File.read(manifest).sub("  fetch:", "  memory: true\n  fetch:"))
+      assert_empty NexoPack::Lint.run(dir).select { it.category == "undeclared_memory" }
+    end
+  end
+
   def test_finding_value_object
     finding = NexoPack::Finding.new(stage: :s3, category: "Nexo/NoShell", severity: :high, path: "a.rb", line: 2, message: "m", data: {tool: "x"})
 

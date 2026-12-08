@@ -59,6 +59,9 @@ module NexoPack
 
     def inputs_schema = data["inputs"].is_a?(Hash) ? data["inputs"]["schema"].then { |value| value if value.is_a?(String) } : nil
 
+    # capabilities.memory is literally true: the package may call Colmena.memory.
+    def memory? = data["capabilities"].is_a?(Hash) && data["capabilities"]["memory"] == true
+
     # The string list under capabilities.<capability>, [] when absent or malformed.
     def capability(capability)
       list = data["capabilities"].is_a?(Hash) ? data["capabilities"][capability.to_s] : nil
