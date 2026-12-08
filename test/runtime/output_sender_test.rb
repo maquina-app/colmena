@@ -95,6 +95,27 @@ class OutputSenderTest < ColmenaTest
     assert_equal [[1, "500"], [2, "503"], [3, "200"]], run.events.where(kind: "output_delivery").map { it.data.values_at("attempt", "status") }
   end
 
+  # A receiver that takes `seconds` to answer each POST, noting each X-Colmena-Timestamp.
+  SlowReceiver = Struct.new(:test, :seconds, :stamps) do
+    def post(_url, _body, headers:)
+      stamps << headers["X-Colmena-Timestamp"].to_i
+      test.travel(seconds)
+      200
+    end
+  end
+
+  test "each delivery in a pass is signed at its own send time, however long the ones before took" do
+    deliver_to(FakeHttp.new(200))
+    freeze_time
+    runs = [finished_run, finished_run]
+    started = Time.current.to_i
+    slow = SlowReceiver.new(self, 400.seconds, [])
+
+    assert_equal 2, sender(http: slow).send_due
+    assert_equal [started, started + 400], slow.stamps, "the second is not signed with the pass's start, 400 s stale"
+    assert_equal %w[delivered delivered], runs.map { it.output_delivery.reload.status }
+  end
+
   test "a delivery URL that resolves to a private address is refused at send time and nothing is sent" do
     deliver_to(FakeHttp.new(200))
     @trigger.update_columns(delivery_url: nil)

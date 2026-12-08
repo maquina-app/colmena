@@ -87,7 +87,7 @@ module Runtime
       name, type, size = message.values_at("name", "content_type", "byte_size")
       return {"error" => "invalid"} unless RunOutput.valid_name?(name) && RunOutput.valid_type?(type) && size.is_a?(Integer)
 
-      content = if upload&.id == message["upload"] then upload.buffer
+      content = if upload && upload.id == message["upload"] then upload.buffer
       elsif size.zero? then "".b
       end
       return {"error" => "invalid"} unless content && content.bytesize == size

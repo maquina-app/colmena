@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
+require "async"
 require "json"
 require "net/http"
 require "socket"
-require "timeout"
 require "uri"
 require_relative "public_address"
 
@@ -17,8 +17,9 @@ module Colmena
   class Webhook
     TIMEOUT = 5
 
-    # `timeout` bounds each connect, write and read; `deadline`, when given, the whole send (through
-    # the fiber scheduler inside the reactor), so a receiver that trickles can't hold it for long.
+    # `timeout` bounds each connect, write and read; `deadline`, when given, the whole send inside
+    # the reactor (an Async timeout), so a receiver that trickles can't hold it for long. Outside a
+    # reactor (scripts) only the per-operation timeouts apply.
     def initialize(resolver: Addrinfo, public_only: true, timeout: TIMEOUT, deadline: nil)
       @resolver = resolver
       @public_only = public_only
@@ -35,14 +36,19 @@ module Colmena
       address = address_of(uri.hostname)
       return address if address.is_a?(Symbol)
 
-      @deadline ? Timeout.timeout(@deadline) { send_to(uri, address, payload, headers) } : send_to(uri, address, payload, headers)
+      within_deadline { send_to(uri, address, payload, headers) }
     rescue URI::InvalidURIError
       :refused
-    rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError
+    rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError, Async::TimeoutError
       :unreachable
     end
 
     private
+
+    def within_deadline(&)
+      task = Async::Task.current? if @deadline
+      task ? task.with_timeout(@deadline, &) : yield
+    end
 
     def address_of(host)
       addresses = @resolver.getaddrinfo(host.to_s, nil, nil, :STREAM).map(&:ip_address).uniq

@@ -21,7 +21,7 @@ module Runtime
     def self.to_s = "output sender"
 
     def initialize(every: EVERY, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
-      http: Colmena::Webhook.new(timeout: OutputDelivery::TIMEOUT))
+      http: Colmena::Webhook.new(timeout: OutputDelivery::TIMEOUT, deadline: OutputDelivery::DEADLINE))
       @every = every
       @broadcaster = broadcaster
       @log = log
@@ -31,21 +31,32 @@ module Runtime
     def run(_task)
       queue = @broadcaster.subscribe("deliveries")
       loop do
-        send_due
+        pass
         queue.pop(timeout: @every)
       end
     ensure
       @broadcaster.unsubscribe("deliveries", queue) if queue
     end
 
-    # Attempts every delivery due at `now`, oldest first. Returns how many were attempted.
+    # Attempts every delivery due at `now`, oldest first. Returns how many were attempted. Each
+    # attempt is signed and rescheduled at its own send time: the ones before it may have taken
+    # minutes, and receivers refuse a timestamp more than 300 s off.
     def send_due(now: Time.current)
       OutputDelivery.due(now).pluck(:id).count do |id|
-        OutputDelivery.find_by(id:)&.attempt!(http: @http, now:, broadcaster: @broadcaster, log: @log)
+        OutputDelivery.find_by(id:)&.attempt!(http: @http, now: [now, Time.current].max, broadcaster: @broadcaster, log: @log)
       rescue => error
         @log.error("delivery.failed", output_delivery_id: id, error_class: error.class.name)
         false
       end
+    end
+
+    private
+
+    # One send_due; a failed pass (the database busy) is logged and must not stop every later delivery.
+    def pass
+      send_due
+    rescue => error
+      @log.error("delivery.failed", error_class: error.class.name)
     end
   end
 end

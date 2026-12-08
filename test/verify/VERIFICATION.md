@@ -718,5 +718,7 @@ Read in the installed gems (activerecord 8.1.4.1, net-http in Ruby 4.0) before b
   `write_timeout` fires on a receiver that accepts but never reads (the kernel buffers fill), and
   `read_timeout` on one that never answers; both surface as `Net::WriteTimeout` /
   `Net::ReadTimeout` (`Timeout::Error`), which `Colmena::Webhook` answers as `:unreachable`. The
-  sender uses `timeout: 30` (open, read and write), so one bad receiver holds the sender at most
-  about 90 s per attempt and never the reactor.
+  sender uses `timeout: 30` (open, read and write), but each read or write resets it, so a
+  receiver that trickles could hold the one sender indefinitely: `Runtime::OutputSender`'s client
+  also takes `deadline: OutputDelivery::DEADLINE` (120 s), an `Async::Task#with_timeout` around the
+  whole send (never `Timeout.timeout`), which the deadline test proves.

@@ -43,7 +43,8 @@ class RunOutputsRouteTest < RouteTest
     refute_includes body, "<script>alert(1)"
     assert_includes body, "image/png"
     assert_includes body, "68.4 KB"
-    refute_includes body, "PNG", "a binary file has no preview"
+    # Counted, not searched for "PNG": the page's random CSRF token can contain those letters.
+    assert_equal 2, body.scan(%(<details data-runs-part="preview">)).size, "the two text files have a preview, the binary one none"
     links = body.scan(%r{<a [^>]*href="/runs/#{run.id}/outputs/[^"]+"[^>]*>})
     assert_equal 6, links.size, "a name link and a Download button per file"
     assert links.all? { it.include?(" download") && it.include?(%(data-turbo="false")) }, links.join("\n")

@@ -96,6 +96,16 @@ class OutputTest < ColmenaTest
     assert_equal ["a.txt"], run.outputs.pluck(:name), "only the complete upload was saved"
   end
 
+  test "a save that names no upload, with none in progress, answers invalid" do
+    conn = connection
+    run = claimed_run(conn)
+
+    assert_equal({"error" => "invalid"}, ask(conn, run, op: "save", name: "a.txt", content_type: "text/plain", byte_size: 3))
+    ask(conn, run, op: "chunk", upload: SecureRandom.hex(16), seq: 0, data: Base64.strict_encode64("abc"))
+    assert_equal({"error" => "invalid"}, ask(conn, run, op: "save", name: "b.txt", content_type: "text/plain", byte_size: 3))
+    assert_empty run.outputs
+  end
+
   test "an undeclared version or an unclaimed run answers output_unavailable" do
     undeclared = connection(outputs: false)
     run = claimed_run(undeclared)
