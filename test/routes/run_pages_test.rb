@@ -47,7 +47,7 @@ class RunPagesTest < RouteTest
     Run.claim(run.id)
     run.reload.taint!(key: "last_seen_at")
     run.record_event!("memory_dropped", {"limit" => "keys"})
-    texts = {"es" => ["Leyó “last_seen_at” de la memoria, guardada por una corrida no confiable.", "la memoria del agente está llena (200 claves)"],
+    texts = {"es" => ["Leyó “last_seen_at” de la memoria, guardada por una ejecución no confiable.", "la memoria del agente está llena (200 claves)"],
              "en" => ["Read “last_seen_at” from memory, saved by an untrusted run. From here on it asks before acting.",
                "Its memory changes weren&#39;t saved: the agent&#39;s memory is full (200 keys)."]}
     owner = users(:owner)

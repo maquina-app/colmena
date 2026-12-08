@@ -164,7 +164,7 @@ class ReviewTest < ColmenaTest
     assert_equal({"capability" => "memory", "reason" => "memory", "key" => "capabilities.memory", "from" => "1.4.0"}, memory.sole["data"])
     assert version.diff_against(active).additions?
     I18n.with_locale(:en) { assert_includes version.diff_against(active).sentence, "memory between runs" }
-    I18n.with_locale(:es) { assert_includes version.diff_against(active).sentence, "memoria entre corridas" }
+    I18n.with_locale(:es) { assert_includes version.diff_against(active).sentence, "memoria entre ejecuciones" }
 
     with_memory.call(active)
     assert_empty Intake::Review.changes(version, active).select { it["data"]["capability"] == "memory" }

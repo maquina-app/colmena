@@ -39,7 +39,7 @@ class AgentPagesTest < RouteTest
       data: {"capability" => "memory", "reason" => "memory", "key" => "capabilities.memory", "from" => "1.4.0"})
     version.findings.create!(stage: "s2", category: "undeclared_memory", severity: "high", path: "workflow.rb", line: 4,
       message: "Colmena.memory is called but capabilities.memory is not true in nexo.yml", data: {})
-    texts = {"es" => ["Nuevo permiso: memoria entre corridas", "Usa memoria sin declararla", "El código llama a Colmena.memory"],
+    texts = {"es" => ["Nuevo permiso: memoria entre ejecuciones", "Usa memoria sin declararla", "El código llama a Colmena.memory"],
              "en" => ["New permission: memory between runs", "Memory used but not declared", "The code calls Colmena.memory"]}
     owner = users(:owner)
     texts.each do |locale, expected|
