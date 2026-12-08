@@ -681,7 +681,8 @@ Re-read in the installed gems (nexo_ai 0.17.0, ruby_llm 2.2.3) before building
   gate that reads the run's trust on each call: swapping `@permissions` would miss the tools
   already built. The gate methods nexo_ai 0.17 calls on it (grep of `lib/`): `authorize!`,
   `authorize_mcp!`, `needs_approval?`, `decision_for`, `decisions`, `never_allows?`,
-  `never_allows_mcp?`, `always_allows?`, `on_decline=`; `mode` is read by Colmena's reflection.
+  `never_allows_mcp?`, `always_allows?`, `on_decline=`; `mode` is forwarded too, for anything that
+  reports the gate (Reflection reads it on class-level gates).
 - **nexo_ai `workflow.rb:985`** builds a new agent on every `run_agent`
   (`agent = klass.new(**options)`), with `decisions: record_approval!` (`workflow.rb:1116`), which
   reads `state["__approvals__"]`: that is where `Service#seed_approvals` puts the standing
