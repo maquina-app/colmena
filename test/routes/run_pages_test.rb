@@ -162,7 +162,7 @@ class RunPagesTest < RouteTest
     words.each do |locale, text|
       users(:owner).update_column(:locale, locale)
       get "/runs"
-      assert_includes last_response.body, %(data-runs-part="num">#{text[:price]}</td>), locale
+      assert_includes last_response.body, %(data-runs-part="num" data-label="#{(locale == "es") ? "Costo" : "Cost"}">#{text[:price]}</td>), locale
       assert_includes last_response.body, text[:lede]
       refute_includes last_response.body, "$0.000"
       get "/runs/#{run.id}"
@@ -171,7 +171,7 @@ class RunPagesTest < RouteTest
 
     run.record_usage!({"provider" => "openai", "model" => "gpt-5", "input_tokens" => 10, "output_tokens" => 5, "cost" => "0.0071"})
     get "/runs"
-    assert_includes last_response.body, %(data-runs-part="num">$0.007+</td>), "part priced: at least that much"
+    assert_includes last_response.body, %(data-runs-part="num" data-label="Cost">$0.007+</td>), "part priced: at least that much"
     assert_includes last_response.body, "$0.007+ USD in model costs"
     get "/runs/#{run.id}"
     assert_includes last_response.body, "$0.007+ USD"

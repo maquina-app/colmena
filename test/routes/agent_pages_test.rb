@@ -209,17 +209,17 @@ class AgentPagesTest < RouteTest
       get "/agents/support-triage"
       body = last_response.body
       assert_includes body, text[:trusted]
-      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td class="text-attention">#{text[:asks]}</td>\s*<td class="text-attention">#{text[:asks]}</td>}, body
-      assert_match %r{linear.get_issue</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground">#{text[:runs]}</td>\s*<td class="text-attention">#{text[:asks]}</td>}, body
+      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td class="text-attention" data-label="[^"]+">#{text[:asks]}</td>\s*<td class="text-attention" data-label="[^"]+">#{text[:asks]}</td>}, body
+      assert_match %r{linear.get_issue</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>\s*<td class="text-attention" data-label="[^"]+">#{text[:asks]}</td>}, body
       get "/runs/#{run.id}"
       assert_includes last_response.body, "<dd>#{text[:approve]}</dd>"
 
       version.update_column(:reflection, read_only)
       get "/agents/support-triage"
       body = last_response.body
-      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td>#{text[:never]}</td>\s*<td>#{text[:never]}</td>}, body
-      assert_match %r{fetch docs.rutanorte.mx</td>\s*<td>Web</td>\s*<td>#{text[:never]}</td>}, body
-      assert_match %r{search_tickets</td>\s*<td>[^<]+</td>\s*<td class="text-muted-foreground">#{text[:runs]}</td>}, body
+      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td data-label="[^"]+">#{text[:never]}</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
+      assert_match %r{fetch docs.rutanorte.mx</td>\s*<td>Web</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
+      assert_match %r{search_tickets</td>\s*<td>[^<]+</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>}, body
       get "/runs/#{run.id}"
       assert_includes last_response.body, "<dd>#{text[:read_only]}</dd>"
       version.update_column(:reflection, approve)

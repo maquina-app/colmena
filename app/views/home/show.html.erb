@@ -31,14 +31,14 @@
         <% cells = capture_erb do %>
           <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
           <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
-          <td><span data-row-list-part="title"><%= run.package.name %></span> <span data-muted="true" data-runs-part="small"><%= run.package_version.version %></span></td>
+          <td data-row-list-part="lead"><span data-row-list-part="title"><%= run.package.name %></span> <span data-muted="true" data-runs-part="small"><%= run.package_version.version %></span></td>
           <td data-row-list-part="end" data-muted="true" data-agents-part="nowrap"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(run.created_at) %></time></td>
         <% end %>
         <%== render("components/row_list/row", locals: {body: cells}) %>
       <% end %>
     <% end %>
     <% columns = %w[id status agent].map { {label: t("runs.index.columns.#{it}")} } + [{label: t("runs.index.columns.when"), end: true}] %>
-    <%== render("components/row_list", locals: {columns:, body: rows}) %>
+    <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   <% else %>
     <p data-muted="true"><%= t("home.no_runs") %></p>
   <% end %>

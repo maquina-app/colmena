@@ -44,18 +44,18 @@
       <% cells = capture_erb do %>
         <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
         <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
-        <td><span data-row-list-part="title"><%= run.package.name %></span> <span data-muted="true" data-runs-part="small"><%= run.package_version.version %></span></td>
+        <td data-row-list-part="lead"><span data-row-list-part="title"><%= run.package.name %></span> <span data-muted="true" data-runs-part="small"><%= run.package_version.version %></span></td>
         <td data-muted="true"><%= run_started_by(run) %></td>
         <td data-muted="true" data-agents-part="nowrap"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time></td>
-        <td data-row-list-part="end" data-runs-part="num"><%= run_duration(run.duration) %></td>
-        <td data-row-list-part="end" data-runs-part="num"><%= run_tokens(run) %></td>
-        <td data-row-list-part="end" data-runs-part="num"><%= run_cost_shown(run, unpriced: unpriced.include?(run.id)) %></td>
+        <td data-row-list-part="end" data-runs-part="num" data-label="<%= t("runs.index.columns.duration") %>"><%= run_duration(run.duration) %></td>
+        <td data-row-list-part="end" data-runs-part="num" data-label="<%= t("runs.index.columns.tokens") %>"><%= run_tokens(run) %></td>
+        <td data-row-list-part="end" data-runs-part="num" data-label="<%= t("runs.index.columns.cost") %>"><%= run_cost_shown(run, unpriced: unpriced.include?(run.id)) %></td>
       <% end %>
       <%== render("components/row_list/row", locals: {body: cells}) %>
     <% end %>
   <% end %>
   <% columns = %w[id status agent started_by when].map { {label: t("runs.index.columns.#{it}")} } + %w[duration tokens cost].map { {label: t("runs.index.columns.#{it}"), end: true} } %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   <nav data-runs-part="pager" aria-label="<%= t("runs.index.pages") %>">
     <span><%= t("runs.index.page", first: delimited(page[:first]), last: delimited(page[:last]), total: delimited(page[:total])) %></span>
     <% if page[:newer] || page[:older] %>

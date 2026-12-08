@@ -21,6 +21,9 @@
     </nav>
   <% end %>
   <div data-layout-part="end">
+    <% if user && can?(:read) %>
+      <a href="/inbox" data-layout-part="mobile-inbox"><%= t("layout.nav.inbox") %><%== render("layouts/_inbox_count", locals: {count: inbox_count, id: "inbox-count-bar"}) %></a>
+    <% end %>
     <% if user %>
       <div data-layout-part="desktop-only">
         <%== render("components/button", locals: {label: t("team.topbar.team"), variant: "ghost", size: "sm", href: team_path_for(user), current: current_path?("/team")}) %>

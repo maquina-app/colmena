@@ -1,6 +1,8 @@
-<%# Locals: columns ([{label:, end: bool}]), body (captured rows from components/row_list/row). %>
+<%# Locals: columns ([{label:, end: bool}]), body (captured rows from components/row_list/row),
+    stack (optional: under 640px each row becomes a wrapped block with the head hidden; a cell's
+    data-label names it there, and data-row-list-part="lead" puts it first on its own line). %>
 <div data-row-list-part="scroll">
-  <table data-component="row_list">
+  <table data-component="row_list"<% if locals[:stack] %> data-stack="true"<% end %>>
     <thead>
       <tr>
         <% columns.each do |column| %>
