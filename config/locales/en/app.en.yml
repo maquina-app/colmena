@@ -24,6 +24,7 @@ en:
     doctor: "Doctor"
     theme: "Switch theme"
     menu: "Menu"
+    made_by: "Built and used by"
     auth:
       in_colmena: "on Colmena"
       https_title: "Colmena must be served over HTTPS."

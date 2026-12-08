@@ -79,6 +79,21 @@ class LayoutTest < RouteTest
     assert_match %r{<a href="/inbox" aria-current="false">Inbox}, last_response.body
   end
 
+  test "a quiet credit to Maquina sits on the signed-out pages and in the account menu, in es and en" do
+    credit = ->(words) { %(<p data-layout-part="made-by">#{words} <a href="https://maquina.app" rel="noopener">Maquina</a></p>) }
+
+    get "/session/new", {}, {"HTTP_ACCEPT_LANGUAGE" => "es"}
+    assert_includes last_response.body, credit.call("Hecho y usado por")
+    get "/session/new", {}, {"HTTP_ACCEPT_LANGUAGE" => "en"}
+    assert_includes last_response.body, credit.call("Built and used by")
+
+    sign_in_as users(:viewer)
+    get "/runs"
+    menu = last_response.body[/<div id="account-menu".*?<\/div>/m]
+    assert_includes menu, credit.call("Built and used by")
+    assert_equal 1, last_response.body.scan(%(data-layout-part="made-by")).size, "only in the account menu, not on the page"
+  end
+
   test "the count stream source is only there when signed in" do
     get "/session/new"
     refute_includes last_response.body, %(src="/inbox/count")

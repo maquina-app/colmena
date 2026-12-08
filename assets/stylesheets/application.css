@@ -477,6 +477,11 @@
   [data-account-part="sign-out"] button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
   [data-account-part="sign-out"] button:hover { background: var(--muted); }
   [data-layout-part="mobile-nav"] [data-account-part="sign-out"] button { padding: 8px 0; }
+  /* "Built and used by Maquina": one muted line, at the foot of the auth column and the account menu. */
+  [data-layout-part="made-by"] { margin-top: 40px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+  [data-layout-part="made-by"] a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+  [data-layout-part="made-by"] a:hover { color: var(--foreground); text-decoration-color: currentColor; }
+  [data-layout-part="account-menu"] [data-layout-part="made-by"] { margin: 4px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--border); }
   [data-account-part="link"] { display: block; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--foreground); }
   [data-account-part="link"]:hover,
   [data-account-part="link"]:focus-visible { background: var(--muted); }

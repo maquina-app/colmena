@@ -24,6 +24,7 @@ es:
     doctor: "Diagnóstico"
     theme: "Cambiar tema"
     menu: "Menú"
+    made_by: "Hecho y usado por"
     auth:
       in_colmena: "en Colmena"
       https_title: "Colmena debe servirse por HTTPS."
