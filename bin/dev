@@ -9,4 +9,11 @@ bundle exec rake assets:build
 bundle exec rake assets:watch &
 trap 'kill 0' INT TERM EXIT
 
+# Falcon prints no listening line: say where the app is once it answers /up. Views and CSS
+# reload on save; Ruby in app/ and lib/ needs a restart.
+(until curl -fs -o /dev/null "http://localhost:$PORT/up"; do sleep 0.2; done
+ if [ -t 1 ]; then b="$(printf '\033[1m')"; g="$(printf '\033[32m')"; d="$(printf '\033[2m')"; r="$(printf '\033[0m')"; fi
+ printf '\n%s%s  ●  Colmena is running at http://localhost:%s%s\n' "$g" "$b" "$PORT" "$r"
+ printf '%s     Mode: %s · views and CSS reload on save · restart after Ruby changes%s\n\n' "$d" "${RACK_ENV:-development}" "$r") &
+
 bundle exec falcon serve --bind "http://localhost:$PORT" --count 1
