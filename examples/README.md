@@ -6,8 +6,9 @@ Small `.nexo` packages to try Colmena with. Each one lints clean and passes inta
 | --- | --- |
 | `hello` | The smallest package: one workflow, one agent, no tools. Run it from the agent page with `{"text": "…"}`. |
 | `notes-desk` | A read tool that runs on its own (`list_notes`) and a write tool that waits for a person in the Inbox (`save_note`). Pair it with a webhook trigger to see an untrusted run. |
+| `daily-digest` | Memory between runs: a workflow that reads `last_seen_at` from `Colmena.memory`, asks the model for a one-paragraph note since then and saves the new time (`capabilities.memory: true`). Give it a schedule trigger: each run's `since` is the last finished run's `until`. |
 
-The Gemfiles leave out `colmena-runtime` (not on rubygems; the worker loads it), and each `test/test_helper.rb` defines a stand-in `Colmena::Tool`, as `nexo-pack new` generates them. Pack one from this directory (`nexo_pack` isn't published yet, so run it from the repo; `gems/nexo_pack/README.md` shows how to install it):
+The Gemfiles leave out `colmena-runtime` (not on rubygems; the worker loads it), and each `test/test_helper.rb` defines a stand-in `Colmena::Tool` (or, in `daily-digest`, a Hash-backed `Colmena.memory`), as `nexo-pack new` generates them. Pack one from this directory (`nexo_pack` isn't published yet, so run it from the repo; `gems/nexo_pack/README.md` shows how to install it):
 
     cd gems/nexo_pack
     BUNDLE_GEMFILE=$PWD/Gemfile mise exec -- bundle exec exe/nexo-pack lint ../../examples/notes-desk

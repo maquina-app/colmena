@@ -1,0 +1,3 @@
+*.nexo
+.bundle
+vendor/bundle
