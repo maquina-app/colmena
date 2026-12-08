@@ -49,6 +49,24 @@ class ManifestTest < Minitest::Test
     end
   end
 
+  def test_capabilities_memory_is_a_boolean
+    with_fixture("good_package") do |dir|
+      manifest = File.join(dir, "nexo.yml")
+      original = File.read(manifest)
+      refute NexoPack::Manifest.load(dir).memory?
+
+      File.write(manifest, original.sub("  fetch:", "  memory: true\n  fetch:"))
+      loaded = NexoPack::Manifest.load(dir)
+      assert_empty loaded.findings
+      assert loaded.memory?
+
+      File.write(manifest, original.sub("  fetch:", "  memory: [last_seen_at]\n  fetch:"))
+      loaded = NexoPack::Manifest.load(dir)
+      assert_equal ["/capabilities/memory"], loaded.findings.map { it.data[:pointer] }
+      refute loaded.memory?
+    end
+  end
+
   private
 
   def ruby_range_severities(range)

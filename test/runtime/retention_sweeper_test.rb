@@ -43,6 +43,22 @@ class RetentionSweeperTest < ColmenaTest
     assert_equal [kept.id], Delivery.pluck(:id)
   end
 
+  test "purges memory entries not written within the retention days, only with the setting" do
+    package = packages(:support_triage)
+    old = AgentMemory.create!(package:, key: "old", value: 1, byte_size: 1, updated_at: 100.days.ago)
+    AgentMemory.create!(package:, key: "fresh", value: 2, byte_size: 1)
+    log = StringIO.new
+
+    Setting.current.update_column(:run_retention_days, nil)
+    Runtime::RetentionSweeper.new(log: Colmena::Log.new(log)).sweep
+    assert AgentMemory.exists?(old.id), "kept while the setting is nil"
+
+    Setting.current.update_column(:run_retention_days, 90)
+    Runtime::RetentionSweeper.new(log: Colmena::Log.new(log)).sweep
+    assert_equal %w[fresh], AgentMemory.pluck(:key)
+    assert_includes log.string, "event=retention.memories_purged count=1"
+  end
+
   test "prunes claimed and expired password reset links every pass" do
     live = PasswordReset.issue!(user: users(:operator), by: nil, via: "cli")
     PasswordReset.issue!(user: users(:viewer), by: nil, via: "cli").update_column(:claimed_at, Time.current)

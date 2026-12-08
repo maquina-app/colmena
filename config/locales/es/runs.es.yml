@@ -145,6 +145,11 @@ es:
       interrupted: "Se interrumpió: el proceso del agente se reinició"
       failed: "Falló"
       finished: "Terminó"
+      memory_tainted: "Leyó “%{key}” de la memoria, guardada por una ejecución no confiable. Desde aquí pregunta antes de actuar."
+      memory_dropped: "Sus cambios a la memoria no se guardaron: la memoria del agente está llena (%{limit})."
+      memory_limits:
+        keys: "200 claves"
+        bytes: "1 MB"
     input_errors:
       too_large: "La entrada pasa de 64 KB."
       not_json: "La entrada no es JSON válido."

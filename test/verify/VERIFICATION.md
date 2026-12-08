@@ -667,3 +667,33 @@ GitHub Actions: the `docker` job in `.github/workflows/ci.yml` runs
 CAP_SETUID/CAP_SETGID/CAP_KILL ambient, noroot securebits, umask 027), with throwaway secrets. A failed check
 fails the job. It has not been seen green yet: the first push of this branch is its first run.
 The image has no migrate step: nothing runs `db:migrate` on deploy (a gap from before this spec).
+
+## Agent memory store, spec 1/4: `Colmena.memory` and the live gate (2026-12-08)
+
+Re-read in the installed gems (nexo_ai 0.17.0, ruby_llm 2.2.3) before building
+`Colmena::Worker::Hooks::LiveGate`. Proven by `gems/colmena-runtime/test/untrusted_input_test.rb`
+(`test_a_live_gate_built_while_trusted_holds_a_write_after_a_taint`,
+`test_every_agent_built_during_a_run_gets_a_live_gate`, `test_an_untrusted_run_sends_no_provider_tools`).
+
+- **nexo_ai `agent.rb:417`** resolves an agent's permissions once, in `Agent#initialize`
+  (`@permissions = resolve_permissions(...)`), and every gated tool, the MCP wrappers and the
+  provider-tool check hold that object. A run that becomes untrusted mid-prompt therefore needs a
+  gate that reads the run's trust on each call: swapping `@permissions` would miss the tools
+  already built. The gate methods nexo_ai 0.17 calls on it (grep of `lib/`): `authorize!`,
+  `authorize_mcp!`, `needs_approval?`, `decision_for`, `decisions`, `never_allows?`,
+  `never_allows_mcp?`, `always_allows?`, `on_decline=`; `mode` is forwarded too, for anything that
+  reports the gate (Reflection reads it on class-level gates).
+- **nexo_ai `workflow.rb:985`** builds a new agent on every `run_agent`
+  (`agent = klass.new(**options)`), with `decisions: record_approval!` (`workflow.rb:1116`), which
+  reads `state["__approvals__"]`: that is where `Service#seed_approvals` puts the standing
+  approvals, so `Worker::Run#taint!` removes exactly the seeded keys from it and the next agent no
+  longer gets them; an agent already built keeps its decisions hash, so `LiveGate` builds its
+  untrusted half from it minus `Run#seeded_approvals`.
+- **nexo_ai `agent.rb:1033`** (`apply_provider_tools`) attaches a provider-side tool only when
+  `@permissions.always_allows?(capability)`, once, when the chat is built. A taint after that
+  can't un-attach it through the gate.
+- **ruby_llm 2.2.3 `chat.rb:838`**: `with_provider_tools(nil)` empties `@provider_tools`. The
+  request takes `@provider_tools` in `provider_completion` (`chat.rb:2422`, passed at
+  `chat.rb:2442`) *before* the `before_request` callbacks run on the rendered payload, so clearing
+  them in `before_request` would only reach the next request. `Worker::Run::Untrusted` therefore
+  clears them in a prepended `provider_completion`, every request, while the run is untrusted.

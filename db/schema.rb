@@ -10,7 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000035) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
+  create_table "agent_memories", force: :cascade do |t|
+    t.integer "package_id", null: false
+    t.string "key", limit: 64, null: false
+    t.text "value", null: false
+    t.integer "byte_size", null: false
+    t.boolean "trusted", default: true, null: false
+    t.integer "written_by_run_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["package_id", "key"], name: "index_agent_memories_on_package_id_and_key", unique: true
+    t.index ["package_id"], name: "index_agent_memories_on_package_id"
+    t.index ["updated_at"], name: "index_agent_memories_on_updated_at"
+    t.index ["written_by_run_id"], name: "index_agent_memories_on_written_by_run_id"
+  end
+
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -436,6 +451,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000035) do
     t.index ["user_id"], name: "index_warning_acknowledgements_on_user_id"
   end
 
+  add_foreign_key "agent_memories", "packages"
+  add_foreign_key "agent_memories", "runs", column: "written_by_run_id", on_delete: :nullify
   add_foreign_key "api_tokens", "users"
   add_foreign_key "audit_events", "users", column: "actor_id"
   add_foreign_key "decisions", "runs"

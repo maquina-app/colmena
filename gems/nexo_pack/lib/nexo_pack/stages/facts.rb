@@ -2,7 +2,7 @@
 
 module NexoPack
   module Stages
-    # S2: syntax, and the code's tools and hosts against what nexo.yml declares.
+    # S2: syntax, and the code's tools, hosts and memory calls against what nexo.yml declares.
     # The cross-checks need a loaded manifest.
     module Facts
       module_function
@@ -14,7 +14,15 @@ module NexoPack
         end
         return findings unless manifest.loaded?
 
-        findings + tool_findings(facts, manifest) + host_findings(facts, manifest)
+        findings + tool_findings(facts, manifest) + host_findings(facts, manifest) + memory_findings(facts, manifest)
+      end
+
+      def memory_findings(facts, manifest)
+        return [] if manifest.memory?
+
+        facts["memory_calls"].map do |call|
+          finding("undeclared_memory", "high", call["path"], "Colmena.memory is called but capabilities.memory is not true in nexo.yml", line: call["line"])
+        end
       end
 
       def tool_findings(facts, manifest)

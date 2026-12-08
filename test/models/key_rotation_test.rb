@@ -12,6 +12,7 @@ class KeyRotationTest < ColmenaTest
 
   test "reencrypts all rows atomically" do
     Session.start!(user: users(:viewer), ip: "203.0.113.9", user_agent: "Probe", verified: true)
+    memory = AgentMemory.create!(package: packages(:support_triage), key: "contact", value: {"email" => "maria@example.com"}, byte_size: 31)
     Colmena::Encryption.configure!(NEW, previous_key: OLD)
 
     count = KeyRotation.run!
@@ -23,6 +24,7 @@ class KeyRotationTest < ColmenaTest
     assert_equal "203.0.113.9", Session.last.ip
     assert_equal "CI push", api_tokens(:ci_push).name
     assert_equal SLACK_SECRET, secrets(:slack_bot).value
+    assert_equal({"email" => "maria@example.com"}, memory.reload.value)
     assert_equal({"count" => count}, AuditEvent.find_by(action: "key.rotated").data)
   end
 

@@ -19,10 +19,17 @@ module Colmena
   # didn't answer. Its message names the server ("mcp linear: sign-in expired").
   class McpUnavailable < StandardError; end
 
+  # Colmena.memory can't be reached: outside a run (reflect mode, class load, a package's own
+  # test), capabilities.memory not declared, or the host didn't answer or refused.
+  class MemoryUnavailable < StandardError; end
+
+  # A put would take the agent's memory over its limits (200 keys, 1 MB).
+  class MemoryFull < StandardError; end
+
   # Process-wide worker state package code reads: what `configure` bound (nil until then, and
   # always nil in reflect mode) and the redactor of the run on this fiber.
   module Runtime
-    Settings = Data.define(:providers, :mcp, :secrets, :hosts, :limits, :entry)
+    Settings = Data.define(:providers, :mcp, :secrets, :hosts, :limits, :entry, :memory)
     # What `Colmena.mcp` answers while nothing is bound (reflect mode): never connected.
     UNBOUND_MCP = {transport: :http, url: "https://unbound.invalid/mcp"}.freeze
 
@@ -55,6 +62,10 @@ module Colmena
       end
     end
 
+    # The agent's memory between runs, for the run on this fiber (Colmena::Memory). Outside a
+    # run every call raises MemoryUnavailable.
+    def memory(timeout: Host::TIMEOUT) = Memory.new(Fiber[:colmena_run], timeout:)
+
     # A package secret bound by the owner (nexo.yml `secrets`). Empty while nothing is bound.
     def secret(name)
       settings = Runtime.settings or return ""
@@ -64,6 +75,7 @@ module Colmena
 end
 
 require_relative "host"
+require_relative "memory"
 require_relative "tool"
 require_relative "mcp_tool"
 require_relative "agent_run"

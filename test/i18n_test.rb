@@ -11,6 +11,14 @@ class I18nTest < ColmenaTest
     assert_equal :es, I18n.default_locale
   end
 
+  # The brand guide's Mexican Spanish runs agents with "ejecutar": a run is an "ejecución",
+  # never a "corrida".
+  test "Spanish says ejecución, never corrida" do
+    Dir[Colmena.root.join("config/locales/es/*.yml")].each do |path|
+      refute File.read(path).match?(/corrida/i), "#{File.basename(path)} says corrida; use ejecución"
+    end
+  end
+
   private
 
   # Only Colmena's own files: ActiveSupport and ActiveRecord ship English defaults of their own.

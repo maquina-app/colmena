@@ -42,6 +42,28 @@ module Colmena
 
       def trusted? = @trusted != false
 
+      # The standing approvals the execute seeded into the Nexo run ({"mcp:<tool>:*" => true}).
+      attr_writer :seeded_approvals
+
+      def seeded_approvals = @seeded_approvals || {}
+
+      # The run read something an untrusted run wrote (Colmena::Memory#get): from now on it is
+      # untrusted. Every agent's gate is live (Hooks::LiveGate), so the next write, shell, fetch,
+      # pay or MCP call holds for a person, even inside a prompt already running; the seeded
+      # standing approvals are taken back, while decisions a person made during this run stay;
+      # provider-side tools are cleared before the next request (#attach). Anything that taints a
+      # run goes through here.
+      def taint!
+        @trusted = false
+        seeded = seeded_approvals
+        state = nexo_run&.state
+        approvals = state.is_a?(Hash) ? state["__approvals__"] : nil
+        return unless seeded.any? && approvals.is_a?(Hash)
+
+        nexo_run.state = state.merge("__approvals__" => approvals.reject { |key, _| seeded.key?(key) })
+        nexo_run.save_state! if nexo_run.respond_to?(:save_state!)
+      end
+
       def cancel! = (@cancelled = true)
 
       # The run's own directory under the worker's TMPDIR: where its local sandbox is rooted and
@@ -59,7 +81,8 @@ module Colmena
 
       # Wires a chat built during this run: redaction and cancellation before every provider
       # request (ruby_llm's before_request), messages and model calls as they land, tool calls
-      # around their execution.
+      # around their execution. An untrusted run's requests carry no provider-side tools (a web
+      # search the gate can't see): see Untrusted.
       def attach(chat)
         run = self
         started = nil
@@ -77,7 +100,23 @@ module Colmena
         chat.around_tool_call do |tool_call, &proceed|
           run.within { run.tool(tool_call, proceed.call) }
         end
-        chat.singleton_class.prepend(DeclineNote.for(run), Restored.for(run))
+        chat.singleton_class.prepend(DeclineNote.for(run), Restored.for(run), Untrusted.for(run))
+      end
+
+      # Clears provider-side tools before every request of an untrusted run (ruby_llm 2.2.3's
+      # with_provider_tools(nil), chat.rb:838). It hooks provider_completion (chat.rb:2422), not
+      # before_request: the request already carries @provider_tools when before_request runs, so
+      # clearing there would only reach the next request.
+      module Untrusted
+        def self.for(run)
+          Module.new do
+            define_method(:provider_completion) do |**options, &block|
+              with_provider_tools(nil) unless run.trusted?
+              super(**options, &block)
+            end
+            private :provider_completion
+          end
+        end
       end
 
       # A resume rebuilds the chat from its saved transcript (Nexo sets `chat.messages = …`), so

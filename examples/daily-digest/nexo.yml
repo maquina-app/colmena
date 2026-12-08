@@ -1,0 +1,14 @@
+name: daily-digest
+version: 0.1.0
+description: Writes a one-paragraph note covering the time since its last finished run.
+runtime:
+  ruby: ">= 4.0, < 4.2"
+  nexo_ai: "~> 0.17"
+entry: agent.rb        # DailyDigest < Nexo::Workflow
+capabilities:
+  memory: true         # remembers last_seen_at between runs
+limits: { timeout: 300, concurrency: 1, max_cost_usd: 0.20 }
+intent: >
+  On a schedule, reads when its last finished run ended from memory, asks the
+  model for a one-paragraph note covering that span, and saves the new end time.
+  It uses no tools and reaches no hosts.

@@ -7,6 +7,7 @@ require "socket"
 require_relative "../../lib/colmena/broadcaster"
 require_relative "../../lib/colmena/log"
 require_relative "token_broker"
+require_relative "memory_broker"
 
 module Runtime
   # The host's end of one worker's unix socket: NDJSON framing (lines capped like
@@ -22,6 +23,12 @@ module Runtime
   # A `token` request (an OAuth MCP server's access token) is answered on the same socket with
   # the same request_id, from a child task: the read loop never waits on the authorization
   # server (Runtime::TokenBroker).
+  #
+  # A `memory` request (Colmena.memory) is answered inline, in the read loop, so a put is always
+  # staged before the `result` line that follows it (Runtime::MemoryBroker). A run's staged
+  # writes live in @staged until its result: applied in Run#finish! when it is done, discarded on
+  # every other ending (failed, cancelled, given up, interrupted, the connection closed). A
+  # suspended run keeps them across hold and resume.
   class WorkerConnection
     MAX_LINE = 1024**2
     WRITE_TIMEOUT = 10
@@ -42,8 +49,10 @@ module Runtime
     attr_reader :shell
 
     def initialize(socket, version_id:, concurrency: 1, backend: nil, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
-      write_timeout: WRITE_TIMEOUT, grace: GRACE, token_broker: TokenBroker.default)
+      write_timeout: WRITE_TIMEOUT, grace: GRACE, token_broker: TokenBroker.default, memory: false)
       @socket = socket
+      @memory_broker = MemoryBroker.new(version_id:, declared: memory, broadcaster:, log:)
+      @staged = {}
       @token_broker = token_broker
       @version_id = version_id
       @backend = backend
@@ -82,6 +91,7 @@ module Runtime
     # Closes the socket and wakes every waiting execute: a dead worker answers nothing more.
     def close
       @socket.close
+      @staged.clear
       @inboxes.each_value { it.push(:closed) }
     end
 
@@ -114,6 +124,7 @@ module Runtime
     # run this connection doesn't hold (the worker restarted meanwhile) is interrupted.
     def resume(run_id, input:, timeout:)
       unless @suspended.delete?(run_id)
+        @staged.delete(run_id)
         Run.find_by(id: run_id, package_version_id: @version_id)&.finish!("interrupted", broadcaster: @broadcaster)
         return
       end
@@ -134,7 +145,8 @@ module Runtime
     end
 
     # Routes one worker message to its run. Synchronous (no socket, no reactor needed), except a
-    # token request, answered from a child task of the read loop's.
+    # token request, answered from a child task of the read loop's, and a memory request,
+    # answered inline on the socket.
     def handle(message)
       case message["type"]
       when "pong" then pong(message)
@@ -143,6 +155,7 @@ module Runtime
       when "shell_unavailable" then @log.error("shell.unavailable", package_version_id: @version_id, run_id: run_id_of(message))
       when "event", "message", "usage", "result" then route(message)
       when "token" then Async::Task.current.async { answer_token(message) }
+      when "memory" then answer_memory(message)
       end
     end
 
@@ -156,6 +169,16 @@ module Runtime
     end
 
     def token_reply(message) = @token_broker.answer(message, version_id: @version_id)
+
+    # Writes the answer to a worker's memory request; a request without a valid request_id gets none.
+    def answer_memory(message)
+      reply = memory_reply(message)
+      write(reply) if reply
+    rescue IOError, SystemCallError, Async::TimeoutError # the worker went away
+      nil
+    end
+
+    def memory_reply(message) = @memory_broker.answer(message, run_id: run_id_of(message), claimed: @claimed, staged: @staged)
 
     private
 
@@ -213,6 +236,7 @@ module Runtime
     # The worker didn't answer a cancel in time (or never got the run): the host finishes it, and
     # #route drops whatever the worker says about it later (it is no longer in a worker).
     def give_up(run_id)
+      @staged.delete(run_id)
       Run.find_by(id: run_id)&.finish!("cancelled", broadcaster: @broadcaster)
       @log.info("run.finished", run_id:, status: "cancelled")
     end
@@ -230,6 +254,9 @@ module Runtime
       run_id = run_id_of(message)
       return unless run_id
 
+      # A result ends the run's staging whatever happens to it below.
+      writes = @staged.delete(run_id) if message["type"] == "result"
+
       run = Run.find_by(id: run_id, package_version_id: @version_id, status: Run::IN_WORKER)
       return unless run
 
@@ -238,7 +265,7 @@ module Runtime
       when "message" then run.record_message!(position: message["position"], role: message["role"].to_s, content: message["content"]&.to_s,
         tool_name: message["tool_name"]&.to_s&.slice(0, 100))
       when "usage" then usage(run, message)
-      when "result" then result(run, message)
+      when "result" then result(run, message, writes)
       end
     end
 
@@ -294,16 +321,25 @@ module Runtime
       limit!(run.id, "max_cost", "usd" => run.package_version.limits["max_cost_usd"]) if run.over_cost_cap?
     end
 
-    def result(run, message)
+    def result(run, message, writes)
       status = Run::WORKER_RESULTS.include?(message["status"]) ? message["status"] : "failed"
       error = message["error"].is_a?(String) ? message["error"][0, 200] : nil
       # Any JSON value a workflow returned: an object, an array, a string (a rendered report), a
       # number or a boolean. The line was parsed from JSON, so nothing else can arrive here.
       result = message["result"]
       @suspended.delete(run.id)
-      finished = run.finish!(status, result:, error:, broadcaster: @broadcaster)
+      finished = run.finish!(status, result:, error:, memory_writes: writes, broadcaster: @broadcaster)
       @log.info("run.finished", run_id: run.id, status:) if finished
+      log_memory(run, writes) if finished && status == "done" && writes && !writes.empty?
       @inboxes[run.id]&.push(:result)
+    end
+
+    def log_memory(run, writes)
+      if run.memory_dropped
+        @log.error("memory.dropped", run_id: run.id, package_id: run.package_id, reason: run.memory_dropped)
+      else
+        @log.info("memory.committed", run_id: run.id, package_id: run.package_id, count: writes.size, bytes: writes.bytes)
+      end
     end
 
     def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)

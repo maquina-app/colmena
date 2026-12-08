@@ -10,7 +10,8 @@ module Intake
       added_mcp: ["new_mcp_server", "medium"],
       added_mcp_tools: ["new_mcp_tool", "low"],
       added_hosts: ["new_host", "info"],
-      added_secrets: ["new_secret", "info"]
+      added_secrets: ["new_secret", "info"],
+      added_memory: ["new_capability", "medium"]
     }.freeze
 
     # The S6 findings for version against active (none for a first version).
@@ -22,7 +23,7 @@ module Intake
         diff.public_send(field).map do |item|
           data = data_for(field, item).merge("from" => active.version)
           {"stage" => "s6", "category" => category, "severity" => severity, "path" => "nexo.yml",
-           "message" => "#{category.tr("_", " ")} since #{active.version}: #{Array(item).join(" ")}", "data" => data}
+           "message" => "#{category.tr("_", " ")} since #{active.version}: #{(field == :added_memory) ? "memory" : Array(item).join(" ")}", "data" => data}
         end
       end
     end
@@ -33,6 +34,7 @@ module Intake
       when :added_mcp then {"mcp" => item, "key" => "mcp"}
       when :added_mcp_tools then {"mcp" => item[0], "tool" => item[1], "key" => "mcp.#{item[0]}.allow"}
       when :added_hosts then {"host" => item, "key" => "capabilities.fetch"}
+      when :added_memory then {"capability" => "memory", "reason" => "memory", "key" => "capabilities.memory"}
       else {"secret" => item, "key" => "secrets"}
       end
     end

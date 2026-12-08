@@ -6,9 +6,10 @@ require_relative "../../lib/colmena/log"
 module Runtime
   # Hourly: when Setting#run_retention_days is set, purges the content of runs finished before
   # that many days ago (events, messages, payload, result, error), BATCH runs per short
-  # transaction. Run rows and usage records stay: they are the cost history. Webhook deliveries
-  # are pruned every hour too (Delivery.prune!), whatever the setting, and so are claimed or
-  # expired password reset links (PasswordReset.prune!).
+  # transaction. Run rows and usage records stay: they are the cost history. With the same setting,
+  # agent memory entries not written within that many days are deleted (#purge_memories). Webhook
+  # deliveries are pruned every hour too (Delivery.prune!), whatever the setting, and so are
+  # claimed or expired password reset links (PasswordReset.prune!).
   class RetentionSweeper
     EVERY = 3600
     BATCH = 500
@@ -43,6 +44,14 @@ module Runtime
       pruned
     end
 
+    # Agent memory entries whose last write is before `cutoff` (#sweep's, so only while
+    # run_retention_days is set). Returns how many were deleted.
+    def purge_memories(cutoff)
+      purged = AgentMemory.where(updated_at: ...cutoff).delete_all
+      @log.info("retention.memories_purged", count: purged) if purged.positive?
+      purged
+    end
+
     # Returns how many password reset links were deleted.
     def prune_password_resets(now: Time.current)
       pruned = PasswordReset.prune!(now:)
@@ -56,6 +65,7 @@ module Runtime
       return 0 unless days
 
       cutoff = now - days.days
+      purge_memories(cutoff)
       purged = 0
       loop do
         ids = Run.where(content_purged_at: nil, finished_at: ...cutoff).order(:id).limit(BATCH).pluck(:id)

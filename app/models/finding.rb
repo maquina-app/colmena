@@ -39,8 +39,8 @@ class Finding < ActiveRecord::Base
   # has no key (most lint cops). The message is never passed as an I18n default: it may hold
   # package-controlled text, and a stray %{x} in it would raise.
   def headline
-    key = "agents.findings.categories.#{category}"
-    I18n.exists?(key) ? I18n.t(key, **interpolations) : message
+    key = keys_for("categories").find { I18n.exists?(it) }
+    key ? I18n.t(key, **interpolations) : message
   end
 
   # The muted line under the headline, for the categories Colmena writes itself; for a finding the
@@ -48,8 +48,7 @@ class Finding < ActiveRecord::Base
   def detail
     return "#{message} #{I18n.t("agents.findings.llm_review")}" if from_llm?
 
-    reason = data.to_h["reason"]
-    key = [*("agents.findings.details.#{category}_#{reason}" if reason), "agents.findings.details.#{category}"].find { I18n.exists?(it) }
+    key = keys_for("details").find { I18n.exists?(it) }
     I18n.t(key, **interpolations).presence if key
   end
 
@@ -65,6 +64,12 @@ class Finding < ActiveRecord::Base
   end
 
   private
+
+  # agents.findings.<section>.<category>_<reason> when the data names a reason, then .<category>.
+  def keys_for(section)
+    reason = data.to_h["reason"]
+    [*("agents.findings.#{section}.#{category}_#{reason}" if reason), "agents.findings.#{section}.#{category}"]
+  end
 
   # Data values a headline may name; the capability becomes its localized adjective.
   def interpolations

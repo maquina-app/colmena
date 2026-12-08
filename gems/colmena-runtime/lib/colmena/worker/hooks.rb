@@ -63,14 +63,54 @@ module Colmena
         end
       end
 
+      # The gate of every agent built during a run, live on the run's trust: the declared gate while
+      # run.trusted?, an UntrustedPermissions over it once the run is untrusted (from its execute,
+      # or tainted mid-run by Run#taint!). nexo_ai 0.17 resolves an agent's permissions once, when
+      # it is built (agent.rb:417), so a plain gate would keep trusting an agent already partway
+      # through a prompt. The untrusted half is built on first use, with the run's decisions minus
+      # the standing approvals the execute seeded. Forwards every gate method nexo_ai 0.17 calls.
+      class LiveGate < Nexo::Permissions
+        FORWARDED = %i[authorize! authorize_mcp! needs_approval? decision_for never_allows? never_allows_mcp? always_allows? decisions mode].freeze
+
+        def initialize(declared, run:, decisions: nil)
+          super(mode: declared.mode)
+          @declared = declared
+          @run = run
+          @given = decisions
+          @lock = Mutex.new
+        end
+
+        FORWARDED.each do |name|
+          define_method(name) { |*args, **options, &block| current.public_send(name, *args, **options, &block) }
+        end
+
+        def on_decline = current.on_decline
+
+        def on_decline=(hook)
+          @on_decline = hook
+          @declared.on_decline = hook
+          @untrusted&.on_decline = hook
+        end
+
+        private
+
+        def current = @run.trusted? ? @declared : untrusted
+
+        def untrusted
+          @lock.synchronize do
+            @untrusted ||= UntrustedPermissions.new(@declared, decisions: @given&.except(*@run.seeded_approvals.keys)).tap { it.on_decline = @on_decline }
+          end
+        end
+      end
+
       module Agent
         private
 
         def resolve_permissions(value, decisions: nil)
           run = Run.current
-          return super if run.nil? || run.trusted?
+          return super if run.nil?
 
-          UntrustedPermissions.new(super(value), decisions:)
+          LiveGate.new(super, run:, decisions:)
         end
 
         # A stdio server whose command can't be spawned (Open3 raises Errno::ENOENT while the tools

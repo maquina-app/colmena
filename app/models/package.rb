@@ -14,6 +14,8 @@ class Package < ActiveRecord::Base
 
   has_many :versions, class_name: "PackageVersion", dependent: :restrict_with_exception
   has_many :standing_approvals, -> { oldest_first }, dependent: :delete_all
+  # Colmena.memory: the agent's entries, gone with it.
+  has_many :memories, class_name: "AgentMemory", dependent: :delete_all
   belongs_to :active_version, class_name: "PackageVersion", optional: true
 
   scope :runnable, -> { where.not(active_version_id: nil) }

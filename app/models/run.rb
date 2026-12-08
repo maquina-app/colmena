@@ -266,20 +266,50 @@ class Run < ActiveRecord::Base
     broadcaster.publish("run:#{id}", {usage: true})
   end
 
-  # The run's end: from running, cancelling or suspended to `status`, one conditional UPDATE,
-  # then the result and error (encrypted, so saved through the model) and the terminal event.
-  # False when another path finished it first.
-  def finish!(status, result: nil, error: nil, broadcaster: Colmena::Broadcaster)
+  # The run's end: from running, cancelling or suspended to `status`, then the result and error
+  # (encrypted, so saved through the model) and the terminal event. For a done run, its staged
+  # memory writes (AgentMemory::Staged) are applied in the same transaction, decided on the
+  # database's values (rule 18): over a limit they are rolled back, the run still finishes done
+  # and a memory_dropped event names the limit (#memory_dropped). Any other status never applies
+  # them. False when another path finished it first.
+  def finish!(status, result: nil, error: nil, memory_writes: nil, broadcaster: Colmena::Broadcaster)
     now = Time.current
-    return false unless self.class.where(id:, status: IN_WORKER).update_all(status:, finished_at: now, updated_at: now) == 1
+    @memory_dropped = nil
+    finished = transaction do
+      next false unless self.class.where(id:, status: IN_WORKER).update_all(status:, finished_at: now, updated_at: now) == 1
 
-    reload
-    update!(result:, error_message: error.presence&.to_s&.slice(0, 2000))
+      reload
+      update!(result:, error_message: error.presence&.to_s&.slice(0, 2000))
+      if status == "done" && memory_writes && !memory_writes.empty?
+        @memory_dropped = AgentMemory.commit!(package_id:, writes: memory_writes, run_id: id, now:)
+      end
+      true
+    end
+    return false unless finished
+
+    record_event!("memory_dropped", {"limit" => @memory_dropped}, at: now, broadcaster:) if @memory_dropped
     terminal_event(status, error)&.then { |kind, payload| record_event!(kind, payload, at: now, broadcaster:) }
     broadcaster.publish("run:#{id}", {status:})
     broadcaster.publish("runs", {run_id: id})
     broadcaster.publish("inbox", {finished: id})
     count_for_trigger(status, broadcaster:) if trigger_id
+    true
+  end
+
+  # The limit ("keys" or "bytes") that dropped the memory writes of the last #finish!, else nil.
+  attr_reader :memory_dropped
+
+  # The run read a memory entry an untrusted run wrote: from here on its input is untrusted
+  # (trusted_input false, the one record of it; a retry keeps it). Decided on the database's
+  # value, so the memory_tainted event is written once. True when it moved.
+  def taint!(key:, broadcaster: Colmena::Broadcaster)
+    now = Time.current
+    return false unless self.class.where(id:, trusted_input: true).update_all(trusted_input: false, updated_at: now) == 1
+
+    reload
+    record_event!("memory_tainted", {"key" => key.to_s}, at: now, broadcaster:)
+    broadcaster.publish("runs", {run_id: id})
+    broadcaster.publish("inbox", {tainted: id})
     true
   end
 

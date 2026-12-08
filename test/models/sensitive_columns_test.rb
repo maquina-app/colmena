@@ -34,6 +34,7 @@ class SensitiveColumnsTest < ColmenaTest
     "usage_records.input_tokens" => "a token count",
     "usage_records.output_tokens" => "a token count",
     "notification_settings.email_enabled" => "a flag",
+    "agent_memories.key" => "identifier package code chooses, [a-z0-9_.-]{1,64}; plaintext for the unique index",
     "standing_approvals.key" => "Nexo's approval key for a tool, mcp:<tool>:*, not a credential",
     "triggers.name" => "identifier the team chooses ([a-z0-9-]), not personal data",
     "triggers.secret_id" => "foreign key, not a value",

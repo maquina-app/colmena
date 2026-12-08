@@ -33,6 +33,25 @@ class AgentPagesTest < RouteTest
     assert_includes last_response.body, %(<span data-finding-part="word" class="text-destructive">Blocks</span>)
   end
 
+  test "memory findings render in es and en" do
+    version = package_versions(:triage_150)
+    version.findings.create!(stage: "s6", category: "new_capability", severity: "medium", path: "nexo.yml", message: "new capability since 1.4.0: memory",
+      data: {"capability" => "memory", "reason" => "memory", "key" => "capabilities.memory", "from" => "1.4.0"})
+    version.findings.create!(stage: "s2", category: "undeclared_memory", severity: "high", path: "workflow.rb", line: 4,
+      message: "Colmena.memory is called but capabilities.memory is not true in nexo.yml", data: {})
+    texts = {"es" => ["Nuevo permiso: memoria entre ejecuciones", "Usa memoria sin declararla", "El código llama a Colmena.memory"],
+             "en" => ["New permission: memory between runs", "Memory used but not declared", "The code calls Colmena.memory"]}
+    owner = users(:owner)
+    texts.each do |locale, expected|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/agents/support-triage/findings"
+      assert_equal 200, last_response.status
+      expected.each { assert_includes last_response.body, it, locale }
+      assert_includes last_response.body, "nexo.yml capabilities.memory"
+    end
+  end
+
   test "render in es and en" do
     version = package_versions(:triage_150)
     owner = users(:owner)
