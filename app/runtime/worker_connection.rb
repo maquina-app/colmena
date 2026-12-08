@@ -236,8 +236,8 @@ module Runtime
     # The worker didn't answer a cancel in time (or never got the run): the host finishes it, and
     # #route drops whatever the worker says about it later (it is no longer in a worker).
     def give_up(run_id)
-      @staged.delete(run_id)
-      Run.find_by(id: run_id)&.finish!("cancelled", broadcaster: @broadcaster)
+      writes = @staged.delete(run_id)
+      Run.find_by(id: run_id)&.finish!("cancelled", memory_writes: writes, broadcaster: @broadcaster)
       @log.info("run.finished", run_id:, status: "cancelled")
     end
 

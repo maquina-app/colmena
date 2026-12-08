@@ -221,6 +221,20 @@
 
 <p><strong>Saving interrupts runs.</strong> A worker is configured once, so saving changed connections restarts that version’s worker. If runs are in progress or waiting in the Inbox, Colmena doesn’t save yet: it shows how many would be interrupted and a <strong>Save and interrupt</strong> button. Interrupted runs don’t resume; start them again if you need them.</p>
 
+<h3 id="memory">Memory</h3>
+
+<p>Packages that declare <code>capabilities.memory</code> keep small JSON values between runs with <code>Colmena.memory</code>: a cursor, the last time they looked, a note about a customer. Memory belongs to the agent, not to a version, so a new version reads what the old one saved. How a package uses it is in the author guide’s Memory between runs (<code>docs/package-author-guide.md</code>).</p>
+
+<p>The agent’s <strong>Memory</strong> tab lists every key with its size, its trust and the run that last saved it. Click a key to see its value. Everyone on the team can read memory, values included.</p>
+
+<p><strong>Trust.</strong> A green dot, <strong>trusted</strong>, means a run with trusted input saved it. A grey dot, <strong>from a webhook</strong>, means a run with untrusted input (a webhook) saved it, and any run that reads it becomes untrusted from then on: its writes, shell commands, fetches and MCP calls ask a person first. There is no way to mark an entry trusted; deleting it is the only way to clear it, and the next run that needs it saves it again.</p>
+
+<p><strong>Deleting and clearing.</strong> Owners and maintainers can <strong>Delete</strong> one key, or <strong>Clear memory</strong> to delete every key of the agent after a confirmation that names it. Both are recorded in the audit log by key name, never by value. Deleting changes only what is already saved: a run in progress that saved a key keeps it, and writes it again when it finishes.</p>
+
+<p><strong>Retention.</strong> When Team, Instance sets a retention period, entries not updated within it are deleted with old run content. Without one, they are kept until someone deletes them.</p>
+
+<p><strong>On the run page.</strong> A run’s Steps show which keys it saved and deleted (“Saved to memory: 2 keys”), or, for a failed or cancelled run, which changes weren’t saved (“Memory changes weren’t saved: 1 key”). A run that finishes when the agent’s memory is full (200 keys or 1 MB) saves nothing and says so.</p>
+
 <h3 id="approving-and-activating-four-eyes">Approving and activating (four eyes)</h3>
 
 <p>A version needs a second person’s approval before activation when it has warnings, or when it reaches something the active version doesn’t (a new tool, MCP server or tool, web host or secret; for a first version, anything it declares). On the Findings tab, another owner or maintainer ticks “I reviewed the warnings” (or “the new capabilities”) and continues. The person who uploaded it can’t approve it, except the owner when no other owner or maintainer exists; that approval is recorded as self-approved.</p>

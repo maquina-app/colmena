@@ -55,13 +55,17 @@ class AuditEvent < ActiveRecord::Base
     trigger.paused
     trigger.resumed
     trigger.deleted
+    memory.deleted
+    memory.cleared
   ].freeze
   FAILURES = %w[
     sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
     secret.deleted provider.removed mcp_server.removed mcp_server.sign_in_expired
     package.acknowledgement_refused package.activation_refused package.binding_refused
-    standing_approval.revoked trigger.deleted
+    standing_approval.revoked trigger.deleted memory.deleted memory.cleared
   ].freeze
+  # Keys memory.cleared's detail lists before "and N more".
+  KEYS_SHOWN = 20
   PER_PAGE = 50
 
   belongs_to :actor, class_name: "User", optional: true
@@ -93,7 +97,7 @@ class AuditEvent < ActiveRecord::Base
   def sentence
     values = data.to_h.stringify_keys
     I18n.t("team.audit.actions.#{sentence_key}", actor: actor&.display_name || I18n.t("team.former_member"),
-      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), tool: values["tool"], **roles(values))
+      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), tool: values["tool"], key: values["key"], **roles(values))
   end
 
   # The muted second line: codes left, the settings that changed, the version replaced, a
@@ -111,6 +115,7 @@ class AuditEvent < ActiveRecord::Base
     when "package.activation_refused" then values["reason"] && I18n.t("agents.versions.blockers.#{values["reason"]}")
     when "decision.declined" then (subject.is_a?(Decision) && subject.reason.present?) ? I18n.t("team.audit.quoted", text: subject.reason) : nil
     when "trigger.updated" then Array(values["changed"]).map { I18n.t("triggers.fields.#{it}") }.join(", ").presence
+    when "memory.cleared" then cleared_keys(Array(values["keys"]))
     when "notifications.updated" then Array(values["changed"]).map { I18n.t("team.notifications.fields.#{it}") }.join(", ").presence
     end
   end
@@ -119,6 +124,14 @@ class AuditEvent < ActiveRecord::Base
 
   # A reset link from the forgot email or the CLI has no actor: "A reset link was issued for Pia".
   def sentence_key = (action == "password.reset_issued" && actor_id.nil?) ? "password.reset_issued_unattended" : action
+
+  # "a, b, c", the first KEYS_SHOWN then "and N more".
+  def cleared_keys(keys)
+    return if keys.empty?
+
+    shown = keys.first(KEYS_SHOWN).join(", ")
+    (keys.size > KEYS_SHOWN) ? I18n.t("team.audit.and_more", list: shown, count: keys.size - KEYS_SHOWN) : shown
+  end
 
   # Connections carried over at intake from the active version, or a provider copied by a save.
   def bindings_detail(values)

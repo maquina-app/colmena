@@ -517,6 +517,9 @@
   [data-agents-part="inline"] { display: inline; }
   [data-agents-part="pending"] { margin-bottom: 32px; }
   [data-agents-part="pending"] h2 { margin-bottom: 2px; }
+  [data-agents-part="toolbar"] { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+  [data-agents-part="num"] { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  [data-agents-part="aside"] > form { display: block; margin-top: 20px; }
 
   /* Finding: one hairline row per result, the severity as a word. */
   [data-component="finding"] { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--border); }

@@ -24,6 +24,9 @@ class AgentMemory < ActiveRecord::Base
   validates :key, format: {with: KEY}
   validate :value_fits
 
+  # The Memory tab's rows, by key: every column but `value`, so no row is decrypted.
+  scope :listed, -> { select(:id, :package_id, :key, :byte_size, :trusted, :written_by_run_id, :updated_at).includes(:written_by_run).order(:key) }
+
   def self.valid_key?(key) = key.is_a?(String) && key.match?(KEY)
 
   # The bytes a value counts against the limits (JSON.generate of the real value), or nil when
@@ -62,6 +65,15 @@ class AgentMemory < ActiveRecord::Base
       raise ActiveRecord::Rollback if over
     end
     over
+  end
+
+  # DELETE /agents/:name/memory/:key: removes the entry with its memory.deleted event (the key,
+  # never the value) in one transaction. A run in progress that staged a put still commits it.
+  def forget!(by:)
+    transaction do
+      destroy!
+      AuditEvent.record!(actor: by, action: "memory.deleted", subject: package, data: {key:})
+    end
   end
 
   # One run's puts and deletes, staged on the host until the run finishes done. The last write to

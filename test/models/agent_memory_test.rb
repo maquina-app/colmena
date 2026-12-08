@@ -35,7 +35,8 @@ class AgentMemoryTest < ColmenaTest
     memory = package.memories.find_by(key: "seen")
     assert_equal [[1, 2], 5, true, run.id], [memory.value, memory.byte_size, memory.trusted, memory.written_by_run_id]
     assert_nil run.memory_dropped
-    assert_equal %w[started finished], run.events.map(&:kind)
+    assert_equal %w[started memory_saved finished], run.events.map(&:kind)
+    assert_equal({"saved" => %w[last_seen_at seen], "deleted" => %w[stale]}, run.events.find_by(kind: "memory_saved").payload, "key names, sorted, never values")
   end
 
   test "limits are checked at commit: the second of two 150-key runs is dropped and still done" do
@@ -50,7 +51,7 @@ class AgentMemoryTest < ColmenaTest
     assert_equal "keys", second.memory_dropped
     assert_equal 150, AgentMemory.where(package_id: @version.package_id).count
     refute AgentMemory.exists?(key: "b_0"), "the second run's keys are absent"
-    assert_equal [["memory_dropped", {"limit" => "keys"}], ["finished", {}]], second.events.where.not(kind: "started").map { [it.kind, it.payload] }
+    assert_equal [["memory_dropped", {"limit" => "keys", "keys" => staged_second.puts.keys.sort}], ["finished", {}]], second.events.where.not(kind: "started").map { [it.kind, it.payload] }
   end
 
   test "the byte limit is checked at commit" do
@@ -62,13 +63,61 @@ class AgentMemoryTest < ColmenaTest
     assert_equal 0, AgentMemory.count
   end
 
-  test "a failed or cancelled run drops its writes" do
+  test "a failed or cancelled run drops its writes and names their keys" do
     %w[failed cancelled].each do |status|
       run = running_run
-      assert run.finish!(status, error: "boom", memory_writes: staged({"k" => 1}), broadcaster: @broadcaster)
+      assert run.finish!(status, error: "boom", memory_writes: staged({"k" => 1, "a" => 2}, deletes: ["gone"]), broadcaster: @broadcaster)
+      assert_equal({"keys" => %w[a gone k]}, run.events.find_by(kind: "memory_discarded").payload, status)
+      assert_operator run.events.find_by(kind: "memory_discarded").id, :<, run.events.maximum(:id), "before the terminal event" if status == "failed"
     end
 
     assert_equal 0, AgentMemory.count
+  end
+
+  test "no memory step without writes, nor for an interrupted run" do
+    done = running_run
+    done.finish!("done", memory_writes: staged, broadcaster: @broadcaster)
+    interrupted = running_run
+    interrupted.finish!("interrupted", memory_writes: staged({"k" => 1}), broadcaster: @broadcaster)
+
+    assert_empty RunEvent.where(kind: %w[memory_saved memory_discarded])
+  end
+
+  test "the listed rows never load the value, so none is decrypted" do
+    AgentMemory.create!(package: @version.package, key: "contact", value: "maria@example.com", byte_size: 19)
+    row = AgentMemory.listed.sole
+
+    assert_equal "contact", row.key
+    assert_raises(ActiveModel::MissingAttributeError) { row.value }
+  end
+
+  test "forget! removes the entry and audits its key, never its value" do
+    package = @version.package
+    memory = AgentMemory.create!(package:, key: "contact", value: "maria@example.com", byte_size: 19)
+
+    memory.forget!(by: users(:maintainer))
+
+    refute AgentMemory.exists?(memory.id)
+    event = AuditEvent.find_by!(action: "memory.deleted")
+    assert_equal [users(:maintainer), package, {"key" => "contact"}], [event.actor, event.subject, event.data]
+    refute_includes event.data.to_json, "maria"
+  end
+
+  test "clear_memory! removes only this package's entries and audits keys and count" do
+    package = @version.package
+    other = Package.create!(name: "other-agent")
+    %w[b a].each { AgentMemory.create!(package:, key: it, value: 1, byte_size: 1) }
+    AgentMemory.create!(package: other, key: "kept", value: 1, byte_size: 1)
+
+    assert_equal 2, package.clear_memory!(by: users(:owner))
+
+    assert_equal %w[kept], AgentMemory.pluck(:key)
+    assert_equal({"keys" => %w[a b], "count" => 2}, AuditEvent.find_by!(action: "memory.cleared").data)
+  end
+
+  test "clear_memory! on an empty store writes nothing" do
+    assert_equal 0, @version.package.clear_memory!(by: users(:owner))
+    assert_empty AuditEvent.where(action: "memory.cleared")
   end
 
   test "a committed put always moves updated_at, and the last commit wins" do

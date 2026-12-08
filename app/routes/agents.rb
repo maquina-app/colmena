@@ -38,6 +38,44 @@ App.hash_branch("agents") do |r|
       (version = agent_version(package)) && agent_connections_page(package, version)
     end
 
+    # The Memory tab: Colmena.memory's entries, per agent (no ?version=). Everyone reads; owners
+    # and maintainers delete a key or clear them all. A run in progress that staged a put still
+    # commits it when it finishes done.
+    r.on "memory" do
+      r.is do
+        # GET /agents/:name/memory: the list never decrypts a value.
+        r.get { view "agents/memory", locals: {package:, memories: package.memories.listed.to_a} }
+
+        # DELETE /agents/:name/memory: clear them all.
+        r.delete do
+          authorize! :manage_packages
+          count = package.clear_memory!(by: current_user)
+          flash["notice"] = count.zero? ? t("agents.memory.notices.already_empty") : t("agents.memory.notices.cleared", name: package.name, count:)
+          r.redirect agent_path(package, "memory")
+        end
+      end
+
+      r.is String do |key|
+        next unless AgentMemory.valid_key?(key)
+
+        # GET /agents/:name/memory/:key: the one page that decrypts a value.
+        r.get do
+          next unless (memory = package.memories.includes(:written_by_run).find_by(key:))
+
+          view "agents/memory_entry", locals: {package:, memory:}
+        end
+
+        # DELETE /agents/:name/memory/:key: an entry already gone is a notice, not a 404.
+        r.delete do
+          authorize! :manage_packages
+          memory = package.memories.find_by(key:)
+          memory&.forget!(by: current_user)
+          flash["notice"] = memory ? t("agents.memory.notices.deleted", key:) : t("agents.memory.notices.already_gone")
+          r.redirect agent_path(package, "memory")
+        end
+      end
+    end
+
     # DELETE /agents/:name/standing_approvals/:id: stop approving that MCP tool always. Runs
     # already executing keep the approval they started with.
     r.delete "standing_approvals", Integer do |id|

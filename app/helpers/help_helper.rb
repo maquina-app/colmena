@@ -11,7 +11,8 @@ module HelpHelper
     webhooks: "/help/webhooks",
     providers: "/help#model-providers",
     secrets: "/help#secrets-and-mcp-servers",
-    findings: "/help#intake-and-findings"
+    findings: "/help#intake-and-findings",
+    memory: "/help#memory"
   }.freeze
 
   def help_path(topic) = TOPICS.fetch(topic)

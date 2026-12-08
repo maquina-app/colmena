@@ -1,0 +1,37 @@
+<%# One memory entry's value (the only page that decrypts one) and its facts. Locals: package, memory. %>
+<%== render("agents/_head", locals: {package:, current: "memory", crumb: memory.key}) %>
+<% variant, label = memory_trust(memory) %>
+<div data-agents-part="split">
+  <section aria-labelledby="memory-key">
+    <h2 id="memory-key" data-mono="true"><%= memory.key %></h2>
+    <% if memory.value.is_a?(String) %>
+      <pre data-agents-part="code" data-wrap="true"><%= memory.value %></pre>
+    <% else %>
+      <pre data-agents-part="code"><%= pretty_json(memory.value) %></pre>
+    <% end %>
+  </section>
+  <aside data-agents-part="aside">
+    <% facts = capture_erb do %>
+      <%== render("components/facts/item", locals: {term: t("agents.memory.columns.size"), value: memory_size(memory.byte_size)}) %>
+      <%== render("components/facts/item", locals: {term: t("agents.memory.columns.trust"), body: render("components/status", locals: {variant:, label:})}) %>
+      <% writer = capture_erb do %>
+        <% if memory.written_by_run %>
+          <a href="<%= run_path(memory.written_by_run) %>" data-mono="true"><%= memory.written_by_run.label %></a>
+        <% else %>
+          <span data-runs-part="muted"><%= t("agents.memory.deleted_run") %></span>
+        <% end %>
+      <% end %>
+      <%== render("components/facts/item", locals: {term: t("agents.memory.columns.saved_by"), body: writer}) %>
+      <%== render("components/facts/item", locals: {term: t("agents.memory.updated"), value: format_time(memory.updated_at)}) %>
+    <% end %>
+    <%== render("components/facts", locals: {body: facts}) %>
+    <% if can?(:manage_packages) %>
+      <% path = memory_path(package, memory.key) %>
+      <form method="post" action="<%= path %>">
+        <%== csrf_tag(path, "DELETE") %>
+        <input type="hidden" name="_method" value="delete">
+        <%== render("components/button", locals: {label: t("agents.memory.delete"), variant: "destructive", size: "sm", type: "submit", aria_label: t("agents.memory.delete_key", key: memory.key)}) %>
+      </form>
+    <% end %>
+  </aside>
+</div>

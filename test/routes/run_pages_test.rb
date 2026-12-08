@@ -42,6 +42,24 @@ class RunPagesTest < RouteTest
     end
   end
 
+  test "memory saved and discarded steps render in es and en" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    run.record_event!("memory_saved", {"saved" => %w[cursor last_seen_at], "deleted" => %w[draft]})
+    run.record_event!("memory_discarded", {"keys" => 12.times.map { "k#{it.to_s.rjust(2, "0")}" }})
+    shown = 10.times.map { "k#{it.to_s.rjust(2, "0")}" }.join(", ")
+    texts = {"es" => ["Guardó en la memoria: 3 claves", "cursor, last_seen_at; borró: draft", "Los cambios a la memoria no se guardaron: 12 claves", "#{shown} y 2 más"],
+             "en" => ["Saved to memory: 3 keys", "cursor, last_seen_at; deleted: draft", "Memory changes weren&#39;t saved: 12 keys", "#{shown} and 2 more"]}
+    owner = users(:owner)
+    texts.each do |locale, expected|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      assert_equal 200, last_response.status
+      expected.each { assert_includes last_response.body, it, locale }
+    end
+  end
+
   test "memory events render in es and en" do
     run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
     Run.claim(run.id)
