@@ -54,7 +54,7 @@ class InboxFlowTest < RouteTest
 
     get "/inbox"
     follow_redirect!
-    assert_includes last_response.body, "Usar reply_to_ticket"
+    assert_includes last_response.body, "<h2 data-decision-part=\"headline\">Enviar un mensaje</h2>"
     assert_includes last_response.body, "Hola Laura"
     post "/runs/#{run.id}/decisions", {"kind" => "approve", "held_event_id" => run.pending_hold.id}, SAME_ORIGIN
     assert last_response.redirect?

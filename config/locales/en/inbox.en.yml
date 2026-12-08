@@ -8,6 +8,10 @@ en:
     decision:
       wants: "wants to do this"
       use: "Use %{tool}"
+      send_to: "Send a message to %{to}"
+      send: "Send a message"
+      move_to: "Move %{figure} to %{recipient}"
+      move: "Move %{figure}"
       question: "The agent has a question"
       remember: "Save “%{key}” to memory"
       forget: "Delete “%{key}” from memory"

@@ -46,6 +46,8 @@ class InboxPageTest < RouteTest
     assert_includes last_response.body, "Aprobar siempre"
     assert_includes last_response.body, "Aprobar siempre aplica a linear.create_comment en este agente."
     assert_includes last_response.body, "linear.create_comment (ver llamada completa)"
+    assert_includes last_response.body, %(<h2 data-decision-part="headline">Usar linear.create_comment</h2>), "no recipient or amount: the tool names it"
+    assert_includes last_response.body, %(<span data-mono="true">Fixed in 3.2.1</span>), "a one-key object reads as its text"
   end
 
   test "a message effect and the question's answer field" do
@@ -159,7 +161,8 @@ class InboxPageTest < RouteTest
     runs(:held_reply)
     runs(:held_refund)
     operator = users(:operator)
-    {"es" => ["Esperan tu decisión", "Usar reply_to_ticket", "Por qué espera"], "en" => ["Waiting for you", "Use reply_to_ticket", "Why it&#39;s waiting"]}.each do |locale, texts|
+    {"es" => ["Esperan tu decisión", "Enviar un mensaje a Laura Gómez", "Mover 1,250.00 MXN a Cafetería La Parroquia", "stripe.refunds.create (ver llamada completa)", "Por qué espera"],
+     "en" => ["Waiting for you", "Send a message to Laura Gómez", "Move 1,250.00 MXN to Cafetería La Parroquia", "stripe.refunds.create (show full call)", "Why it&#39;s waiting"]}.each do |locale, texts|
       operator.update_column(:locale, locale)
       sign_in_as operator
       get "/inbox"
@@ -204,7 +207,9 @@ class InboxPageTest < RouteTest
     assert_includes body, "Read only: Operators and Maintainers decide."
     assert_includes body, "It moves money. Payments always need a person."
     refute_includes body, "pi_3QxR8f81"
-    refute_includes body, "1,250.00"
+    refute_includes body, "1,250.00", "the amount stays out of a viewer's headline and queue too"
+    refute_includes body, "Cafetería"
+    assert_includes body, "Use stripe.refunds.create"
     refute_includes body, "/decisions"
   end
 
