@@ -1,0 +1,49 @@
+es:
+  account:
+    show:
+      title: "Tu cuenta"
+      name: "Nombre"
+      email_address: "Correo"
+      role: "Rol"
+      locale: "Idioma"
+      time_zone: "Zona horaria"
+      password_title: "Cambiar contraseña"
+      password_note: "Se cerrará la sesión en los demás navegadores donde entraste."
+      current_password: "Contraseña actual"
+      password: "Contraseña nueva"
+      password_hint: "Al menos 12 caracteres."
+      password_confirmation: "Repite la contraseña nueva"
+      submit: "Cambiar contraseña"
+    password_changed: "Cambiaste tu contraseña. Se cerró la sesión en los demás navegadores."
+  password:
+    new:
+      title: "¿Olvidaste tu contraseña?"
+      lede: "Escribe tu correo y te enviaremos un enlace para crear una nueva."
+      email_address: "Correo"
+      submit: "Envíame un enlace"
+      ask_owner: "Pide un enlace para restablecerla a quien es dueño de tu equipo. Lo encuentra en Equipo y ajustes → Personas."
+      back: "Volver a entrar"
+    sent: "Si ese correo es de alguien del equipo, le enviamos un enlace. Sirve durante 60 minutos."
+    edit:
+      title: "Crea una contraseña nueva para %{email}"
+      lede: "Después entra con ella y con el código de tu app de autenticación, como siempre."
+      email_address: "Correo"
+      password: "Contraseña nueva"
+      password_hint: "Al menos 12 caracteres."
+      password_confirmation: "Repite la contraseña nueva"
+      submit: "Guardar contraseña"
+    done: "Listo. Entra con tu contraseña nueva y el código de tu app de autenticación."
+    gone:
+      title: "Este enlace ya no sirve."
+      body: "Pide uno nuevo a quien es dueño de tu equipo."
+    mail:
+      subject: "Restablece tu contraseña de %{team}"
+      body: |
+        Alguien pidió restablecer tu contraseña de %{team} en Colmena.
+
+        Crea una nueva aquí:
+        %{link}
+
+        El enlace sirve una sola vez, durante 60 minutos. Para entrar seguirás necesitando el código de tu app de autenticación.
+
+        Si no lo pediste, ignora este correo: tu contraseña sigue igual.

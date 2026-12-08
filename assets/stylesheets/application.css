@@ -361,6 +361,7 @@
   [data-auth-part="https"] { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 24px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; line-height: 18px; }
   [data-auth-part="https"] [data-component="icon"] { flex: none; margin-top: 1px; color: var(--destructive); }
   [data-auth-part="note"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-auth-part="forgot"] { margin-top: 16px; font-size: 13px; line-height: 18px; }
   [data-auth-part="foot"] { margin-top: 40px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-component="input"][data-variant="mono"] { font-family: var(--font-mono); font-size: 13px; }
 
@@ -426,7 +427,8 @@
   [data-team-part="aside"] h2 { margin-bottom: 8px; }
   [data-team-part="aside"] [data-component="facts"] { grid-template-columns: 110px minmax(0, 1fr); font-size: 13px; line-height: 18px; }
   [data-team-part="role"] { width: auto; height: 32px; }
-  [data-team-part="actions"] { display: inline-flex; gap: 4px; justify-content: flex-end; }
+  [data-team-part="seen"] { white-space: nowrap; }
+  [data-team-part="actions"] { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
   [data-team-part="dialog-form"] { margin-top: 16px; }
 
   [data-team-part="audit"] [data-trace-part="step"] { grid-template-columns: 128px 16px minmax(0, 1fr); }
@@ -448,6 +450,15 @@
   [data-account-part="sign-out"] button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
   [data-account-part="sign-out"] button:hover { background: var(--muted); }
   [data-layout-part="mobile-nav"] [data-account-part="sign-out"] button { padding: 8px 0; }
+  [data-account-part="link"] { display: block; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--foreground); }
+  [data-account-part="link"]:hover,
+  [data-account-part="link"]:focus-visible { background: var(--muted); }
+
+  /* Your account: facts, then the password change under a hairline. */
+  [data-account-page-part="page"] { max-width: 640px; }
+  [data-account-page-part="password"] { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+  [data-account-page-part="note"] { margin: 6px 0 18px; color: var(--muted-foreground); }
+  [data-account-page-part="submit"] { margin-top: 24px; }
 
   /* Connections. */
   [data-team-part="key-backup"] { max-width: 640px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
@@ -461,6 +472,8 @@
     [data-team-part="split"],
     [data-team-part="grid"] { grid-template-columns: minmax(0, 1fr); }
     [data-team-part="audit"] [data-trace-part="step"] { grid-template-columns: 88px 16px minmax(0, 1fr); }
+    /* The list scrolls sideways here anyway: keep each row's actions on one line. */
+    [data-team-part="actions"] { flex-wrap: nowrap; }
   }
 }
 

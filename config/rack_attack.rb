@@ -54,6 +54,34 @@ Rack::Attack.throttle("invitations/ip", limit: 10, period: 3600) do |request|
   request.ip if (request.get? || request.post?) && request.path.match?(INVITATION_PATH)
 end
 
+# Password reset links: 10 opens or uses per hour per IP.
+PASSWORD_RESET_PATH = %r{\A/password/reset/col_pwr_}
+
+Rack::Attack.throttle("password_resets/ip", limit: 10, period: 3600) do |request|
+  request.ip if (request.get? || request.post?) && request.path.match?(PASSWORD_RESET_PATH)
+end
+
+# "Forgot your password?": 10 requests per hour per IP, and 3 per hour per (hashed) email, so
+# nobody can flood one person's inbox.
+PASSWORD_FORGOT_PATH = "/password/reset"
+
+def password_forgot?(request) = request.post? && request.path == PASSWORD_FORGOT_PATH
+
+Rack::Attack.throttle("password_forgot/ip", limit: 10, period: 3600) do |request|
+  request.ip if password_forgot?(request)
+end
+
+Rack::Attack.throttle("password_forgot/email", limit: 3, period: 3600) do |request|
+  LOGIN_EMAIL.call(request) if password_forgot?(request)
+end
+
+# Changing your password checks the current one: 10 tries per 3 minutes per IP.
+PASSWORD_CHANGE_PATH = "/account/password"
+
+Rack::Attack.throttle("password_changes/ip", limit: 10, period: 180) do |request|
+  request.ip if request.patch? && request.path == PASSWORD_CHANGE_PATH
+end
+
 # Package uploads (UI and API): 30 per hour per IP.
 PACKAGE_UPLOAD_PATHS = %w[/packages /api/packages].freeze
 

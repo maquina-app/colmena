@@ -16,4 +16,5 @@
     <%== render("components/button", locals: {label: t("session.new.submit"), variant: "primary", size: "lg", type: "submit"}) %>
   </div>
 </form>
+<p data-auth-part="forgot"><a href="/password/reset/new"><%= t("session.new.forgot") %></a></p>
 <p data-auth-part="foot"><%= t("session.footer") %></p>

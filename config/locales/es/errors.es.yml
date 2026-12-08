@@ -27,6 +27,7 @@ es:
       too_short: "Usa al menos %{count} caracteres."
       password_too_long: "Es demasiado larga: usa como máximo 72 bytes."
       confirmation: "No coincide."
+      wrong_password: "No es tu contraseña actual."
       setup_token_mismatch: "El token no coincide con el del log del servidor."
       already_on_team: "Esa persona ya está en el equipo."
       already_invited: "Ya hay una invitación pendiente para ese correo."

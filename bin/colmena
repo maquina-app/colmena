@@ -11,12 +11,58 @@
 # on failure it prints only the exception class and exits 1.
 # `bin/colmena prepare` creates the database when missing and runs its pending migrations; the
 # container runs it before Falcon on every boot (a no-op when there are none). Exits 1 on failure.
+# `bin/colmena reset-password <email> [--base <url>]` prints a one-time password reset link (60
+# minutes) for an active user, any role, and nothing else: the locked-out owner's way back in.
+# The base is --base (http/https) or Setting#public_url; with neither it exits 64. An unknown or
+# removed email exits 1, and so does any other failure, printing only the exception class.
 
 COMMANDS = [["doctor"], ["rotate-key"], ["backup"], ["prepare"]].freeze
 
-unless COMMANDS.include?(ARGV)
-  $stderr.puts "Usage: bin/colmena doctor | bin/colmena rotate-key | bin/colmena backup | bin/colmena prepare"
+def reset_password_args?(args) = args.first == "reset-password" && (args.size == 2 || (args.size == 4 && args[2] == "--base"))
+
+unless COMMANDS.include?(ARGV) || reset_password_args?(ARGV)
+  $stderr.puts "Usage: bin/colmena doctor | bin/colmena rotate-key | bin/colmena backup | bin/colmena prepare | " \
+    "bin/colmena reset-password <email> [--base <url>]"
   exit 64
+end
+
+require "uri"
+
+def http_url?(value)
+  uri = URI.parse(value)
+  uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
+rescue URI::InvalidURIError
+  false
+end
+
+if ARGV.first == "reset-password"
+  base = ARGV[3]
+  if base && !http_url?(base)
+    $stderr.puts "--base must be an http:// or https:// URL."
+    exit 64
+  end
+
+  require_relative "../config/environment"
+  begin
+    base ||= Setting.current&.public_url.presence
+    unless base
+      $stderr.puts "Set the public URL in Team → Instance, or pass --base https://…"
+      exit 64
+    end
+
+    user = User.active.find_by(email_address: ARGV[1].to_s.strip)
+    unless user
+      $stderr.puts "No active user with that email."
+      exit 1
+    end
+
+    reset = PasswordReset.issue!(user:, by: nil, via: "cli")
+  rescue => error
+    $stderr.write("#{error.class.name}\n")
+    exit 1
+  end
+  puts reset.url(base)
+  exit 0
 end
 
 if ARGV == ["rotate-key"]

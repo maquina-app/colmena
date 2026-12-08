@@ -7,7 +7,8 @@ module Runtime
   # Hourly: when Setting#run_retention_days is set, purges the content of runs finished before
   # that many days ago (events, messages, payload, result, error), BATCH runs per short
   # transaction. Run rows and usage records stay: they are the cost history. Webhook deliveries
-  # are pruned every hour too (Delivery.prune!), whatever the setting.
+  # are pruned every hour too (Delivery.prune!), whatever the setting, and so are claimed or
+  # expired password reset links (PasswordReset.prune!).
   class RetentionSweeper
     EVERY = 3600
     BATCH = 500
@@ -27,6 +28,7 @@ module Runtime
       loop do
         sweep
         prune_deliveries
+        prune_password_resets
       rescue => error
         @log.error("retention.failed", error_class: error.class.name)
       ensure
@@ -38,6 +40,13 @@ module Runtime
     def prune_deliveries(now: Time.current)
       pruned = Delivery.prune!(now:)
       @log.info("retention.deliveries_pruned", count: pruned) if pruned.positive?
+      pruned
+    end
+
+    # Returns how many password reset links were deleted.
+    def prune_password_resets(now: Time.current)
+      pruned = PasswordReset.prune!(now:)
+      @log.info("retention.password_resets_pruned", count: pruned) if pruned.positive?
       pruned
     end
 

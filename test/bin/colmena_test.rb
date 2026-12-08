@@ -99,7 +99,76 @@ class ColmenaCliTest < ColmenaTest
     end
   end
 
+  test "reset-password prints only the link with --base and records it without an actor" do
+    with_scratch_instance do |env, database|
+      output, status = Open3.capture2e(env, BIN, "reset-password", "Olga@Example.com", "--base", "https://colmena.example.com/")
+
+      assert_equal 0, status.exitstatus, output
+      assert_match(%r{\Ahttps://colmena\.example\.com/password/reset/col_pwr_\w{24}\n\z}, output)
+      db = SQLite3::Database.new(database)
+      assert_equal [[nil, '{"via":"cli"}']], db.execute("SELECT actor_id, data FROM audit_events WHERE action = 'password.reset_issued'")
+      assert_equal 1, db.get_first_value("SELECT count(*) FROM password_resets")
+      refute_includes db.execute("SELECT token_digest FROM password_resets").flatten.first, "col_pwr_"
+    end
+  end
+
+  test "reset-password uses the public URL, or exits 64 without one" do
+    with_scratch_instance(public_url: nil) do |env, database|
+      output, status = Open3.capture2e(env, BIN, "reset-password", "olga@example.com")
+      assert_equal [64, "Set the public URL in Team → Instance, or pass --base https://…\n"], [status.exitstatus, output]
+      assert_equal 0, SQLite3::Database.new(database).get_first_value("SELECT count(*) FROM password_resets")
+
+      output, status = Open3.capture2e(env, BIN, "reset-password", "olga@example.com", "--base", "ftp://colmena.example.com")
+      assert_equal 64, status.exitstatus, output
+    end
+
+    with_scratch_instance(public_url: "https://team.example.com") do |env, _|
+      output, status = Open3.capture2e(env, BIN, "reset-password", "olga@example.com")
+      assert_equal 0, status.exitstatus, output
+      assert_match(%r{\Ahttps://team\.example\.com/password/reset/col_pwr_\w+\n\z}, output)
+    end
+  end
+
+  test "reset-password exits 1 for an unknown or removed email" do
+    with_scratch_instance(removed: true) do |env, database|
+      %w[nobody@example.com olga@example.com].each do |email|
+        output, status = Open3.capture2e(env, BIN, "reset-password", email, "--base", "https://colmena.example.com")
+        assert_equal [1, "No active user with that email.\n"], [status.exitstatus, output], email
+      end
+      assert_equal 0, SQLite3::Database.new(database).get_first_value("SELECT count(*) FROM password_resets")
+    end
+  end
+
+  test "the usage line lists reset-password" do
+    output, status = colmena("reset-password")
+
+    assert_equal 64, status.exitstatus
+    assert_includes output, "bin/colmena reset-password <email> [--base <url>]"
+  end
+
   private
+
+  # A migrated scratch database with a team and one operator (removed: true deactivates her),
+  # written by a child Ruby with the same key the command will use.
+  def with_scratch_instance(public_url: nil, removed: false)
+    Dir.mktmpdir do |dir|
+      database = File.join(dir, "cli.sqlite3")
+      env = {"RACK_ENV" => "test", "LANG" => "en_US.UTF-8", "COLMENA_DB" => database, "COLMENA_KEY" => "c" * 64,
+             "COLMENA_SESSION_SECRET" => "s" * 64, "COLMENA_PACKAGES" => File.join(dir, "packages"), "COLMENA_BACKUPS" => File.join(dir, "backups")}
+      output, status = Open3.capture2e(env, BIN, "prepare")
+      assert_equal 0, status.exitstatus, output
+      seed = <<~RUBY
+        require "./config/environment"
+        Setting.create!(team_name: "Equipo", default_locale: "es", public_url: #{public_url.inspect})
+        owner = User.create!(role: "owner", name: "Ana", email_address: "ana@example.com", password: "a-long-password!", locale: "es", time_zone: "America/Mexico_City")
+        olga = User.create!(role: "operator", name: "Olga", email_address: "olga@example.com", password: "a-long-password!", locale: "es", time_zone: "America/Mexico_City")
+        olga.deactivate!(by: owner) if #{removed}
+      RUBY
+      output, status = Open3.capture2e(env, Gem.ruby, "-e", seed, chdir: Colmena.root.to_s)
+      assert_equal 0, status.exitstatus, output
+      yield env, database
+    end
+  end
 
   def colmena(*args, **env)
     Dir.mktmpdir do |dir|

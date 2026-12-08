@@ -49,6 +49,7 @@
       <strong><%= user.display_name %></strong>
       <span><%= user.email_address %></span>
     </p>
+    <a data-account-part="link" href="/account"<% if current_path?("/account") %> aria-current="page"<% end %>><%= t("team.topbar.account") %></a>
     <%== render("layouts/_sign_out") %>
   </div>
   <nav id="mobile-nav" data-layout-part="mobile-nav" popover="auto" aria-label="<%= t("layout.nav.label") %>">
@@ -60,6 +61,7 @@
       <a href="/doctor"><%= t("layout.doctor") %></a>
     <% end %>
     <a href="/help"><%= t("help.open") %></a>
+    <a href="/account"><%= t("team.topbar.account") %></a>
     <%== render("layouts/_sign_out") %>
   </nav>
 <% end %>

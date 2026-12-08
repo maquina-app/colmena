@@ -1,0 +1,19 @@
+<%# GET /password/reset/new. Locals: email (true when the server can email a link; otherwise the
+    person is told to ask the owner). %>
+<h1><%= t("password.new.title") %></h1>
+<% if email %>
+  <p data-auth-part="lede"><%= t("password.new.lede") %></p>
+  <form method="post" action="/password/reset" data-auth-part="form">
+    <%== csrf_tag("/password/reset") %>
+    <% control = capture_erb do %>
+      <input data-component="input" id="email_address" name="email_address" type="email" required maxlength="254" autocomplete="username" autofocus>
+    <% end %>
+    <%== render("components/field", locals: {label: t("password.new.email_address"), id: "email_address", body: control}) %>
+    <div data-auth-part="submit">
+      <%== render("components/button", locals: {label: t("password.new.submit"), variant: "primary", size: "lg", type: "submit"}) %>
+    </div>
+  </form>
+<% else %>
+  <p data-auth-part="lede"><%= t("password.new.ask_owner") %></p>
+<% end %>
+<p data-auth-part="foot"><a href="/session/new"><%= t("password.new.back") %></a></p>

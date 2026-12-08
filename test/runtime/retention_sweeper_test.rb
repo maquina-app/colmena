@@ -42,4 +42,14 @@ class RetentionSweeperTest < ColmenaTest
     assert_equal 1, Runtime::RetentionSweeper.new(log: Colmena::Log.new(StringIO.new)).prune_deliveries
     assert_equal [kept.id], Delivery.pluck(:id)
   end
+
+  test "prunes claimed and expired password reset links every pass" do
+    live = PasswordReset.issue!(user: users(:operator), by: nil, via: "cli")
+    PasswordReset.issue!(user: users(:viewer), by: nil, via: "cli").update_column(:claimed_at, Time.current)
+    io = StringIO.new
+
+    assert_equal 1, Runtime::RetentionSweeper.new(log: Colmena::Log.new(io)).prune_password_resets
+    assert_equal [live.id], PasswordReset.pluck(:id)
+    assert_includes io.string, "event=retention.password_resets_pruned count=1"
+  end
 end
