@@ -18,6 +18,8 @@ es:
       show_call: "%{tool} (ver llamada completa)"
       args_omitted: "Los argumentos eran demasiado grandes para mostrarlos"
       read_only: "Solo lectura: decide Operación o Mantenimiento."
+      outside_webhook: "Esta entrada vino de afuera, por el webhook %{trigger}. Revisa antes de aprobar."
+      outside: "Esta entrada no es de confianza. Revisa antes de aprobar."
     why:
       write: "Escribe fuera de Colmena, así que una persona lo revisa antes."
       pay: "Mueve dinero. Los pagos siempre piden a una persona."

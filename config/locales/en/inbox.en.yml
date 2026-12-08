@@ -18,6 +18,8 @@ en:
       show_call: "%{tool} (show full call)"
       args_omitted: "The arguments were too large to show"
       read_only: "Read only: Operators and Maintainers decide."
+      outside_webhook: "This input came from outside, through the webhook %{trigger}. Review before approving."
+      outside: "This input isn't trusted. Review before approving."
     why:
       write: "It writes outside Colmena, so a person checks it first."
       pay: "It moves money. Payments always need a person."

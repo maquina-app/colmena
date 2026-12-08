@@ -26,6 +26,12 @@
       </p>
       <h2 data-decision-part="headline"><%= hold_title(hold) %></h2>
     </div>
+    <% unless run.trusted_input %>
+      <p data-decision-part="outside" role="note">
+        <%== icon_for("globe") %>
+        <span><%= (run.source == "webhook") ? t("inbox.decision.outside_webhook", trigger: run_trigger_name(run)) : t("inbox.decision.outside") %></span>
+      </p>
+    <% end %>
     <% if decide %>
       <%== render("components/decision/effect", locals: {effect:, form_id:, error: answer_error}) %>
     <% end %>

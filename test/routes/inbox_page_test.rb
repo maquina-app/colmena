@@ -124,14 +124,22 @@ class InboxPageTest < RouteTest
 
     get "/inbox/#{manual.id}"
     assert_includes last_response.body, "A mano, Mario Maintainer"
+    refute_includes last_response.body, %(data-decision-part="outside"), "a teammate's own input needs no warning"
 
     get "/inbox/#{webhook.id}"
     assert_includes last_response.body, "Webhook linear-issues, entrada no confiable"
+    assert_includes last_response.body, "Esta entrada vino de afuera, por el webhook linear-issues. Revisa antes de aprobar."
+    assert_includes last_response.body, %(<span data-decision-part="recipient">a Cafetería La Parroquia</span>)
     refute_includes last_response.body, "alguien"
 
     operator.update_column(:locale, "en")
     get "/inbox/#{webhook.id}"
     assert_includes last_response.body, "Webhook linear-issues, untrusted input"
+    assert_includes last_response.body, "This input came from outside, through the webhook linear-issues. Review before approving."
+
+    webhook.update_columns(source: "manual")
+    get "/inbox/#{webhook.id}"
+    assert_includes last_response.body, "This input isn&#39;t trusted. Review before approving."
   end
 
   test "empty state" do
