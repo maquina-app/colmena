@@ -18,6 +18,8 @@ export default class extends Controller {
 
   load() {
     const query = new URLSearchParams({ cron: this.cronTarget.value, tz: this.zoneTarget.value })
+    // A lazy frame waits to be seen, and an empty one has no height to be seen with.
+    this.frameTarget.loading = "eager"
     this.frameTarget.src = `${this.urlValue}?${query}`
   }
 }

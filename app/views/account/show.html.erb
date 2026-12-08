@@ -43,7 +43,7 @@
         <%== render("components/field", locals: {label: t("account.show.time_zone"), id: "account-time-zone", body: control, error:}) %>
       </div>
       <div data-account-page-part="submit">
-        <%== render("components/button", locals: {label: t("account.show.preferences_submit"), variant: "outline", type: "submit"}) %>
+        <%== render("components/button", locals: {label: t("account.show.preferences_submit"), variant: "primary", type: "submit"}) %>
       </div>
     </form>
   </section>
@@ -75,7 +75,7 @@
       <%== render("components/field", locals: {label: t("account.show.password_confirmation"), id: "account-password-confirmation", body: control, error:}) %>
 
       <div data-account-page-part="submit">
-        <%== render("components/button", locals: {label: t("account.show.submit"), variant: "primary", type: "submit"}) %>
+        <%== render("components/button", locals: {label: t("account.show.submit"), variant: "outline", type: "submit"}) %>
       </div>
     </form>
   </section>
