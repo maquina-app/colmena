@@ -43,6 +43,10 @@ es:
         other: "La invitación vence en %{count} días"
       revoke_invitation: "Revocar invitación"
       roles_title: "Roles"
+      reset_password: "Restablecer contraseña"
+      reset_password_for: "Restablecer la contraseña de %{name}"
+      reset_secret_title: "Copia este enlace ahora. Solo se muestra una vez y sirve durante 60 minutos."
+      reset_secret_label: "Enlace para restablecer la contraseña"
       secret_title: "Copia este enlace ahora. No se volverá a mostrar."
       secret_label: "Enlace de invitación"
       invite_dialog:
@@ -95,6 +99,11 @@ es:
         two_factor:
           enabled: "%{actor} activó el inicio de sesión en dos pasos"
           recovery_code_used: "%{actor} usó un código de recuperación"
+        password:
+          changed: "%{actor} cambió su contraseña"
+          reset_issued: "%{actor} generó un enlace para restablecer la contraseña de %{subject}"
+          reset_issued_unattended: "Se generó un enlace para restablecer la contraseña de %{subject}"
+          reset: "%{actor} restableció su contraseña"
         invitation:
           created: "%{actor} invitó a %{subject} con el rol %{role}"
           revoked: "%{actor} revocó la invitación de %{subject}"
@@ -162,6 +171,7 @@ es:
         confirmed: "Respaldo confirmado por %{name}, %{date}"
     notices:
       invitation_created: "Invitación creada para %{email}."
+      password_reset_issued: "El enlace para %{name} está listo. Envíaselo tú; sirve durante 60 minutos."
       invitation_revoked: "Invitación para %{email} revocada."
       role_changed: "%{name} ahora tiene el rol %{role}."
       user_removed: "%{name} ya no está en el equipo."

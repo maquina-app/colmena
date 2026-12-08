@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000035) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000036) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -223,6 +223,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000035) do
     t.integer "active_version_id"
     t.index ["active_version_id"], name: "index_packages_on_active_version_id"
     t.index ["name"], name: "index_packages_on_name", unique: true
+  end
+
+  create_table "password_resets", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "token_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "claimed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_password_resets_on_expires_at"
+    t.index ["token_digest"], name: "index_password_resets_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_password_resets_on_user_id", unique: true
   end
 
   create_table "provider_configs", force: :cascade do |t|
@@ -465,6 +477,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000035) do
   add_foreign_key "package_versions", "packages"
   add_foreign_key "package_versions", "users", column: "uploaded_by_id"
   add_foreign_key "packages", "package_versions", column: "active_version_id"
+  add_foreign_key "password_resets", "users"
   add_foreign_key "provider_configs", "secrets"
   add_foreign_key "provider_configs", "users", column: "created_by_id"
   add_foreign_key "recovery_codes", "users"

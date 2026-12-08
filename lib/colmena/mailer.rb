@@ -22,8 +22,9 @@ module Colmena
       @delivery = delivery
     end
 
-    # Whether the server can send email: an SMTP URL, or an injected delivery.
-    def configured? = !@delivery.nil? || smtp_url.present?
+    # Whether the server can send email: an SMTP URL, an injected delivery, or development's
+    # tmp/letter_opener (so the forgot-password email can be tried without SMTP).
+    def configured? = !@delivery.nil? || smtp_url.present? || development?
 
     def from = @env["COLMENA_MAIL_FROM"].presence || DEFAULT_FROM
 
@@ -47,8 +48,10 @@ module Colmena
       return @delivery if @delivery
       return smtp if smtp_url.present?
 
-      letter_opener if Colmena.env(@env) == "development"
+      letter_opener if development?
     end
+
+    def development? = Colmena.env(@env) == "development"
 
     def smtp
       uri = URI.parse(smtp_url)

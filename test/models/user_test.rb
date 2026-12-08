@@ -156,4 +156,61 @@ class UserTest < ColmenaTest
     assert User.setup_token?("cst_right", expected: "cst_right")
     refute User.setup_token?("", expected: "")
   end
+
+  test "change_password! with a wrong current password counts a failed sign-in and changes nothing" do
+    ana = users(:owner)
+    keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
+
+    refute ana.change_password!(current: "not-my-password", password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:)
+    assert_equal ["No es tu contraseña actual."], ana.errors[:current_password]
+    assert_equal 1, ana.reload.failed_sign_in_attempts
+    assert ana.authenticate_password(PASSWORD)
+  end
+
+  test "change_password! with an invalid new password doesn't check the current one" do
+    ana = users(:owner)
+    keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
+
+    refute ana.change_password!(current: "not-my-password", password: "short", password_confirmation: "short", keep:)
+    assert ana.errors[:password].any?
+    assert_empty ana.errors[:current_password]
+    assert_equal 0, ana.reload.failed_sign_in_attempts
+  end
+
+  test "change_password! keeps this session, ends the others and deletes a reset link" do
+    ana = users(:owner)
+    ana.update_columns(failed_sign_in_attempts: 2, second_factor_failures: 4)
+    keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
+    other, = Session.start!(user: ana, ip: "203.0.113.2", user_agent: "y", verified: true)
+    PasswordReset.issue!(user: ana, by: ana, via: "owner")
+
+    assert ana.change_password!(current: PASSWORD, password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:)
+
+    assert ana.reload.authenticate_password("a-brand-new-password")
+    assert Session.exists?(keep.id)
+    refute Session.exists?(other.id)
+    refute PasswordReset.exists?(user_id: ana.id)
+    assert_equal [2, 4], [ana.failed_sign_in_attempts, ana.second_factor_failures]
+    event = AuditEvent.where(action: "password.changed").last
+    assert_equal [ana, nil], [event.actor, event.subject]
+    assert_equal "Ana Owner cambió su contraseña", event.sentence
+  end
+
+  test "deactivate! deletes the person's reset link" do
+    PasswordReset.issue!(user: users(:operator), by: users(:owner), via: "owner")
+    users(:operator).deactivate!(by: users(:owner))
+
+    refute PasswordReset.exists?(user_id: users(:operator).id)
+  end
+
+  test "a blank new password is refused, not taken as no change" do
+    ana = users(:owner)
+    keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
+    other, = Session.start!(user: ana, ip: "203.0.113.2", user_agent: "y", verified: true)
+
+    refute ana.change_password!(current: PASSWORD, password: "", password_confirmation: "", keep:)
+    assert ana.errors.added?(:password, :blank)
+    assert Session.exists?(other.id)
+    refute AuditEvent.exists?(action: "password.changed")
+  end
 end

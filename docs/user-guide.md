@@ -39,6 +39,18 @@ Then, in **Team and settings → Instance**:
 
 The owner can change a role, export a person's data as JSON, or remove a person. Removing erases their personal data and closes their sessions; their history stays.
 
+### Passwords
+
+**Change your password** from the account menu (your initials, top right) → **Your account**. Type your current password and the new one twice (at least 12 characters). Every other browser signed in as you is signed out; this one stays signed in. A wrong current password counts as a failed sign-in.
+
+**Forgot your password?** Nobody is removed and invited again. There are three ways back in, and none of them changes two-step sign-in: after setting a new password you still enter the code from your authenticator app (or a recovery code).
+
+- **The owner's reset link.** In **Team and settings → People**, the owner clicks **Reset password** on the person's row (their own row too). Colmena shows the link once: copy it and send it yourself. It works once, for 60 minutes. Issuing a new link replaces the old one.
+- **By email**, only when the server can send email and the public URL is set. The sign-in page's **Forgot your password?** asks for your email and sends a link (same 60 minutes, once). The answer is the same whether or not the address is on the team. Without email, that page tells you to ask the owner.
+- **A locked-out owner** asks whoever runs the server for `bin/colmena reset-password <email>` (see the deploy guide). It prints a link that works the same way.
+
+Setting a new password signs that person out everywhere. Lost your authenticator app *and* your recovery codes? A password reset doesn't help with that.
+
 Other tabs:
 
 - **API tokens** (owner and maintainer): tokens for `nexo-pack push` from a terminal or CI. A token acts with your role and is shown once.

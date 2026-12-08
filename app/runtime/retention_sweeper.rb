@@ -8,7 +8,8 @@ module Runtime
   # that many days ago (events, messages, payload, result, error), BATCH runs per short
   # transaction. Run rows and usage records stay: they are the cost history. With the same setting,
   # agent memory entries not written within that many days are deleted (#purge_memories). Webhook
-  # deliveries are pruned every hour too (Delivery.prune!), whatever the setting.
+  # deliveries are pruned every hour too (Delivery.prune!), whatever the setting, and so are
+  # claimed or expired password reset links (PasswordReset.prune!).
   class RetentionSweeper
     EVERY = 3600
     BATCH = 500
@@ -28,6 +29,7 @@ module Runtime
       loop do
         sweep
         prune_deliveries
+        prune_password_resets
       rescue => error
         @log.error("retention.failed", error_class: error.class.name)
       ensure
@@ -48,6 +50,13 @@ module Runtime
       purged = AgentMemory.where(updated_at: ...cutoff).delete_all
       @log.info("retention.memories_purged", count: purged) if purged.positive?
       purged
+    end
+
+    # Returns how many password reset links were deleted.
+    def prune_password_resets(now: Time.current)
+      pruned = PasswordReset.prune!(now:)
+      @log.info("retention.password_resets_pruned", count: pruned) if pruned.positive?
+      pruned
     end
 
     # Returns how many runs were purged.

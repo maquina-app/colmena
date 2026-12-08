@@ -74,7 +74,46 @@ class RackAttackTest < RouteTest
     refute_equal 429, last_response.status
   end
 
+  test "one address opens a reset link ten times an hour" do
+    10.times { get "/password/reset/col_pwr_NotARealResetTokenAbcdefgh", {}, {"REMOTE_ADDR" => "198.51.100.7"} }
+    assert_equal 404, last_response.status
+
+    post "/password/reset/col_pwr_NotARealResetTokenAbcdefgh", {}, {"REMOTE_ADDR" => "198.51.100.7", "HTTP_SEC_FETCH_SITE" => "same-origin"}
+    assert_equal 429, last_response.status
+  end
+
+  test "one email gets three forgot-password requests an hour, from any address" do
+    3.times { |i| forgot("Maria@Example.com", ip: "203.0.113.#{i}") }
+    refute_equal 429, last_response.status
+
+    forgot(" maria@example.com ", ip: "203.0.113.99")
+    assert_equal 429, last_response.status
+    keys = Rack::Attack.cache.store.instance_variable_get(:@data).keys
+    assert keys.any? { it.include?("password_forgot/email") }
+    refute keys.any? { it.include?("maria") }
+  end
+
+  test "one address gets ten forgot-password requests an hour, across emails" do
+    10.times { |i| forgot("user#{i}@example.com") }
+    refute_equal 429, last_response.status
+
+    forgot("user10@example.com")
+    assert_equal 429, last_response.status
+  end
+
+  test "one address gets ten password changes per three minutes" do
+    10.times { post "/account/password", {"_method" => "patch"}, {"REMOTE_ADDR" => "198.51.100.7", "HTTP_SEC_FETCH_SITE" => "same-origin"} }
+    refute_equal 429, last_response.status
+
+    post "/account/password", {"_method" => "patch"}, {"REMOTE_ADDR" => "198.51.100.7", "HTTP_SEC_FETCH_SITE" => "same-origin"}
+    assert_equal 429, last_response.status
+  end
+
   private
+
+  def forgot(email, ip: "198.51.100.7")
+    post "/password/reset", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin"}
+  end
 
   def sign_in(email, ip: "198.51.100.7")
     post "/session", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin"}
