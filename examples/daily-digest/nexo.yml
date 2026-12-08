@@ -1,5 +1,5 @@
 name: daily-digest
-version: 0.3.0
+version: 0.3.1
 description: Writes a one-paragraph digest of a GitHub repository's activity since its last finished run.
 runtime:
   ruby: ">= 4.0, < 4.2"
