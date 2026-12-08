@@ -83,7 +83,7 @@ es:
       day: "%-d %b"
   runs:
     show:
-      approve: "Aprobar"
+      decide: "Decidir en la Bandeja"
       open_inbox: "Abrir en la Bandeja"
     decisions:
       approve: "%{name} aprobó a las %{time}"

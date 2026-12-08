@@ -83,7 +83,7 @@ en:
       day: "%b %-d"
   runs:
     show:
-      approve: "Approve"
+      decide: "Decide in the Inbox"
       open_inbox: "Open in the Inbox"
     decisions:
       approve: "%{name} approved at %{time}"
