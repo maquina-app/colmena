@@ -9,6 +9,9 @@ module Colmena
       def http(target) = Http.new(target, hosts:)
 
       def secret(name) = Colmena.secret(name)
+
+      # The agent's memory between runs, as Colmena.memory.
+      def memory = Colmena.memory
     end
 
     def call(tool_call: nil, **arguments)

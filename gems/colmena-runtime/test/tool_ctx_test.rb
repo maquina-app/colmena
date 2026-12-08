@@ -35,4 +35,10 @@ class ToolCtxTest < Minitest::Test
     refute response.ok?
     assert_equal [404, "HTTP 404"], [response.status, response.error]
   end
+
+  def test_memory_is_colmena_memory_for_the_current_run
+    assert_instance_of Colmena::Memory, ctx.memory
+    assert_raises(Colmena::MemoryUnavailable, "outside a run") { ctx.memory.get("k") }
+  end
+
 end

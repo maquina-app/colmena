@@ -6,7 +6,7 @@ module Colmena
   module Worker
     # The worker's state across host connections and what it does with each host message:
     # configure once, then execute, cancel, reflect and ping, and the host's answers to the
-    # worker's `token` requests (Colmena::Host). Runs execute on their own threads
+    # worker's `token` and `memory` requests (Colmena::Host). Runs execute on their own threads
     # so cancel and ping still answer while they work.
     class Service
       attr_reader :outbox, :package
@@ -40,7 +40,7 @@ module Colmena
         when "cancel" then cancel(message)
         when "reflect" then reflect
         when "resume" then resume(message)
-        when "token" then Host.deliver(message)
+        when "token", "memory" then Host.deliver(message)
         else error("unknown message type: #{message["type"].to_s[0, 40]}")
         end
       end
@@ -100,7 +100,7 @@ module Colmena
 
         run.trusted = message["trusted"] != false
         run.nexo_run = Nexo.config.run_store.create(workflow_class: target.name || AgentRun.name, payload:)
-        seed_approvals(run.nexo_run, message["approvals"]) if run.trusted?
+        run.seeded_approvals = seed_approvals(run.nexo_run, message["approvals"]) if run.trusted?
         Thread.new { perform(run) { target.execute(run.nexo_run, payload: payload.transform_keys(&:to_sym)) } }
       end
 
@@ -125,14 +125,16 @@ module Colmena
 
       # Standing approvals (`approvals: {"mcp:<tool>:*" => true}`) the run starts with, so an MCP
       # tool approved always never holds. Any other key is dropped. An untrusted run gets none.
+      # Answers what was seeded, so a taint can take it back (Run#taint!).
       def seed_approvals(nexo_run, approvals)
-        return unless approvals.is_a?(Hash)
+        return {} unless approvals.is_a?(Hash)
 
         seeded = approvals.select { |key, value| key.is_a?(String) && key.match?(/\Amcp:[^:\s]+:\*\z/) && value == true }
-        return if seeded.empty?
+        return {} if seeded.empty?
 
         nexo_run.state = (nexo_run.state || {}).merge("__approvals__" => seeded)
         nexo_run.save_state! if nexo_run.respond_to?(:save_state!)
+        seeded
       end
 
       def refuse_resume(run)

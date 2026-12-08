@@ -21,7 +21,8 @@ module Colmena
           secrets: object(message["secrets"] || {}, "secrets").transform_values(&:to_s),
           hosts: list(message["hosts"] || [], "hosts").map { it.to_s.downcase },
           limits: object(message["limits"] || {}, "limits"),
-          entry: message["entry"].to_s
+          entry: message["entry"].to_s,
+          memory: message["memory"] == true
         )
       end
 

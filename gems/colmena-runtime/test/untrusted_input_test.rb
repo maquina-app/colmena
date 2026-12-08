@@ -78,4 +78,59 @@ class UntrustedInputTest < Minitest::Test
     prompt = Colmena::AgentRun.prompt({"a" => 1}, trusted: false)
     assert_equal Colmena::AgentRun::UNTRUSTED_NOTICE, prompt.lines.first.chomp
   end
+
+  def test_a_live_gate_built_while_trusted_holds_a_write_after_a_taint
+    run = Colmena::Worker::Run.new("run_live_gate", outbox: Colmena::Worker::Outbox.new)
+    run.seeded_approvals = {"mcp:find_contact:*" => true}
+    decisions = {"mcp:find_contact:*" => true, "mcp:delete_contact:#{"0" * 4}" => true}
+    declared = Nexo::Permissions.new(mode: :auto, allow: %i[read glob write shell fetch search])
+    gate = Colmena::Worker::Hooks::LiveGate.new(declared, run:, decisions:)
+    hook = ->(_) {}
+    gate.on_decline = hook
+
+    assert gate.authorize!(:write, "notes.md")
+    assert gate.authorize_mcp!("find_contact")
+    assert gate.always_allows?(:search)
+    assert_equal :auto, gate.mode
+
+    run.taint!
+
+    assert_raises(Nexo::ApprovalRequired) { gate.authorize!(:write, "notes.md") }
+    assert_raises(Nexo::ApprovalRequired, "the seeded standing approval is gone") { gate.authorize_mcp!("find_contact") }
+    refute gate.always_allows?(:search), "provider-side tools are no longer allowed"
+    assert gate.needs_approval?(:shell, "ls")
+    assert_equal :approve, gate.mode
+    refute gate.decisions.key?("mcp:find_contact:*")
+    assert gate.decisions.key?("mcp:delete_contact:#{"0" * 4}"), "a person's decisions stay"
+    assert_same hook, gate.on_decline
+    assert gate.authorize!(:read, "notes.md")
+  end
+
+  def test_every_agent_built_during_a_run_gets_a_live_gate
+    ColmenaRuntimeTest.trusting_service # configured, and TrustingAgent loaded
+    run = Colmena::Worker::Run.new("run_agent_gate", outbox: Colmena::Worker::Outbox.new)
+    agent = run.within { ::TrustingAgent.new }
+
+    assert_instance_of Colmena::Worker::Hooks::LiveGate, agent.permissions
+    assert agent.permissions.authorize!(:write, "notes.md")
+    run.taint!
+    assert_raises(Nexo::ApprovalRequired) { agent.permissions.authorize!(:write, "notes.md") }
+    assert_kind_of Nexo::Permissions, ::TrustingAgent.new.permissions, "outside a run, the plain gate"
+    refute_instance_of Colmena::Worker::Hooks::LiveGate, ::TrustingAgent.new.permissions
+  end
+
+  def test_an_untrusted_run_sends_no_provider_tools
+    ColmenaRuntimeTest.service # configured with the openai key
+    bodies = stub_model(reply("ok"), reply("ok"))
+    [true, false].each do |trusted|
+      run = Colmena::Worker::Run.new("run_provider_tools_#{trusted}", outbox: Colmena::Worker::Outbox.new)
+      run.trusted = trusted
+      run.within { RubyLLM.chat(model: "gpt-4.1-mini").with_provider_tools(:web_search).ask("hi") }
+    end
+
+    trusted_tools, untrusted_tools = bodies.map { Array(JSON.parse(it)["tools"]).map { |tool| tool["type"] } }
+    assert_includes trusted_tools, "web_search"
+    assert_empty untrusted_tools
+  end
+
 end
