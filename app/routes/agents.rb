@@ -38,8 +38,8 @@ App.hash_branch("agents") do |r|
       (version = agent_version(package)) && agent_connections_page(package, version)
     end
 
-    # The Memory tab: Colmena.memory's entries, per agent (no ?version=). Everyone reads; owners
-    # and maintainers delete a key or clear them all. A run in progress that staged a put still
+    # The Memory tab: Colmena.memory's entries, per agent (no ?version=). Everyone reads the keys;
+    # owners and maintainers read a value, delete a key or clear them all. A run in progress that staged a put still
     # commits it when it finishes done.
     r.on "memory" do
       r.is do
@@ -58,8 +58,10 @@ App.hash_branch("agents") do |r|
       r.is String do |key|
         next unless AgentMemory.valid_key?(key)
 
-        # GET /agents/:name/memory/:key: the one page that decrypts a value.
+        # GET /agents/:name/memory/:key: the one page that decrypts a value. Values may hold
+        # personal data a model saved, so the same roles that can delete them.
         r.get do
+          authorize! :manage_packages
           next unless (memory = package.memories.includes(:written_by_run).find_by(key:))
 
           view "agents/memory_entry", locals: {package:, memory:}
