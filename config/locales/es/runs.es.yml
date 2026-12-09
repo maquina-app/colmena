@@ -5,6 +5,12 @@ es:
     title: "Ejecuciones"
     someone: "alguien"
     deleted_trigger: "(eliminado)"
+    failure_kinds:
+      unauthorized: "Llave rechazada"
+      forbidden: "Sin permiso para esa acción"
+      rate_limited: "Demasiadas llamadas"
+      timeout: "Tiempo agotado"
+      interrupted: "El proceso se detuvo"
     partial_failure:
       one: "1 herramienta falló: %{tools}"
       other: "%{count} herramientas fallaron: %{tools}"

@@ -107,6 +107,31 @@ class RunsRouteTest < RouteTest
     assert_equal "/runs/#{retried.id}", URI(last_response.location).path, "a queued run is not retried"
   end
 
+  test "the list says why a run failed and offers Retry only when a second try usually works" do
+    timeout = queued
+    Run.claim(timeout.id)
+    timeout.reload.finish!("failed", error: "execution expired (Net::ReadTimeout) after 60s")
+    rejected = queued
+    Run.claim(rejected.id)
+    rejected.reload.finish!("failed", error: "Linear API returned 401 Unauthorized")
+    owner = users(:owner)
+    {"es" => ["Tiempo agotado", "Llave rechazada"], "en" => ["Timed out", "Key rejected"]}.each do |locale, (slow, key)|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs"
+      body = last_response.body
+      assert_includes body, %(<span data-row-list-part="sub" data-runs-part="reason-short">#{slow}</span>), locale
+      assert_includes body, %(<span data-row-list-part="sub" data-runs-part="reason-short">#{key}</span>), locale
+      assert_includes body, %(action="/runs/#{timeout.id}/retries" data-runs-part="row-action"), "a timeout is worth another try"
+      refute_includes body, %(action="/runs/#{rejected.id}/retries"), "a rejected key fails again"
+      assert_includes body, %(href="/runs/#{timeout.id}" data-mono="true" data-runs-part="row-link")
+    end
+
+    sign_in_as users(:viewer)
+    get "/runs"
+    refute_includes last_response.body, %(data-runs-part="row-action"), "a viewer can't retry"
+  end
+
   test "filters by status, agent and source" do
     first = queued
     failed = failed_run

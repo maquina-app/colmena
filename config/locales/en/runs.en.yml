@@ -5,6 +5,12 @@ en:
     title: "Runs"
     someone: "someone"
     deleted_trigger: "(deleted)"
+    failure_kinds:
+      unauthorized: "Key rejected"
+      forbidden: "Not allowed to do that"
+      rate_limited: "Too many calls"
+      timeout: "Timed out"
+      interrupted: "The process stopped"
     partial_failure:
       one: "1 tool failed: %{tools}"
       other: "%{count} tools failed: %{tools}"

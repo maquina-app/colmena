@@ -166,10 +166,30 @@ module RunsHelper
                    "rate_limited" => /\b429\b|rate[ _-]?limit/i, "timeout" => /timed?[ _-]?out\b|timeout/i}.freeze
 
   def run_failure_hint(run)
+    kind = run_failure_kind(run)
+    t("runs.show.hints.#{kind}") if kind
+  end
+
+  # "unauthorized", "timeout"…: which FAILURE_HINTS a failed run's error matches, or nil.
+  def run_failure_kind(run)
     return unless run.failed? && run.error_message.present?
 
-    kind, = FAILURE_HINTS.find { |_, pattern| run.error_message.match?(pattern) }
-    t("runs.show.hints.#{kind}") if kind
+    FAILURE_HINTS.find { |_, pattern| run.error_message.match?(pattern) }&.first
+  end
+
+  # Why a run stopped, short enough for its list row: "Llave rechazada", "Tiempo agotado", the
+  # error's start for an unknown one, "El proceso se detuvo" for an interruption. Nil otherwise.
+  def run_failure_label(run)
+    if (kind = run_failure_kind(run)) then t("runs.failure_kinds.#{kind}")
+    elsif run.failed? then run.error_message.to_s.truncate(70).presence
+    elsif run.interrupted? then t("runs.failure_kinds.interrupted")
+    end
+  end
+
+  # A failure a second try usually fixes (a timeout, a rate limit, an interruption): the list
+  # offers Retry on its row. A rejected key or a bug won't pass again, so it doesn't.
+  def run_retry_inline?(run)
+    run.retryable? && !run.purged? && (run.interrupted? || %w[timeout rate_limited].include?(run_failure_kind(run)))
   end
 
   def run_needs_connection?(run)
