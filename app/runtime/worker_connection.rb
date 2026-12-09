@@ -45,6 +45,9 @@ module Runtime
     # dropped (args_omitted) but the run still suspends: a hold is never lost.
     MAX_HELD_BYTES = 64 * 1024
     HOLDS = %w[approval input].freeze
+    # Events, messages and usage lines one run may send in all (each is capped in size on its own).
+    # Past it the run fails and the worker is told to stop: package code can't fill the database.
+    MAX_LINES = 10_000
 
     class Closed < StandardError; end
 
@@ -54,7 +57,7 @@ module Runtime
     attr_reader :shell
 
     def initialize(socket, version_id:, concurrency: 1, backend: nil, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new,
-      write_timeout: WRITE_TIMEOUT, grace: GRACE, token_broker: TokenBroker.default, memory: false, outputs: false)
+      write_timeout: WRITE_TIMEOUT, grace: GRACE, token_broker: TokenBroker.default, memory: false, outputs: false, max_lines: MAX_LINES)
       @socket = socket
       @memory_broker = MemoryBroker.new(version_id:, declared: memory, broadcaster:, log:)
       @output_broker = OutputBroker.new(version_id:, declared: outputs, broadcaster:, log:)
@@ -73,6 +76,9 @@ module Runtime
       @cancelled = Set.new
       # Held runs: out of their slot, still open in the worker until a decision (#resume) or a cancel.
       @suspended = Set.new
+      # Lines counted per run (MAX_LINES), seeded from the database the first time a run speaks here.
+      @lines = {}
+      @max_lines = max_lines
       @last_pong = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
 
@@ -224,7 +230,7 @@ module Runtime
     rescue IOError, SystemCallError, Async::TimeoutError # the worker went away: its supervisor interrupts the run
       nil
     ensure
-      [@inboxes, @claimed, @sent, @cancelled].each { it.delete(run_id) }
+      [@inboxes, @claimed, @sent, @cancelled, @lines].each { it.delete(run_id) }
     end
 
     def send_cancel(run_id)
@@ -281,6 +287,7 @@ module Runtime
 
       run = Run.find_by(id: run_id, package_version_id: @version_id, status: Run::IN_WORKER)
       return unless run
+      return too_many_lines(run) if message["type"] != "result" && over_lines?(run)
 
       case message["type"]
       when "event" then event(run, message)
@@ -289,6 +296,27 @@ module Runtime
       when "usage" then usage(run, message)
       when "result" then result(run, message, writes)
       end
+    end
+
+    def over_lines?(run)
+      @lines[run.id] ||= run.events.count + run.messages.count + run.usage_records.count
+      (@lines[run.id] += 1) > @max_lines
+    end
+
+    # The run passed the line cap: it fails (its staged memory and upload dropped), its execute ends,
+    # and the worker is told to stop; whatever it says about the run later is dropped (#route).
+    def too_many_lines(run)
+      @staged.delete(run.id)
+      @output_broker.drop(run.id)
+      @suspended.delete(run.id)
+      error = "too_many_lines: the run sent more than #{@max_lines} events, messages and usage lines"
+      return unless run.finish!("failed", error:, broadcaster: @broadcaster)
+
+      @log.error("run.too_many_lines", run_id: run.id, package_version_id: @version_id, count: @max_lines)
+      @inboxes[run.id]&.push(:result)
+      Sync { write({"type" => "cancel", "run_id" => run.id}) }
+    rescue IOError, SystemCallError, Async::TimeoutError # the worker went away
+      nil
     end
 
     # The run a worker line is about: colmena-worker echoes the id as a string ("42"), so a
