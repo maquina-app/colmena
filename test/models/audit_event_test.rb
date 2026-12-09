@@ -15,7 +15,11 @@ class AuditEventTest < ColmenaTest
 
   test "package approvals and refusals read in es and en" do
     version = package_versions(:triage_150)
-    record = ->(action, data) { AuditEvent.record!(actor: users(:maintainer), action:, subject: version, data:) }
+    # A minute apart: a repeated refusal within one is recorded once.
+    record = ->(action, data) do
+      travel 61.seconds
+      AuditEvent.record!(actor: users(:maintainer), action:, subject: version, data:)
+    end
     cases = {
       record.call("package.warnings_acknowledged", {self_approved: true}) =>
         {"es" => ["Mario Maintainer aprobó support-triage-1.5.0", "Autoaprobada: nadie más podía aprobar"],
@@ -88,5 +92,19 @@ class AuditEventTest < ColmenaTest
     assert_equal 1, second_page.size
     refute last
     assert_equal :fail, first_page.first.state
+  end
+
+  test "a repeated refusal is recorded once a minute per actor and subject" do
+    version = package_versions(:triage_150)
+    3.times { refute version.decline!(by: users(:maintainer)) }
+    assert_equal 1, AuditEvent.where(action: "package.decline_refused").count
+
+    refute version.acknowledge!(by: users(:maintainer))
+    assert_equal 1, AuditEvent.where(action: "package.acknowledgement_refused").count, "another action counts apart"
+
+    travel 61.seconds
+    refute version.decline!(by: users(:maintainer))
+    assert_equal 2, AuditEvent.where(action: "package.decline_refused").count
+    assert_equal :fail, AuditEvent.where(action: "package.decline_refused").last.state
   end
 end

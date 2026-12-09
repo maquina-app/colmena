@@ -66,12 +66,13 @@ class AuditEvent < ActiveRecord::Base
     memory.cleared
     run.output_downloaded
   ].freeze
+  # Refusals a person can repeat by resubmitting a form: one per actor, action and subject per
+  # REFUSAL_WINDOW (#record!), so a loop of refused clicks can't bury the log.
+  REFUSALS = %w[package.acknowledgement_refused package.decline_refused package.activation_refused package.binding_refused].freeze
+  REFUSAL_WINDOW = 1.minute
   # What went wrong: shown in chile. A revocation or a removal is a choice someone made, not a
   # failure, so it reads like every other entry.
-  FAILURES = %w[
-    sign_in.failures sign_in.locked password.change_session_ended
-    package.acknowledgement_refused package.decline_refused package.activation_refused package.binding_refused
-  ].freeze
+  FAILURES = (%w[sign_in.failures sign_in.locked password.change_session_ended] + REFUSALS).freeze
   # What needs a person to act: shown in rosa.
   WAITING = %w[mcp_server.sign_in_expired].freeze
   # Keys memory.cleared's detail lists before "and N more".
@@ -98,8 +99,11 @@ class AuditEvent < ActiveRecord::Base
   # Events this person did or that were done to them (their data export).
   scope :involving, ->(user) { where(actor: user).or(where(subject: user)) }
 
+  # The new event, or nil for a refusal already recorded for the same actor and subject within
+  # REFUSAL_WINDOW.
   def self.record!(actor:, action:, subject:, data: {})
     raise ArgumentError, "unknown audit action: #{action.inspect}" unless ACTIONS.include?(action)
+    return if REFUSALS.include?(action) && where(actor:, action:, subject:, created_at: REFUSAL_WINDOW.ago..).exists?
 
     create!(actor:, action:, subject:, data:)
   end
