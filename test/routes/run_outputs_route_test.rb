@@ -26,7 +26,7 @@ class RunOutputsRouteTest < RouteTest
     run = run_with_outputs
     owner = users(:owner)
     {"es" => ["Archivos", "Descargar", "Vista previa", "Se muestran los primeros 64 KB", "Guardó report.html (12.0 KB)"],
-     "en" => ["Outputs", "Download", "Preview", "Showing the first 64 KB", "Saved report.html (12.0 KB)"]}.each do |locale, words|
+     "en" => ["Files", "Download", "Preview", "Showing the first 64 KB", "Saved report.html (12.0 KB)"]}.each do |locale, words|
       owner.update_column(:locale, locale)
       sign_in_as owner if locale == "es"
       get "/runs/#{run.id}/outputs"

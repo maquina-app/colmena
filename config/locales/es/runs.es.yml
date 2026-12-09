@@ -112,7 +112,7 @@ es:
       still_going: "La ejecución sigue en curso; pueden llegar más archivos."
       empty:
         title: "Sin archivos"
-        body: "Los agentes que declaran capabilities.outputs guardan archivos con Colmena.output."
+        body: "Esta ejecución no guardó archivos."
       bytes:
         one: "1 B"
         other: "%{count} B"
@@ -171,8 +171,10 @@ es:
       permissions: "Permisos"
       environment: "Entorno"
       environment_value: "Proceso aislado (%{backend}), usuario %{user}"
+      environment_plain: "Aislado del servidor"
       decisions: "Decisiones"
       no_decisions: "Ninguna todavía"
+      no_decisions_finished: "Ninguna"
       retry_of: "Reintento de"
       delivery: "Envío"
       delivery_statuses:

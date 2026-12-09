@@ -41,7 +41,7 @@ en:
       webhook: "Webhook %{trigger}"
       from_trigger: "%{line}, from the trigger %{trigger}"
       untrusted: "%{line}, untrusted input"
-      manual: "By hand, %{name}"
+      manual: "%{name}, by hand"
       retry: "Retry of %{run}, %{name}"
     duration:
       seconds: "%{s} s"
@@ -98,7 +98,7 @@ en:
       steps: "Steps"
       conversation: "Conversation"
       input: "Input and result"
-      outputs: "Outputs"
+      outputs: "Files"
     outputs:
       columns:
         name: "Name"
@@ -112,7 +112,7 @@ en:
       still_going: "The run is still going; more files may arrive."
       empty:
         title: "No files"
-        body: "Agents that declare capabilities.outputs save files with Colmena.output."
+        body: "This run saved no files."
       bytes:
         one: "1 B"
         other: "%{count} B"
@@ -171,8 +171,10 @@ en:
       permissions: "Permissions"
       environment: "Sandbox"
       environment_value: "Isolated process (%{backend}), user %{user}"
+      environment_plain: "Kept apart from the server"
       decisions: "Decisions"
       no_decisions: "None yet"
+      no_decisions_finished: "None"
       retry_of: "Retry of"
       delivery: "Delivery"
       delivery_statuses:

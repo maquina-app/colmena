@@ -20,7 +20,7 @@
     <% end %>
     <%== render("components/facts/item", locals: {term: t("runs.facts.cost"), body: cost}) %>
     <%== render("components/facts/item", locals: {term: t("runs.facts.permissions"), value: capability_words(run.package_version)}) %>
-    <%== render("components/facts/item", locals: {term: t("runs.facts.environment"), value: run.sandbox_backend.present? ? t("runs.facts.environment_value", backend: run.sandbox_backend, user: worker_user) : t("runs.facts.none")}) %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.environment"), value: run_environment(run)}) %>
     <% decisions = capture_erb do %>
       <span id="decisions">
         <% if run.decisions.any? %>
@@ -28,7 +28,7 @@
             <span data-runs-part="line"><%= decision_line(decision) %></span>
           <% end %>
         <% else %>
-          <span data-runs-part="muted"><%= t("runs.facts.no_decisions") %></span>
+          <span data-runs-part="muted"><%= t(run.finished? ? "runs.facts.no_decisions_finished" : "runs.facts.no_decisions") %></span>
         <% end %>
       </span>
     <% end %>

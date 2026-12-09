@@ -115,6 +115,15 @@ module RunsHelper
   def delimited(number) = ActiveSupport::NumberHelper.number_to_delimited(number.to_i)
 
   # "42 s", "2 min 14 s", "1 h 3 min"; "—" for nil.
+  # The Entorno fact in plain words; who keeps the server (Policy :manage_packages) also gets the
+  # backend and the OS user, which only they can act on.
+  def run_environment(run)
+    return t("runs.facts.none") if run.sandbox_backend.blank?
+    return t("runs.facts.environment_plain") unless can?(:manage_packages)
+
+    t("runs.facts.environment_value", backend: run.sandbox_backend, user: worker_user)
+  end
+
   # The Duración fact: how long it took, or for a run still going, how long so far.
   def run_duration_fact(run)
     return run_duration(run.duration) if run.duration || run.started_at.nil?
@@ -232,11 +241,20 @@ module RunsHelper
 
   def pretty_json(value) = JSON.pretty_generate(value)
 
-  # The run's facts: "Itzel Moreno aprobó a las 10:42", "… rechazó a las 10:42: “reason”".
+  # A conversation message that is a JSON object or array (the run's input), laid out to read;
+  # nil for plain text.
+  def message_json(content)
+    value = JSON.parse(content.to_s)
+    pretty_json(value) if value.is_a?(Hash) || value.is_a?(Array)
+  rescue JSON::ParserError
+    nil
+  end
+
+  # The run's facts: "Itzel Moreno aprobó reply_to_ticket a las 10:42", "… rechazó … a las 10:42: “reason”".
   def decision_line(decision)
     time = decision.decided_at.in_time_zone.strftime("%H:%M")
     name = decision.user&.display_name || t("team.former_member")
-    line = t("runs.decisions.#{decision.kind}", name:, time:)
+    line = t("runs.decisions.#{decision.kind}", name:, time:, tool: decision.tool)
     decision.reason.present? ? t("runs.decisions.with_reason", line:, reason: decision.reason) : line
   end
 

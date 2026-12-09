@@ -11,7 +11,7 @@ const UNITS = [["day", DAY], ["hour", 60 * 60], ["minute", 60], ["second", 1]]
 export default class extends Controller {
   connect() {
     this.serverText = this.element.textContent
-    this.format = new Intl.RelativeTimeFormat(document.documentElement.lang, { numeric: "auto", style: "short" })
+    this.format = new Intl.RelativeTimeFormat(document.documentElement.lang, { numeric: "auto", style: "long" })
     this.refresh()
     this.interval = setInterval(() => this.refresh(), 30_000)
   }

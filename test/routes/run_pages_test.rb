@@ -145,6 +145,28 @@ class RunPagesTest < RouteTest
     assert_equal 1, last_response.body.scan(%(data-state="wait")).size, "the pending hold still waits for a person"
   end
 
+  test "a finished run with no decisions says Ninguna, a JSON message reads laid out, and a decision names its tool" do
+    run = finished_run
+    run.record_message!(position: 3, role: "user", content: %({"ticket":7,"tags":["export"]}))
+    sign_in_as users(:owner)
+    get "/runs/#{run.id}/conversation"
+    body = last_response.body
+    assert_includes body, %(<pre data-agents-part="code">{\n  &quot;ticket&quot;: 7,)
+    assert_includes body, %(<span data-runs-part="message">Ticket &lt;EMAIL_1&gt;</span>), "plain text stays as it is"
+    assert_includes body, %(<span data-runs-part="muted">Ninguna</span>)
+  end
+
+  test "the environment reads plainly; who keeps the server also sees the sandbox and its user" do
+    run = finished_run
+    sign_in_as users(:maintainer)
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, "Proceso aislado (landlock), usuario"
+    sign_in_as users(:operator)
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, "Aislado del servidor"
+    refute_includes last_response.body, "landlock"
+  end
+
   test "a done run that lost a tool says so beside Terminada, on its page and in the list, in es and en" do
     run = finished_run
     owner = users(:owner)
@@ -193,7 +215,7 @@ class RunPagesTest < RouteTest
     body = last_response.body
     ["Started on version 1.4.0", "Thought about the next step", "1,200 → 85 tokens, 1.4 s", %(Used <span data-mono="true">search_tickets</span>), "3 tickets",
       %(Asked for permission to use <span data-mono="true">reply_to_ticket</span>), "reply_to_ticket writes.", "Cancelled: it passed the $0.50 USD cost limit",
-      "Cancelled: it passed the 10 min limit", "Finished", "gpt-5", "via OpenAI", "$0.007 USD", "Isolated process (landlock)"].each do |text|
+      "Cancelled: it passed the 10 min limit", "Finished", "gpt-5", "via OpenAI", "$0.007 USD", "Kept apart from the server"].each do |text|
       assert_includes body, text
     end
     assert_includes body, %(id="run-events")
@@ -339,13 +361,13 @@ class RunPagesTest < RouteTest
       Decision.record!(run:, user: operator, kind: "decline", held_event_id: run.pending_hold.id, reason: "Ya se respondió")
     end
     get "/runs/#{run.id}"
-    assert_includes last_response.body, "Olga Operator rechazó a las 10:42: “Ya se respondió”"
+    assert_includes last_response.body, "Olga Operator rechazó reply_to_ticket a las 10:42: “Ya se respondió”"
     assert_includes last_response.body, "Olga Operator rechazó; siguió desde la conversación guardada"
     refute_includes last_response.body, %(action="/runs/#{run.id}/decisions")
 
     operator.update_column(:locale, "en")
     get "/runs/#{run.id}"
-    assert_includes last_response.body, "Olga Operator declined at 10:42: “Ya se respondió”"
+    assert_includes last_response.body, "Olga Operator declined reply_to_ticket at 10:42: “Ya se respondió”"
   ensure
     Colmena::Broadcaster.unsubscribe("worker:#{run.package_version_id}", channel) if channel
   end
