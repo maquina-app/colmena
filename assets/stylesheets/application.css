@@ -746,6 +746,7 @@
   [data-runs-part="num"] { font-variant-numeric: tabular-nums; }
   [data-runs-part="small"] { font-size: 12px; }
   [data-runs-part="muted"] { color: var(--muted-foreground); }
+  [data-runs-part="outputs"] + [data-runs-part="muted"] { margin-top: 12px; }
   [data-runs-part="pager"] { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding-top: 12px; font-size: 13px; color: var(--muted-foreground); }
   [data-runs-part="pager-buttons"] { display: flex; gap: 8px; }
   [data-runs-part="head"] { margin-bottom: 16px; }
@@ -877,7 +878,8 @@
   [data-triggers-part="delivery"] legend { float: left; width: 100%; margin-bottom: 4px; }
   [data-triggers-part="delivery"] [data-component="field"] { margin-top: 0; }
   [data-triggers-part="choice"] { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-  [data-triggers-part="choice"] input { width: 16px; height: 16px; margin-top: 3px; accent-color: var(--primary); }
+  [data-triggers-part="choice"] input { flex: none; width: 16px; height: 16px; margin-top: 3px; accent-color: var(--primary); }
+  [data-triggers-part="choice"]:has(input:disabled) { cursor: not-allowed; color: var(--muted-foreground); }
   [data-triggers-part="choice"] > span { display: flex; flex-direction: column; gap: 2px; }
 
   [data-triggers-part="saved-secret"] { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
