@@ -15,6 +15,13 @@ module ApplicationHelper
     [zone.tr("_", " "), ("UTC#{offset.tr("-", "−")}" if offset)].compact.join(" · ")
   end
 
+  # The zones for a select, ordered by the offset each has today, as their labels show it:
+  # ActiveSupport lists them by standard time, so in a DST season Adelaide (+10:30) came before
+  # Darwin (+09:30).
+  def time_zones_by_offset
+    User::TIME_ZONES.sort_by { [ActiveSupport::TimeZone[it]&.now&.utc_offset.to_i, it] }
+  end
+
   # The import map, modulepreload links and the entry-point import, for the layout's <head>.
   def javascript_importmap_tags(entry = "application") = Colmena::Importmap.current.tags(entry)
 

@@ -38,6 +38,13 @@ class SetupRouteTest < RouteTest
     assert_equal 1, User.count
   end
 
+  test "the time zone select is in the order its offsets read today" do
+    get "/setup"
+    offsets = last_response.body.scan(/<option value="[^"]+"[^>]*>[^<]* · UTC([−+]\d\d):(\d\d)</).map { |h, m| h.tr("−", "-").to_i * 60 + (h.start_with?("−") ? -m.to_i : m.to_i) }
+    assert_operator offsets.size, :>, 100
+    assert_equal offsets.sort, offsets
+  end
+
   test "a token pasted with spaces or a line break around it still claims the instance" do
     post "/setup", owner_params(token: "  #{TOKEN}\n"), SAME_ORIGIN
 

@@ -52,7 +52,7 @@
     <%== render("components/field", locals: {label: t("setup.locale"), id: "locale", body: locale, error: locale_error}) %>
     <% time_zone = capture_erb do %>
       <select data-component="select" required id="time_zone" name="time_zone" data-controller="time-zone" data-time-zone-guess-value="<%= user.errors.empty? %>"<% if focus == :time_zone %> autofocus<% end %><% if time_zone_error %> aria-invalid="true" aria-describedby="time_zone-error"<% end %>>
-        <% User::TIME_ZONES.each do |zone| %>
+        <% time_zones_by_offset.each do |zone| %>
           <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= time_zone_label(zone) %></option>
         <% end %>
       </select>

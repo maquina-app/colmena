@@ -41,7 +41,7 @@
     <% error = errors[:time_zone].first %>
     <% control = capture_erb do %>
       <select data-component="select" required id="invitation-time-zone" name="time_zone" data-controller="time-zone" data-time-zone-guess-value="<%= errors.empty? %>"<% if error %> aria-invalid="true" aria-describedby="invitation-time-zone-error"<% end %>>
-        <% User::TIME_ZONES.each do |zone| %>
+        <% time_zones_by_offset.each do |zone| %>
           <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= time_zone_label(zone) %></option>
         <% end %>
       </select>
