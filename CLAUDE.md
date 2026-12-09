@@ -58,6 +58,7 @@ They are skills, not agent types: as a `subagent_type` they fail with "Agent typ
 - **Herb's `SecurityValidator` is fatal at boot**: ERB in an attribute name or an unquoted value is a boot error. Quote every attribute value.
 - **Tailwind compiles only class names written out in full**: never interpolate one from an ERB variable.
 - Turbo 8 prefetches a link on hover with `X-Sec-Purpose: prefetch`, so a GET with a side effect (`GET /runs` clearing the top bar's failure count) must skip that header or hovering triggers it.
+- Turbo renders a 422 form response by morphing, which never honours `autofocus`: `application.js` focuses `[autofocus][aria-invalid='true']` on `turbo:render`. A `loading="lazy"` turbo-frame with no height never intersects and never loads (`#cron-preview` keeps its `min-height`).
 - A refresh morph strips a modal `<dialog>`'s `open` without `close()`, leaving it hidden in the top layer and the page inert: `application.js` closes `dialog:modal` on `turbo:before-render`, so open dialogs only with `command="show-modal"` or `showModal()`.
 - Every layout renders `<html lang="<%= I18n.locale %>">`: Turbo drops `lang` when the incoming page has none.
 - **I18n and `Time.zone` are fiber-local** (`isolation_level = :fiber`). Set them only inside the per-request `I18n.with_locale { Time.use_zone { … } }` wrapper, or locale leaks across requests on the reactor.
