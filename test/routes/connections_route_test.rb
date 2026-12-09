@@ -71,7 +71,7 @@ class ConnectionsRouteTest < RouteTest
     sign_in_as users(:owner)
     server = mcp_servers(:files)
     stale = server.command_digest
-    server.update_column(:command, "npx -y something-else")
+    server.update!(command: "npx -y something-else")
     put "/mcp_servers/#{server.id}/stdio_approval", {"command_digest" => stale}, SAME_ORIGIN
 
     assert_equal 422, last_response.status

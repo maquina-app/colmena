@@ -8,7 +8,7 @@ Dir[Colmena.root.join("app/models/**/*.rb")].each { |file| require file }
 # on the model that owns its table. A column that is sensitive-sounding but safe goes in
 # EXEMPT with the reason.
 class SensitiveColumnsTest < ColmenaTest
-  SENSITIVE = /email|phone|name|address|birth|curp|rfc|token|secret|key|password|credential|payload|transcript|prompt|body|input|output/i
+  SENSITIVE = /email|phone|name|address|birth|curp|rfc|token|secret|key|password|credential|payload|transcript|prompt|body|input|output|url|command/i
   INTERNAL_TABLES = %w[schema_migrations ar_internal_metadata].freeze
 
   # "table.column" => "why it is safe in plaintext"
@@ -45,7 +45,11 @@ class SensitiveColumnsTest < ColmenaTest
     "run_outputs.name" => "identifier package code chooses, [a-z0-9_.-]{1,80}; plaintext for the unique index",
     "triggers.trusted_input" => "a flag",
     "mcp_connections.token_endpoint" => "public URL from server metadata",
-    "mcp_authorizations.token_endpoint" => "public URL from server metadata"
+    "mcp_authorizations.token_endpoint" => "public URL from server metadata",
+    "mcp_servers.command_digest" => "keyed HMAC of the command, not reversible",
+    "triggers.delivery_url_hint" => "the masked hint of the encrypted delivery_url",
+    "settings.public_url" => "the instance's own address, sent in every link it emails",
+    "provider_configs.base_url" => "a provider's API endpoint, credentials live in the Secret"
   }.freeze
 
   test "sensitive columns are encrypted" do

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000060) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000070) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -161,6 +161,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000060) do
     t.integer "approved_stdio_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "command_digest"
     t.index ["approved_stdio_by_id"], name: "index_mcp_servers_on_approved_stdio_by_id"
     t.index ["created_by_id"], name: "index_mcp_servers_on_created_by_id"
     t.index ["name"], name: "index_mcp_servers_on_name", unique: true
