@@ -2,4 +2,4 @@
     so it can't say who sent it. %>
 <h1><%= t("invitations.gone.title") %></h1>
 <p data-auth-part="lede"><%= t("invitations.gone.body", hours: Invitation::LIFETIME.in_hours.to_i) %></p>
-<p><a href="/session/new"><%= t("invitations.gone.sign_in") %></a></p>
+<p data-auth-part="foot"><a href="/session/new"><%= t("invitations.gone.sign_in") %></a></p>

@@ -32,7 +32,7 @@ class RackAttackTest < RouteTest
     assert_equal 429, last_response.status
     assert_equal "text/html; charset=utf-8", last_response.headers["content-type"]
     assert_includes last_response.body, "Demasiados intentos"
-    assert_includes last_response.body, %(<h1 lang="en">Too many attempts</h1>)
+    assert_includes last_response.body, %(<h1>Demasiados intentos <span lang="en">· Too many attempts</span></h1>)
     assert_includes last_response.body, %(<script type="importmap" data-turbo-track="reload">), "Turbo shows the page only when its tracked head matches"
     assert last_response.headers["retry-after"].to_i.positive?
   end

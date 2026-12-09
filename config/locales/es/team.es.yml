@@ -206,6 +206,7 @@ es:
     show:
       title: "Únete a %{team}"
       lede: "%{inviter} te invitó con el rol %{role}. Crea tu cuenta para entrar."
+      lede_unnamed: "Te invitaron con el rol %{role}. Crea tu cuenta para entrar."
       email: "Correo"
       name: "Nombre"
       password: "Contraseña"
@@ -215,7 +216,7 @@ es:
       submit: "Crear mi cuenta"
     gone:
       title: "Este enlace ya no sirve."
-      body: "Pide a quien te invitó un enlace nuevo: cada enlace sirve una vez y vence a las %{hours} horas."
+      body: "Pide a quien te invitó un enlace nuevo: cada enlace sirve una vez y dura %{hours} horas."
       sign_in: "¿Ya tienes cuenta? Entra"
   components:
     secret:

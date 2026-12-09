@@ -3,12 +3,15 @@
 <%== render("team/_head", locals: {current: "notifications"}) %>
 
 <% errors = setting.errors %>
+<%# After a 422, application.js focuses the field marked autofocus: the first one in error. %>
+<% first_error = errors.attribute_names.first %>
 <form id="notification-settings" method="post" action="/notification_settings" data-team-part="instance">
   <%== csrf_tag("/notification_settings", "PATCH") %>
   <input type="hidden" name="_method" value="patch">
   <p data-team-part="intro"><%= t("notifications.page.intro") %></p>
 
   <% error = errors[:email_enabled].first %>
+
   <div data-component="field">
     <%# Always sent: "0" when unchecked, the stored value when the box is disabled (no SMTP). %>
     <input type="hidden" name="email_enabled" value="<%= (!smtp && setting.email_enabled?) ? "1" : "0" %>">
@@ -27,6 +30,7 @@
   <% NotificationSetting::CHANNELS.each do |channel| %>
     <% id = "notify-#{channel}" %>
     <% error = errors[:"#{channel}_webhook_url"].first %>
+    <% focus = first_error == :"#{channel}_webhook_url" %>
     <% hint = setting.webhook_hint(channel) %>
     <% if hint && !error %>
       <div data-component="field" data-controller="reveal">
@@ -45,7 +49,7 @@
       </div>
     <% else %>
       <% control = capture_erb do %>
-        <input data-component="input" data-mono="true" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>"<% if error %> autofocus aria-invalid="true" aria-describedby="<%= id %>-hint <%= id %>-error"<% end %>>
+        <input data-component="input" data-mono="true" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>"<% if focus %> autofocus<% end %><% if error %> aria-invalid="true" aria-describedby="<%= id %>-hint <%= id %>-error"<% end %>>
       <% end %>
       <%== render("components/field", locals: {label: t("notifications.page.webhook.#{channel}"), id:, body: control, hint: (t("notifications.page.paste_again") if error), error:}) %>
     <% end %>
@@ -61,8 +65,10 @@
   </div>
 
   <% error = errors[:reminder_minutes].first %>
+
+  <% focus = first_error == :reminder_minutes %>
   <% control = capture_erb do %>
-    <select data-component="select" id="notify-reminder" name="reminder_minutes" data-team-part="narrow"<% if error %> autofocus aria-invalid="true" aria-describedby="notify-reminder-error"<% end %>>
+    <select data-component="select" id="notify-reminder" name="reminder_minutes" data-team-part="narrow"<% if focus %> autofocus<% end %><% if error %> aria-invalid="true" aria-describedby="notify-reminder-error"<% end %>>
       <% NotificationSetting::REMINDERS.each do |minutes| %>
         <option value="<%= minutes %>"<% if minutes == setting.reminder_minutes %> selected<% end %>><%= t("notifications.page.reminders.minutes_#{minutes}") %></option>
       <% end %>
@@ -76,7 +82,7 @@
 <div data-team-part="foot">
   <form method="post" action="/notification_settings/tests" data-agents-part="inline">
     <%== csrf_tag("/notification_settings/tests") %>
-    <%== render("components/button", locals: {label: t("notifications.page.test"), variant: "outline", type: "submit"}) %>
+    <button type="submit" data-component="button" data-variant="outline" aria-describedby="notify-test-hint"><%= t("notifications.page.test") %></button>
   </form>
   <button type="submit" form="notification-settings" data-component="button" data-variant="primary"><%= t("notifications.page.save") %></button>
 </div>

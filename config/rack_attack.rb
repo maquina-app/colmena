@@ -121,10 +121,9 @@ THROTTLED_PAGE = <<~HTML
     </head>
     <body class="min-h-screen bg-background text-foreground">
       <main data-layout-part="auth" data-width="narrow">
-        <h1>Demasiados intentos</h1>
-        <p data-auth-part="lede">Espera unos minutos y vuelve a intentarlo.</p>
-        <h1 lang="en">Too many attempts</h1>
-        <p data-auth-part="lede" lang="en">Wait a few minutes and try again.</p>
+        <h1>%{es_title} <span lang="en">· %{en_title}</span></h1>
+        <p data-auth-part="lede">%{es_body}</p>
+        <p data-auth-part="lede" lang="en">%{en_body}</p>
       </main>
     </body>
   </html>
@@ -134,7 +133,8 @@ Rack::Attack.throttled_responder = lambda do |request|
   status, headers, body = Rack::Attack::Configuration::DEFAULT_THROTTLED_RESPONDER.call(request)
   next [status, headers, body] unless request.get_header("HTTP_ACCEPT").to_s.include?("text/html")
 
-  page = format(THROTTLED_PAGE, importmap: Colmena::Importmap.current.tags("application"))
+  text = %i[es en].flat_map { |locale| [[:"#{locale}_title", I18n.t("throttled.title", locale:)], [:"#{locale}_body", I18n.t("throttled.body", locale:)]] }.to_h
+  page = format(THROTTLED_PAGE, importmap: Colmena::Importmap.current.tags("application"), **text)
   [status, headers.merge("content-type" => "text/html; charset=utf-8"), [page]]
 end
 

@@ -206,6 +206,7 @@ en:
     show:
       title: "Join %{team}"
       lede: "%{inviter} invited you as %{role}. Create your account to sign in."
+      lede_unnamed: "You were invited as %{role}. Create your account to sign in."
       email: "Email"
       name: "Name"
       password: "Password"

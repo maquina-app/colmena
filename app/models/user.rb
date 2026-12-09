@@ -39,6 +39,7 @@ class User < ActiveRecord::Base
   has_one :password_reset, dependent: :delete
 
   scope :active, -> { where(deactivated_at: nil) }
+  scope :owners_first, -> { order(Arel.sql("role = 'owner' DESC"), :created_at) }
   # Who may approve a version someone else uploaded (PackageVersion#approvable_by?).
   scope :approvers, -> { active.where(role: %w[owner maintainer]) }
 
