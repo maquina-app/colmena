@@ -2,6 +2,8 @@
 
 *Your team's agents, at home. · Los agentes de tu equipo, en casa.*
 
+**[Website](https://maquina.app/colmena/)** · **[Documentation](https://maquina.app/documentation/colmena/)**
+
 Colmena is a self-hosted web app for a small team. You upload agents packaged as `.nexo` files, bind your own model providers, secrets and MCP servers to them, and run them by hand, on a schedule or from a webhook. When an agent wants to do something that needs a person (write, run a command, pay), the run waits in the Inbox until someone approves or declines it. Your hive, your keys, your server.
 
 What it does today:
@@ -15,6 +17,8 @@ What it does today:
 - **Operations.** Nightly backups, key rotation, run retention, an audit log, and a Doctor page and command that check the instance.
 
 ## Guides
+
+The full documentation lives at [maquina.app/documentation/colmena](https://maquina.app/documentation/colmena/): [getting started](https://maquina.app/documentation/colmena/getting-started/), [deploy](https://maquina.app/documentation/colmena/deploy/), [security](https://maquina.app/documentation/colmena/security/) and [writing a package](https://maquina.app/documentation/colmena/writing-packages/). The same guides are in this repository:
 
 - [User guide](docs/user-guide.md): setup, team, connections, packages, runs, the Inbox, triggers and costs.
 - [Package author guide](docs/package-author-guide.md): writing, testing and packing an agent with `nexo-pack`, and what each intake finding means.
