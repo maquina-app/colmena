@@ -71,6 +71,7 @@ class TeamRouteTest < RouteTest
     patch "/settings", {"team_name" => "Equipo Maquina", "default_locale" => "es", "public_url" => "colmena"}, SAME_ORIGIN
     assert_equal 422, last_response.status
     assert_includes last_response.body, "Escribe la dirección completa, como https://colmena.example.com."
+    assert_match(/id="setting-public-url"[^>]* autofocus aria-invalid="true"/, last_response.body)
     assert_includes last_response.body, "los respaldos de la base de datos no la incluyen"
   end
 

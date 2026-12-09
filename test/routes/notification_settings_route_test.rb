@@ -46,7 +46,7 @@ class NotificationSettingsRouteTest < RouteTest
     assert_includes last_response.body, %(id="notify-teams-error")
     assert_includes last_response.body, "Usa una dirección https."
     assert_includes last_response.body, "Pégala de nuevo: por seguridad, una dirección rechazada no se vuelve a mostrar."
-    assert_includes last_response.body, %(aria-describedby="notify-teams-hint notify-teams-error")
+    assert_includes last_response.body, %(autofocus aria-invalid="true" aria-describedby="notify-teams-hint notify-teams-error")
     assert_includes last_response.body, "La prueba usa lo guardado"
   end
 

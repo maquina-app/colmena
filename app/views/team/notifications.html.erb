@@ -45,7 +45,7 @@
       </div>
     <% else %>
       <% control = capture_erb do %>
-        <input data-component="input" data-mono="true" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>"<% if error %> aria-invalid="true" aria-describedby="<%= id %>-hint <%= id %>-error"<% end %>>
+        <input data-component="input" data-mono="true" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>"<% if error %> autofocus aria-invalid="true" aria-describedby="<%= id %>-hint <%= id %>-error"<% end %>>
       <% end %>
       <%== render("components/field", locals: {label: t("notifications.page.webhook.#{channel}"), id:, body: control, hint: (t("notifications.page.paste_again") if error), error:}) %>
     <% end %>
@@ -62,7 +62,7 @@
 
   <% error = errors[:reminder_minutes].first %>
   <% control = capture_erb do %>
-    <select data-component="select" id="notify-reminder" name="reminder_minutes" data-team-part="narrow"<% if error %> aria-invalid="true" aria-describedby="notify-reminder-error"<% end %>>
+    <select data-component="select" id="notify-reminder" name="reminder_minutes" data-team-part="narrow"<% if error %> autofocus aria-invalid="true" aria-describedby="notify-reminder-error"<% end %>>
       <% NotificationSetting::REMINDERS.each do |minutes| %>
         <option value="<%= minutes %>"<% if minutes == setting.reminder_minutes %> selected<% end %>><%= t("notifications.page.reminders.minutes_#{minutes}") %></option>
       <% end %>
