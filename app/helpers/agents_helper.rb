@@ -93,13 +93,6 @@ module AgentsHelper
     tools + mcp + hosts
   end
 
-  # The capability_rows tools `version` has and `other` doesn't, as capability_rows names them.
-  def added_capability_rows(version, other)
-    diff = version.diff_against(other)
-    servers = version.surface.mcp.slice(*diff.added_mcp).flat_map { |server, tools| tools.map { "#{server}.#{it}" } }
-    diff.added_capabilities.map(&:last) + servers + diff.added_mcp_tools.map { it.join(".") } + diff.added_hosts.map { "fetch #{it}" }
-  end
-
   # "Pide a una persona", or "—" before the worker read the code.
   def gate_word(gate) = gate ? t("agents.overview.#{gate}") : "—"
 

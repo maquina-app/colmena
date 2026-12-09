@@ -153,6 +153,7 @@ en:
           warnings_acknowledged: "%{actor} approved %{subject}"
           declined: "%{actor} declined %{subject}"
           acknowledgement_refused: "%{actor} was refused approving %{subject}"
+          decline_refused: "%{actor} was refused declining %{subject}"
           activation_refused: "%{actor} was refused activating %{subject}"
           binding_refused: "%{actor} was refused changing the model provider of %{subject}"
           bindings_updated: "%{actor} changed the connections of %{subject}"

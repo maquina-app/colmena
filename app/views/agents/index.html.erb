@@ -24,7 +24,7 @@
             <span data-row-list-part="sub"><%= package.description %></span>
           <% end %>
         </td>
-        <td data-mono="true" data-agents-part="nowrap" data-label="<%= t("agents.columns.version") %>"><%= shown&.version %></td>
+        <td data-agents-part="nowrap" data-label="<%= t("agents.columns.version") %>"><span data-mono="true"><%= shown&.version %></span></td>
         <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label: t("agents.status.#{key}")}) %></td>
         <% kinds = starts.fetch(package.id, []) %>
         <% if kinds.any? %>
@@ -36,7 +36,7 @@
         <% if (run = last_runs[package.id]) %>
           <% run_variant, run_label = run_status(run) %>
           <td data-row-list-part="end" data-agents-part="nowrap" data-label="<%= t("agents.columns.last_run") %>">
-            <a href="<%= run_path(run) %>" data-agents-part="last-run"><span data-component="status" data-variant="<%= run_variant %>"><span class="sr-only"><%= run_label %>, </span><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time></span></a>
+            <a href="<%= run_path(run) %>" data-agents-part="last-run"><%== render("components/status", locals: {variant: run_variant, label: run_label}) %> <time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time></a>
           </td>
         <% else %>
           <td data-row-list-part="end" data-muted="true" data-label="<%= t("agents.columns.last_run") %>"><%= t("agents.never") %></td>

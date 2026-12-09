@@ -83,6 +83,7 @@ es:
       delete: "Borrar"
       delete_key: "Borrar %{key}"
       delete_confirm:
+        keep: "Conservar"
         title: "¿Borrar esta clave?"
         body: "se borra de la memoria del agente. No se puede deshacer: la siguiente ejecución ya no la recordará."
         confirm: "Borrar"
@@ -204,7 +205,7 @@ es:
         title: "¿Rechazar %{version}?"
         body: "No se podrá activar. Quien la subió verá tu motivo aquí, en Hallazgos; para seguir, sube otra versión."
         reason: "Motivo (opcional)"
-        hint: "Hasta 500 caracteres."
+        hint: "Hasta %{count} caracteres."
         confirm: "Rechazar %{version}"
       acknowledged: "Aprobada por %{name}, %{date}"
       self_approved: "Autoaprobada por %{name}, %{date}. Nadie más podía aprobar."

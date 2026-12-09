@@ -78,7 +78,7 @@ class AgentPagesTest < RouteTest
 
     AgentMemory.create!(package: packages(:support_triage), key: "k", value: "v", byte_size: 1, trusted: true)
     get "/agents/support-triage/memory"
-    assert_includes last_response.body, %(data-action="submit->confirm#ask" data-confirm-name-param="k")
+    assert_includes last_response.body, %(data-action="submit->confirm#ask" data-confirm-name-param="&quot;k&quot;"), "JSON-quoted: Stimulus parses params, so 1e3 would read 1000"
     assert_includes last_response.body, %(id="delete-key-dialog")
     get "/agents/support-triage/memory/k"
     assert_includes last_response.body, %(id="delete-key-dialog")

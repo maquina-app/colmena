@@ -23,7 +23,7 @@ App.hash_branch("agents") do |r|
 
     # GET /agents/:name: Overview.
     r.get(true) do
-      view "agents/overview", locals: {package:, version: package.active_version || package.default_version, last_run: Run.latest_by_package([package.id])[package.id]}
+      view "agents/overview", locals: {package:, version: package.active_version || package.default_version, last_run: package.latest_run}
     end
 
     # GET /agents/:name/versions.
@@ -132,7 +132,7 @@ App.hash_branch("agents") do |r|
     r.post "declines" do
       next unless (version = managed_version(package))
 
-      flash["notice"] = if version.decline!(by: current_user, reason: r.params["reason"].to_s) then t("agents.notices.declined", version: version.version)
+      flash["notice"] = if version.decline!(by: current_user, reason: r.params["reason"]) then t("agents.notices.declined", version: version.version)
       else t("agents.notices.decline_refused", version: version.version)
       end
       r.redirect agent_path(package, "versions")

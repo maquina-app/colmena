@@ -31,7 +31,7 @@
     <% if can?(:manage_packages) %>
       <% path = memory_path(package, memory.key) %>
       <div data-controller="confirm">
-        <form method="post" action="<%= path %>" data-action="submit->confirm#ask" data-confirm-name-param="<%= memory.key %>">
+        <form method="post" action="<%= path %>" data-action="submit->confirm#ask" data-confirm-name-param="<%= memory.key.to_json %>">
           <%== csrf_tag(path, "DELETE") %>
           <input type="hidden" name="_method" value="delete">
           <%== render("components/button", locals: {label: t("agents.memory.delete"), variant: "destructive", size: "sm", type: "submit", aria_label: t("agents.memory.delete_key", key: memory.key)}) %>

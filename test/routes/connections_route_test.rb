@@ -96,7 +96,7 @@ class ConnectionsRouteTest < RouteTest
     end
     assert_equal 422, last_response.status
     assert_includes last_response.body, "El proveedor rechazó esta llave."
-    assert_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" open)
+    assert_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" aria-describedby="provider-dialog-body" open)
     refute_includes last_response.body, "sk-submitted-key-zzzz"
   end
 
@@ -116,10 +116,10 @@ class ConnectionsRouteTest < RouteTest
 
     post "/providers/#{config.id}/prices", {"model" => "gpt-5-mini", "input" => "abc"}, SAME_ORIGIN
     assert_equal 422, last_response.status
-    assert_includes last_response.body, %(id="provider-#{config.id}-prices" aria-labelledby="provider-#{config.id}-prices-title" open)
+    assert_includes last_response.body, %(id="provider-#{config.id}-prices" aria-labelledby="provider-#{config.id}-prices-title" aria-describedby="provider-#{config.id}-prices-body" open)
     assert_includes last_response.body, %(id="provider-#{config.id}-price-input-error")
     assert_includes last_response.body, %(value="abc")
-    refute_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" open), "a price's errors aren't the add form's"
+    refute_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" aria-describedby="provider-dialog-body" open), "a price's errors aren't the add form's"
 
     price = config.model_prices.sole
     delete "/providers/#{config.id}/prices/#{price.id}", {}, SAME_ORIGIN

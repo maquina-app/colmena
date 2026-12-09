@@ -63,6 +63,23 @@ class PackageVersionTest < ColmenaTest
     assert_includes AuditEvent.where(action: "package.declined").last.detail, "Pide pagar sin límite."
   end
 
+  test "a decline's reason is encrypted, a refused decline is audited, and an approval after one is refused" do
+    version = package_versions(:triage_150)
+    assert_difference -> { AuditEvent.where(action: "package.decline_refused").count }, 1 do
+      refute version.decline!(by: users(:maintainer))
+    end
+    assert_equal({"reason" => "own_upload"}, AuditEvent.where(action: "package.decline_refused").last.data)
+
+    stale = PackageVersion.find(version.id) # an approver who loaded it before the decline landed
+    assert version.decline!(by: users(:owner), reason: "secreto")
+    raw = PackageVersion.connection.select_value("SELECT decline_reason FROM package_versions WHERE id = #{version.id}")
+    refute_includes raw, "secreto"
+
+    assert stale.approvable_by?(users(:owner)), "its in-memory copy still looks undecided"
+    refute stale.acknowledge!(by: users(:owner)), "the decline wins inside the approval's transaction"
+    assert_nil version.reload.acknowledgement
+  end
+
   test "a decline keeps at most MAX_DECLINE_REASON characters" do
     version = package_versions(:triage_150)
     assert version.decline!(by: users(:owner), reason: "x" * 600)

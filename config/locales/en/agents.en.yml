@@ -83,6 +83,7 @@ en:
       delete: "Delete"
       delete_key: "Delete %{key}"
       delete_confirm:
+        keep: "Keep"
         title: "Delete this key?"
         body: "is removed from the agent's memory. This can't be undone: the next run won't remember it."
         confirm: "Delete"
@@ -204,7 +205,7 @@ en:
         title: "Decline %{version}?"
         body: "It can never be activated. Whoever uploaded it sees your reason here, in Findings; to move on, upload another version."
         reason: "Reason (optional)"
-        hint: "Up to 500 characters."
+        hint: "Up to %{count} characters."
         confirm: "Decline %{version}"
       acknowledged: "Approved by %{name}, %{date}"
       self_approved: "Self-approved by %{name}, %{date}. No one else could approve."

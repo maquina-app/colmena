@@ -153,6 +153,7 @@ es:
           warnings_acknowledged: "%{actor} aprobó %{subject}"
           declined: "%{actor} rechazó %{subject}"
           acknowledgement_refused: "Se rechazó que %{actor} aprobara %{subject}"
+          decline_refused: "Se rechazó que %{actor} rechazara %{subject}"
           activation_refused: "Se rechazó que %{actor} activara %{subject}"
           binding_refused: "Se rechazó que %{actor} cambiara el proveedor del modelo de %{subject}"
           bindings_updated: "%{actor} cambió las conexiones de %{subject}"

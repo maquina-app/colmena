@@ -2,7 +2,7 @@
     untrusted input. Locals: version, against (optional: the version to compare with; a row it
     doesn't have reads "Nueva en <version>"). %>
 <% against = locals[:against] %>
-<% added = against ? added_capability_rows(version, against) : [] %>
+<% added = against ? version.added_tool_names(against) : [] %>
 <p data-agents-part="note"><%= version.reflection ? t("agents.overview.reflected") : t("agents.overview.declared") %></p>
 <% rows = capability_rows(version) %>
 <% if rows.any? %>

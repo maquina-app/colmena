@@ -6,7 +6,7 @@
   <% back = version.retired? %>
   <% path = "/agents/#{package.name}/active_version" %>
   <% body = capture_erb do %>
-    <% key = if back then "roll_back_body" elsif active then "dialog_body" else "dialog_body_first" end %>
+    <% key = if back && active then "roll_back_body" elsif active then "dialog_body" else "dialog_body_first" end %>
     <p><%= t("agents.versions.#{key}", version: version.version, active: active&.version) %></p>
   <% end %>
   <% footer = capture_erb do %>
@@ -17,5 +17,5 @@
       <%== render("components/button", locals: {label: t(back ? "agents.versions.roll_back_confirm" : "agents.versions.confirm", version: version.version), variant: "primary", type: "submit"}) %>
     </form>
   <% end %>
-  <%== render("components/dialog", locals: {id: "activate-#{version.id}-dialog", title: t(back ? "agents.versions.roll_back_title" : "agents.versions.dialog_title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now"), open: locals[:open]}) %>
+  <%== render("components/dialog", locals: {id: "activate-#{version.id}-dialog", title: t(back ? "agents.versions.roll_back_title" : "agents.versions.dialog_title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now"), open: (:modal if locals[:open])}) %>
 <% end %>

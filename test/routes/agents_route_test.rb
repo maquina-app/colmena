@@ -224,8 +224,8 @@ class AgentsRouteTest < RouteTest
     assert_equal "/agents/support-triage/versions?activate=1.5.0", last_response.location.sub(%r{\Ahttp://[^/]+}, "")
     follow_redirect!
 
-    assert_match %r{<dialog data-component="dialog" id="activate-#{package_versions(:triage_150).id}-dialog"[^>]* open>}, last_response.body
-    refute_match %r{id="activate-#{package_versions(:triage_132).id}-dialog"[^>]* open>}, last_response.body
+    assert_match %r{<dialog data-component="dialog" id="activate-#{package_versions(:triage_150).id}-dialog"[^>]* open data-dialog-open="modal">}, last_response.body
+    refute_match %r{id="activate-#{package_versions(:triage_132).id}-dialog"[^>]* open[ >]}, last_response.body
   end
 
   test "an owner declines a maintainer's upload with a reason, shown on its findings" do

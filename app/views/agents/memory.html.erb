@@ -38,7 +38,7 @@
         <% if manage %>
           <% path = memory_path(package, memory.key) %>
           <td data-row-list-part="end">
-            <form method="post" action="<%= path %>" data-agents-part="inline" data-action="submit->confirm#ask" data-confirm-name-param="<%= memory.key %>">
+            <form method="post" action="<%= path %>" data-agents-part="inline" data-action="submit->confirm#ask" data-confirm-name-param="<%= memory.key.to_json %>">
               <%== csrf_tag(path, "DELETE") %>
               <input type="hidden" name="_method" value="delete">
               <%== render("components/button", locals: {label: t("agents.memory.delete"), variant: "ghost", size: "sm", type: "submit", aria_label: t("agents.memory.delete_key", key: memory.key)}) %>

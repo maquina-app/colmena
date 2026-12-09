@@ -55,7 +55,7 @@
         <% control = capture_erb do %>
           <textarea data-component="textarea" id="decline-reason" name="reason" rows="3" maxlength="<%= PackageVersion::MAX_DECLINE_REASON %>" aria-describedby="decline-reason-hint"></textarea>
         <% end %>
-        <%== render("components/field", locals: {label: t("agents.findings.decline.reason"), id: "decline-reason", body: control, hint: t("agents.findings.decline.hint")}) %>
+        <%== render("components/field", locals: {label: t("agents.findings.decline.reason"), id: "decline-reason", body: control, hint: t("agents.findings.decline.hint", count: PackageVersion::MAX_DECLINE_REASON)}) %>
       </form>
     <% end %>
     <% footer = capture_erb do %>

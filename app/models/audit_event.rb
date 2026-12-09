@@ -45,6 +45,7 @@ class AuditEvent < ActiveRecord::Base
     package.activated
     package.rolled_back
     package.acknowledgement_refused
+    package.decline_refused
     package.activation_refused
     package.binding_refused
     decision.approved
@@ -65,7 +66,7 @@ class AuditEvent < ActiveRecord::Base
   FAILURES = %w[
     sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
     secret.deleted provider.removed mcp_server.removed mcp_server.sign_in_expired
-    package.acknowledgement_refused package.activation_refused package.binding_refused
+    package.acknowledgement_refused package.decline_refused package.activation_refused package.binding_refused
     standing_approval.revoked trigger.deleted memory.deleted memory.cleared
   ].freeze
   # Keys memory.cleared's detail lists before "and N more".
@@ -116,7 +117,7 @@ class AuditEvent < ActiveRecord::Base
     when "package.bindings_updated" then bindings_detail(values)
     when "package.warnings_acknowledged" then (I18n.t("team.audit.self_approved") if values["self_approved"])
     when "package.declined" then (subject.is_a?(PackageVersion) && subject.decline_reason.present?) ? I18n.t("team.audit.quoted", text: subject.decline_reason) : nil
-    when "package.acknowledgement_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
+    when "package.acknowledgement_refused", "package.decline_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
     when "package.activation_refused" then values["reason"] && I18n.t("agents.versions.blockers.#{values["reason"]}")
     when "decision.declined" then (subject.is_a?(Decision) && subject.reason.present?) ? I18n.t("team.audit.quoted", text: subject.reason) : nil
     when "trigger.updated" then Array(values["changed"]).map { I18n.t("triggers.fields.#{it}") }.join(", ").presence

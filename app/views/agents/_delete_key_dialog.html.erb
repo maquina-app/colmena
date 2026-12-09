@@ -6,4 +6,4 @@
 <% footer = capture_erb do %>
   <button type="button" data-component="button" data-variant="destructive" data-action="confirm#send"><%= t("agents.memory.delete_confirm.confirm") %></button>
 <% end %>
-<%== render("components/dialog", locals: {id: "delete-key-dialog", title: t("agents.memory.delete_confirm.title"), body:, footer:, close_label: t("agents.memory.clear.keep")}) %>
+<%== render("components/dialog", locals: {id: "delete-key-dialog", title: t("agents.memory.delete_confirm.title"), body:, footer:, close_label: t("agents.memory.delete_confirm.keep")}) %>
