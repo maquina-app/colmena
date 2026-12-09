@@ -49,6 +49,11 @@ en:
       list: "Recovery codes"
       copy_all: "Copy all"
       copied: "Copied"
+      download: "Download"
+      file_name: "colmena-recovery-codes.txt"
+      file_title: "Colmena recovery codes · %{team} · %{email}"
+      file_note: "Each code lets you in once if you lose your phone."
+      save_first: "Copy or download them to continue."
       done: "I saved them"
   throttled:
     title: "Too many attempts"

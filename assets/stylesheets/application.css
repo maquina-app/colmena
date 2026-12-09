@@ -437,6 +437,8 @@
   [data-auth-part="codes"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin: 0 0 24px; padding: 16px 20px; list-style: none; font-family: var(--font-mono); font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); }
   [data-auth-part="actions"] { display: flex; flex-direction: column; gap: 8px; }
   [data-auth-part="actions"] [data-component="button"] { width: 100%; }
+  [data-auth-part="save"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  [data-component="button"][aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
   @media (max-width: 480px) {
     [data-auth-part="grid"] { grid-template-columns: 1fr; }

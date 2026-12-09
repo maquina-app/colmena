@@ -85,6 +85,10 @@ class TwoFactorRouteTest < RouteTest
     assert_equal 200, last_response.status
     assert_equal 10, last_response.body.scan(%r{<li>[a-z2-7]{5}-[a-z2-7]{5}</li>}).size
     assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
+    download = last_response.body[%r{href="data:text/plain;charset=utf-8,([^"]+)"[^>]*download="colmena-recovery-codes.txt"}, 1]
+    file = URI.decode_www_form_component(download)
+    assert_includes file, @user.email_address
+    assert_equal 10, file.scan(/^[a-z2-7]{5}-[a-z2-7]{5}$/).size, "the download carries the same codes"
 
     get "/two_factor/recovery_codes"
     assert_equal "/", URI(last_response.location).path, "the codes are shown once"

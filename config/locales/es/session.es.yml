@@ -49,6 +49,11 @@ es:
       list: "Códigos de recuperación"
       copy_all: "Copiar todos"
       copied: "Copiados"
+      download: "Descargar"
+      file_name: "colmena-codigos-de-recuperacion.txt"
+      file_title: "Códigos de recuperación de Colmena · %{team} · %{email}"
+      file_note: "Cada código te deja entrar una vez si pierdes tu teléfono."
+      save_first: "Cópialos o descárgalos para seguir."
       done: "Ya los guardé"
   throttled:
     title: "Demasiados intentos"
