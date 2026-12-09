@@ -103,6 +103,41 @@ end
 
 Rack::Attack.throttled_response_retry_after_header = true
 
+# A browser that hits a limit (ten invitation links an hour from one office's address) gets a page
+# in the app's look and both languages, since the request carries no session to pick one. API and
+# webhook clients keep the gem's plain "Retry later" and its Retry-After (rack-attack 6.8
+# Configuration::DEFAULT_THROTTLED_RESPONDER). The page carries the app's importmap tags: they are
+# Turbo's tracked head, and a form answered by a page without them makes Turbo reload the form
+# instead of showing the 429. SecurityHeaders, outside Rack::Attack, adds their CSP hashes.
+THROTTLED_PAGE = <<~HTML
+  <!DOCTYPE html>
+  <html lang="es">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Colmena</title>
+      <link rel="stylesheet" href="/assets/application.css">
+      %{importmap}
+    </head>
+    <body class="min-h-screen bg-background text-foreground">
+      <main data-layout-part="auth" data-width="narrow">
+        <h1>%{es_title} <span lang="en">· %{en_title}</span></h1>
+        <p data-auth-part="lede">%{es_body}</p>
+        <p data-auth-part="lede" lang="en">%{en_body}</p>
+      </main>
+    </body>
+  </html>
+HTML
+
+Rack::Attack.throttled_responder = lambda do |request|
+  status, headers, body = Rack::Attack::Configuration::DEFAULT_THROTTLED_RESPONDER.call(request)
+  next [status, headers, body] unless request.get_header("HTTP_ACCEPT").to_s.include?("text/html")
+
+  text = %i[es en].flat_map { |locale| [[:"#{locale}_title", I18n.t("throttled.title", locale:)], [:"#{locale}_body", I18n.t("throttled.body", locale:)]] }.to_h
+  page = format(THROTTLED_PAGE, importmap: Colmena::Importmap.current.tags("application"), **text)
+  [status, headers.merge("content-type" => "text/html; charset=utf-8"), [page]]
+end
+
 # Scanners probing for PHP, WordPress and leaked config files.
 SCANNER_PATHS = %r{\.(php|aspx?|jsp|cgi)\z|/wp-(admin|login|content|includes)|/xmlrpc|/\.env|/\.git/}i
 

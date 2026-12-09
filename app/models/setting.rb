@@ -62,8 +62,8 @@ class Setting < ActiveRecord::Base
 
   def public_url_is_http
     uri = URI.parse(public_url)
-    errors.add(:public_url, :invalid) unless uri.is_a?(URI::HTTP) && uri.host.present?
+    errors.add(:public_url, :full_url) unless uri.is_a?(URI::HTTP) && uri.host.present?
   rescue URI::InvalidURIError
-    errors.add(:public_url, :invalid)
+    errors.add(:public_url, :full_url)
   end
 end

@@ -64,20 +64,34 @@ class AuditEvent < ActiveRecord::Base
     memory.cleared
     run.output_downloaded
   ].freeze
+  # What went wrong: shown in chile. A revocation or a removal is a choice someone made, not a
+  # failure, so it reads like every other entry.
   FAILURES = %w[
-    sign_in.failures sign_in.locked invitation.revoked api_token.revoked user.deactivated
-    secret.deleted provider.removed mcp_server.removed mcp_server.sign_in_expired
+    sign_in.failures sign_in.locked
     package.acknowledgement_refused package.decline_refused package.activation_refused package.binding_refused
-    standing_approval.revoked trigger.deleted memory.deleted memory.cleared
   ].freeze
+  # What needs a person to act: shown in rosa.
+  WAITING = %w[mcp_server.sign_in_expired].freeze
   # Keys memory.cleared's detail lists before "and N more".
   KEYS_SHOWN = 20
   PER_PAGE = 50
+  # The audit log's "Área" filter: each area is the actions whose prefix it lists.
+  AREAS = {
+    "access" => %w[setup sign_in two_factor password],
+    "people" => %w[invitation user api_token],
+    "agents" => %w[package memory run],
+    "inbox" => %w[decision standing_approval],
+    "connections" => %w[secret provider mcp_server key],
+    "triggers" => %w[trigger],
+    "instance" => %w[settings notifications]
+  }.transform_values { |prefixes| ACTIONS.select { prefixes.include?(it.split(".").first) }.freeze }.freeze
 
   belongs_to :actor, class_name: "User", optional: true
   belongs_to :subject, polymorphic: true, optional: true
 
   validates :action, inclusion: {in: ACTIONS}
+
+  scope :in_area, ->(area) { where(action: AREAS.fetch(area)) }
 
   # Events this person did or that were done to them (their data export).
   scope :involving, ->(user) { where(actor: user).or(where(subject: user)) }
@@ -95,8 +109,13 @@ class AuditEvent < ActiveRecord::Base
     [rows.first(per), rows.size > per]
   end
 
-  # :fail for failures, revocations and removals, :ok for everything else (trace step state).
-  def state = FAILURES.include?(action) ? :fail : :ok
+  # The trace step state: :fail for failures, :wait when a person must act, else :note (neutral).
+  def state
+    if FAILURES.include?(action) then :fail
+    elsif WAITING.include?(action) then :wait
+    else :note
+    end
+  end
 
   # "Ana Owner invited pia@example.com as Operator": i18n plus the live records, so a removed
   # person reads "Former member" and their old address never comes back.

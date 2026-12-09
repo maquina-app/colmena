@@ -14,12 +14,20 @@ App.hash_branch("team") do |r|
     team_tokens_page
   end
 
-  # GET /team/audit?page=N: the audit log, 50 events a page, newest first (everyone).
+  # GET /team/audit?area=&actor=&page=N: the audit log, 50 events a page, newest first (everyone),
+  # narrowed to one area (AuditEvent::AREAS) and to what one active person did. Unknown values
+  # are ignored, as the runs filters do.
   r.get "audit" do
     authorize! :read
     page = [r.params["page"].to_s.to_i, 1].max
-    events, more = AuditEvent.recent(page:)
-    view "team/audit", locals: {events:, more:, page:}
+    people = User.active.owners_first.to_a
+    area = r.params["area"] if AuditEvent::AREAS.key?(r.params["area"])
+    actor = people.find { it.id.to_s == r.params["actor"].to_s }
+    scope = AuditEvent.all
+    scope = scope.in_area(area) if area
+    scope = scope.where(actor:) if actor
+    events, more = scope.recent(page:)
+    view "team/audit", locals: {events:, more:, page:, people:, filters: {area:, actor: actor&.id}.compact}
   end
 
   # GET /team/notifications: where the team hears about held runs (owner).
@@ -43,8 +51,9 @@ class App
   def team_people_page(invitation: Invitation.new(role: "operator"), status: 200)
     response.status = status
     link = flash["invitation_link"]
+    link_email = flash["invitation_email"]
     reset_link = flash["password_reset_link"]
-    view "team/people", locals: {users: User.active.order(:created_at), invitations: Invitation.pending.order(:created_at), invitation:, link:, reset_link:},
+    view "team/people", locals: {users: User.active.owners_first, invitations: Invitation.pending.order(:created_at), invitation:, link:, link_email:, reset_link:},
       layout_opts: {locals: {no_cache: link.present? || reset_link.present?}}
   end
 

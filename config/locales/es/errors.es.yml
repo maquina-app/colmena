@@ -13,8 +13,8 @@ es:
       body: "Tu rol no permite abrirla. Si la necesitas, pídele acceso a quien administra Colmena en tu equipo."
       home: "Volver al inicio"
     team:
-      role_locked: "No se puede cambiar el rol de la persona propietaria."
-      not_removable: "No puedes quitar a la persona propietaria ni a ti."
+      role_locked: "El rol Administración no se puede cambiar."
+      not_removable: "No puedes quitar a quien tiene el rol Administración ni a ti."
     # Validation messages (ActiveModel looks them up as errors.messages.<type>).
     messages:
       no_default_model: "Ese proveedor no tiene modelo predeterminado. Ponle uno en Conexiones primero."
@@ -30,7 +30,7 @@ es:
       wrong_password: "No es tu contraseña actual."
       setup_token_mismatch: "El token no coincide con el del log del servidor."
       already_on_team: "Esa persona ya está en el equipo."
-      already_invited: "Ya hay una invitación pendiente para ese correo."
+      already_invited: "Ya hay una invitación pendiente para ese correo: revócala en la lista para crear otra."
       present: "Déjalo vacío."
       provider_refused: "El proveedor rechazó esta llave."
       provider_status: "El proveedor respondió %{status}."
@@ -38,6 +38,7 @@ es:
       hidden_characters: "Quita los caracteres invisibles o de control."
       retype_for_new_address: "Escribe la llave otra vez para enviarla a una dirección nueva."
       private_address: "Esta dirección apunta dentro de tu red; Colmena solo se conecta a servidores públicos."
+      full_url: "Escribe la dirección completa, como https://colmena.example.com."
       name_format: "Usa minúsculas, números y guiones, sin espacios; empieza con una letra o un número."
       public_https: "Usa una dirección https:// pública, como https://mcp.example.com/mcp."
       empty_package: "El archivo está vacío."
@@ -48,5 +49,5 @@ es:
       no_price: "Escribe al menos un precio."
       not_a_number: "Escribe un número, por ejemplo 0.30."
       one_owner: "Un registro de uso pertenece a una ejecución o a una versión de paquete."
-      owner_only: "Solo la persona Propietaria elige el proveedor del modelo."
+      owner_only: "Solo quien tiene el rol Administración elige el proveedor del modelo."
       invalid_cron: "No es un horario válido. Son cinco campos: minuto (0–59), hora (0–23), día (1–31), mes (1–12) y día de la semana (0–6, 0 es domingo)."

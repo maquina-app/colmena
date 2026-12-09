@@ -14,6 +14,7 @@ class UserTest < ColmenaTest
   test "deactivate redacts personal data, keeps the row and revokes tokens" do
     maintainer = users(:maintainer)
     Session.start!(user: maintainer, ip: "203.0.113.9", user_agent: "Firefox", verified: true)
+    sent = Invitation.invite(email_address: "nuevo@example.com", role: "viewer", by: maintainer)
     maintainer.deactivate!(by: users(:owner))
     maintainer.reload
 
@@ -23,6 +24,8 @@ class UserTest < ColmenaTest
     assert maintainer.deactivated?
     assert_empty maintainer.sessions
     assert api_tokens(:ci_push).revoked?
+    assert sent.reload.revoked_at, "a pending invitation they sent stops working"
+    refute invitations(:pending).reload.revoked_at, "others' invitations stay"
     assert_equal "Exintegrante", maintainer.display_name
     assert_equal "user.deactivated", AuditEvent.last.action
   end

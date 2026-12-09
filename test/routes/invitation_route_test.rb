@@ -21,12 +21,19 @@ class InvitationRouteTest < RouteTest
     assert_includes last_response.body, "Únete a Equipo Maquina"
     assert_includes last_response.body, "pia@example.com"
 
+    assert_includes last_response.body, "Ana Owner te invitó con el rol operación."
+    assert_includes last_response.body, "Decide en la Bandeja, ejecuta, reintenta y cancela."
+    assert_includes last_response.body, %(data-controller="time-zone" data-time-zone-guess-value="true")
+    assert_includes last_response.body, %(<option value="America/Mexico_City" selected>America/Mexico City · UTC−06:00</option>)
+
     get "/invitations/#{PENDING_INVITATION_TOKEN}", {}, "HTTP_ACCEPT_LANGUAGE" => "en"
     assert_includes last_response.body, "Join Equipo Maquina"
+    assert_includes last_response.body, %(<option value="en" selected>), "the language the page speaks"
 
     post "/invitations/#{PENDING_INVITATION_TOKEN}", ACCEPT.merge("password" => "short"), SAME_ORIGIN
     assert_equal 422, last_response.status
     assert_includes last_response.body, %(aria-invalid="true")
+    assert_includes last_response.body, %(data-time-zone-guess-value="false"), "a 422 keeps the chosen zone"
     refute User.exists?(email_address: "pia@example.com")
   end
 
@@ -39,12 +46,22 @@ class InvitationRouteTest < RouteTest
     assert_nil invitations(:pending).reload.accepted_user
   end
 
+  test "a link from a member who was removed stops working" do
+    inviter = users(:maintainer)
+    invitations(:pending).update_column(:invited_by_id, inviter.id)
+    inviter.deactivate!(by: users(:owner))
+    get "/invitations/#{ColmenaTest::PENDING_INVITATION_TOKEN}"
+    assert_equal 404, last_response.status
+  end
+
   test "an expired token gives 404" do
     travel 73.hours
     get "/invitations/#{PENDING_INVITATION_TOKEN}"
 
     assert_equal 404, last_response.status
     assert_includes last_response.body, "Este enlace ya no sirve."
+    assert_includes last_response.body, "dura 72 horas"
+    assert_includes last_response.body, %(<a href="/session/new">)
 
     post "/invitations/col_inv_NotARealInvitationTokenX", ACCEPT, SAME_ORIGIN
     assert_equal 404, last_response.status

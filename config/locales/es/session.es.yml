@@ -47,3 +47,6 @@ es:
       copy_all: "Copiar todos"
       copied: "Copiados"
       done: "Ya los guardé"
+  throttled:
+    title: "Demasiados intentos"
+    body: "Espera unos minutos y vuelve a intentarlo."

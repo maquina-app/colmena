@@ -10,7 +10,7 @@ es:
       audit: "Bitácora"
       instance: "Instancia"
     roles:
-      owner: "Propietaria"
+      owner: "Administración"
       maintainer: "Mantenimiento"
       operator: "Operación"
       viewer: "Lectura"
@@ -34,12 +34,14 @@ es:
         role: "Rol"
         last_seen: "Última vez"
       role_of: "Rol de %{name}"
+      save_role: "Guardar"
+      save_role_for: "Guardar el rol de %{name}"
       export: "Exportar datos"
       remove: "Quitar del equipo"
       remove_short: "Quitar"
       remove_for: "Quitar a %{name} del equipo"
       remove_title: "¿Quitar a %{name}?"
-      remove_body: "Se borran sus datos personales y se cierran sus sesiones. Su historial se conserva."
+      remove_body: "Se borran sus datos personales, se cierran sus sesiones y se revocan sus tokens de API y las invitaciones que envió y siguen pendientes, así que lo que los use deja de entrar. Su historial se conserva. No se puede deshacer: para que vuelva hace falta una invitación nueva."
       invitation_expires:
         one: "La invitación vence en 1 día"
         other: "La invitación vence en %{count} días"
@@ -49,13 +51,13 @@ es:
       reset_password_for: "Restablecer la contraseña de %{name}"
       reset_secret_title: "Copia este enlace ahora. Solo se muestra una vez y sirve durante 60 minutos."
       reset_secret_label: "Enlace para restablecer la contraseña"
-      secret_title: "Copia este enlace ahora. No se volverá a mostrar."
+      secret_title: "Copia este enlace y mándaselo a %{email}: Colmena no envía correos. No se volverá a mostrar."
       secret_label: "Enlace de invitación"
       invite_dialog:
         email: "Correo"
         role: "Rol"
-        note: "El enlace sirve por 72 horas. Al aceptar, configurará el inicio de sesión en dos pasos."
-        submit: "Enviar invitación"
+        note: "Colmena no envía correos: crea un enlace que tú le mandas. Se muestra una sola vez y sirve por 72 horas; si lo pierdes, revoca la invitación y crea otra. Al aceptar, configurará el inicio de sesión en dos pasos."
+        submit: "Crear enlace"
     tokens:
       create: "Crear token"
       columns:
@@ -64,7 +66,11 @@ es:
         last_used: "Último uso"
       acts_as: "%{name}, %{role}"
       revoke: "Revocar"
-      secret_title: "Copia este token ahora. No se volverá a mostrar."
+      revoke_for: "Revocar el token %{name}"
+      revoke_title: "¿Revocar %{name}?"
+      revoke_body: "Lo que use este token, como un CI con nexo-pack push, deja de poder entrar. No se puede deshacer: hará falta un token nuevo."
+      keep: "Conservar"
+      secret_title: "Copia este token ahora: no se volverá a mostrar. Para nexo-pack push, ponlo en la variable COLMENA_TOKEN."
       secret_label: "Token"
       empty_title: "Aún no hay tokens"
       empty_body: "Un token deja que nexo-pack push suba paquetes desde tu CI. Actúa con tu rol."
@@ -73,6 +79,23 @@ es:
         hint: "Para reconocerlo después, por ejemplo dónde lo usarás."
     audit:
       older: "Anteriores"
+      filtered_title: "Nada con estos filtros"
+      filtered_body: "Elige otra área u otra persona."
+      filters:
+        label: "Filtrar la bitácora"
+        area: "Área"
+        any_area: "Todas las áreas"
+        actor: "Persona"
+        anyone: "Cualquier persona"
+        apply: "Filtrar"
+      areas:
+        access: "Acceso"
+        people: "Personas y tokens"
+        agents: "Agentes"
+        inbox: "Bandeja"
+        connections: "Conexiones"
+        triggers: "Disparadores"
+        instance: "Instancia y avisos"
       empty_title: "Aún no hay movimientos"
       empty_body: "Aquí aparece quién cambió qué: invitaciones, roles, tokens y ajustes."
       remaining:
@@ -80,13 +103,13 @@ es:
         other: "Quedan %{count} códigos"
       replaced_version: "Antes: %{version}"
       carried_from: "Conexiones copiadas de %{version}, que pide las mismas"
-      provider_copied: "Proveedor del modelo copiado de %{version}, como lo eligió la persona Propietaria"
+      provider_copied: "Proveedor del modelo copiado de %{version}, como lo eligió quien tiene el rol Administración"
       self_approved: "Autoaprobada: nadie más podía aprobar"
       uploaded_again: "Al subir el mismo archivo otra vez"
       refusal_reasons:
-        own_upload: "La subió esa persona; la aprueba otra persona con rol Propietaria o Mantenimiento"
+        own_upload: "La subió esa persona; la aprueba otra persona con rol Administración o Mantenimiento"
         not_needed: "No necesitaba aprobación"
-        provider_owner_only: "Solo la persona Propietaria elige el proveedor del modelo"
+        provider_owner_only: "Solo quien tiene el rol Administración elige el proveedor del modelo"
       and_more: "%{list} y %{count} más"
       actions:
         memory:
@@ -183,6 +206,7 @@ es:
       save: "Guardar ajustes"
       key_backup:
         title: "Respaldo de la llave"
+        why: "Sin COLMENA_KEY no se pueden leer las llaves, tokens y secretos guardados, y los respaldos de la base de datos no la incluyen. Guarda una copia fuera de este servidor."
         confirm: "Ya guardé una copia de COLMENA_KEY"
         confirmed: "Respaldo confirmado por %{name}, %{date}"
     notices:
@@ -198,7 +222,7 @@ es:
   invitations:
     show:
       title: "Únete a %{team}"
-      lede: "Te invitaron con el rol %{role}. Crea tu cuenta para entrar."
+      lede: "%{inviter} te invitó con el rol %{role}. Crea tu cuenta para entrar."
       email: "Correo"
       name: "Nombre"
       password: "Contraseña"
@@ -208,7 +232,8 @@ es:
       submit: "Crear mi cuenta"
     gone:
       title: "Este enlace ya no sirve."
-      body: "Pide una invitación nueva."
+      body: "Pide a quien te invitó un enlace nuevo: cada enlace sirve una vez y dura %{hours} horas."
+      sign_in: "¿Ya tienes cuenta? Entra"
   components:
     secret:
       copy: "Copiar"

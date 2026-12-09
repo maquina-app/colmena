@@ -1,12 +1,12 @@
 <%# Locals: users (active), invitations (pending), invitation (the invite form's record; errors after a 422),
-    link (the new invitation's URL, shown once, or nil), reset_link (a new password reset URL, shown once, or nil). %>
+    link (the new invitation's URL, shown once, or nil), link_email (who it is for), reset_link (a new password reset URL, shown once, or nil). %>
 <% invite_button = capture_erb do %>
   <button type="button" data-component="button" data-variant="primary" command="show-modal" commandfor="invite-dialog"><%= t("team.people.invite") %></button>
 <% end %>
 <%== render("team/_head", locals: {current: "people", action: invite_button}) %>
 
 <% if link %>
-  <%== render("components/secret", locals: {title: t("team.people.secret_title"), value: link, label: t("team.people.secret_label")}) %>
+  <%== render("components/secret", locals: {title: t("team.people.secret_title", email: link_email), value: link, label: t("team.people.secret_label")}) %>
 <% end %>
 <% if reset_link %>
   <%== render("components/secret", locals: {title: t("team.people.reset_secret_title"), value: reset_link, label: t("team.people.reset_secret_label")}) %>
@@ -17,26 +17,27 @@
     <% rows = capture_erb do %>
       <% users.each do |user| %>
         <% cells = capture_erb do %>
-          <td>
+          <td data-row-list-part="lead">
             <span data-row-list-part="title"><%= user.display_name %></span>
             <span data-row-list-part="sub"><%= user.email_address %></span>
           </td>
-          <td>
+          <td data-label="<%= t("team.people.columns.role") %>">
             <% if user.owner? %>
               <%= t("team.roles.owner") %>
             <% else %>
-              <form method="post" action="/users/<%= user.id %>" data-controller="auto-submit">
+              <form method="post" action="/users/<%= user.id %>" data-team-part="role-form" data-controller="role-change" data-role-change-saved-value="<%= user.role %>" data-action="turbo:morph@document->role-change#sync">
                 <%== csrf_tag("/users/#{user.id}", "PATCH") %>
                 <input type="hidden" name="_method" value="patch">
-                <select data-component="select" data-team-part="role" name="role" aria-label="<%= t("team.people.role_of", name: user.display_name) %>" data-action="auto-submit#submit">
+                <select data-component="select" data-team-part="role" name="role" aria-label="<%= t("team.people.role_of", name: user.display_name) %>" data-role-change-target="select" data-action="role-change#sync keydown.esc->role-change#reset">
                   <% User::INVITABLE_ROLES.each do |role| %>
                     <option value="<%= role %>"<% if role == user.role %> selected<% end %>><%= t("team.roles.#{role}") %></option>
                   <% end %>
                 </select>
+                <button type="submit" data-component="button" data-variant="outline" data-size="sm" data-role-change-target="save" aria-label="<%= t("team.people.save_role_for", name: user.display_name) %>"><%= t("team.people.save_role") %></button>
               </form>
             <% end %>
           </td>
-          <td data-muted="true" data-team-part="seen">
+          <td data-muted="true" data-team-part="seen" data-label="<%= t("team.people.columns.last_seen") %>">
             <% if user.last_seen_at %>
               <time datetime="<%= user.last_seen_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(user.last_seen_at) %></time>
             <% else %>
@@ -60,12 +61,12 @@
       <% end %>
       <% invitations.each do |pending| %>
         <% cells = capture_erb do %>
-          <td>
+          <td data-row-list-part="lead">
             <span data-row-list-part="title" data-muted="true"><%= pending.email_address %></span>
             <span data-row-list-part="sub"><%= t("team.people.invitation_expires", count: pending.expires_in_days) %></span>
           </td>
-          <td data-muted="true"><%= t("team.roles.#{pending.role}") %></td>
-          <td></td>
+          <td data-muted="true" data-label="<%= t("team.people.columns.role") %>"><%= t("team.roles.#{pending.role}") %></td>
+          <td data-team-part="empty-cell"></td>
           <td data-row-list-part="end">
             <form method="post" action="/invitations/<%= pending.id %>">
               <%== csrf_tag("/invitations/#{pending.id}", "DELETE") %>
@@ -78,7 +79,7 @@
       <% end %>
     <% end %>
     <% columns = [{label: t("team.people.columns.person")}, {label: t("team.people.columns.role")}, {label: t("team.people.columns.last_seen")}, {label: "", end: true}] %>
-    <%== render("components/row_list", locals: {columns:, body: rows}) %>
+    <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   </div>
 
   <aside data-team-part="aside">
@@ -129,4 +130,4 @@
 <% invite_footer = capture_erb do %>
   <button type="submit" form="invite-form" data-component="button" data-variant="primary"><%= t("team.people.invite_dialog.submit") %></button>
 <% end %>
-<%== render("components/dialog", locals: {id: "invite-dialog", title: t("team.people.invite"), body: invite_body, footer: invite_footer, open: invitation.errors.any?}) %>
+<%== render("components/dialog", locals: {id: "invite-dialog", title: t("team.people.invite"), body: invite_body, footer: invite_footer, open: (:modal if invitation.errors.any?)}) %>

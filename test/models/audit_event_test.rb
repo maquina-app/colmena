@@ -10,7 +10,7 @@ class AuditEventTest < ColmenaTest
     assert_equal users(:owner), event.reload.actor
     assert_equal users(:viewer), event.subject
     assert_equal({"from" => "viewer", "to" => "operator"}, event.data)
-    assert_equal :ok, event.state
+    assert_equal :note, event.state
   end
 
   test "package approvals and refusals read in es and en" do
@@ -23,7 +23,7 @@ class AuditEventTest < ColmenaTest
       record.call("package.warnings_acknowledged", {self_approved: false}) =>
         {"es" => ["Mario Maintainer aprobó support-triage-1.5.0", nil], "en" => ["Mario Maintainer approved support-triage-1.5.0", nil]},
       record.call("package.acknowledgement_refused", {reason: "own_upload"}) =>
-        {"es" => ["Se rechazó que Mario Maintainer aprobara support-triage-1.5.0", "La subió esa persona; la aprueba otra persona con rol Propietaria o Mantenimiento"],
+        {"es" => ["Se rechazó que Mario Maintainer aprobara support-triage-1.5.0", "La subió esa persona; la aprueba otra persona con rol Administración o Mantenimiento"],
          "en" => ["Mario Maintainer was refused approving support-triage-1.5.0", "They uploaded it; another owner or maintainer approves it"]},
       record.call("package.acknowledgement_refused", {reason: "not_needed"}) =>
         {"es" => ["Se rechazó que Mario Maintainer aprobara support-triage-1.5.0", "No necesitaba aprobación"],
@@ -32,7 +32,7 @@ class AuditEventTest < ColmenaTest
         {"es" => ["Se rechazó que Mario Maintainer activara support-triage-1.5.0", "Falta que otra persona la apruebe"],
          "en" => ["Mario Maintainer was refused activating support-triage-1.5.0", "Needs a second person's approval"]},
       record.call("package.binding_refused", {reason: "provider_owner_only"}) =>
-        {"es" => ["Se rechazó que Mario Maintainer cambiara el proveedor del modelo de support-triage-1.5.0", "Solo la persona Propietaria elige el proveedor del modelo"],
+        {"es" => ["Se rechazó que Mario Maintainer cambiara el proveedor del modelo de support-triage-1.5.0", "Solo quien tiene el rol Administración elige el proveedor del modelo"],
          "en" => ["Mario Maintainer was refused changing the model provider of support-triage-1.5.0", "Only the owner sets the model provider"]}
     }
     cases.each do |event, locales|
@@ -42,7 +42,7 @@ class AuditEventTest < ColmenaTest
           detail ? assert_equal(detail, event.detail) : assert_nil(event.detail)
         end
       end
-      assert_equal event.action.end_with?("_refused") ? :fail : :ok, event.state
+      assert_equal event.action.end_with?("_refused") ? :fail : :note, event.state
     end
   end
 
@@ -59,7 +59,19 @@ class AuditEventTest < ColmenaTest
         assert_equal [all, detail], [cleared.sentence, cleared.detail]
       end
     end
-    assert_equal [:fail, :fail], [deleted.state, cleared.state]
+    assert_equal [:note, :note], [deleted.state, cleared.state], "a choice someone made, not a failure"
+  end
+
+  test "only failures read as failures, and an expired sign-in waits on a person" do
+    record = ->(action) { AuditEvent.record!(actor: users(:owner), action:, subject: users(:owner)).state }
+    assert_equal :fail, record.call("sign_in.locked")
+    assert_equal :wait, record.call("mcp_server.sign_in_expired")
+    assert_equal :note, record.call("api_token.revoked")
+    assert_equal :note, record.call("user.deactivated")
+  end
+
+  test "every action belongs to exactly one audit log area" do
+    assert_equal AuditEvent::ACTIONS.sort, AuditEvent::AREAS.values.flatten.sort
   end
 
   test "an unknown action raises" do

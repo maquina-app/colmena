@@ -47,3 +47,6 @@ en:
       copy_all: "Copy all"
       copied: "Copied"
       done: "I saved them"
+  throttled:
+    title: "Too many attempts"
+    body: "Wait a few minutes and try again."

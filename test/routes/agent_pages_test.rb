@@ -60,7 +60,7 @@ class AgentPagesTest < RouteTest
 
     sign_in_as users(:operator)
     get "/agents/support-triage", {}, {"colmena.stuck_versions" => [package.active_version_id]}
-    assert_includes last_response.body, "Avisa a alguien con rol Propietaria o Mantenimiento"
+    assert_includes last_response.body, "Avisa a alguien con rol Administración o Mantenimiento"
   end
 
   test "Versions link each number to its findings" do
@@ -161,8 +161,8 @@ class AgentPagesTest < RouteTest
   test "findings show who approves, in es and en" do
     version = package_versions(:triage_150)
     texts = {
-      "es" => {compared: "Comparada con 1.4.0: agrega una escritura y un sitio web.", awaits: "Tú subiste esta versión. La aprueba otra persona con rol Propietaria o Mantenimiento.",
-               solo: "Eres la única persona Propietaria o de Mantenimiento", approved: "Aprobada por Ana Owner", self: "Autoaprobada por Ana Owner",
+      "es" => {compared: "Comparada con 1.4.0: agrega una escritura y un sitio web.", awaits: "Tú subiste esta versión. La aprueba otra persona con rol Administración o Mantenimiento.",
+               solo: "Eres la única persona con rol Administración o Mantenimiento", approved: "Aprobada por Ana Owner", self: "Autoaprobada por Ana Owner",
                check: "Autoaprobada", first: "Primera versión: agrega"},
       "en" => {compared: "Compared with 1.4.0: adds a write and a web host.", awaits: "You uploaded this version. Another owner or maintainer approves it.",
                solo: "You&#39;re the only owner or maintainer", approved: "Approved by Ana Owner", self: "Self-approved by Ana Owner",

@@ -45,6 +45,9 @@ class NotificationSettingsRouteTest < RouteTest
     assert_equal 422, last_response.status
     assert_includes last_response.body, %(id="notify-teams-error")
     assert_includes last_response.body, "Usa una dirección https."
+    assert_includes last_response.body, "Pégala de nuevo: por seguridad, una dirección rechazada no se vuelve a mostrar."
+    assert_includes last_response.body, %(autofocus aria-invalid="true" aria-describedby="notify-teams-hint notify-teams-error")
+    assert_includes last_response.body, "La prueba usa lo que hay en el formulario, sin guardarlo."
   end
 
   test "a saved webhook shows only its hint" do
@@ -65,7 +68,7 @@ class NotificationSettingsRouteTest < RouteTest
     assert_equal 403, last_response.status
     patch "/notification_settings", {"reminder_minutes" => "30"}, SAME_ORIGIN
     assert_equal 403, last_response.status
-    post "/notification_settings/tests", {}, SAME_ORIGIN
+    patch "/notification_settings", {"test" => "1"}, SAME_ORIGIN
     assert_equal 403, last_response.status
     assert_equal 0, NotificationSetting.count
   end
@@ -77,10 +80,37 @@ class NotificationSettingsRouteTest < RouteTest
     NotificationSetting.create!(id: 1).update_columns(slack_webhook_url: "https://127.0.0.1/hook", teams_webhook_url: "https://localhost/hook")
     sign_in_as users(:owner)
 
-    post "/notification_settings/tests", {}, SAME_ORIGIN
+    patch "/notification_settings", {"test" => "1"}, SAME_ORIGIN
 
-    assert last_response.redirect?
+    assert last_response.redirect?, "without Turbo, a redirect with a notice"
     follow_redirect!
     assert_includes last_response.body, "No se pudo enviar a: Slack, Teams"
+  end
+
+  test "the test send uses the form as typed, saves nothing and answers in place" do
+    Setting.current.update_column(:public_url, "https://colmena.example.com")
+    sign_in_as users(:owner)
+    turbo = SAME_ORIGIN.merge("HTTP_ACCEPT" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml")
+
+    patch "/notification_settings", {"test" => "1", "reminder_minutes" => "30"}, turbo
+    assert_equal 200, last_response.status
+    assert_equal "text/vnd.turbo-stream.html; charset=utf-8", last_response.headers["content-type"]
+    assert_includes last_response.body, %(<turbo-stream action="update" target="notify-test-result"><template>)
+    assert_includes last_response.body, "Activa al menos un canal"
+    refute NotificationSetting.exists?, "a test saves nothing"
+    refute AuditEvent.exists?(action: "notifications.updated")
+
+    patch "/notification_settings", {"test" => "1", "slack_webhook_url" => "http://hooks.slack.com/x"}, turbo
+    assert_equal 422, last_response.status, "a typed URL is checked before anything is sent to it"
+    assert_includes last_response.body, %(id="notify-slack-error")
+  end
+
+  test "Guardar comes first so Enter saves; the test button submits the same form" do
+    sign_in_as users(:owner)
+    get "/team/notifications"
+    body = last_response.body
+    assert_operator body.index(%(data-variant="primary">Guardar</button>)), :<, body.index(%(name="test" value="1"))
+    assert_includes body, %(<button type="submit" form="notification-settings" name="test" value="1")
+    assert_includes body, %(id="notify-test-result" role="status")
   end
 end

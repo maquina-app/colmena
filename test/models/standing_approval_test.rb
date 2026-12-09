@@ -25,7 +25,7 @@ class StandingApprovalTest < ColmenaTest
 
     assert_equal 0, StandingApproval.count
     event = AuditEvent.last
-    assert_equal ["standing_approval.revoked", {"tool" => "linear.create_comment"}, :fail], [event.action, event.data, event.state]
+    assert_equal ["standing_approval.revoked", {"tool" => "linear.create_comment"}, :note], [event.action, event.data, event.state]
     assert_equal "Ana Owner dejó de aprobar siempre linear.create_comment en support-triage", event.sentence
   end
 end

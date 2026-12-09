@@ -1,10 +1,29 @@
-<%# Locals: events (one page, newest first), more (an older page exists), page. %>
+<%# Locals: events (one page, newest first), more (an older page exists), page, people (who can be
+    picked as the actor), filters ({area:, actor:}, only the ones set). %>
 <%== render("team/_head", locals: {current: "audit"}) %>
+
+<form method="get" action="/team/audit" data-runs-part="filters" data-controller="auto-submit" aria-label="<%= t("team.audit.filters.label") %>">
+  <label for="audit-area" class="sr-only"><%= t("team.audit.filters.area") %></label>
+  <select data-component="select" id="audit-area" name="area" data-action="auto-submit#submit">
+    <option value=""><%= t("team.audit.filters.any_area") %></option>
+    <% AuditEvent::AREAS.each_key do |area| %>
+      <option value="<%= area %>"<% if filters[:area] == area %> selected<% end %>><%= t("team.audit.areas.#{area}") %></option>
+    <% end %>
+  </select>
+  <label for="audit-actor" class="sr-only"><%= t("team.audit.filters.actor") %></label>
+  <select data-component="select" id="audit-actor" name="actor" data-action="auto-submit#submit">
+    <option value=""><%= t("team.audit.filters.anyone") %></option>
+    <% people.each do |person| %>
+      <option value="<%= person.id %>"<% if filters[:actor] == person.id %> selected<% end %>><%= person.display_name %></option>
+    <% end %>
+  </select>
+  <noscript><%== render("components/button", locals: {label: t("team.audit.filters.apply"), variant: "outline", type: "submit"}) %></noscript>
+</form>
 
 <% if events.any? %>
   <% steps = capture_erb do %>
     <% events.each do |event| %>
-      <%== render("components/trace/step", locals: {state: event.state.to_s, text: event.sentence, sub: event.detail, at: event.created_at}) %>
+      <%== render("components/trace/step", locals: {state: event.state.to_s, text: event.sentence, sub: event.detail, at: event.created_at, quiet: true}) %>
     <% end %>
   <% end %>
   <div data-team-part="audit">
@@ -12,9 +31,11 @@
   </div>
   <% if more %>
     <div data-team-part="more">
-      <%== render("components/button", locals: {label: t("team.audit.older"), variant: "outline", href: "/team/audit?page=#{page + 1}"}) %>
+      <%== render("components/button", locals: {label: t("team.audit.older"), variant: "outline", href: "/team/audit?#{Rack::Utils.build_query(filters.merge(page: page + 1))}"}) %>
     </div>
   <% end %>
+<% elsif filters.any? %>
+  <%== render("components/empty", locals: {title: t("team.audit.filtered_title"), body: t("team.audit.filtered_body")}) %>
 <% else %>
   <%== render("components/empty", locals: {title: t("team.audit.empty_title"), body: t("team.audit.empty_body")}) %>
 <% end %>

@@ -26,6 +26,15 @@ class RackAttackTest < RouteTest
     sign_in(" maria@example.com ", ip: "203.0.113.99")
     assert_equal 429, last_response.status
     assert last_response.headers["retry-after"].to_i.positive?
+    assert_equal "Retry later\n", last_response.body, "a client that doesn't ask for HTML keeps the plain answer"
+
+    post "/session", {"email_address" => "maria@example.com"}, {"REMOTE_ADDR" => "203.0.113.98", "HTTP_SEC_FETCH_SITE" => "same-origin", "HTTP_ACCEPT" => "text/html,application/xhtml+xml"}
+    assert_equal 429, last_response.status
+    assert_equal "text/html; charset=utf-8", last_response.headers["content-type"]
+    assert_includes last_response.body, "Demasiados intentos"
+    assert_includes last_response.body, %(<h1>Demasiados intentos <span lang="en">· Too many attempts</span></h1>)
+    assert_includes last_response.body, %(<script type="importmap" data-turbo-track="reload">), "Turbo shows the page only when its tracked head matches"
+    assert last_response.headers["retry-after"].to_i.positive?
   end
 
   test "an email in the query string never signs in, so it can't step around the per-email limit" do

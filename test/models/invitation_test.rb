@@ -29,7 +29,7 @@ class InvitationTest < ColmenaTest
     invited = Invitation.invite(email_address: "pia@example.com", role: "viewer", by: users(:owner))
 
     assert_equal ["Esa persona ya está en el equipo."], on_team.errors[:email_address]
-    assert_equal ["Ya hay una invitación pendiente para ese correo."], invited.errors[:email_address]
+    assert_equal ["Ya hay una invitación pendiente para ese correo: revócala en la lista para crear otra."], invited.errors[:email_address]
   end
 
   test "a revoked invitation no longer works" do

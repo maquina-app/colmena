@@ -13,12 +13,12 @@
   <% rows = capture_erb do %>
     <% api_tokens.each do |token| %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <span data-row-list-part="title"><%= token.name %></span>
           <span data-row-list-part="sub" data-mono="true"><%= token.token_hint %>…</span>
         </td>
-        <td data-muted="true"><%= t("team.tokens.acts_as", name: token.user.display_name, role: t("team.roles.#{token.user.role}").downcase) %></td>
-        <td data-muted="true">
+        <td data-muted="true" data-label="<%= t("team.tokens.columns.acts_as") %>"><%= t("team.tokens.acts_as", name: token.user.display_name, role: t("team.roles.#{token.user.role}").downcase) %></td>
+        <td data-muted="true" data-label="<%= t("team.tokens.columns.last_used") %>">
           <% if token.last_used_at %>
             <time datetime="<%= token.last_used_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(token.last_used_at) %></time>
           <% else %>
@@ -26,18 +26,25 @@
           <% end %>
         </td>
         <td data-row-list-part="end">
-          <form method="post" action="/api_tokens/<%= token.id %>">
-            <%== csrf_tag("/api_tokens/#{token.id}", "DELETE") %>
-            <input type="hidden" name="_method" value="delete">
-            <%== render("components/button", locals: {label: t("team.tokens.revoke"), variant: "ghost", size: "sm", type: "submit"}) %>
-          </form>
+          <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="revoke-token-<%= token.id %>" aria-label="<%= t("team.tokens.revoke_for", name: token.name) %>"><%= t("team.tokens.revoke") %></button>
+          <% body = capture_erb do %>
+            <form id="revoke-token-<%= token.id %>-form" method="post" action="/api_tokens/<%= token.id %>">
+              <%== csrf_tag("/api_tokens/#{token.id}", "DELETE") %>
+              <input type="hidden" name="_method" value="delete">
+            </form>
+            <p><%= t("team.tokens.revoke_body") %></p>
+          <% end %>
+          <% footer = capture_erb do %>
+            <button type="submit" form="revoke-token-<%= token.id %>-form" data-component="button" data-variant="destructive"><%= t("team.tokens.revoke") %></button>
+          <% end %>
+          <%== render("components/dialog", locals: {id: "revoke-token-#{token.id}", title: t("team.tokens.revoke_title", name: token.name), body:, footer:, close_label: t("team.tokens.keep")}) %>
         </td>
       <% end %>
       <%== render("components/row_list/row", locals: {body: cells}) %>
     <% end %>
   <% end %>
   <% columns = [{label: t("team.tokens.columns.name")}, {label: t("team.tokens.columns.acts_as")}, {label: t("team.tokens.columns.last_used")}, {label: "", end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
 <% else %>
   <%== render("components/empty", locals: {title: t("team.tokens.empty_title"), body: t("team.tokens.empty_body")}) %>
 <% end %>
@@ -55,4 +62,4 @@
 <% token_footer = capture_erb do %>
   <button type="submit" form="token-form" data-component="button" data-variant="primary"><%= t("team.tokens.create") %></button>
 <% end %>
-<%== render("components/dialog", locals: {id: "token-dialog", title: t("team.tokens.create"), body: token_body, footer: token_footer, open: api_token.errors.any?}) %>
+<%== render("components/dialog", locals: {id: "token-dialog", title: t("team.tokens.create"), body: token_body, footer: token_footer, open: (:modal if api_token.errors.any?)}) %>

@@ -34,12 +34,14 @@ en:
         role: "Role"
         last_seen: "Last seen"
       role_of: "Role of %{name}"
+      save_role: "Save"
+      save_role_for: "Save %{name}'s role"
       export: "Export data"
       remove: "Remove from team"
       remove_short: "Remove"
       remove_for: "Remove %{name} from the team"
       remove_title: "Remove %{name}?"
-      remove_body: "Their personal data is erased and their sessions are closed. Their history stays."
+      remove_body: "Their personal data is erased, their sessions are closed and their API tokens and the invitations they sent that are still pending are revoked, so whatever uses them stops getting in. Their history stays. This can't be undone: to come back they need a new invitation."
       invitation_expires:
         one: "Invitation expires in 1 day"
         other: "Invitation expires in %{count} days"
@@ -49,13 +51,13 @@ en:
       reset_password_for: "Reset the password of %{name}"
       reset_secret_title: "Copy this reset link now. It's shown once and works for 60 minutes."
       reset_secret_label: "Password reset link"
-      secret_title: "Copy this link now. It won't be shown again."
+      secret_title: "Copy this link and send it to %{email}: Colmena doesn't send email. It won't be shown again."
       secret_label: "Invitation link"
       invite_dialog:
         email: "Email"
         role: "Role"
-        note: "The link works for 72 hours. They'll set up two-step sign-in when they accept."
-        submit: "Send invitation"
+        note: "Colmena doesn't send email: this creates a link you send them. It's shown once and works for 72 hours; if you lose it, revoke the invitation and create another. They'll set up two-step sign-in when they accept."
+        submit: "Create link"
     tokens:
       create: "Create token"
       columns:
@@ -64,7 +66,11 @@ en:
         last_used: "Last used"
       acts_as: "%{name}, %{role}"
       revoke: "Revoke"
-      secret_title: "Copy this token now. It won't be shown again."
+      revoke_for: "Revoke the token %{name}"
+      revoke_title: "Revoke %{name}?"
+      revoke_body: "Whatever uses this token, such as CI running nexo-pack push, stops getting in. This can't be undone: you'll need a new token."
+      keep: "Keep it"
+      secret_title: "Copy this token now: it won't be shown again. For nexo-pack push, put it in the COLMENA_TOKEN variable."
       secret_label: "Token"
       empty_title: "No tokens yet"
       empty_body: "A token lets nexo-pack push upload packages from your CI. It acts with your role."
@@ -73,6 +79,23 @@ en:
         hint: "So you recognize it later, for example where you'll use it."
     audit:
       older: "Older"
+      filtered_title: "Nothing matches these filters"
+      filtered_body: "Pick another area or person."
+      filters:
+        label: "Filter the audit log"
+        area: "Area"
+        any_area: "All areas"
+        actor: "Person"
+        anyone: "Anyone"
+        apply: "Filter"
+      areas:
+        access: "Sign-in"
+        people: "People and tokens"
+        agents: "Agents"
+        inbox: "Inbox"
+        connections: "Connections"
+        triggers: "Triggers"
+        instance: "Instance and notifications"
       empty_title: "Nothing here yet"
       empty_body: "Who changed what shows up here: invitations, roles, tokens and settings."
       remaining:
@@ -183,6 +206,7 @@ en:
       save: "Save settings"
       key_backup:
         title: "Key backup"
+        why: "Without COLMENA_KEY the saved keys, tokens and secrets can't be read, and database backups don't include it. Keep a copy off this server."
         confirm: "I've saved a copy of COLMENA_KEY"
         confirmed: "Backup confirmed by %{name}, %{date}"
     notices:
@@ -198,7 +222,7 @@ en:
   invitations:
     show:
       title: "Join %{team}"
-      lede: "You were invited as %{role}. Create your account to sign in."
+      lede: "%{inviter} invited you as %{role}. Create your account to sign in."
       email: "Email"
       name: "Name"
       password: "Password"
@@ -208,7 +232,8 @@ en:
       submit: "Create my account"
     gone:
       title: "This link no longer works."
-      body: "Ask for a new invitation."
+      body: "Ask whoever invited you for a new link: each link works once and expires after %{hours} hours."
+      sign_in: "Already have an account? Sign in"
   components:
     secret:
       copy: "Copy"
