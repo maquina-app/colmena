@@ -61,7 +61,7 @@ module Runtime
         # Untrusted input never starts with standing approvals: every write asks (decisions.md).
         Claimed.new(id:, connection:, payload: run.payload, timeout: run.package_version.limits["timeout"], trusted: run.trusted_input,
           approvals: run.trusted_input ? StandingApproval.approvals_for(run.package_id) : {},
-          pii: run.package_version.personal_data.values(run.payload))
+          pii: run.package_version.personal_data.values(run.payload, log: @log))
       end
     end
 

@@ -39,6 +39,22 @@ class PersonalDataTest < ColmenaTest
     assert_empty PackageVersion::PersonalData.new(SCHEMA).values({"customer" => "Lucía"})
   end
 
+  test "values stop at MAX_VALUES in schema and payload order, and say so once with a count" do
+    payload = {"customer" => {"name" => "Lucía Fernández"}, "aliases" => (1..600).map { "alias-#{it}" }}
+    io = StringIO.new
+
+    values = PackageVersion::PersonalData.new(SCHEMA).values(payload, log: Colmena::Log.new(io))
+
+    assert_equal 500, PackageVersion::PersonalData::MAX_VALUES
+    assert_equal [["Lucía Fernández", "NAME"]] + (1..499).map { ["alias-#{it}", "NAME"] }, values
+    assert_equal ["at=info event=personal_data.capped count=601"], io.string.lines(chomp: true)
+    refute_includes io.string, "alias-"
+
+    quiet = StringIO.new
+    PackageVersion::PersonalData.new(SCHEMA).values({"aliases" => (1..500).map { "alias-#{it}" }}, log: Colmena::Log.new(quiet))
+    assert_empty quiet.string, "nothing to say at the cap itself"
+  end
+
   test "the kinds are colmena-runtime's, which seeds the worker's redactor" do
     redactor = Colmena.root.join("gems/colmena-runtime/lib/colmena/redactor.rb").read
     seeded = redactor[/SEEDED_KINDS = %w\[([^\]]*)\]/, 1].split

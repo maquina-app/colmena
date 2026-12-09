@@ -15,6 +15,9 @@ class PackageVersion < ActiveRecord::Base
     MIN_LENGTH = 3
     # Deeper schemas are not walked (a package's schema file is at most MAX_SCHEMA_BYTES anyway).
     MAX_DEPTH = 32
+    # Values seeded into the worker's redactor per run: each one more alternative in the pattern
+    # every redact runs (10,000 cost 0.63 s per 96 KB of text).
+    MAX_VALUES = 500
     # "customer.name" for ["customer", "name"]; an array's items add "[]": "contacts[].email".
     Field = Data.define(:path, :kind) do
       def label = path.join(".").gsub(".[]", "[]")
@@ -32,9 +35,12 @@ class PackageVersion < ActiveRecord::Base
     def any? = fields.any?
 
     # [[value, kind]] for each String of at least MIN_LENGTH characters at a declared field of
-    # `payload`, without repeats.
-    def values(payload)
-      fields.flat_map { |field| strings_at(payload, field.path).map { [it, field.kind] } }.uniq
+    # `payload`, without repeats: the first MAX_VALUES in schema and payload order, logging how
+    # many there were (never the values) when there are more.
+    def values(payload, log: Colmena::Log.new)
+      found = fields.flat_map { |field| strings_at(payload, field.path).map { [it, field.kind] } }.uniq
+      log.info("personal_data.capped", count: found.size) if found.size > MAX_VALUES
+      found.first(MAX_VALUES)
     end
 
     private
