@@ -45,7 +45,7 @@ App.hash_branch("providers") do |r|
         price.remove!(by: current_user)
         flash["notice"] = restart_notice(t("connections.notices.price_removed", model: price.model), config)
         # Reopen the dialog with the removed price in the form: saving it again is the undo.
-        flash["prices"] = {"id" => config.id, "removed" => ModelPrice::KINDS.to_h { [it, price.dollars(it)] }.merge("model" => price.model)}
+        flash["prices"] = {"id" => config.id, "removed" => price.to_worker.merge("model" => price.model)}
         r.redirect "/connections"
       end
     end

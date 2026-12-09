@@ -57,7 +57,7 @@
 
 <% if owner %>
   <% body = capture_erb do %>
-    <form id="provider-form" method="post" action="/providers" data-team-part="dialog-form" data-controller="provider-form" data-action="change->provider-form#sync turbo:render@document->provider-form#sync" data-provider-form-urls-value="<%= ProviderConfig::PROVIDERS.transform_values { it[:base_url].to_s }.to_json %>">
+    <form id="provider-form" method="post" action="/providers" data-team-part="dialog-form" data-controller="provider-form" data-action="change->provider-form#sync turbo:morph@document->provider-form#sync" data-provider-form-urls-value="<%= ProviderConfig::PROVIDERS.transform_values { it[:base_url].to_s }.to_json %>">
       <%== csrf_tag("/providers") %>
       <%== render("connections/_select", locals: {id: "provider-provider", name: "provider", label: t("connections.fields.provider"), options: ProviderConfig::PROVIDERS.map { |key, spec| [key, spec[:name]] }, selected: added&.provider, error: error.(added, :provider)}) %>
       <%== render("connections/_field", locals: {id: "provider-label", name: "label", label: t("connections.fields.label"), value: added&.label, maxlength: 80, hint: t("connections.providers.label_hint"), error: error.(added, :label)}) %>
@@ -111,7 +111,7 @@
               </td>
               <td data-row-list-part="end">
                 <div data-team-part="actions">
-                  <button type="button" data-component="button" data-variant="ghost" data-size="sm" data-action="price-form#fill" data-price-form-model-param="<%= price.model %>" data-price-form-input-param="<%= price.dollars("input") %>" data-price-form-output-param="<%= price.dollars("output") %>" data-price-form-cache-read-param="<%= price.dollars("cache_read") %>" aria-label="<%= t("connections.prices.edit_label", model: price.model) %>"><%= t("connections.edit") %></button>
+                  <button type="button" data-component="button" data-variant="ghost" data-size="sm" data-action="price-form#fill" data-price-form-price-param="<%= price.to_worker.merge("model" => price.model).to_json %>" aria-label="<%= t("connections.prices.edit_label", model: price.model) %>"><%= t("connections.edit") %></button>
                   <%== render("connections/_delete_price", locals: {path: "#{path}/prices/#{price.id}"}) %>
                 </div>
               </td>

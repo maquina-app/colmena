@@ -112,7 +112,7 @@ class ConnectionsRouteTest < RouteTest
     assert_includes last_response.body, "Precio de deepseek-v4.1-flash guardado"
     assert_includes last_response.body, "$0.30 de entrada · $1.20 de salida · $0.006 en caché"
     assert_includes last_response.body, %(aria-describedby="provider-#{config.id}-prices-body" open data-dialog-open="modal"), "the prices dialog stays open"
-    assert_includes last_response.body, %(data-action="price-form#fill" data-price-form-model-param="deepseek-v4.1-flash" data-price-form-input-param="0.3")
+    assert_includes last_response.body, %(data-action="price-form#fill" data-price-form-price-param="{&quot;input&quot;:&quot;0.3&quot;,)
     get "/connections"
     refute_includes last_response.body, %(data-dialog-open="modal"), "only once"
     users(:owner).update_column(:locale, "en")

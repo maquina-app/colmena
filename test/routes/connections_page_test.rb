@@ -45,7 +45,7 @@ class ConnectionsPageTest < RouteTest
     assert_includes last_response.body, %(command="show-modal" commandfor="provider-#{config.id}-delete")
     assert_includes last_response.body, "¿Eliminar OpenAI?"
     assert_includes last_response.body, "Lo usa support-triage: no podrá ejecutarse hasta que le asignes otro"
-    assert_includes last_response.body, %(<form method="post" action="/providers/#{config.id}" data-agents-part="inline">)
+    assert_includes last_response.body, %(<button type="submit" form="provider-#{config.id}-delete-form" data-component="button" data-variant="destructive">Eliminar</button>)
 
     get "/connections/mcp"
     assert_includes last_response.body, "¿Eliminar files?"

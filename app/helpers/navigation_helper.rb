@@ -22,7 +22,7 @@ module NavigationHelper
 
   # Whether a top bar entry's page is showing: its own path, or one that renders it again (a 422
   # from POST /providers renders Conexiones).
-  def nav_current?(item) = [item[:path], *item[:also]].any? { current_path?(it) }
+  def nav_current?(item) = current_path?(item[:path]) || item[:also].to_a.any? { request.path == it || request.path.start_with?("#{it}/") }
 
   # What a top-bar entry other than Bandeja (its count streams) says needs looking at, as
   # [shown count, tone, spoken label], once a request: versions the person could approve after

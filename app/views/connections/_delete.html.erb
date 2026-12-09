@@ -3,6 +3,10 @@
     agents bound to it). %>
 <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="<%= id %>"><%= t("connections.delete") %></button>
 <% body = capture_erb do %>
+  <form id="<%= id %>-form" method="post" action="<%= path %>">
+    <%== csrf_tag(path, "DELETE") %>
+    <input type="hidden" name="_method" value="delete">
+  </form>
   <p><%= t("connections.delete_confirm.#{kind}") %></p>
   <% if agents.any? %>
     <p data-connections-part="used-by"><%= t("connections.delete_confirm.used_by", count: agents.size, agents: agents.join(", ")) %></p>
@@ -11,10 +15,6 @@
   <% end %>
 <% end %>
 <% footer = capture_erb do %>
-  <form method="post" action="<%= path %>" data-agents-part="inline">
-    <%== csrf_tag(path, "DELETE") %>
-    <input type="hidden" name="_method" value="delete">
-    <%== render("components/button", locals: {label: t("connections.delete"), variant: "destructive", type: "submit"}) %>
-  </form>
+  <button type="submit" form="<%= id %>-form" data-component="button" data-variant="destructive"><%= t("connections.delete") %></button>
 <% end %>
 <%== render("components/dialog", locals: {id:, title: t("connections.delete_confirm.title", name:), body:, footer:, close_label: t("connections.delete_confirm.keep")}) %>

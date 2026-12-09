@@ -72,7 +72,7 @@
 
 <% if manage %>
 <% body = capture_erb do %>
-  <form id="mcp-form" method="post" action="/mcp_servers" data-team-part="dialog-form" data-controller="mcp-form" data-action="change->mcp-form#sync turbo:render@document->mcp-form#sync">
+  <form id="mcp-form" method="post" action="/mcp_servers" data-team-part="dialog-form" data-controller="mcp-form" data-action="change->mcp-form#sync turbo:morph@document->mcp-form#sync">
     <%== csrf_tag("/mcp_servers") %>
     <%== render("connections/_field", locals: {id: "mcp-name", name: "name", label: t("connections.fields.name"), mono: true, required: true, value: added&.name, pattern: "[a-z0-9][a-z0-9-]*", maxlength: 63, placeholder: "github", hint: t("connections.name_hint"), error: error.(added, :name)}) %>
     <%== render("connections/_select", locals: {id: "mcp-transport", name: "transport", label: t("connections.fields.transport"), options: McpServer::TRANSPORTS.map { [it, t("connections.mcp.transports.#{it}")] }, selected: added&.transport, error: error.(added, :transport)}) %>
