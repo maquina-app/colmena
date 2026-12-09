@@ -88,14 +88,15 @@ class InboxPageTest < RouteTest
     end
   end
 
-  test "a viewer sees a held remember's key in the title, never its value" do
+  test "a viewer sees that a remember waits, never its key or value" do
     users(:viewer).update_column(:locale, "en")
     sign_in_as users(:viewer)
 
     get "/inbox/#{runs(:held_remember).id}"
 
     body = last_response.body
-    assert_includes body, "Save “customer.42.language” to memory"
+    assert_includes body, "Use remember"
+    refute_includes body, "customer.42.language", "a key may be personal data: the headline and the queue name only the tool"
     assert_includes body, "Read only: Operators and Maintainers decide."
     refute_includes body, "laura@example.com"
     refute_includes body, "Prefiere"

@@ -27,12 +27,12 @@ module InboxHelper
   def question?(hold) = hold_data(hold)["awaiting"] == "input"
 
   # What the call does, in plain words: "Enviar un mensaje a Laura Gómez", "Mover 1,250.00 MXN a
-  # Cafetería La Parroquia", else "Usar reply_to_ticket"; or the question itself. Recipients, amounts
-  # and questions carry real values, so only someone who decides reads them; everyone else sees the
-  # tool, or that a question waits.
+  # Cafetería La Parroquia", "Guardar “cursor” en la memoria", else "Usar reply_to_ticket"; or the
+  # question itself. Recipients, amounts, memory keys and questions carry real values, so only
+  # someone who decides reads them; everyone else sees the tool, or that a question waits.
   def hold_title(hold)
     data = hold_data(hold)
-    return t("inbox.decision.#{data["tool"]}", key: data["args"]["key"]) if memory_hold?(hold)
+    return t("inbox.decision.#{data["tool"]}", key: data["args"]["key"]) if memory_hold?(hold) && can?(:decide)
     return (can?(:decide) && data["message"].to_s.presence) || t("inbox.decision.question") if question?(hold)
 
     (can?(:decide) && effect_title(hold_effect(hold))) || t("inbox.decision.use", tool: data["tool"].to_s)
