@@ -77,6 +77,8 @@ They are skills, not agent types: as a `subagent_type` they fail with "Agent typ
 - `Colmena::UploadLimit` answers 413 "Request body too large" to any multipart body outside `/packages`, whatever its size: a script posting a form (`sendBeacon`, `fetch`) sends `new URLSearchParams(new FormData(form))`, never the `FormData` itself.
 - `App.opts` is frozen once `config.ru` builds the app (`FrozenError`): give a route a Rack env seam instead, as `AuthHelper#plain_http?` reads `env["colmena.production"]`.
 - `Colmena.env` defaults to development without `RACK_ENV`, so `Colmena::Mailer.new(env: {})` counts as configured: a test of a mailer that can't send passes `env: {"RACK_ENV" => "production"}`.
+- `Async::Task#async` runs the child at once until its first blocking call, and SQLite never yields: work meant to follow the response (`after_response` in `app/routes/password.rb`) calls `task.yield` first.
+- A Doctor row that exists only on Linux (`kernel`) shifts row counts and `checks.last` on GitHub's runners: pick rows by key in tests.
 - fugit ignores the `from` time's zone, so a cron in a user zone carries it in the string (`"0 9 * * * America/Mexico_City"`; `test/verify/fugit_dst_test.rb`).
 - Models load alphabetically with no autoload, so a model's class body can't reference a later model's constant (`Run::MICROS` in `ModelPrice` raised `uninitialized constant ModelPrice::Run` at boot): copy the constant or use it inside a method.
 - Never hand typed text to `BigDecimal` unchecked: `BigDecimal("1e99999999")` then `.round` spent ~51 s building an Integer, stalling the one reactor. Match a plain-decimal pattern first (`ModelPrice::DOLLARS`).
