@@ -27,7 +27,7 @@ App.hash_branch("agents") do |r|
     # GET /agents/:name/versions.
     r.get("versions") do
       versions = package.versions.includes(:uploaded_by, :acknowledgement, package: :active_version).newest_first.limit(PackageVersion::PER_PAGE)
-      view "agents/versions", locals: {package:, versions:}
+      view "agents/versions", locals: {package:, versions:, activate: r.params["activate"].to_s}
     end
 
     # GET /agents/:name/{findings,manifest,connections}?version=X.Y.Z.
@@ -115,9 +115,23 @@ App.hash_branch("agents") do |r|
         r.redirect agent_path(package, "findings", version:)
       end
 
-      flash["notice"] = if version.acknowledge!(by: current_user) then t("agents.notices.acknowledged")
-      elsif version.acknowledgement_refusal == :own_upload then t("agents.notices.own_upload_refused", version: version.version)
-      else t("agents.notices.acknowledgement_refused")
+      unless version.acknowledge!(by: current_user)
+        flash["notice"] = (version.acknowledgement_refusal == :own_upload) ? t("agents.notices.own_upload_refused", version: version.version) : t("agents.notices.acknowledgement_refused")
+        r.redirect agent_path(package, "versions")
+      end
+
+      # Approved: the Versions tab opens its Activate dialog when nothing else blocks it.
+      flash["notice"] = t("agents.notices.acknowledged", version: version.version)
+      r.redirect version.activatable? ? "#{agent_path(package, "versions")}?activate=#{Rack::Utils.escape(version.version)}" : agent_path(package, "versions")
+    end
+
+    # POST /agents/:name/declines with an optional reason: the second person says no instead.
+    # The same people as approve (PackageVersion#approvable_by?); a declined version never activates.
+    r.post "declines" do
+      next unless (version = managed_version(package))
+
+      flash["notice"] = if version.decline!(by: current_user, reason: r.params["reason"].to_s) then t("agents.notices.declined", version: version.version)
+      else t("agents.notices.decline_refused", version: version.version)
       end
       r.redirect agent_path(package, "versions")
     end

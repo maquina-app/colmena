@@ -151,6 +151,7 @@ es:
           uploaded: "%{actor} subió el paquete %{subject}"
           rechecked: "%{actor} volvió a subir el paquete %{subject} para revisarlo otra vez"
           warnings_acknowledged: "%{actor} aprobó %{subject}"
+          declined: "%{actor} rechazó %{subject}"
           acknowledgement_refused: "Se rechazó que %{actor} aprobara %{subject}"
           activation_refused: "Se rechazó que %{actor} activara %{subject}"
           binding_refused: "Se rechazó que %{actor} cambiara el proveedor del modelo de %{subject}"

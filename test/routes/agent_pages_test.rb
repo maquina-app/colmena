@@ -7,7 +7,7 @@ class AgentPagesTest < RouteTest
     "/agents" => {"es" => "Agentes", "en" => "Agents"},
     "/agents/new" => {"es" => "Sube un paquete", "en" => "Upload a package"},
     "/agents/support-triage" => {"es" => "Lo que puede hacer", "en" => "What it can do"},
-    "/agents/support-triage/findings" => {"es" => "Seguir a activación", "en" => "Continue to activation"},
+    "/agents/support-triage/findings" => {"es" => "Aprobar 1.5.0", "en" => "Approve 1.5.0"},
     "/agents/support-triage/versions" => {"es" => "Volver a esta", "en" => "Roll back to this"},
     "/agents/support-triage/manifest" => {"es" => "nexo.yml de la versión 1.5.0", "en" => "nexo.yml of version 1.5.0"},
     "/agents/support-triage/connections" => {"es" => "Guardar conexiones", "en" => "Save connections"}
@@ -155,7 +155,7 @@ class AgentPagesTest < RouteTest
     sign_in_as users(:viewer)
     get "/agents/support-triage/versions"
 
-    assert_includes last_response.body, %(data-variant="running">Awaits approval</span>)
+    assert_includes last_response.body, %(data-variant="waiting">Awaits approval</span>)
     refute_includes last_response.body, %(data-variant="done">Ready</span>)
   end
 
@@ -227,17 +227,17 @@ class AgentPagesTest < RouteTest
       get "/agents/support-triage"
       body = last_response.body
       assert_includes body, text[:trusted]
-      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
-      assert_match %r{linear.get_issue</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
+      assert_match %r{reply_to_ticket</span>\s*</td>\s*<td>[^<]+</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
+      assert_match %r{linear.get_issue</span>\s*</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
       get "/runs/#{run.id}"
       assert_includes last_response.body, "<dd>#{text[:approve]}</dd>"
 
       version.update_column(:reflection, read_only)
       get "/agents/support-triage"
       body = last_response.body
-      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td data-label="[^"]+">#{text[:never]}</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
-      assert_match %r{fetch docs.rutanorte.mx</td>\s*<td>Web</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
-      assert_match %r{search_tickets</td>\s*<td>[^<]+</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>}, body
+      assert_match %r{reply_to_ticket</span>\s*</td>\s*<td>[^<]+</td>\s*<td data-label="[^"]+">#{text[:never]}</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
+      assert_match %r{fetch docs.rutanorte.mx</span>\s*</td>\s*<td>Web</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
+      assert_match %r{search_tickets</span>\s*</td>\s*<td>[^<]+</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>}, body
       get "/runs/#{run.id}"
       assert_includes last_response.body, "<dd>#{text[:read_only]}</dd>"
       version.update_column(:reflection, approve)

@@ -213,8 +213,49 @@ class AgentsRouteTest < RouteTest
     post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN
     follow_redirect!
 
-    assert_includes last_response.body, "Aprobada."
+    assert_includes last_response.body, "Aprobaste 1.5.0."
     assert_equal users(:owner), package_versions(:triage_150).reload.acknowledgement.user
+  end
+
+  test "approving a version that is otherwise ready opens its Activate dialog on Versions" do
+    sign_in_as users(:owner)
+    package_versions(:triage_150).bind!(binding_params, by: users(:owner))
+    post "/agents/support-triage/acknowledgements", {"version" => "1.5.0", "reviewed" => "1"}, SAME_ORIGIN
+    assert_equal "/agents/support-triage/versions?activate=1.5.0", last_response.location.sub(%r{\Ahttp://[^/]+}, "")
+    follow_redirect!
+
+    assert_match %r{<dialog data-component="dialog" id="activate-#{package_versions(:triage_150).id}-dialog"[^>]* open>}, last_response.body
+    refute_match %r{id="activate-#{package_versions(:triage_132).id}-dialog"[^>]* open>}, last_response.body
+  end
+
+  test "an owner declines a maintainer's upload with a reason, shown on its findings" do
+    sign_in_as users(:owner)
+    get "/agents/support-triage/findings"
+    assert_includes last_response.body, %(id="decline-dialog")
+    assert_includes last_response.body, "Lo que podrá hacer 1.5.0"
+    assert_includes last_response.body, "Nueva en 1.5.0"
+
+    post "/agents/support-triage/declines", {"version" => "1.5.0", "reason" => "Escribe tickets sin revisar."}, SAME_ORIGIN
+    follow_redirect!
+    assert_includes last_response.body, "Rechazaste 1.5.0: no se activará."
+    assert_includes last_response.body, %(data-variant="failed">No aprobada</span>)
+
+    get "/agents/support-triage/findings"
+    assert_includes last_response.body, "Motivo: “Escribe tickets sin revisar.”"
+    refute_includes last_response.body, %(id="decline-dialog")
+    assert package_versions(:triage_150).reload.declined?
+  end
+
+  test "the uploader and an operator can't decline" do
+    sign_in_as users(:maintainer)
+    post "/agents/support-triage/declines", {"version" => "1.5.0"}, SAME_ORIGIN
+    follow_redirect!
+    assert_includes last_response.body, "No puedes rechazar 1.5.0"
+    refute package_versions(:triage_150).reload.declined?
+
+    sign_in_as users(:operator)
+    post "/agents/support-triage/declines", {"version" => "1.5.0"}, SAME_ORIGIN
+    assert_equal 403, last_response.status
   end
 
   test "a maintainer can't change the provider" do

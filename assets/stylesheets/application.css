@@ -587,6 +587,13 @@
   [data-agents-part="inline"] { display: inline; }
   [data-agents-part="pending"] { margin-bottom: 32px; }
   [data-agents-part="pending"] h2 { margin-bottom: 2px; }
+  [data-agents-part="pending-row"] { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  [data-agents-part="pending-row"] p { display: flex; gap: 12px; align-items: baseline; }
+  [data-agents-part="version"] { font-weight: 500; }
+  [data-agents-part="new"] { display: block; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--attention); }
+  [data-agents-part="decide"] { margin-top: 32px; }
+  [data-agents-part="decide"] h2 { margin-bottom: 2px; }
+  [data-agents-part="decide-actions"] { display: flex; flex-wrap: wrap; gap: 8px; }
   [data-agents-part="toolbar"] { display: flex; justify-content: flex-end; margin-bottom: 12px; }
   [data-agents-part="num"] { font-variant-numeric: tabular-nums; white-space: nowrap; }
   [data-agents-part="aside"] > form { display: block; margin-top: 20px; }

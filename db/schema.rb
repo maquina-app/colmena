@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000039) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000040) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -236,6 +236,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000039) do
     t.datetime "activated_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "declined_at"
+    t.integer "declined_by_id"
+    t.text "decline_reason"
+    t.index ["declined_by_id"], name: "index_package_versions_on_declined_by_id"
     t.index ["digest"], name: "index_package_versions_on_digest", unique: true
     t.index ["package_id", "version"], name: "index_package_versions_on_package_id_and_version", unique: true
     t.index ["status"], name: "index_package_versions_on_status"

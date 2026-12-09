@@ -1,4 +1,5 @@
-<%# Locals: package, versions (newest first, at most PackageVersion::PER_PAGE). %>
+<%# Locals: package, versions (newest first, at most PackageVersion::PER_PAGE), activate (a version
+    number whose Activate dialog opens, as after its approval; "" for none). %>
 <%== render("agents/_head", locals: {package:, current: "versions"}) %>
 <% manage = can?(:manage_packages) %>
 <% path = "/agents/#{package.name}/active_version" %>
@@ -35,6 +36,6 @@
 
 <% if manage %>
   <% versions.each do |version| %>
-    <%== render("agents/_activate_dialog", locals: {package:, version:}) %>
+    <%== render("agents/_activate_dialog", locals: {package:, version:, open: version.version == activate}) %>
   <% end %>
 <% end %>

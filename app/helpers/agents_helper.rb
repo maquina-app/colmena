@@ -48,18 +48,19 @@ module AgentsHelper
     [variant, t("agents.intake.status.#{version.status}")]
   end
 
-  # [variant, label] for the Versions tab's Checks column.
+  # [variant, label] for the Versions tab's Checks column: rosa while a person must review it.
   def version_checks(version)
     if version.active? then ["done", t("agents.versions.checks.active")]
     elsif version.retired? then ["off", t("agents.versions.checks.retired")]
     elsif version.rejected? then ["failed", t("agents.versions.checks.rejected")]
+    elsif version.declined? then ["failed", t("agents.versions.checks.declined")]
     elsif version.self_approved? then ["done", t("agents.versions.checks.self_approved")]
     elsif version.acknowledgement then ["done", t("agents.versions.checks.acknowledged")]
-    elsif version.ready? && version.needs_second_person? then ["running", t("agents.versions.checks.awaits_approval")]
+    elsif version.ready? && version.needs_second_person? then ["waiting", t("agents.versions.checks.awaits_approval")]
     elsif version.ready? then ["done", t("agents.versions.checks.ready")]
     elsif version.needs_review?
       count = version.findings.warnings.count
-      ["running", count.positive? ? t("agents.versions.checks.warnings", count:) : t("agents.versions.checks.review")]
+      ["waiting", count.positive? ? t("agents.versions.checks.warnings", count:) : t("agents.versions.checks.review")]
     else ["running", t("agents.versions.checks.checking")]
     end
   end
@@ -87,6 +88,13 @@ module AgentsHelper
       ["fetch #{host}", t("agents.capabilities.word.fetch"), version.host_gate(host), version.host_gate(host, untrusted: true)]
     end
     tools + mcp + hosts
+  end
+
+  # The capability_rows tools `version` has and `other` doesn't, as capability_rows names them.
+  def added_capability_rows(version, other)
+    diff = version.diff_against(other)
+    servers = version.surface.mcp.slice(*diff.added_mcp).flat_map { |server, tools| tools.map { "#{server}.#{it}" } }
+    diff.added_capabilities.map(&:last) + servers + diff.added_mcp_tools.map { it.join(".") } + diff.added_hosts.map { "fetch #{it}" }
   end
 
   # "Pide a una persona", or "—" before the worker read the code.

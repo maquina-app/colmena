@@ -25,6 +25,8 @@ class PackageVersion < ActiveRecord::Base
   VERSION_FORMAT = /\A\d{1,9}\.\d{1,9}\.\d{1,9}(?:[-+][0-9A-Za-z.-]{1,40})?\z/
   TOOL_CAPABILITIES = %w[read write shell pay].freeze
   PER_PAGE = 50
+  # A decline's reason, as typed.
+  MAX_DECLINE_REASON = 500
   # Run limits when nexo.yml's `limits` leaves one out (seconds, runs at once, USD or none).
   DEFAULT_LIMITS = {"timeout" => 600, "concurrency" => 1, "max_cost_usd" => nil}.freeze
   # A JSON schema file larger than this isn't read.
@@ -85,6 +87,8 @@ class PackageVersion < ActiveRecord::Base
   has_many :findings, dependent: :delete_all
   has_many :bindings, class_name: "PackageBinding", dependent: :delete_all
   has_one :acknowledgement, class_name: "WarningAcknowledgement", dependent: :delete
+  # The second person who declined it instead (#decline!); no foreign key, as users stay.
+  belongs_to :declined_by, class_name: "User", optional: true
   has_many :runs, dependent: :restrict_with_exception
 
   enum :status, STATUSES.index_by(&:itself), validate: true
@@ -388,15 +392,16 @@ class PackageVersion < ActiveRecord::Base
   # unless `user` is the owner and no other active owner or maintainer exists (recorded as
   # self-approved). The role check stays with Policy (:manage_packages).
   def approvable_by?(user)
-    return false unless user && needs_second_person? && acknowledgement.nil?
+    return false unless user && needs_second_person? && acknowledgement.nil? && !declined?
 
     !uploaded_by?(user) || (user.owner? && !User.approvers.where.not(id: uploaded_by_id).exists?)
   end
 
-  # Why this version can't be activated (:blocked, :checking, :active, :needs_second_person,
-  # :missing_bindings), nil when it can.
+  # Why this version can't be activated (:blocked, :checking, :active, :declined,
+  # :needs_second_person, :missing_bindings), nil when it can.
   def blocker
     if package.nil? || rejected? then :blocked
+    elsif declined? then :declined
     elsif !finished? then :checking
     elsif active? then :active
     elsif needs_second_person? && acknowledgement.nil? then :needs_second_person
@@ -407,7 +412,24 @@ class PackageVersion < ActiveRecord::Base
   def activatable? = blocker.nil?
 
   # Checked and not rejected, and neither in use nor run before: what the Overview offers next.
-  def awaiting_activation? = finished? && !rejected? && !active? && !retired?
+  def awaiting_activation? = finished? && !rejected? && !declined? && !active? && !retired?
+
+  # A second person said no (#decline!): it never activates. Its status stays intake's verdict.
+  def declined? = declined_at.present?
+
+  # POST /agents/:name/declines: `by` declines this version instead of approving it, under the
+  # same rule (#approvable_by?), with an optional reason and a package.declined event. False,
+  # changing nothing, when `by` couldn't approve it (or it was already decided).
+  def decline!(by:, reason: nil)
+    return false unless approvable_by?(by)
+
+    reason = reason.to_s.strip[0, MAX_DECLINE_REASON].presence
+    transaction do
+      update!(declined_at: Time.current, declined_by: by, decline_reason: reason)
+      AuditEvent.record!(actor: by, action: "package.declined", subject: self, data: {version:})
+    end
+    true
+  end
 
   # The same bytes uploaded again. A version whose intake didn't finish (it crashed, or the cell
   # was stopped or gave no answer), or that was rejected only for what the host couldn't do

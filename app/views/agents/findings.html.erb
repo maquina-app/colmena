@@ -17,10 +17,17 @@
 
 <% if (approval = version.acknowledgement) %>
   <p data-agents-part="note"><%= t(version.self_approved? ? "agents.findings.self_approved" : "agents.findings.acknowledged", name: approval.user.display_name, date: format_time(approval.created_at)) %></p>
+<% elsif version.declined? %>
+  <p data-agents-part="note"><%= t("agents.findings.declined", name: version.declined_by&.display_name || t("team.former_member"), date: format_time(version.declined_at)) %><% if version.decline_reason.present? %> <%= t("agents.findings.declined_reason", reason: version.decline_reason) %><% end %></p>
 <% elsif version.needs_second_person? %>
-  <% if (note = changes_note(version, package.active_version)) %>
-    <p data-agents-part="note"><%= note %></p>
-  <% end %>
+  <% active = package.active_version %>
+  <section data-agents-part="decide" aria-labelledby="decide-title">
+    <h2 id="decide-title"><%= t("agents.findings.can_title", version: version.version) %></h2>
+    <% if (note = changes_note(version, active)) %>
+      <p data-agents-part="note"><%= note %></p>
+    <% end %>
+    <%== render("agents/_capabilities", locals: {version:, against: active}) %>
+  </section>
   <% uploader = version.uploaded_by?(current_user) %>
   <% if can?(:manage_packages) && version.approvable_by?(current_user) %>
     <% if uploader %>
@@ -34,8 +41,27 @@
         <input type="checkbox" name="reviewed" value="1" required>
         <span><%= version.needs_review? ? t("agents.findings.review", count: warnings) : t("agents.findings.review_changes") %></span>
       </label>
-      <%== render("components/button", locals: {label: t("agents.findings.continue"), variant: "primary", type: "submit"}) %>
+      <div data-agents-part="decide-actions">
+        <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="decline-dialog"><%= t("agents.findings.decline.button") %></button>
+        <%== render("components/button", locals: {label: t("agents.findings.approve", version: version.version), variant: "primary", type: "submit"}) %>
+      </div>
     </form>
+    <% decline_path = "/agents/#{package.name}/declines" %>
+    <% body = capture_erb do %>
+      <p><%= t("agents.findings.decline.body", version: version.version) %></p>
+      <form id="decline-form" method="post" action="<%= decline_path %>" data-team-part="dialog-form">
+        <%== csrf_tag(decline_path) %>
+        <input type="hidden" name="version" value="<%= version.version %>">
+        <% control = capture_erb do %>
+          <textarea data-component="textarea" id="decline-reason" name="reason" rows="3" maxlength="<%= PackageVersion::MAX_DECLINE_REASON %>" aria-describedby="decline-reason-hint"></textarea>
+        <% end %>
+        <%== render("components/field", locals: {label: t("agents.findings.decline.reason"), id: "decline-reason", body: control, hint: t("agents.findings.decline.hint")}) %>
+      </form>
+    <% end %>
+    <% footer = capture_erb do %>
+      <button type="submit" form="decline-form" data-component="button" data-variant="destructive"><%= t("agents.findings.decline.confirm", version: version.version) %></button>
+    <% end %>
+    <%== render("components/dialog", locals: {id: "decline-dialog", title: t("agents.findings.decline.title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now")}) %>
   <% elsif uploader %>
     <p data-agents-part="note"><%= t("agents.findings.awaits_second_person") %></p>
   <% end %>

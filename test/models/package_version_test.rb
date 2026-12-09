@@ -41,6 +41,34 @@ class PackageVersionTest < ColmenaTest
     end
   end
 
+  test "a second person declines a version instead: it never activates, its status stays intake's" do
+    version = package_versions(:triage_150)
+    version.bind!(bound_params, by: users(:owner))
+    refute version.decline!(by: users(:maintainer), reason: "no"), "its uploader can't decline it"
+    refute version.reload.declined?
+
+    assert_difference -> { AuditEvent.where(action: "package.declined").count }, 1 do
+      assert version.decline!(by: users(:owner), reason: "  Pide pagar sin límite.  ")
+    end
+    version.reload
+    assert_equal "Pide pagar sin límite.", version.decline_reason
+    assert_equal users(:owner), version.declined_by
+    assert_equal "needs_review", version.status
+    assert_equal :declined, version.blocker
+    refute version.awaiting_activation?
+    refute version.approvable_by?(users(:owner))
+    refute version.acknowledge!(by: users(:owner)), "a declined version can't be approved after"
+    refute version.decline!(by: users(:owner)), "nor declined twice"
+    refute packages(:support_triage).activate!(version, by: users(:owner))
+    assert_includes AuditEvent.where(action: "package.declined").last.detail, "Pide pagar sin límite."
+  end
+
+  test "a decline keeps at most MAX_DECLINE_REASON characters" do
+    version = package_versions(:triage_150)
+    assert version.decline!(by: users(:owner), reason: "x" * 600)
+    assert_equal PackageVersion::MAX_DECLINE_REASON, version.reload.decline_reason.size
+  end
+
   test "a ready version that adds a capability needs a second person; one that adds nothing doesn't" do
     version = package_versions(:triage_150)
     version.update!(status: "ready")

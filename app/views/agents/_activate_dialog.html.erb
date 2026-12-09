@@ -1,5 +1,5 @@
 <%# The confirmation agents/_activation's Activate button opens; renders nothing unless the version
-    is activatable now. Locals: package, version. %>
+    is activatable now. Locals: package, version, open (optional: rendered open, as after an approval). %>
 <% if version.activatable? && !version.retired? %>
   <% active = package.active_version %>
   <% path = "/agents/#{package.name}/active_version" %>
@@ -14,5 +14,5 @@
       <%== render("components/button", locals: {label: t("agents.versions.confirm", version: version.version), variant: "primary", type: "submit"}) %>
     </form>
   <% end %>
-  <%== render("components/dialog", locals: {id: "activate-#{version.id}-dialog", title: t("agents.versions.dialog_title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now")}) %>
+  <%== render("components/dialog", locals: {id: "activate-#{version.id}-dialog", title: t("agents.versions.dialog_title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now"), open: locals[:open]}) %>
 <% end %>
