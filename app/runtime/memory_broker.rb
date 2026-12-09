@@ -13,7 +13,8 @@ module Runtime
   # Puts and deletes are staged per run (AgentMemory::Staged, in the hash the connection passes)
   # and only reach agent_memories when the run finishes done (Run#finish!). A put stages the
   # entry with the run's trusted_input as the database says it; a get of an untrusted entry by a
-  # trusted run taints it (Run#taint!), and so does a keys listing that names one. Logs carry ids, key names, sizes and counts, never values.
+  # trusted run taints it (Run#taint!), and so does a keys listing that names one. Logs carry ids, sizes and counts, never keys or values: a key may be
+  # personal data (the run's Steps tab names it, for those who can see the run).
   # Answered inline in the read loop: at most MAX_KEYS rows per query, plaintext columns only.
   class MemoryBroker
     OPS = %w[get keys put delete].freeze
@@ -78,7 +79,7 @@ module Runtime
       return {"keys" => trust.keys.sort} unless untrusted
 
       if run.trusted_input && run.taint!(key: untrusted, listing: true, broadcaster: @broadcaster)
-        @log.info("memory.tainted", run_id: run.id, package_id:, memory_key: untrusted)
+        @log.info("memory.tainted", run_id: run.id, package_id:)
       end
       {"keys" => trust.keys.sort, "trusted" => false}
     end
@@ -97,7 +98,7 @@ module Runtime
 
       memory = AgentMemory.find_by(package_id:, key:) or return {"found" => false}
       if !memory.trusted && run.trusted_input && run.taint!(key:, broadcaster: @broadcaster)
-        @log.info("memory.tainted", run_id: run.id, package_id:, memory_key: key)
+        @log.info("memory.tainted", run_id: run.id, package_id:)
       end
       {"value" => memory.value, "trusted" => memory.trusted}
     end
