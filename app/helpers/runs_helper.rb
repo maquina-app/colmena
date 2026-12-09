@@ -9,9 +9,11 @@ module RunsHelper
                      "done" => "done", "failed" => "failed", "cancelled" => "cancelled", "interrupted" => "off"}.freeze
   TABS = %w[steps conversation input outputs].freeze
   # The trace dot each event kind shows (a tool's depends on whether it worked).
-  EVENT_STATES = {"started" => "todo", "model_call" => "todo", "held" => "wait", "decided" => "ok", "limit" => "fail", "cancelled" => "todo",
-                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok", "memory_tainted" => "todo", "memory_dropped" => "todo",
-                  "memory_saved" => "ok", "memory_discarded" => "todo", "output_saved" => "ok"}.freeze
+  # A step that only records something (it started, it thought) is a "note", never the hollow
+  # "not started" ring. A hold waits for a person only while it is the run's pending one (#event_state).
+  EVENT_STATES = {"started" => "note", "model_call" => "note", "held" => "note", "decided" => "ok", "limit" => "fail", "cancelled" => "note",
+                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok", "memory_tainted" => "note", "memory_dropped" => "fail",
+                  "memory_saved" => "ok", "memory_discarded" => "note", "output_saved" => "ok"}.freeze
   # [status variant, label key under runs.facts.delivery] for an OutputDelivery's status.
   DELIVERY_STATUSES = {"pending" => %w[queued sending], "delivered" => %w[done delivered], "failed" => %w[failed failed],
                        "dropped" => %w[off dropped]}.freeze
@@ -174,10 +176,12 @@ module RunsHelper
     run.failed? && run.error_message.to_s.match?(Regexp.union(FAILURE_HINTS.values_at("unauthorized", "forbidden")))
   end
 
-  # [state, text, sub] for an event's trace step.
+  # [state, text, sub, mono] for an event's trace step: mono is the tool name the text carries,
+  # set in monospace by the step.
   def run_event_line(event)
     data = event.data
-    [event_state(event.kind, data), *event_words(event.kind, data)]
+    state = (event.kind == "held" && pending_hold?(event)) ? "wait" : event_state(event.kind, data)
+    [state, *event_words(event.kind, data), {"tool" => data["name"], "held" => data["tool"]}[event.kind].presence]
   end
 
   # "HH:MM:SS" in the viewer's zone.
@@ -203,9 +207,12 @@ module RunsHelper
   # The trigger's name, or "(eliminado)" once it is gone (runs.trigger_id nullified).
   def run_trigger_name(run) = run.trigger&.name || t("runs.deleted_trigger")
 
+  # Rosa only while the hold still waits: once decided, it is history.
+  def pending_hold?(event) = event.run.suspended? && event.run.pending_hold&.id == event.id
+
   def event_state(kind, data)
     case kind
-    when "tool" then (data["ok"] == false) ? "fail" : "ok"
+    when "tool" then tool_failed?(data) ? "fail" : "ok"
     when "output_delivery" then delivered?(data) ? "ok" : "fail"
     else EVENT_STATES.fetch(kind, "todo")
     end
@@ -217,7 +224,7 @@ module RunsHelper
     case kind
     when "started" then [t("runs.events.started", version: data["version"].to_s), nil]
     when "model_call" then [t("runs.events.model_call"), model_call_sub(data)]
-    when "tool" then [t("runs.events.tool", name: data["name"].to_s), data["summary"].to_s[0, 200].presence]
+    when "tool" then [t(tool_failed?(data) ? "runs.events.tool_failed" : "runs.events.tool", name: data["name"].to_s), data["summary"].to_s[0, 200].presence]
     when "held" then held_words(data)
     when "decided" then decided_words(data)
     when "limit" then [limit_text(data), nil]
@@ -233,6 +240,8 @@ module RunsHelper
     else [t("runs.events.finished"), nil]
     end
   end
+
+  def tool_failed?(data) = data["ok"] == false
 
   def model_call_sub(data)
     tokens = t("runs.events.tokens", input: delimited(data["input_tokens"]), output: delimited(data["output_tokens"]))

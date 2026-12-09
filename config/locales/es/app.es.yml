@@ -24,6 +24,7 @@ es:
         fail: "Falló"
         run: "En curso"
         todo: "Pendiente"
+        note: "Registro"
     dialog:
       close: "Cerrar"
   layout:

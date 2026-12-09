@@ -24,6 +24,7 @@ en:
         fail: "Failed"
         run: "Running"
         todo: "To do"
+        note: "Logged"
     dialog:
       close: "Close"
   layout:

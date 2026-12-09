@@ -261,7 +261,11 @@
   [data-trace-part="step"][data-state="todo"] [data-trace-part="dot"] { background: transparent; border: 1.5px solid var(--input); }
   [data-trace-part="text"] { display: flex; flex-direction: column; gap: 2px; }
   [data-trace-part="sub"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
-  [data-trace-part="step"][data-state="wait"] [data-trace-part="text"] > span:first-child { color: var(--attention); font-weight: 500; }
+  /* A note only records something happened: a small filled dot, quieter than a result. */
+  [data-trace-part="step"][data-state="note"] [data-trace-part="dot"] { background: var(--input); transform: scale(.75); }
+  /* The word carries the state too, not only the dot: a hold waiting on a person, a step that failed. */
+  [data-trace-part="step"][data-state="wait"] [data-trace-part="label"] { color: var(--attention); font-weight: 500; }
+  [data-trace-part="step"][data-state="fail"] [data-trace-part="label"] { color: var(--destructive); font-weight: 500; }
 
   /* ---------- Empty ---------- */
   [data-component="empty"] { padding: 64px 24px; text-align: center; color: var(--muted-foreground); }

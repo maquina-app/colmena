@@ -136,6 +136,10 @@ class App
   # the end (result, conversation). [frames, done].
   def run_frames(run, events)
     frames = events.map { turbo_stream("append", "run-events", render("runs/_event", locals: {event: it})) }
+    # A decision ends its hold's wait: the held step, already shown, drops its rosa.
+    if events.any? { it.kind == "decided" }
+      frames += run.events.where(kind: "held").map { turbo_stream("replace", "run-event-#{it.id}", render("runs/_event", locals: {event: it})) }
+    end
     frames += RUN_TARGETS.map { turbo_stream("replace", it, render("runs/_#{it.delete_prefix("run-")}", locals: {run:})) }
     return [frames, false] unless run.finished?
 

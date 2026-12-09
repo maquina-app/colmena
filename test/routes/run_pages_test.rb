@@ -129,6 +129,22 @@ class RunPagesTest < RouteTest
     end
   end
 
+  test "the trace says what happened: notes are not pending, a failed tool says so, a hold is rosa only while it waits" do
+    run = finished_run
+    users(:viewer).update_column(:locale, "es")
+    sign_in_as users(:viewer)
+    get "/runs/#{run.id}"
+    body = last_response.body
+    assert_match %r{data-state="note">\s*<span data-trace-part="time">[^<]*</span>\s*<span data-trace-part="dot"></span>\s*<span data-trace-part="text">\s*<span class="sr-only">Registro:</span>\s*<span data-trace-part="label">Pensó el siguiente paso}, body
+    refute_includes body, %(data-state="todo"), "a finished run has nothing still to do"
+    assert_includes body, %(<span data-trace-part="label">Falló <span data-mono="true">reply_to_ticket</span></span>)
+    refute_includes body, %(data-state="wait"), "the hold of a finished run is history, not rosa"
+
+    held = runs(:held_reply)
+    get "/runs/#{held.id}"
+    assert_equal 1, last_response.body.scan(%(data-state="wait")).size, "the pending hold still waits for a person"
+  end
+
   test "event partials render each type" do
     run = finished_run
     users(:viewer).update_column(:locale, "en")
@@ -136,8 +152,8 @@ class RunPagesTest < RouteTest
     get "/runs/#{run.id}"
 
     body = last_response.body
-    ["Started on version 1.4.0", "Thought about the next step", "1,200 → 85 tokens, 1.4 s", "Used search_tickets", "3 tickets",
-      "Asked for permission to use reply_to_ticket", "reply_to_ticket writes.", "Cancelled: it passed the $0.50 USD cost limit",
+    ["Started on version 1.4.0", "Thought about the next step", "1,200 → 85 tokens, 1.4 s", %(Used <span data-mono="true">search_tickets</span>), "3 tickets",
+      %(Asked for permission to use <span data-mono="true">reply_to_ticket</span>), "reply_to_ticket writes.", "Cancelled: it passed the $0.50 USD cost limit",
       "Cancelled: it passed the 10 min limit", "Finished", "gpt-5", "via OpenAI", "$0.007 USD", "Isolated process (landlock)"].each do |text|
       assert_includes body, text
     end
@@ -229,6 +245,19 @@ class RunPagesTest < RouteTest
     assert_equal [%w[append run-events]] * 7 + [%w[replace run-status], %w[replace run-actions], %w[replace run-facts],
       %w[remove run-source], ["refresh", nil]], actions
     refute_includes last_response.body, %(id="run-event-#{started.id}"), "events up to `after` are not repeated"
+  end
+
+  test "a decision streamed in redraws its hold, which no longer waits" do
+    run = runs(:held_reply)
+    held = run.pending_hold
+    run.record_event!("decided", {})
+    run.update_columns(status: "done", finished_at: Time.current)
+    sign_in_as users(:viewer)
+    get "/runs/#{run.id}/events", {"after" => held.id}
+
+    frame = last_response.body.split("\n\n").find { it.include?(%(target="run-event-#{held.id}")) }
+    assert_includes frame, %(action="replace")
+    assert_includes frame, %(data-state="note")
   end
 
   test "the runs list refreshes, throttled" do

@@ -166,6 +166,7 @@ en:
       model_call: "Thought about the next step"
       tokens: "%{input} → %{output} tokens"
       tool: "Used %{name}"
+      tool_failed: "%{name} failed"
       held: "Asked for permission to use %{tool}"
       held_sub: "%{tool} %{verb}. The conversation is saved; it continues once someone decides."
       verbs:
