@@ -8,9 +8,10 @@ App.hash_branch("runs") do |r|
   authorize! :read
 
   # GET /runs?status=&agent=&source=&before=<id>: newest first, Run::PER_PAGE a page.
-  # GET /runs also clears the top bar's failure count: the person has seen the list.
+  # GET /runs also clears the top bar's failure count: the person has seen the list. Not on Turbo's
+  # hover prefetch (X-Sec-Purpose), which would clear it before anyone looked.
   r.get(true) do
-    current_user.saw_runs!
+    current_user.saw_runs! unless r.env["HTTP_X_SEC_PURPOSE"] == "prefetch"
     runs_index(r.params)
   end
 

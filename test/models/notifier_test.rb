@@ -121,8 +121,12 @@ class NotifierTest < ColmenaTest
     run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
     run.update_columns(status: "failed", finished_at: Time.current)
     mails = []
-    setting(slack_webhook_url: "#{@http.url}/slack", email_enabled: true)
-      .announce_run_failed(run, http: Colmena::Webhook.new(public_only: false), mailer: Colmena::Mailer.new(delivery: Delivery.new(mails)), log: Colmena::Log.new(@log))
+    row = setting(slack_webhook_url: "#{@http.url}/slack", email_enabled: true)
+    send = -> { row.announce_run_failed(run, http: Colmena::Webhook.new(public_only: false), mailer: Colmena::Mailer.new(delivery: Delivery.new(mails)), log: Colmena::Log.new(@log)) }
+    send.call
+    assert_empty @http.requests, "off unless Avisos asks"
+    row.update_column(:notify_failures, true)
+    send.call
 
     assert_equal "Una ejecución de `support-triage` falló (run_#{run.id})\nhttps://colmena.example.com/runs/#{run.id}", JSON.parse(@http.requests.sole.body)["text"]
     assert_equal 3, mails.size

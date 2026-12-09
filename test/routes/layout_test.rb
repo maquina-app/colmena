@@ -141,9 +141,28 @@ class LayoutTest < RouteTest
     signal = %(<span data-layout-part="count" class="text-destructive"><span aria-hidden="true">2</span><span class="sr-only">2 runs failed since your last visit</span></span>)
     assert_match %r{/runs" aria-current="false">Runs\s*#{Regexp.escape(signal)}\s*</a>}, last_response.body
 
+    get "/runs", {}, {"HTTP_X_SEC_PURPOSE" => "prefetch"}
+    get "/agents"
+    assert_includes last_response.body, "2 runs failed since your last visit", "Turbo's hover prefetch isn't a visit"
+
     get "/runs"
     refute_includes last_response.body, "since your last visit", "the list itself shows them"
     get "/agents"
     refute_includes last_response.body, "since your last visit"
+
+    seen = viewer.reload.runs_seen_at
+    get "/runs"
+    assert_equal seen, viewer.reload.runs_seen_at, "nothing unseen, nothing written"
+  end
+
+  test "past 99 unseen failures Ejecuciones says 99+" do
+    viewer = users(:viewer)
+    viewer.update_column(:runs_seen_at, 1.hour.ago)
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    rows = 100.times.map { run.attributes.except("id").merge("status" => "failed", "finished_at" => Time.current) }
+    Run.insert_all!(rows)
+    sign_in_as viewer
+    get "/agents"
+    assert_includes last_response.body, %(<span aria-hidden="true">99+</span><span class="sr-only">99+ runs failed since your last visit</span>)
   end
 end

@@ -447,10 +447,13 @@ class PackageVersion < ActiveRecord::Base
   # How many versions `user` could approve now (#approvable_by?): the Agentes count in the top bar.
   # Only an agent's newest upload asks: one a later upload replaced stops counting, so the count
   # can't stay lit by a version nobody will approve.
+  # At most one version per agent reaches #approvable_by?, preloaded, and someone else's upload
+  # unless the person is the owner (who may approve their own when nobody else can).
   def self.approvable_count(user)
     newest = where.not(package_id: nil).newest_first.pluck(:package_id, :id).reverse.to_h.values
-    where(id: newest, activated_at: nil, declined_at: nil, status: %w[ready needs_review])
-      .where.missing(:acknowledgement).includes(:package).to_a.count { |version| version.approvable_by?(user) }
+    pending = where(id: newest, activated_at: nil, declined_at: nil, status: %w[ready needs_review]).where.missing(:acknowledgement)
+    pending = pending.where.not(uploaded_by_id: user.id) unless user.owner?
+    pending.preload(:acknowledgement, package: :active_version).to_a.count { |version| version.approvable_by?(user) }
   end
 
   # Checked and not rejected, and neither in use nor run before: what the Overview offers next.

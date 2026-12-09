@@ -11,8 +11,8 @@ module Runtime
   # hold is reminded once. A {trigger_failing:} (Run#finish!, a trigger's third failure in a row)
   # an {mcp_expired:} (McpConnection#expire!, an OAuth sign-in the server refused to refresh)
   # and a {delivery_failing:} (OutputDelivery, a trigger's third failed delivery in a row) are
-  # announced once; a {run_failed:} (Run#finish!) too, when Avisos asks for failures, unless its
-  # trigger's failing streak is already announced. Errors are logged per iteration and the loops
+  # announced once; a {run_failed:} (Run#finish!) goes to NotificationSetting#announce_run_failed,
+  # which decides whether it is sent. Errors are logged per iteration and the loops
   # go on.
   class Announcer
     EVERY = 60
@@ -28,14 +28,12 @@ module Runtime
       trigger_notifier: ->(trigger) { NotificationSetting.current.announce_trigger(trigger) },
       mcp_notifier: ->(connection) { NotificationSetting.current.announce_mcp_expired(connection) },
       delivery_notifier: ->(trigger) { NotificationSetting.current.announce_delivery_failing(trigger) },
-      failure_notifier: ->(run) { NotificationSetting.current.announce_run_failed(run) },
-      failures_on: -> { NotificationSetting.current.notify_failures? })
+      failure_notifier: ->(run) { NotificationSetting.current.announce_run_failed(run) })
       @every = every
       @trigger_notifier = trigger_notifier
       @mcp_notifier = mcp_notifier
       @delivery_notifier = delivery_notifier
       @failure_notifier = failure_notifier
-      @failures_on = failures_on
       @broadcaster = broadcaster
       @log = log
       @notifier = notifier
@@ -73,17 +71,10 @@ module Runtime
       true
     end
 
-    # Announces a run that failed or was interrupted, when Avisos asks for failures: the first of
-    # its agent's failing streak only (Run#first_failure?), so an agent that keeps failing says so
-    # once until a run of it finishes done. A run whose trigger reached Trigger::FAILING_AT
-    # failures in a row is left to that announcement. True when announced.
+    # Hands a run that failed or was interrupted to the failure notifier, which sends it only when
+    # Avisos asks and it starts its agent's failing streak (Run#announce_failure?). True when handed.
     def run_failed(run_id)
-      return false unless @failures_on.call
-
-      run = Run.where(status: %w[failed interrupted]).includes(:package, :trigger).find_by(id: run_id) or return false
-      return false if run.trigger && run.trigger.consecutive_failures >= Trigger::FAILING_AT
-      return false unless run.first_failure?
-
+      run = Run.where(status: Run::FAILURES).includes(:package, :trigger).find_by(id: run_id) or return false
       @failure_notifier.call(run)
       true
     end

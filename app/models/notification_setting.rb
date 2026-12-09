@@ -116,10 +116,12 @@ class NotificationSetting < ActiveRecord::Base
     end
   end
 
-  # Tells the team `run` failed or was interrupted (only when notify_failures is on: the caller
-  # checks), on the same channels as a hold, with a link to the run. Names the agent and the run,
+  # Tells the team `run` failed or was interrupted, when notify_failures is on and Run#announce_failure?
+  # agrees, on the same channels as a hold, with a link to the run. Names the agent and the run,
   # never its error, input or output. Answers the channels that failed.
   def announce_run_failed(run, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new)
+    return [] unless notify_failures? && run.announce_failure?
+
     base = Setting.current&.public_url
     if base.blank?
       log.info("notify.skipped", reason: "no_public_url", run_id: run.id)

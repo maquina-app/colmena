@@ -188,4 +188,28 @@ class RunTest < ColmenaTest
     File.write(version.runtime_path.join("outside.json"), JSON.generate(schema))
     version
   end
+
+  test "only the first failure of an agent's streak is announced, until a run of it finishes done" do
+    finish = ->(status, at) { Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner)).tap { it.update_columns(status:, finished_at: at) } }
+
+    assert finish.call("failed", 5.minutes.ago).announce_failure?
+    refute finish.call("interrupted", 4.minutes.ago).announce_failure?, "same streak"
+    finish.call("done", 3.minutes.ago)
+    assert finish.call("failed", 2.minutes.ago).announce_failure?, "a done run ends the streak"
+  end
+
+  test "a dead worker's runs, finished together, are announced once" do
+    at = Time.current
+    runs = 3.times.map { Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner)).tap { it.update_columns(status: "interrupted", finished_at: at) } }
+    assert_equal [true, false, false], runs.map(&:announce_failure?)
+  end
+
+  test "a run its trigger's failing streak covers isn't announced" do
+    trigger = triggers(:daily_refunds)
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: nil, trigger:)
+    run.update_columns(status: "failed", finished_at: Time.current)
+    assert run.announce_failure?
+    trigger.update_column(:consecutive_failures, Trigger::FAILING_AT)
+    refute run.reload.announce_failure?
+  end
 end
