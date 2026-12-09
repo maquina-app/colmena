@@ -24,6 +24,16 @@ class LimitsTest < ColmenaTest
     assert_equal 6000, run.cost_micros
   end
 
+  test "an unbounded max cost in the manifest means no cap" do
+    version = package_versions(:triage_140)
+    [Float::INFINITY, 10**400, 1_000_001, -1, "5"].each do |cap|
+      version.update_column(:manifest, version.manifest.merge("limits" => {"max_cost_usd" => cap}))
+      assert_nil version.limits["max_cost_usd"], cap.inspect
+    end
+    version.update_column(:manifest, version.manifest.merge("limits" => {"max_cost_usd" => 1_000_000}))
+    assert_equal 1_000_000, version.limits["max_cost_usd"]
+  end
+
   test "a run past the line cap fails and the worker is told to stop" do
     broadcaster = Colmena::Broadcaster.new
     run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)

@@ -33,6 +33,8 @@ class PackageVersion < ActiveRecord::Base
   MAX_DECLINE_REASON = 500
   # Run limits when nexo.yml's `limits` leaves one out (seconds, runs at once, USD or none).
   DEFAULT_LIMITS = {"timeout" => 600, "concurrency" => 1, "max_cost_usd" => nil}.freeze
+  # The largest per-run cost cap a manifest may set, in dollars.
+  MAX_COST_USD = 1_000_000
   # A JSON schema file larger than this isn't read.
   MAX_SCHEMA_BYTES = 256 * 1024
   # A schema's `pattern` runs in the web reactor against up to 64 KB of input: bounded.
@@ -234,12 +236,13 @@ class PackageVersion < ActiveRecord::Base
   def runtime_path = self.class.runtimes.join(digest)
 
   # nexo.yml's limits over DEFAULT_LIMITS: a positive integer timeout and concurrency, and a
-  # positive max_cost_usd or none. Anything else keeps the default.
+  # positive max_cost_usd up to MAX_COST_USD or none. Anything else keeps the default: an
+  # unbounded cap (YAML .inf, a million-digit integer) would stall BigDecimal on the reactor.
   def limits
     given = (manifest.is_a?(Hash) && manifest["limits"].is_a?(Hash)) ? manifest["limits"] : {}
     DEFAULT_LIMITS.to_h do |key, default|
       value = given[key]
-      valid = (key == "max_cost_usd") ? (value.is_a?(Numeric) && value.positive?) : (value.is_a?(Integer) && value.positive?)
+      valid = (key == "max_cost_usd") ? (value.is_a?(Numeric) && value.positive? && value <= MAX_COST_USD) : (value.is_a?(Integer) && value.positive?)
       [key, valid ? value : default]
     end
   end
