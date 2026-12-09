@@ -11,7 +11,14 @@
 <% end %>
 
 <% if servers.any?(&:oauth?) && !oauth_ready %>
-  <p data-connections-part="note"><%= t("connections.oauth.needs_public_url") %></p>
+  <p data-connections-part="note" id="oauth-needs-public-url">
+    <%= t("connections.oauth.needs_public_url") %>
+    <% if can?(:manage_instance) %>
+      <a href="/team/instance"><%= t("connections.oauth.set_public_url") %></a>
+    <% else %>
+      <%= t("connections.oauth.owner_sets_public_url") %>
+    <% end %>
+  </p>
 <% end %>
 
 <% if servers.any? %>

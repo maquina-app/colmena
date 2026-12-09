@@ -28,6 +28,7 @@ class ConnectionsRouteTest < RouteTest
 
     assert_equal 422, last_response.status
     assert_includes last_response.body, %(id="secret-name-error")
+    assert_includes last_response.body, %(id="secret-dialog" aria-labelledby="secret-dialog-title" aria-describedby="secret-dialog-body" open data-dialog-open="modal")
     assert_includes last_response.body, %(id="secret-value" name="value" type="password" value="")
     refute_includes last_response.body, "a-value-to-keep-secret"
   end

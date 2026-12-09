@@ -153,10 +153,10 @@ class McpServer < ActiveRecord::Base
 
   private
 
-  # Not connected, connected, or connected but the sign-in expired.
+  # Not connected, connected, or connected but the sign-in expired (waiting: it needs a person).
   def oauth_status
     if connection.nil? then %w[off not_connected]
-    elsif connection.expired? then %w[failed sign_in_expired]
+    elsif connection.expired? then %w[waiting sign_in_expired] # a person signs in again
     else %w[done connected]
     end
   end
