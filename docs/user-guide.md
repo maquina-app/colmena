@@ -64,6 +64,8 @@ Other tabs:
 
 **Connections → Model providers**, owner only. "Add provider" asks for a provider type, an optional name, an API key, a base URL and a default model.
 
+Every run's input, tool results and output go to the provider. Use an account with zero data retention and no training on your data (most providers offer this for business or API accounts), or a local model.
+
 **Test and save** sends one request, `GET <base URL>/models`, with the key, and saves only if the provider answers 2xx. A 401 or 403 is "The provider refused this key"; any other status, or no answer, is an error on the base URL. That is all it checks: it doesn't try the default model, and a provider whose model list answers without checking the key passes with any key.
 
 | Provider | Base URL | Key |

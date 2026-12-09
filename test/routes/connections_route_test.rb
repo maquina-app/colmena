@@ -139,6 +139,16 @@ class ConnectionsRouteTest < RouteTest
     assert_equal 404, last_response.status
   end
 
+  test "the add-provider form recommends a zero-retention account, in es and en" do
+    owner = users(:owner)
+    sign_in_as owner
+    {"es" => "Mejor una cuenta sin retención de datos", "en" => "Prefer an account with zero data retention"}.each do |locale, text|
+      owner.update_column(:locale, locale)
+      get "/connections"
+      assert_includes last_response.body, text
+    end
+  end
+
   test "maintainer gets 403 on providers and sees them read-only" do
     sign_in_as users(:maintainer)
     post "/providers", {"provider" => "ollama"}, SAME_ORIGIN
