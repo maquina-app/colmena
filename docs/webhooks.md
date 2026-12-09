@@ -89,12 +89,16 @@ The body's `webhookTimestamp` (milliseconds) must be an integer within 300 secon
 
 ### Bearer token
 
-The token is shown once when the trigger is created.
+A bearer token signs nothing: anyone who holds the token can start runs, and a request captured on the way can be sent again. Prefer a signed type when the sender supports one.
+
+The token is shown once when the trigger is created, and it expires 90 days later (the trigger page and the list show when). After that every request answers 401 `{"error": "token_expired"}` until you make a new one with **Replace**, which starts another 90 days. Tokens made before expiry existed don't expire.
 
 | Header | Value |
 |---|---|
 | `Authorization` | `Bearer <token>` |
-| `Idempotency-Key` | Optional. A unique ID per delivery, 1 to 255 printable characters; a repeated key starts nothing. Without it, every request starts a new run. |
+| `Idempotency-Key` | A unique ID per delivery, 1 to 255 printable characters; a repeated key starts nothing. Required unless the trigger's **Require an Idempotency-Key** is off. |
+
+**Require an Idempotency-Key** is on for every new bearer trigger: a request without the header answers 400 `{"error": "idempotency_key_required"}` and starts nothing. Triggers made before the setting existed have it off. With it off, a request without the header whose body is byte for byte the same as one this trigger accepted in the last 10 minutes is a duplicate: it answers 200 with the first run's ID and starts nothing. After 10 minutes the same body starts a new run, so a sender that repeats a body on purpose should wait that long or send a key.
 
 ```sh
 curl -X POST 'https://colmena.example.com/hooks/brr-1a2b3c4d5e' \
@@ -111,18 +115,20 @@ Checks run in this order: size, signature, timestamp, body and delivery ID, acti
 | Status | Body | When |
 |---|---|---|
 | 202 | `{"run_id": 42}` | Accepted: a run was queued. |
-| 200 | `{"duplicate": true, "run_id": 42}` | The delivery ID, or the same signature under another ID, was already accepted. Nothing new starts; `run_id` is the first run. |
+| 200 | `{"duplicate": true, "run_id": 42}` | The delivery ID, or the same signature under another ID, was already accepted (for a bearer request with no key, the same body in the last 10 minutes). Nothing new starts; `run_id` is the first run. |
 | 200 | `{"run_id": 42, "status": "done", "result": {…}, "outputs": […]}` | With `?wait=`, the run finished in time and its input is trusted. With untrusted input, only `run_id` and `status`. |
 | 400 | `{"error": "invalid_body"}` | Not a JSON object in UTF-8. |
 | 400 | `{"error": "invalid_delivery_id"}` | The delivery ID is missing (where it's required) or invalid. |
+| 400 | `{"error": "idempotency_key_required"}` | A bearer trigger that requires an `Idempotency-Key` got none. |
 | 401 | empty | Bad signature or token, or the timestamp is too old or too far ahead. |
+| 401 | `{"error": "token_expired"}` | The right bearer token, but it has expired. |
 | 404 | empty | Unknown or paused trigger, or not a POST. |
 | 409 | `{"error": "no_active_version"}` | The agent has no active version. |
 | 413 | empty | The body is over 1 MB. |
 | 422 | `{"error": "schema", "pointer": "/text"}` | The body doesn't match the agent's input schema; `pointer` is the first place it breaks (`/` for the whole object). |
-| 429 | empty | Too many requests: more than 300 a minute to one trigger URL, 120 a minute from one IP to all of them, or 10 a minute from one IP to one URL that failed the signature, timestamp or size check. |
+| 429 | empty | Too many requests: more than 300 a minute to one trigger URL, 120 a minute from one IP to all of them, or 10 a minute from one IP to one URL that failed the signature, token, timestamp or size check. |
 
-**Replays.** The Colmena, GitHub and Linear signatures don't cover the delivery ID header, so Colmena also refuses a second delivery whose signature matches one it already accepted, whatever its ID: a captured request sent again starts nothing. Send each delivery with its own timestamp (Colmena) or body, as those senders do. A GitHub signature has no timestamp, so after 30 days Colmena still keeps the digest of each accepted GitHub delivery's signature (and nothing else about it): a replay answers 200 with `"run_id": null` and starts nothing. The other signed types refuse a request more than 300 seconds off anyway. A bearer token signs nothing: only its `Idempotency-Key` stops a repeat, so anyone holding the token can start runs. Prefer a signed type when the sender supports one.
+**Replays.** The Colmena, GitHub and Linear signatures don't cover the delivery ID header, so Colmena also refuses a second delivery whose signature matches one it already accepted, whatever its ID: a captured request sent again starts nothing. Send each delivery with its own timestamp (Colmena) or body, as those senders do. A GitHub signature has no timestamp, so after 30 days Colmena still keeps the digest of each accepted GitHub delivery's signature (and nothing else about it): a replay answers 200 with `"run_id": null` and starts nothing. The other signed types refuse a request more than 300 seconds off anyway. A bearer token signs nothing: its `Idempotency-Key` stops a repeat (or, when the trigger doesn't require one, the same body within 10 minutes), so anyone holding the token can start runs until it expires. Prefer a signed type when the sender supports one.
 
 Every request that reaches an active trigger (all but 404 and 429) is listed under its recent deliveries with its status. Colmena never keeps a delivery's headers or body, only its status and time; an accepted delivery's body lives on as the run's input.
 

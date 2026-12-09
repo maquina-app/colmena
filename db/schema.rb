@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000072) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000010) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -458,6 +458,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000072) do
     t.string "delivery_url_hint"
     t.integer "delivery_secret_id"
     t.integer "consecutive_delivery_failures", default: 0, null: false
+    t.boolean "require_idempotency_key", default: false, null: false
+    t.datetime "secret_expires_at"
     t.index ["created_by_id"], name: "index_triggers_on_created_by_id"
     t.index ["delivery_secret_id"], name: "index_triggers_on_delivery_secret_id"
     t.index ["kind", "next_fire_at"], name: "index_triggers_on_kind_and_next_fire_at"

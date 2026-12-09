@@ -15,7 +15,8 @@ class Trigger
     # Signatures with no timestamp: a captured request stays valid for ever, so Delivery.prune!
     # keeps the accepted signature digests of these triggers.
     UNTIMED = %w[github].freeze
-    # `signature_digest`: SHA-256 of the signature that matched, nil for bearer (nothing signed).
+    # `signature_digest`: SHA-256 of the signature that matched, nil for bearer (nothing signed:
+    # Trigger#receive uses .body_digest instead when there is no Idempotency-Key).
     # The delivery id header is outside what colmena, github and linear sign, so a captured request
     # replayed with a new id passes the signature: Trigger#receive deduplicates on this too.
     Check = Data.define(:problem, :delivery_id, :signature_digest)
@@ -27,6 +28,10 @@ class Trigger
       problem ||= "expired" if timestamp && (now.to_f - timestamp).abs > TOLERANCE
       Check.new(problem:, delivery_id:, signature_digest: (signature && !problem) ? OpenSSL::Digest::SHA256.hexdigest(signature) : nil)
     end
+
+    # A bearer request without Idempotency-Key, kept as Delivery#signature_digest so the same body
+    # within Trigger::REPEAT_WINDOW is a duplicate. Prefixed so it never equals a signature's.
+    def self.body_digest(body) = OpenSSL::Digest::SHA256.hexdigest("bearer:#{body}")
 
     # Also signs Colmena's own outgoing deliveries (OutputDelivery.signed_headers).
     def self.hmac(secret, data) = OpenSSL::HMAC.hexdigest("SHA256", secret, data)
@@ -77,7 +82,8 @@ class Trigger
       milliseconds.is_a?(Integer) ? [nil, milliseconds / 1000.0, headers["linear-delivery"], signature] : ["expired"]
     end
 
-    # Authorization: Bearer <secret>. No timestamp; Idempotency-Key is optional.
+    # Authorization: Bearer <secret>. No timestamp; Idempotency-Key is required unless the trigger
+    # says otherwise (Trigger#receive).
     def self.bearer(secret, headers, _body)
       token = headers["authorization"].to_s[/\ABearer (\S+)\z/, 1]
       match?(secret, token) ? [nil, nil, headers["idempotency-key"]] : ["bad_signature"]
