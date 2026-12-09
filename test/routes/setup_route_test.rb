@@ -27,6 +27,7 @@ class SetupRouteTest < RouteTest
     assert_equal "en", owner.locale
     assert_equal "Ruta Norte", Setting.current.team_name
     assert_equal "en", Setting.current.default_locale
+    assert_equal 365, Setting.current.run_retention_days, "a new instance keeps run content a year"
     assert_equal ["setup.completed"], AuditEvent.pluck(:action)
     follow_redirect!
     assert_includes last_response.body, "Your account is created."

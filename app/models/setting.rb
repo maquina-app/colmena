@@ -6,6 +6,10 @@ class Setting < ActiveRecord::Base
   RETENTION_DAYS = [90, 365].freeze
   EDITABLE = %w[team_name public_url default_locale run_retention_days llm_review_provider_config_id].freeze
 
+  # A new instance keeps run content a year; nil ("always") stays a choice in Team → Instance.
+  # Only new rows: an instance set up before keeps what it has.
+  attribute :run_retention_days, default: 365
+
   validates :team_name, presence: true, length: {maximum: 80}
   validates :default_locale, inclusion: {in: LOCALES}
   validates :public_url, length: {maximum: 2048}

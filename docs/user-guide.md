@@ -23,7 +23,7 @@ Until anything has run, the home page shows the owner and maintainers the **firs
 Then, in **Team and settings → Instance**:
 
 - Set the **public URL** (for example `https://colmena.example.com`). It is used in webhook URLs and invitation links, and OAuth MCP servers need it to be https.
-- Pick the default language and how long run history is kept (90 days, 1 year, or always).
+- Pick the default language and how long run history is kept (90 days, 1 year, or always). A new instance keeps it 1 year; choose "always" only if you need it, since old run content can hold personal data.
 - Save a copy of `COLMENA_KEY` outside the server (ask whoever deployed it) and tick "I've saved a copy of COLMENA_KEY". Doctor shows a to do until someone does.
 
 ## Team and roles
