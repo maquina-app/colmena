@@ -13,7 +13,7 @@ en:
     time_zone: "Time zone"
     submit: "Create owner account"
     footnote: "This page disappears once the first account exists."
-    created: "Done. Now set up your authenticator app."
+    created: "Your account is created."
     locales:
       es: "Español"
       en: "English"

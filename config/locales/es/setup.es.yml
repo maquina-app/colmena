@@ -13,7 +13,7 @@ es:
     time_zone: "Zona horaria"
     submit: "Crear cuenta de administración"
     footnote: "Esta página desaparece en cuanto existe la primera cuenta."
-    created: "Listo. Ahora configura tu app de autenticación."
+    created: "Tu cuenta está creada."
     locales:
       es: "Español"
       en: "English"

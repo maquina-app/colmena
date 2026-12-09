@@ -8,7 +8,7 @@ es:
     signed_out: "Cerraste sesión."
     new:
       title: "Entrar"
-      lede: "Usa el correo con el que te invitó tu equipo."
+      lede: "Usa el correo de tu cuenta de Colmena."
       email_address: "Correo"
       password: "Contraseña"
       submit: "Continuar"
@@ -16,11 +16,11 @@ es:
       forgot: "¿Olvidaste tu contraseña?"
     totp:
       title: "Escribe tu código"
-      lede: "Los 6 dígitos que muestra tu app de autenticación para Colmena."
+      lede: "Los 6 dígitos que muestra tu app de autenticación en «%{entry}»."
       submit: "Entrar"
       lost_phone: "¿Perdiste tu teléfono?"
       use_recovery: "Usa un código de recuperación"
-      invalid: "Ese código no es válido. Revisa la hora de tu teléfono."
+      invalid: "Ese código no es válido. Usa el más reciente de tu app; si sigue fallando, revisa la hora de tu teléfono."
       locked: "Demasiados códigos incorrectos. Intenta de nuevo más tarde o usa un código de recuperación."
     recovery:
       title: "Usa un código de recuperación"
@@ -29,6 +29,10 @@ es:
       submit: "Entrar"
       use_app: "Usar mi app de autenticación"
       invalid: "Ese código no es válido o ya se usó."
+      left:
+        zero: "Usaste tu último código de recuperación. Genera nuevos en Tu cuenta."
+        one: "Te queda 1 código de recuperación."
+        other: "Te quedan %{count} códigos de recuperación."
   otp:
     label: "Código"
     digit: "Dígito %{position} de 6"
@@ -41,7 +45,7 @@ es:
       copy: "Copiar"
       copied: "Copiada"
       submit: "Activar"
-      invalid: "Ese código no es válido. Revisa la hora de tu teléfono."
+      invalid: "Ese código no es válido. Usa el más reciente de tu app; si sigue fallando, revisa la hora de tu teléfono."
       locked: "Demasiados códigos incorrectos. Intenta de nuevo más tarde."
     recovery_codes:
       title: "Guarda tus códigos de recuperación"

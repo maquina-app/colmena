@@ -37,9 +37,9 @@
   </div>
 
   <% password = capture_erb do %>
-    <input data-component="input" id="password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password"<% if focus == :password %> autofocus<% end %> aria-describedby="<%= password_error ? "password-hint password-error" : "password-hint" %>"<% if password_error %> aria-invalid="true"<% end %>>
+    <input data-component="input" id="password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password"<% if focus == :password %> autofocus<% end %> aria-describedby="<%= password_error ? "password-error" : "password-hint" %>"<% if password_error %> aria-invalid="true"<% end %>>
   <% end %>
-  <%== render("components/field", locals: {label: t("setup.password"), id: "password", body: password, hint: t("setup.password_hint"), error: password_error}) %>
+  <%== render("components/field", locals: {label: t("setup.password"), id: "password", body: password, hint: (t("setup.password_hint") unless password_error), error: password_error}) %>
 
   <div data-auth-part="grid">
     <% locale = capture_erb do %>

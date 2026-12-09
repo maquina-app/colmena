@@ -71,7 +71,7 @@ class TwoFactorRouteTest < RouteTest
     get "/two_factor/new"
     post "/two_factor", {"code" => "000000"}, BROWSER
     assert_equal 422, last_response.status
-    assert_includes last_response.body, "Ese código no es válido. Revisa la hora de tu teléfono."
+    assert_includes last_response.body, "Ese código no es válido. Usa el más reciente de tu app; si sigue fallando, revisa la hora de tu teléfono."
 
     post "/two_factor", {"code" => ROTP::TOTP.new(Session.sole.totp_secret).now}, BROWSER
 

@@ -28,7 +28,7 @@ es:
       password_too_long: "Es demasiado larga: usa como máximo 72 bytes."
       confirmation: "No coincide."
       wrong_password: "No es tu contraseña actual."
-      wrong_code: "Ese código no es válido. Revisa la hora de tu teléfono."
+      wrong_code: "Ese código no es válido. Usa el más reciente de tu app; si sigue fallando, revisa la hora de tu teléfono."
       setup_token_mismatch: "No coincide con el último token del log. Si el servidor se reinició, imprimió uno nuevo."
       already_on_team: "Esa persona ya está en el equipo."
       already_invited: "Ya hay una invitación pendiente para ese correo: revócala en la lista para crear otra."

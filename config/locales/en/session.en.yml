@@ -8,7 +8,7 @@ en:
     signed_out: "You signed out."
     new:
       title: "Sign in"
-      lede: "Use the email your team invited."
+      lede: "Use the email of your Colmena account."
       email_address: "Email"
       password: "Password"
       submit: "Continue"
@@ -16,11 +16,11 @@ en:
       forgot: "Forgot your password?"
     totp:
       title: "Enter your code"
-      lede: "The 6 digits your authenticator app shows for Colmena."
+      lede: "The 6 digits your authenticator app shows for “%{entry}”."
       submit: "Sign in"
       lost_phone: "Lost your phone?"
       use_recovery: "Use a recovery code"
-      invalid: "That code isn't valid. Check your phone's clock."
+      invalid: "That code isn't valid. Use the newest one in your app; if it keeps failing, check your phone's clock."
       locked: "Too many wrong codes. Try again later, or use a recovery code."
     recovery:
       title: "Use a recovery code"
@@ -29,6 +29,10 @@ en:
       submit: "Sign in"
       use_app: "Use my authenticator app"
       invalid: "That code isn't valid or was already used."
+      left:
+        zero: "You used your last recovery code. Generate new ones in Your account."
+        one: "You have 1 recovery code left."
+        other: "You have %{count} recovery codes left."
   otp:
     label: "Code"
     digit: "Digit %{position} of 6"
@@ -41,7 +45,7 @@ en:
       copy: "Copy"
       copied: "Copied"
       submit: "Turn on"
-      invalid: "That code isn't valid. Check your phone's clock."
+      invalid: "That code isn't valid. Use the newest one in your app; if it keeps failing, check your phone's clock."
       locked: "Too many wrong codes. Try again later."
     recovery_codes:
       title: "Save your recovery codes"

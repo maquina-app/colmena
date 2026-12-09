@@ -29,7 +29,7 @@ class SetupRouteTest < RouteTest
     assert_equal "en", Setting.current.default_locale
     assert_equal ["setup.completed"], AuditEvent.pluck(:action)
     follow_redirect!
-    assert_includes last_response.body, "Done. Now set up your authenticator app."
+    assert_includes last_response.body, "Your account is created."
 
     get "/setup"
     assert_equal 404, last_response.status

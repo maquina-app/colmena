@@ -17,7 +17,7 @@
   </form>
 <% else %>
   <h1><%= t("session.totp.title") %></h1>
-  <p data-auth-part="lede"><%= t("session.totp.lede") %></p>
+  <p data-auth-part="lede"><%= t("session.totp.lede", entry: "Colmena (#{team_name})") %></p>
   <form method="post" action="/session/totp" data-auth-part="form">
     <%== csrf_tag("/session/totp") %>
     <%== render("components/otp", locals: {error:}) %>

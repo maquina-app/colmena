@@ -58,6 +58,7 @@ App.hash_branch(:public, "session") do |r|
       if recovery ? user.use_recovery_code!(r.params["recovery_code"]) : user.verify_totp(r.params["code"])
         user.reset_failed_sign_ins!
         start_session!(user, verified: true)
+        flash["notice"] = t("session.recovery.left", count: user.recovery_codes.unused.count) if recovery
         r.redirect "/"
       end
 
