@@ -4,6 +4,7 @@ es:
     lede: "Horarios y webhooks que inician ejecuciones. Cada uno pertenece a un agente y siempre usa su versión activa. Horas en %{zone}."
     new: "Nuevo disparador"
     run_now: "Ejecutar ahora"
+    trusted: "entrada confiable"
     empty_title: "Todavía no hay disparadores"
     empty_body: "Crea uno para iniciar un agente en un horario o cuando otro servicio llame a una URL."
     columns:
@@ -183,6 +184,10 @@ es:
         remove: "Quitar"
         secret: "Secreto de envío"
         replace_secret: "Reemplazar secreto"
+        replace_title: "¿Reemplazar el secreto de envío?"
+        replace_body: "El receptor dejará de aceptar los envíos de este disparador hasta que le pongas el secreto nuevo, que verás una sola vez."
+        replace_confirm: "Reemplazar secreto"
+        replace_keep: "Conservar el actual"
         secret_once: "Copia el secreto de envío ahora: no se volverá a mostrar"
         failing: "Los últimos %{count} envíos fallaron"
         last_failure: "El último, %{time}: %{reason}."

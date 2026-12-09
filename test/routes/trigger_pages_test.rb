@@ -37,6 +37,11 @@ class TriggerPagesTest < RouteTest
     body = last_response.body
     assert_includes body, "Every day at 09:00"
     assert_includes body, "/hooks/lin-7f3a9c01d2"
+    refute_includes body, "trusted input"
+    triggers(:linear_issues).update_column(:trusted_input, true)
+    get "/triggers"
+    body = last_response.body
+    assert_includes body, "Webhook, Linear signature · trusted input", "an escalation is loud"
     assert_includes body, "4 failures in a row", "the real count"
     assert_includes body, %(href="/runs?trigger=monday-digest&amp;status=failed"), "a failing status leads to its failed runs"
     assert_includes body, "Paused"

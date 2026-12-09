@@ -38,8 +38,8 @@ class TriggerDeliveryRouteTest < RouteTest
     assert_includes last_response.body, secret.masked
     assert_includes last_response.body, "93.184.216.34/colmena/…"
     refute_includes last_response.body, "team=1", "the URL itself is never shown again"
-    assert_includes last_response.body, %(form="trigger-delivery-secret-form")
-    assert_equal 1, last_response.body.scan(%(id="trigger-delivery-secret-form")).size
+    assert_includes last_response.body, %(commandfor="replace-delivery-secret")
+    assert_equal 1, last_response.body.scan(%(id="replace-delivery-secret")).size
 
     patch "/triggers/#{daily.id}", form(delivery_url: ""), SAME_ORIGIN
     assert_equal [URL, secret.id], [daily.reload.delivery_url, daily.delivery_secret_id], "a blank field keeps the stored URL and secret"
@@ -64,6 +64,9 @@ class TriggerDeliveryRouteTest < RouteTest
     daily.update_from(form(delivery_url: URL), by: users(:owner))
     old = daily.delivery_secret.value
     sign_in_as users(:owner)
+    get "/triggers/#{daily.id}/edit"
+    assert_includes last_response.body, %(command="show-modal" commandfor="replace-delivery-secret"), "asks first"
+    assert_includes last_response.body, "El receptor dejará de aceptar los envíos"
 
     post "/triggers/#{daily.id}/delivery_secret", {}, SAME_ORIGIN
     assert last_response.redirect?

@@ -6,7 +6,7 @@
   <div>
     <h1><%= name %></h1>
     <% variant, label = trigger_status(trigger) %>
-    <p data-page-part="lede"><%== render("components/status", locals: {variant:, label:}) %></p>
+    <p data-page-part="lede"><%== render("components/status", locals: {variant:, label:}) %><% if trigger.webhook? && trigger.trusted_input %> <span data-runs-part="muted">· <%= t("triggers.trusted") %></span><% end %></p>
     <p data-page-part="help"><%== render("components/help_link", locals: {topic: trigger.webhook? ? :webhooks : :schedules}) %></p>
   </div>
 </div>
@@ -28,10 +28,18 @@
       </form>
     <% end %>
     <% if trigger.delivery_secret %>
-      <%# "Replace secret" in the form's Send outputs to section, bound here by form=. %>
-      <form id="trigger-delivery-secret-form" method="post" action="/triggers/<%= trigger.id %>/delivery_secret">
-        <%== csrf_tag("/triggers/#{trigger.id}/delivery_secret") %>
-      </form>
+      <%# "Replace secret" in the form's Send outputs to section opens this dialog: the receiver
+          refuses deliveries until it gets the new secret, so it asks first. %>
+      <% footer = capture_erb do %>
+        <form method="post" action="/triggers/<%= trigger.id %>/delivery_secret" data-agents-part="inline">
+          <%== csrf_tag("/triggers/#{trigger.id}/delivery_secret") %>
+          <%== render("components/button", locals: {label: t("triggers.form.delivery.replace_confirm"), variant: "destructive", type: "submit"}) %>
+        </form>
+      <% end %>
+      <% body = capture_erb do %>
+        <p><%= t("triggers.form.delivery.replace_body") %></p>
+      <% end %>
+      <%== render("components/dialog", locals: {id: "replace-delivery-secret", title: t("triggers.form.delivery.replace_title"), body:, footer:, close_label: t("triggers.form.delivery.replace_keep")}) %>
     <% end %>
 
     <div data-triggers-part="foot">

@@ -1,8 +1,8 @@
 <%# The new/edit form, id "trigger-form" (its submit button sits in the page's foot). Locals: trigger
     (errors after a 422), packages. A new trigger picks its kind with the switch (trigger-form
     controller); on edit the kind and verifier are fixed and only that section is rendered. Both kinds
-    end with "Send outputs to": its Replace secret button posts the sibling
-    trigger-delivery-secret-form (edit page) through form=. %>
+    end with "Send outputs to": its Replace secret button opens the edit page's
+    replace-delivery-secret dialog. %>
 <% errors = trigger.errors %>
 <% editing = trigger.persisted? %>
 <% action = editing ? "/triggers/#{trigger.id}" : "/triggers" %>
@@ -179,7 +179,7 @@
       <div data-triggers-part="saved-secret">
         <span><%= t("triggers.form.delivery.secret") %></span>
         <span data-mono="true"><%= trigger.delivery_secret.masked %></span>
-        <button type="submit" form="trigger-delivery-secret-form" data-component="button" data-variant="link"><%= t("triggers.form.delivery.replace_secret") %></button>
+        <button type="button" data-component="button" data-variant="link" command="show-modal" commandfor="replace-delivery-secret"><%= t("triggers.form.delivery.replace_secret") %></button>
       </div>
     <% end %>
     <% error = errors[:delivery_url].first %>

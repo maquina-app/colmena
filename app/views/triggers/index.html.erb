@@ -30,7 +30,7 @@
             <span><%= cron_words(trigger.cron) %></span>
             <span data-row-list-part="sub" data-mono="true"><%= trigger.cron %></span>
           <% else %>
-            <span><%= trigger_verifier_words(trigger) %></span>
+            <span><%= trigger_verifier_words(trigger) %><% if trigger.trusted_input %> · <%= t("triggers.trusted") %><% end %></span>
             <span data-row-list-part="sub" data-mono="true"><%= trigger_hook_path(trigger) %></span>
           <% end %>
         </td>
