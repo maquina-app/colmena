@@ -112,6 +112,11 @@ class Run < ActiveRecord::Base
     Stake.new(waiting: counts.fetch("suspended", 0), running: counts.fetch("running", 0) + counts.fetch("cancelling", 0))
   end
 
+  # Each package's newest run, by package id: the agents list's "Última ejecución".
+  def self.latest_by_package(package_ids)
+    where(id: where(package_id: package_ids).group(:package_id).select("MAX(id)")).index_by(&:package_id)
+  end
+
   # GET /runs filters: status, agent (package name), source; keyset paging before an id.
   def self.filtered(status: nil, agent: nil, source: nil, before: nil)
     runs = all

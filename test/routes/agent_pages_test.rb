@@ -31,6 +31,22 @@ class AgentPagesTest < RouteTest
     end
   end
 
+  test "the list and the overview show each agent's newest run, in es and en" do
+    owner = users(:owner)
+    Run.start!(version: package_versions(:triage_140), payload: {}, started_by: owner)
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: owner)
+    sign_in_as owner
+    %w[es en].each do |locale|
+      owner.update_column(:locale, locale)
+      get "/agents"
+      assert_includes last_response.body, %(<a href="/runs/#{run.id}" data-agents-part="last-run">)
+      refute_includes last_response.body, ">#{I18n.t("agents.never", locale:)}</td>"
+      get "/agents/support-triage"
+      assert_includes last_response.body, %(<a href="/runs/#{run.id}" data-mono="true">#{run.label}</a>)
+      assert_includes last_response.body, %(href="/runs?agent=support-triage">#{I18n.t("agents.overview.all_runs", locale:)}</a>)
+    end
+  end
+
   test "findings render severity styles" do
     sign_in_as users(:viewer)
     get "/agents/support-triage/findings"

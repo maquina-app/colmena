@@ -28,7 +28,7 @@ es:
       status: "Estado"
       starts: "Se activa"
       can: "Puede"
-      last_run: "Última"
+      last_run: "Última ejecución"
     cant_start_hint: "La versión %{version} no puede arrancar: sus conexiones ya no pasan la revisión. Ninguna ejecución de este agente arranca hasta que se arregle."
     cant_start_fix: "Revisar sus conexiones"
     status:
@@ -144,6 +144,7 @@ es:
           sub: "Con %{provider}; el código solo va a tu proveedor"
     overview:
       pending: "Por activar"
+      all_runs: "Todas sus ejecuciones"
       new_in: "Nueva en %{version}"
       title: "Lo que puede hacer"
       reflected: "Leído del código y comparado con nexo.yml."
@@ -160,6 +161,7 @@ es:
       facts:
         active_version: "Versión activa"
         uploaded_by: "Subida por"
+        last_run: "Última ejecución"
         none: "Ninguna"
       uploaded: "%{name}, %{date}"
     findings:

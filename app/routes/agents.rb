@@ -8,7 +8,7 @@ App.hash_branch("agents") do |r|
   # GET /agents.
   r.get(true) do
     packages = Package.includes(active_version: :package).order(:name).limit(Package::PER_PAGE).to_a
-    view "agents/index", locals: {packages:, starts: Trigger.kinds_by_package(packages)}
+    view "agents/index", locals: {packages:, starts: Trigger.kinds_by_package(packages), last_runs: Run.latest_by_package(packages.map(&:id))}
   end
 
   # GET /agents/new: the upload page.
@@ -22,7 +22,9 @@ App.hash_branch("agents") do |r|
     next unless package
 
     # GET /agents/:name: Overview.
-    r.get(true) { view "agents/overview", locals: {package:, version: package.active_version || package.default_version} }
+    r.get(true) do
+      view "agents/overview", locals: {package:, version: package.active_version || package.default_version, last_run: Run.latest_by_package([package.id])[package.id]}
+    end
 
     # GET /agents/:name/versions.
     r.get("versions") do

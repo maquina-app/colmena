@@ -1,4 +1,5 @@
 <%# Locals: package, version (the active one, else the default; nil only for an empty package),
+    last_run (its newest Run, or nil),
     run_input and run_error (optional: the Run now dialog after a 422). %>
 <%== render("agents/_head", locals: {package:, current: "overview", run_input: locals[:run_input], run_error: locals[:run_error]}) %>
 
@@ -49,6 +50,17 @@
   <aside data-agents-part="aside">
     <% facts = capture_erb do %>
       <%== render("components/facts/item", locals: {term: t("agents.overview.facts.active_version"), value: package.active_version&.version || t("agents.overview.facts.none")}) %>
+      <% last = capture_erb do %>
+        <% if (run = locals[:last_run]) %>
+          <% run_variant, run_label = run_status(run) %>
+          <a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a>
+          <%== render("components/status", locals: {variant: run_variant, label: run_label}) %>
+          <span data-agents-part="fact-sub"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time> · <a href="/runs?agent=<%= Rack::Utils.escape(package.name) %>"><%= t("agents.overview.all_runs") %></a></span>
+        <% else %>
+          <%= t("agents.never") %>
+        <% end %>
+      <% end %>
+      <%== render("components/facts/item", locals: {term: t("agents.overview.facts.last_run"), body: last}) %>
       <% if version %>
         <%== render("components/facts/item", locals: {term: t("agents.overview.facts.uploaded_by"), value: t("agents.overview.uploaded", name: version.uploaded_by.display_name, date: format_time(version.created_at))}) %>
       <% end %>
