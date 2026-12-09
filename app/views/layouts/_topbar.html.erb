@@ -26,7 +26,7 @@
     <% end %>
     <% if user %>
       <nav data-layout-part="nav" aria-label="<%= t("layout.nav.admin_label") %>">
-        <a href="<%= team_path_for(user) %>" aria-current="<%= current_path?("/team") ? "page" : "false" %>"><%= t("team.topbar.team") %></a>
+        <a href="<%= team_path_for(user) %>" aria-current="<%= nav_current?(NavigationHelper::TEAM) ? "page" : "false" %>"><%= t("team.topbar.team") %></a>
         <% if doctor %>
           <a href="/doctor" aria-current="<%= current_path?("/doctor") ? "page" : "false" %>"><%= t("layout.doctor") %></a>
         <% end %>

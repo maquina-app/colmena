@@ -10,6 +10,9 @@ module NavigationHelper
     {key: "connections", path: "/connections", also: %w[/providers /mcp_servers /secrets], permission: :connect_mcp}
   ].freeze
 
+  # Equipo, which isn't in ITEMS, and the paths whose 422 renders one of its tabs.
+  TEAM = {path: "/team", also: %w[/api_tokens /invitations /notification_settings /settings /users]}.freeze
+
   # The entries the signed-in person may open. Operators reach only the MCP servers tab of
   # Connections.
   def navigation_items

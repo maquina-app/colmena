@@ -40,6 +40,12 @@ class TeamRouteTest < RouteTest
     post "/invitations", {"email_address" => "nora@example.com", "role" => "viewer"}, SAME_ORIGIN
     assert_equal 422, last_response.status
     assert_includes last_response.body, "Ya hay una invitación pendiente para ese correo: revócala en la lista para crear otra."
+    assert_includes last_response.body, %(id="invite-dialog" aria-labelledby="invite-dialog-title" aria-describedby="invite-dialog-body" open data-dialog-open="modal")
+    assert_includes last_response.body, %(<a href="/team" aria-current="page">Equipo</a>), "Equipo stays marked on POST /invitations"
+
+    post "/api_tokens", {"name" => ""}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, %(id="token-dialog" aria-labelledby="token-dialog-title" aria-describedby="token-dialog-body" open data-dialog-open="modal")
   end
 
   test "a maintainer sees their tokens but can't revoke another's" do

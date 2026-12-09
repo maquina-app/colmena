@@ -55,4 +55,4 @@
 <% token_footer = capture_erb do %>
   <button type="submit" form="token-form" data-component="button" data-variant="primary"><%= t("team.tokens.create") %></button>
 <% end %>
-<%== render("components/dialog", locals: {id: "token-dialog", title: t("team.tokens.create"), body: token_body, footer: token_footer, open: api_token.errors.any?}) %>
+<%== render("components/dialog", locals: {id: "token-dialog", title: t("team.tokens.create"), body: token_body, footer: token_footer, open: (:modal if api_token.errors.any?)}) %>

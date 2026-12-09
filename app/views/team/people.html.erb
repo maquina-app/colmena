@@ -129,4 +129,4 @@
 <% invite_footer = capture_erb do %>
   <button type="submit" form="invite-form" data-component="button" data-variant="primary"><%= t("team.people.invite_dialog.submit") %></button>
 <% end %>
-<%== render("components/dialog", locals: {id: "invite-dialog", title: t("team.people.invite"), body: invite_body, footer: invite_footer, open: invitation.errors.any?}) %>
+<%== render("components/dialog", locals: {id: "invite-dialog", title: t("team.people.invite"), body: invite_body, footer: invite_footer, open: (:modal if invitation.errors.any?)}) %>
