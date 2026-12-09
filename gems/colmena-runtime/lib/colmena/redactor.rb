@@ -45,9 +45,10 @@ module Colmena
       @lock = Mutex.new
     end
 
-    # A value to replace wherever it appears, whatever its case, as <KIND_n>: what the host found at
-    # an input field the package declares as personal data. Ignores anything but a String of at
-    # least MIN_SEED characters and a kind in PII_KINDS. Restores as the seeded value.
+    # A value to replace wherever it appears as a whole word, whatever its case, as <KIND_n>: what the
+    # host found at an input field the package declares as personal data. Ignores anything but a
+    # String of at least MIN_SEED characters and a kind in PII_KINDS. Each spelling found gets its own
+    # placeholder and restores as exactly that text, so a tool argument comes back unchanged.
     def seed(value, kind)
       return unless value.is_a?(String) && value.strip.length >= MIN_SEED && PII_KINDS.include?(kind)
 
@@ -137,15 +138,16 @@ module Colmena
     private
 
     # One pass, so a placeholder already in the text (or just written) is never matched again; the
-    # longest seed first, so a full name wins over the given name inside it.
+    # longest seed first, so a full name wins over the given name inside it. Only whole words, so
+    # "Ana" leaves "banana" alone.
     def redact_seeded(text)
       pattern = seeded_pattern or return text
 
       text.gsub(pattern) do |found|
         next found if $~[:kept]
 
-        value, kind = @lock.synchronize { @seeds.fetch(found.downcase) { @seeds.find { |key, _| key.casecmp?(found) }&.last } }
-        value ? placeholder(kind, value) : found
+        _, kind = @lock.synchronize { @seeds.fetch(found.downcase) { @seeds.find { |key, _| key.casecmp?(found) }&.last } }
+        kind ? placeholder(kind, found) : found
       end
     end
 
@@ -155,7 +157,7 @@ module Colmena
 
         @seeded ||= begin
           values = @seeds.values.map(&:first).sort_by { -it.length }.map { Regexp.escape(it) }
-          Regexp.new("(?<kept>(?-i:#{PLACEHOLDER.source}))|#{values.join("|")}", Regexp::IGNORECASE)
+          Regexp.new("(?<kept>(?-i:#{PLACEHOLDER.source}))|(?<![[:alnum:]])(?:#{values.join("|")})(?![[:alnum:]])", Regexp::IGNORECASE)
         end
       end
     end

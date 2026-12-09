@@ -97,8 +97,22 @@ class RedactorTest < Minitest::Test
     text = redactor.redact("ANA PÉREZ GARCÍA lives at calle luna 5, ana@example.com; ana pérez agrees. bea@example.com")
 
     assert_equal "<NAME_1> lives at <ADDRESS_1>; <NAME_2> agrees. <EMAIL_1>", text
-    assert_equal({"to" => "Ana Pérez García", "at" => "Calle Luna 5, ana@example.com"}, redactor.restore({"to" => "<NAME_1>", "at" => "<ADDRESS_1>"}))
-    assert_equal "Ana Pérez", redactor.restore("<NAME_2>")
+    assert_equal({"to" => "ANA PÉREZ GARCÍA", "at" => "calle luna 5, ana@example.com"}, redactor.restore({"to" => "<NAME_1>", "at" => "<ADDRESS_1>"}))
+    assert_equal "ana pérez", redactor.restore("<NAME_2>")
+  end
+
+  def test_a_seed_matches_whole_words_and_restores_the_exact_text_it_replaced
+    redactor = Colmena::Redactor.new
+    redactor.seed("Ana", "NAME")
+
+    text = redactor.redact("cat /srv/banana/ANA.txt and analysis")
+    assert_equal "cat /srv/banana/<NAME_1>.txt and analysis", text
+    assert_equal "cat /srv/banana/ANA.txt and analysis", redactor.restore(text)
+
+    assert_equal "<NAME_2> said hi", redactor.redact("Ana said hi")
+    assert_equal "Ana", redactor.restore("<NAME_2>")
+    assert_equal "<NAME_1>", redactor.redact("ANA")
+    assert_equal "ANA", redactor.restore("<NAME_1>")
   end
 
   def test_seed_takes_known_kinds_and_strings_of_three_characters_or_more
