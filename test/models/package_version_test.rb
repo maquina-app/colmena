@@ -131,6 +131,28 @@ class PackageVersionTest < ColmenaTest
     assert version.reload.self_approved?
   end
 
+  test "the same bytes uploaded by two people at once make the second an uploader too" do
+    body = ZSTD + "raced"
+    digest = Digest::SHA256.hexdigest(body)
+    raced = false
+    # The other upload lands right after this one looked for the digest. (Between the uniqueness
+    # check and the insert can't be staged: the insert's savepoint would roll the other row back.)
+    race = lambda do |*, payload|
+      next if raced || !payload[:sql].match?(/SELECT .*"package_versions"\."digest" = /)
+
+      raced = true
+      PackageVersion.create!(digest:, byte_size: body.bytesize, uploaded_by: users(:owner))
+    end
+    version = ActiveSupport::Notifications.subscribed(race, "sql.active_record") do
+      PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    end
+
+    assert raced
+    assert_equal users(:owner), version.uploaded_by
+    assert_equal [users(:maintainer).id], version.co_uploaders.pluck(:user_id)
+    assert version.uploaded_by?(users(:maintainer)), "so they can't approve it"
+  end
+
   test "someone else's upload of a declined file leaves the decline standing" do
     body = ZSTD + "declined-by-owner"
     version = PackageVersion.receive!(io: StringIO.new(body), by: users(:operator))

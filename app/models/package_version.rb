@@ -148,19 +148,17 @@ class PackageVersion < ActiveRecord::Base
 
     version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
     existing = find_by(digest: version.digest)
-    if existing
-      existing.add_uploader!(by)
-      existing.undo_decline!(by:, upload: true) if existing.declined?
-      return existing.tap { it.recheck!(by:) }
-    end
+    return existing.uploaded_again!(by) if existing
 
     transaction do
       version.save!
       AuditEvent.record!(actor: by, action: "package.uploaded", subject: version)
     end
     version
-  rescue ActiveRecord::RecordNotUnique # the same bytes uploaded twice at once
-    find_by!(digest: version.digest)
+  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => error # the same bytes uploaded twice at once
+    raise unless error.is_a?(ActiveRecord::RecordNotUnique) || version.errors.of_kind?(:digest, :taken)
+
+    find_by!(digest: version.digest).uploaded_again!(by)
   ensure
     FileUtils.rm_f(stored[:partial]) if stored
   end
@@ -457,6 +455,14 @@ class PackageVersion < ActiveRecord::Base
     return false unless user && needs_second_person? && acknowledgement.nil? && !declined?
 
     !uploaded_by?(user) || (user.owner? && !User.approvers.where.not(id: uploader_ids).exists?)
+  end
+
+  # The same bytes sent again by `by` (#receive!): `by` becomes an uploader, a decline is
+  # lifted when they may (#undo_decline!) and an unfinished intake runs again (#recheck!).
+  def uploaded_again!(by)
+    add_uploader!(by)
+    undo_decline!(by:, upload: true) if declined?
+    tap { recheck!(by:) }
   end
 
   # The same bytes sent again by `by` (#receive!): records them as an uploader, with a
