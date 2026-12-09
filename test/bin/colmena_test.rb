@@ -14,6 +14,8 @@ class ColmenaCliTest < ColmenaTest
     # Seatbelt can't nest, so on macOS the shell row is to do instead of ok (Doctor#shell).
     mac = RUBY_PLATFORM.include?("darwin")
     assert_equal 0, status.exitstatus, output
+    # The kernel row (Linux only) depends on the runner's kernel: leave it out of the counts.
+    output = output.lines.grep_v(/\A\S+ +Linux \d+\.\d+/).join
     assert_equal(mac ? 6 : 7, output.lines.grep(/\Aok   /).size, output)
     shell = mac ? /\Atodo Shell commands can't run confined on macOS/ : /\Aok   Shell commands run in their own sandbox, without network \(mxc on \w+\)/
     assert_equal 1, output.lines.grep(shell).size, output

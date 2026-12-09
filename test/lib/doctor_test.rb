@@ -252,20 +252,20 @@ class DoctorTest < ColmenaTest
   private
 
   def sandbox_check(availability)
-    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.last
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.reject { it.key == :kernel }.last
   end
 
   def workers_check(availability, unconfigured: [], server_command: nil)
     Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: WorkersProbe.new(availability, unconfigured), with_reason: true,
-      server_command:).checks.last
+      server_command:).checks.reject { it.key == :kernel }.last
   end
 
   def boot_check(boot_probe)
-    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], boot_probe:).checks.last
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], boot_probe:).checks.reject { it.key == :kernel }.last
   end
 
   def backups_check(backups, now:, env: ENV_OK)
-    Colmena::Doctor.new(env:, connection_pool: @pool, views: [], backups:, now:).checks.last
+    Colmena::Doctor.new(env:, connection_pool: @pool, views: [], backups:, now:).checks.reject { it.key == :kernel }.last
   end
 
   def isolated(isolation: [], shell: nil, with_reason: false, platform: "x86_64-linux")

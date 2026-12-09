@@ -18,7 +18,8 @@ class DoctorRouteTest < RouteTest
       assert_includes last_response.body, %(data-component="trace")
       assert_includes last_response.body, %(<span class="sr-only">#{I18n.t("components.trace.states.todo", locale:)}:</span>), "the state is a word, not only a dot's color"
       # Plus shell commands (no worker pinged), the active version's isolation and backups.
-      assert_equal 11, last_response.body.scan(%(data-trace-part="dot")).size
+      # The kernel row shows only on Linux.
+      assert_equal(RUBY_PLATFORM.include?("linux") ? 12 : 11, last_response.body.scan(%(data-trace-part="dot")).size)
       assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.shell.todo", locale:))
       assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.isolation.pending", name: "support-triage", version: "1.4.0", locale:))
       # The intake runner never starts in tests: its boot probe hasn't run, and nothing probes per request.
