@@ -899,10 +899,16 @@
   [data-triggers-part="foot"] { margin-top: 28px; max-width: 680px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   [data-triggers-part="save"] { margin-left: auto; }
 
+  [data-triggers-part="aside"] { min-width: 0; }
   [data-triggers-part="aside"] h2 { margin-bottom: 8px; }
   [data-triggers-part="deliveries"] { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 18px; }
   [data-triggers-part="deliveries"] td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
   [data-triggers-part="deliveries"] tr:first-child td { border-top: 1px solid var(--border); }
+  /* A table is never narrower than its longest unbreakable cell: a status label that can't wrap
+     ("Falta el ID de entrega o es inválido") pushed it past the 280px column. The dot stays on
+     the first line. */
+  [data-triggers-part="deliveries"] [data-component="status"] { white-space: normal; align-items: flex-start; }
+  [data-triggers-part="deliveries"] [data-component="status"]::before { margin-top: 5px; }
   [data-triggers-part="end"] { text-align: right; padding-right: 0; }
   [data-triggers-part="aside"] > form { display: block; margin-top: 12px; }
   [data-triggers-part="more"] { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 18px; }
