@@ -38,7 +38,7 @@
               <% if secret %>
                 <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="provider-<%= config.id %>-key"><%= t("connections.providers.replace_key") %></button>
               <% end %>
-              <%== render("connections/_delete", locals: {path: "/providers/#{config.id}", id: "provider-#{config.id}-delete", name: config.label, kind: "provider", agents: agents.fetch(config.id, [])}) %>
+              <%== render("connections/_delete", locals: {path: "/providers/#{config.id}", id: "provider-#{config.id}-delete", name: config.label, kind: secret ? "provider" : "provider_no_key", agents: agents.fetch(config.id, [])}) %>
             </div>
           <% end %>
         </td>
@@ -57,7 +57,7 @@
 
 <% if owner %>
   <% body = capture_erb do %>
-    <form id="provider-form" method="post" action="/providers" data-team-part="dialog-form" data-controller="provider-form" data-action="change->provider-form#sync" data-provider-form-urls-value="<%= ProviderConfig::PROVIDERS.transform_values { it[:base_url].to_s }.to_json %>">
+    <form id="provider-form" method="post" action="/providers" data-team-part="dialog-form" data-controller="provider-form" data-action="change->provider-form#sync turbo:render@document->provider-form#sync" data-provider-form-urls-value="<%= ProviderConfig::PROVIDERS.transform_values { it[:base_url].to_s }.to_json %>">
       <%== csrf_tag("/providers") %>
       <%== render("connections/_select", locals: {id: "provider-provider", name: "provider", label: t("connections.fields.provider"), options: ProviderConfig::PROVIDERS.map { |key, spec| [key, spec[:name]] }, selected: added&.provider, error: error.(added, :provider)}) %>
       <%== render("connections/_field", locals: {id: "provider-label", name: "label", label: t("connections.fields.label"), value: added&.label, maxlength: 80, hint: t("connections.providers.label_hint"), error: error.(added, :label)}) %>

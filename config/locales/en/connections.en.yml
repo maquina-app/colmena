@@ -10,6 +10,7 @@ en:
       title: "Delete %{name}?"
       keep: "Keep it"
       provider: "The provider, its prices and its encrypted key are deleted. The key can't be recovered: to use it again, type it in again."
+      provider_no_key: "The provider and its prices are deleted."
       mcp: "The server and its token or OAuth sign-in are deleted. This can't be undone."
       secret: "The encrypted value is deleted. It can't be recovered: to use it again, type it in again."
       used_by:

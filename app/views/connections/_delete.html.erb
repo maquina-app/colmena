@@ -1,5 +1,5 @@
 <%# Delete, after a dialog that says what goes and which agents can't run without it. Locals: path,
-    id (the dialog's), name, kind (provider|mcp|secret: what is destroyed), agents (names of the
+    id (the dialog's), name, kind (provider|provider_no_key|mcp|secret: what is destroyed), agents (names of the
     agents bound to it). %>
 <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="<%= id %>"><%= t("connections.delete") %></button>
 <% body = capture_erb do %>

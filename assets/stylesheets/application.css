@@ -229,7 +229,7 @@
     [data-component="row_list"][data-stack] td { display: block; padding: 0; border: 0; text-align: left; }
     [data-component="row_list"][data-stack] tbody tr:hover td { background: none; }
     [data-component="row_list"][data-stack] [data-row-list-part="lead"] { flex-basis: 100%; order: -1; }
-    [data-component="row_list"][data-stack] td[data-label]::before { content: attr(data-label) ": "; color: var(--muted-foreground); }
+    [data-component="row_list"][data-stack] td[data-label]::before { content: attr(data-label) ": "; color: var(--muted-foreground); font-family: var(--font-sans); font-size: 14px; }
   }
 
   /* ---------- Facts: definition list with hairlines ---------- */
@@ -295,7 +295,7 @@
   [data-empty-part="body"] { max-width: 44ch; margin: 0 auto 16px; }
 
   /* ---------- Dialog (native <dialog>; preflight zeroes its margin, so re-center it) ---------- */
-  [data-component="dialog"] { margin: auto; padding: 0; background: var(--raised); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-md); width: calc(100% - 40px); max-width: 460px; box-shadow: var(--shadow); }
+  [data-component="dialog"] { margin: auto; padding: 0; background: var(--raised); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-md); width: calc(100% - 40px); max-width: 460px; box-shadow: var(--shadow); text-align: start; white-space: normal; font-weight: 400; }
   /* A dialog sits on a raised surface over a backdrop that dims the page in both themes. */
   [data-component="dialog"]::backdrop { background: var(--backdrop); }
   [data-dialog-part="body"] { padding: 20px 20px 4px; }
@@ -554,6 +554,7 @@
   [data-team-part="key-backup"] { max-width: 640px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
   [data-connections-part="note"] { margin: 0 0 12px; color: var(--muted-foreground); }
   [data-connections-part="masked"] { white-space: nowrap; }
+  [data-connections-part="removed"] { margin-bottom: 12px; }
   /* Which agents a delete stops: the line that matters, so it reads in full ink. */
   [data-dialog-part="body"] [data-connections-part="used-by"],
   [data-dialog-part="body"] [data-connections-part="removed"] { color: var(--foreground); }
