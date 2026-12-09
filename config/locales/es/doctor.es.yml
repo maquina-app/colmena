@@ -57,6 +57,10 @@ es:
       proxies:
         ok: "Direcciones de clientes: las solicitudes llegan por un proxy de confianza"
         todo: "Las solicitudes desde %{peer} (la última %{time}) traen X-Forwarded-For, pero COLMENA_TRUSTED_PROXIES no incluye esa dirección: todos los clientes la comparten, así que los inicios de sesión fallidos de una persona bloquean a todos. Agrega la red del proxy (guía de despliegue, «Client addresses») y reinicia"
+      tokens:
+        todo:
+          one: "1 token bearer de webhook no vence: genera uno nuevo en Disparadores (/triggers) para que venza en 90 días"
+          other: "%{count} tokens bearer de webhooks no vencen: genera uno nuevo para cada uno en Disparadores (/triggers) para que venzan en 90 días"
       isolation:
         ok: "%{name} %{version}: proceso, mxc en %{backend}"
         pending: "%{name} %{version}: proceso, su sandbox aún no se revisa"

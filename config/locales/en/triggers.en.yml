@@ -30,6 +30,8 @@ en:
     token:
       expires: "expires %{time}"
       expired: "expired %{time}"
+      never: "never expires"
+      never_note: "This token never expires: generate a new one so it expires in 90 days."
     signatures:
       colmena: "Colmena signature"
       github: "GitHub signature"

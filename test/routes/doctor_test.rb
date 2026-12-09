@@ -27,6 +27,23 @@ class DoctorRouteTest < RouteTest
     end
   end
 
+  test "an active bearer trigger whose token never expires is a to do, in es and en" do
+    maintainer = users(:maintainer)
+    sign_in_as maintainer
+    bearer = Trigger.create_from({"kind" => "webhook", "name" => "ci-old", "package_id" => packages(:support_triage).id, "verifier" => "bearer"}, by: maintainer)
+    bearer.update_column(:secret_expires_at, nil)
+
+    {"es" => "1 token bearer de webhook no vence", "en" => "1 bearer webhook token never expires"}.each do |locale, text|
+      maintainer.update_column(:locale, locale)
+      get "/doctor"
+      assert_includes last_response.body, text
+    end
+
+    bearer.update_column(:paused_at, Time.current)
+    get "/doctor"
+    refute_includes last_response.body, "never expires", "a paused trigger takes no requests"
+  end
+
   test "a request forwarded by a proxy the setting misses is a to do, in es and en" do
     maintainer = users(:maintainer)
     sign_in_as maintainer

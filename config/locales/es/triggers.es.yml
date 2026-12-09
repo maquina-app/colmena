@@ -30,6 +30,8 @@ es:
     token:
       expires: "vence %{time}"
       expired: "venció %{time}"
+      never: "no vence"
+      never_note: "Este token no vence: genera uno nuevo para que venza en 90 días."
     signatures:
       colmena: "firma de Colmena"
       github: "firma de GitHub"

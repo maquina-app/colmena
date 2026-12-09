@@ -327,4 +327,32 @@ class TriggersRouteTest < RouteTest
     refute bearer.secret_expired?
     assert_nil triggers(:linear_issues).secret_expires_at, "a signing secret doesn't expire"
   end
+
+  test "a bearer token from before expiry says it never expires until a new one is generated" do
+    owner = users(:owner)
+    sign_in_as owner
+    bearer = Trigger.create_from({"kind" => "webhook", "name" => "ci-old", "package_id" => packages(:support_triage).id, "verifier" => "bearer"}, by: owner)
+    bearer.update_column(:secret_expires_at, nil)
+    note = {es: "Este token no vence: genera uno nuevo para que venza en 90 días.", en: "This token never expires: generate a new one so it expires in 90 days."}
+
+    get "/triggers"
+    assert_includes last_response.body, "token bearer · no vence"
+    get "/triggers/#{bearer.id}/edit"
+    assert_includes last_response.body, %(<span data-runs-part="muted">#{note[:es]}</span>)
+    get "/triggers/#{triggers(:linear_issues).id}/edit"
+    refute_includes last_response.body, note[:es], "a signing secret has no expiry to nudge"
+
+    owner.update_column(:locale, "en")
+    get "/triggers"
+    assert_includes last_response.body, "bearer token · never expires"
+    refute_includes last_response.body, "Linear signature · never expires"
+    get "/triggers/#{bearer.id}/edit"
+    assert_includes last_response.body, note[:en]
+
+    post "/triggers/#{bearer.id}/secret", {}, SAME_ORIGIN
+    get "/triggers/#{bearer.id}/edit"
+    refute_includes last_response.body, note[:en]
+    get "/triggers"
+    refute_includes last_response.body, "never expires"
+  end
 end

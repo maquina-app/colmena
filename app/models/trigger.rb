@@ -83,6 +83,9 @@ class Trigger < ActiveRecord::Base
   scope :schedule, -> { where(kind: "schedule") }
   scope :webhook, -> { where(kind: "webhook") }
   scope :active, -> { where(paused_at: nil) }
+  # Active bearer triggers whose token was made before tokens expired: they keep working, and
+  # Doctor and the trigger pages nudge toward a new one (#token_never_expires?).
+  scope :never_expiring_tokens, -> { webhook.active.where(verifier: "bearer", secret_expires_at: nil).where.not(secret_id: nil) }
 
   validates :name, presence: true, length: {maximum: MAX_NAME}, uniqueness: true
   validates :name, format: {with: NAME_FORMAT}, allow_blank: true
@@ -244,6 +247,9 @@ class Trigger < ActiveRecord::Base
 
   # Its bearer token is past secret_expires_at (tokens made before expiry existed have none).
   def secret_expired?(now = Time.current) = secret_expires_at.present? && secret_expires_at <= now
+
+  # A bearer token made before tokens expired: it has no secret_expires_at until replaced.
+  def token_never_expires? = bearer? && secret_id.present? && secret_expires_at.nil?
 
   def self.generate_secret = "#{SECRET_PREFIX}#{SecureRandom.base58(32)}"
 

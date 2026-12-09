@@ -56,8 +56,11 @@ module TriggersHelper
     end
   end
 
-  # "vence 9 mar 18:22" (or "venció …") for a bearer token that expires; nil for one that doesn't.
+  # "vence 9 mar 18:22" (or "venció …") for a bearer token that expires, "no vence" for one made
+  # before tokens expired; nil for a signing secret.
   def trigger_token_expiry(trigger)
+    return t("triggers.token.never") if trigger.token_never_expires?
+
     at = trigger.secret_expires_at or return
     t(trigger.secret_expired? ? "triggers.token.expired" : "triggers.token.expires", time: format_time(at))
   end

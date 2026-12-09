@@ -118,7 +118,9 @@
           <div data-triggers-part="saved-secret" data-reveal-target="saved"<% if error %> hidden<% end %>>
             <span data-mono="true"><%= trigger.secret&.masked %></span>
             <span data-runs-part="muted"><%= t("triggers.form.secret_shown_once") %></span>
-            <% if (expiry = trigger_token_expiry(trigger)) %>
+            <% if trigger.token_never_expires? %>
+              <span data-runs-part="muted"><%= t("triggers.token.never_note") %></span>
+            <% elsif (expiry = trigger_token_expiry(trigger)) %>
               <span data-runs-part="muted"><%= expiry %></span>
             <% end %>
             <button type="button" data-component="button" data-variant="link" data-action="reveal#show"><%= t("triggers.form.replace") %></button>

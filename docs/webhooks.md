@@ -91,7 +91,7 @@ The body's `webhookTimestamp` (milliseconds) must be an integer within 300 secon
 
 A bearer token signs nothing: anyone who holds the token can start runs, and a request captured on the way can be sent again. Prefer a signed type when the sender supports one.
 
-The token is shown once when the trigger is created, and it expires 90 days later (the trigger page and the list show when). After that every request answers 401 `{"error": "token_expired"}` until you make a new one with **Replace**, which starts another 90 days. Tokens made before expiry existed don't expire.
+The token is shown once when the trigger is created, and it expires 90 days later (the trigger page and the list show when). After that every request answers 401 `{"error": "token_expired"}` until you make a new one with **Replace**, which starts another 90 days. Tokens made before expiry existed don't expire: the list says "never expires", the trigger page and Doctor suggest replacing them, and a new one expires in 90 days.
 
 | Header | Value |
 |---|---|

@@ -249,6 +249,22 @@ class DoctorTest < ColmenaTest
     assert Colmena::Doctor.page_enabled?
   end
 
+  test "bearer tokens that never expire are a to do that counts them and points to the triggers" do
+    row = ->(tokens) { Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], tokens:).checks.find { it.key == :tokens } }
+
+    assert_nil Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: []).checks.find { it.key == :tokens }, "left out unless asked"
+    assert_nil row.call([]), "nothing to nudge"
+    two = row.call([:a, :b])
+    assert_equal [:todo, {count: 2}], [two.state, two.params]
+    I18n.with_locale(:en) do
+      assert_equal "2 bearer webhook tokens never expire: generate a new one for each in Triggers (/triggers) so it expires in 90 days", two.text
+      assert_equal "1 bearer webhook token never expires: generate a new one in Triggers (/triggers) so it expires in 90 days", row.call([:a]).text
+    end
+    I18n.with_locale(:es) do
+      assert_equal "2 tokens bearer de webhooks no vencen: genera uno nuevo para cada uno en Disparadores (/triggers) para que venzan en 90 días", two.text
+    end
+  end
+
   private
 
   def sandbox_check(availability)
