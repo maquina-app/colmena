@@ -66,7 +66,7 @@
   <% footer = capture_erb do %>
     <button type="submit" form="provider-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
   <% end %>
-  <%== render("components/dialog", locals: {id: "provider-dialog", title: t("connections.providers.add"), body:, footer:, open: open == "provider-dialog"}) %>
+  <%== render("components/dialog", locals: {id: "provider-dialog", title: t("connections.providers.add"), body:, footer:, open: (:modal if open == "provider-dialog")}) %>
 
   <% providers.each do |config| %>
     <% shown = (failed&.persisted? && failed.id == config.id) ? failed : config %>
@@ -85,7 +85,7 @@
     <% footer = capture_erb do %>
       <button type="submit" form="provider-<%= config.id %>-edit-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "provider-#{config.id}-edit", title: t("connections.providers.edit_title", name: config.label), body:, footer:, open: open == "provider-#{config.id}-edit"}) %>
+    <%== render("components/dialog", locals: {id: "provider-#{config.id}-edit", title: t("connections.providers.edit_title", name: config.label), body:, footer:, open: (:modal if open == "provider-#{config.id}-edit")}) %>
 
     <% retried = failed_price if failed_price&.provider_config_id == config.id %>
     <% reopened = prices if prices && prices["id"] == config.id %>
@@ -132,7 +132,7 @@
     <% footer = capture_erb do %>
       <button type="submit" form="provider-<%= config.id %>-prices-form" data-component="button" data-variant="primary"><%= t("connections.prices.save") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "provider-#{config.id}-prices", title: t("connections.prices.title", name: config.label), body:, footer:, open: (open == "provider-#{config.id}-prices") || (:modal if reopened)}) %>
+    <%== render("components/dialog", locals: {id: "provider-#{config.id}-prices", title: t("connections.prices.title", name: config.label), body:, footer:, open: (:modal if open == "provider-#{config.id}-prices" || reopened)}) %>
 
     <% next unless config.secret %>
     <% body = capture_erb do %>
@@ -145,6 +145,6 @@
     <% footer = capture_erb do %>
       <button type="submit" form="provider-<%= config.id %>-key-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "provider-#{config.id}-key", title: t("connections.providers.replace_key_title", name: config.label), body:, footer:, open: open == "provider-#{config.id}-key"}) %>
+    <%== render("components/dialog", locals: {id: "provider-#{config.id}-key", title: t("connections.providers.replace_key_title", name: config.label), body:, footer:, open: (:modal if open == "provider-#{config.id}-key")}) %>
   <% end %>
 <% end %>

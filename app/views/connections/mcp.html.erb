@@ -78,7 +78,7 @@
 <% footer = capture_erb do %>
   <button type="submit" form="mcp-form" data-component="button" data-variant="primary"><%= t("connections.mcp.save") %></button>
 <% end %>
-<%== render("components/dialog", locals: {id: "mcp-dialog", title: t("connections.mcp.add"), body:, footer:, open: open == "mcp-dialog"}) %>
+<%== render("components/dialog", locals: {id: "mcp-dialog", title: t("connections.mcp.add"), body:, footer:, open: (:modal if open == "mcp-dialog")}) %>
 
 <% servers.each do |server| %>
   <% shown = (failed&.persisted? && failed.id == server.id) ? failed : server %>
@@ -97,7 +97,7 @@
   <% footer = capture_erb do %>
     <button type="submit" form="mcp-<%= server.id %>-edit-form" data-component="button" data-variant="primary"><%= t("connections.mcp.save") %></button>
   <% end %>
-  <%== render("components/dialog", locals: {id: "mcp-#{server.id}-edit", title: t("connections.mcp.edit_title", name: server.name), body:, footer:, open: open == "mcp-#{server.id}-edit"}) %>
+  <%== render("components/dialog", locals: {id: "mcp-#{server.id}-edit", title: t("connections.mcp.edit_title", name: server.name), body:, footer:, open: (:modal if open == "mcp-#{server.id}-edit")}) %>
 
   <% if server.auth_kind == "bearer" && server.secret %>
     <% body = capture_erb do %>
@@ -110,7 +110,7 @@
     <% footer = capture_erb do %>
       <button type="submit" form="mcp-<%= server.id %>-token-form" data-component="button" data-variant="primary"><%= t("connections.mcp.replace_token") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "mcp-#{server.id}-token", title: t("connections.mcp.replace_token_title", name: server.name), body:, footer:, open: open == "mcp-#{server.id}-token"}) %>
+    <%== render("components/dialog", locals: {id: "mcp-#{server.id}-token", title: t("connections.mcp.replace_token_title", name: server.name), body:, footer:, open: (:modal if open == "mcp-#{server.id}-token")}) %>
   <% end %>
 
   <% if owner && server.stdio? && !server.stdio_approved? %>
@@ -126,7 +126,7 @@
     <% footer = capture_erb do %>
       <button type="submit" form="stdio-<%= server.id %>-form" data-component="button" data-variant="primary"><%= t("connections.stdio.allow") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "stdio-#{server.id}-dialog", title: t("connections.stdio.title"), body:, footer:, close_label: t("connections.stdio.deny"), open: open == "stdio-#{server.id}-dialog"}) %>
+    <%== render("components/dialog", locals: {id: "stdio-#{server.id}-dialog", title: t("connections.stdio.title"), body:, footer:, close_label: t("connections.stdio.deny"), open: (:modal if open == "stdio-#{server.id}-dialog")}) %>
   <% end %>
 <% end %>
 <% end %>

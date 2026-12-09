@@ -96,7 +96,8 @@ class ConnectionsRouteTest < RouteTest
     end
     assert_equal 422, last_response.status
     assert_includes last_response.body, "El proveedor rechazó esta llave."
-    assert_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" aria-describedby="provider-dialog-body" open)
+    assert_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" aria-describedby="provider-dialog-body" open data-dialog-open="modal")
+    assert_includes last_response.body, %(<a href="/connections" aria-current="page">), "Conexiones stays marked on POST /providers"
     refute_includes last_response.body, "sk-submitted-key-zzzz"
   end
 

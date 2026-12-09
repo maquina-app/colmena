@@ -7,7 +7,7 @@ module NavigationHelper
     {key: "runs", path: "/runs", permission: :read},
     {key: "agents", path: "/agents", permission: :read},
     {key: "triggers", path: "/triggers", permission: :read},
-    {key: "connections", path: "/connections", permission: :connect_mcp}
+    {key: "connections", path: "/connections", also: %w[/providers /mcp_servers /secrets], permission: :connect_mcp}
   ].freeze
 
   # The entries the signed-in person may open. Operators reach only the MCP servers tab of
@@ -19,6 +19,10 @@ module NavigationHelper
   end
 
   def current_path?(path) = request.path.start_with?(path)
+
+  # Whether a top bar entry's page is showing: its own path, or one that renders it again (a 422
+  # from POST /providers renders Conexiones).
+  def nav_current?(item) = [item[:path], *item[:also]].any? { current_path?(it) }
 
   # What a top-bar entry other than Bandeja (its count streams) says needs looking at, as
   # [shown count, tone, spoken label], once a request: versions the person could approve after
