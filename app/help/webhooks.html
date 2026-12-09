@@ -253,7 +253,7 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
     <tr>
       <td>429</td>
       <td>empty</td>
-      <td>Too many requests: more than 60 a minute to one trigger URL, or 120 a minute from one IP to all of them.</td>
+      <td>Too many requests: more than 300 a minute to one trigger URL, 120 a minute from one IP to all of them, or 10 a minute from one IP to one URL that failed the signature, timestamp or size check.</td>
     </tr>
   </tbody>
 </table>

@@ -91,11 +91,12 @@ Rack::Attack.throttle("packages/ip", limit: 30, period: 3600) do |request|
   request.ip if request.post? && PACKAGE_UPLOAD_PATHS.include?(request.path)
 end
 
-# Webhooks, decided from the path only (never the body): 60 a minute per trigger URL, 120 a
-# minute per IP across them.
+# Webhooks, decided from the path only (never the body): 300 a minute per trigger URL, 120 a
+# minute per IP across them. Unsigned requests have a tighter limit per IP and URL, kept by the
+# route once it knows (Colmena::HookRejections), so junk from one address can't use up the URL's.
 HOOK_PATH = %r{\A/hooks/[^/]+\z}
 
-Rack::Attack.throttle("hooks/slug", limit: 60, period: 60) do |request|
+Rack::Attack.throttle("hooks/slug", limit: 300, period: 60) do |request|
   request.path if request.path.match?(HOOK_PATH)
 end
 

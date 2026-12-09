@@ -6,6 +6,9 @@ class Delivery < ActiveRecord::Base
   STATUSES = %w[accepted duplicate bad_signature expired too_large invalid_body invalid_delivery_id schema_mismatch no_active_version].freeze
   HTTP_STATUS = {"accepted" => 202, "duplicate" => 200, "bad_signature" => 401, "expired" => 401, "too_large" => 413,
                  "invalid_body" => 400, "invalid_delivery_id" => 400, "schema_mismatch" => 422, "no_active_version" => 409}.freeze
+  # Rejections of a request that didn't prove it knows the trigger's secret: what
+  # Colmena::HookRejections counts per address.
+  UNSIGNED = %w[bad_signature expired too_large].freeze
   # The JSON a rejection answers; the rest answer an empty body.
   ERROR_BODY = {"invalid_body" => {"error" => "invalid_body"}, "invalid_delivery_id" => {"error" => "invalid_delivery_id"},
                 "no_active_version" => {"error" => "no_active_version"}}.freeze

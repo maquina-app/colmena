@@ -151,6 +151,27 @@ class HooksTest < RouteTest
     refute_includes linear.deliveries.pluck(:signature_digest).compact.join, hmac(LINEAR_SECRET, captured), "a digest, not the signature"
   end
 
+  test "ten unsigned requests from one address lock that address out of that URL for the minute, not the real sender" do
+    Rack::Attack.reset!
+    freeze_time # one counting window throughout
+    10.times { post_linear(secret: "wrong", delivery: "junk") }
+    assert_equal 401, last_response.status
+
+    assert_no_difference -> { linear.deliveries.count } do
+      post_linear(secret: "wrong")
+      assert_equal 429, last_response.status
+      assert last_response.headers["retry-after"].to_i.positive?
+      post_linear
+      assert_equal 429, last_response.status, "from the same address, even signed"
+    end
+
+    post "/hooks/#{linear.slug}", (body = linear_body), {"REMOTE_ADDR" => "198.51.100.9", "CONTENT_TYPE" => "application/json",
+      "HTTP_LINEAR_SIGNATURE" => hmac(LINEAR_SECRET, body), "HTTP_LINEAR_DELIVERY" => "real-1"}
+    assert_equal 202, last_response.status, "the real sender's address isn't counted"
+  ensure
+    Rack::Attack.reset!
+  end
+
   test "a signed request without a delivery id is invalid_delivery_id" do
     github = webhook("github")
     body = %({"a":1})

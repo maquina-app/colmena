@@ -120,7 +120,7 @@ Checks run in this order: size, signature, timestamp, body and delivery ID, acti
 | 409 | `{"error": "no_active_version"}` | The agent has no active version. |
 | 413 | empty | The body is over 1 MB. |
 | 422 | `{"error": "schema", "pointer": "/text"}` | The body doesn't match the agent's input schema; `pointer` is the first place it breaks (`/` for the whole object). |
-| 429 | empty | Too many requests: more than 60 a minute to one trigger URL, or 120 a minute from one IP to all of them. |
+| 429 | empty | Too many requests: more than 300 a minute to one trigger URL, 120 a minute from one IP to all of them, or 10 a minute from one IP to one URL that failed the signature, timestamp or size check. |
 
 **Replays.** The Colmena, GitHub and Linear signatures don't cover the delivery ID header, so Colmena also refuses a second delivery whose signature matches one it already accepted, whatever its ID: a captured request sent again starts nothing. Send each delivery with its own timestamp (Colmena) or body, as those senders do. Colmena keeps an accepted delivery's record for 30 days, so a GitHub delivery, which has no timestamp, could be replayed after that. A bearer token signs nothing: only its `Idempotency-Key` stops a repeat, so anyone holding the token can start runs. Prefer a signed type when the sender supports one.
 

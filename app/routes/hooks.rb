@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../lib/colmena/broadcaster"
+require_relative "../../lib/colmena/hook_rejections"
 
 # POST /hooks/:slug: a webhook trigger. Mounted in app/app.rb before the CSRF checks and the
 # session: it never reads the cookie, and authenticates with the trigger's signature instead
@@ -15,9 +16,11 @@ App.hash_branch(:hooks, "hooks") do |r|
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       trigger = Trigger.receiving(slug)
       hook_not_found unless trigger
+      hook_rejected_too_often if Colmena::HookRejections.exceeded?(r.ip, r.path)
 
       body = hook_body(r)
       reception = body ? trigger.receive(headers: hook_headers(r.env), body:) : trigger.reject("too_large")
+      Colmena::HookRejections.record!(r.ip, r.path) if Delivery::UNSIGNED.include?(reception.delivery&.status)
       if reception.run && (seconds = hook_wait_seconds(r))
         reception = hook_wait(reception, seconds)
       end
@@ -38,6 +41,12 @@ class App
   # An empty 404. The body is [""], not []: Roda's not_found handler replaces an empty-array 404
   # with the HTML "page not found" view, and a webhook answers JSON or nothing.
   def hook_not_found = request.halt([404, {"cache-control" => "no-store"}, [""]])
+
+  # This address sent Colmena::HookRejections::LIMIT unsigned requests to this URL this minute:
+  # answered like a Rack::Attack throttle, before the body is read or a Delivery stored.
+  def hook_rejected_too_often
+    request.halt([429, {"cache-control" => "no-store", "retry-after" => Colmena::HookRejections.retry_after.to_s}, [""]])
+  end
 
   # The body as a String, or nil when it is over Trigger::MAX_BODY: refused from Content-Length
   # alone, or after reading one byte past the cap.

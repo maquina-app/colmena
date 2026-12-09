@@ -156,8 +156,8 @@ class RackAttackTest < RouteTest
     post "/session", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin", **forged}
   end
 
-  test "the 61st post to one webhook in a minute is throttled" do
-    60.times { |i| post "/hooks/lin-0000000000", "{}", "REMOTE_ADDR" => "198.51.100.#{i}" }
+  test "the 301st post to one webhook in a minute is throttled" do
+    300.times { |i| post "/hooks/lin-0000000000", "{}", "REMOTE_ADDR" => "198.51.#{i / 100}.#{i % 100}" }
     refute_equal 429, last_response.status
 
     post "/hooks/lin-0000000000", "{}", "REMOTE_ADDR" => "198.51.100.200"
