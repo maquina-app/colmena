@@ -53,7 +53,7 @@
     <h2 id="account-password-title"><%= t("account.show.password_title") %></h2>
     <p data-account-page-part="note"><%= t("account.show.password_note") %></p>
     <% if first_error %>
-      <p data-account-page-part="retype"><%= t("account.show.password_retype") %></p>
+      <p data-account-page-part="retype" role="alert"><%= t("account.show.password_retype") %></p>
     <% end %>
     <form method="post" action="/account/password">
       <%== csrf_tag("/account/password", "PATCH") %>
@@ -128,8 +128,9 @@
       <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="recovery-codes-dialog"><%= t("account.two_factor.regenerate") %></button>
     </div>
     <% error = errors[:recovery_password].first %>
+    <% reopen = error || errors[:recovery_code].any? %>
     <% body = capture_erb do %>
-      <p id="recovery-codes-dialog-body"><%= t("account.two_factor.dialog_body") %></p>
+      <p><%= t("account.two_factor.dialog_body") %></p>
       <form id="recovery-codes-form" method="post" action="/account/recovery_codes" data-account-page-part="dialog-form">
         <%== csrf_tag("/account/recovery_codes") %>
         <input type="text" name="username" autocomplete="username" value="<%= user.email_address %>" hidden>
@@ -137,11 +138,16 @@
           <input data-component="input" id="recovery-current-password" name="current_password" type="password" required maxlength="72" autocomplete="current-password"<% if error %> aria-invalid="true" aria-describedby="recovery-current-password-error"<% end %>>
         <% end %>
         <%== render("components/field", locals: {label: t("account.show.current_password"), id: "recovery-current-password", body: control, error:}) %>
+        <% code_error = errors[:recovery_code].first %>
+        <% control = capture_erb do %>
+          <input data-component="input" data-mono="true" id="recovery-code" name="code" type="text" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"<% if code_error %> aria-invalid="true" aria-describedby="recovery-code-error"<% end %>>
+        <% end %>
+        <%== render("components/field", locals: {label: t("account.two_factor.code"), id: "recovery-code", body: control, error: code_error}) %>
       </form>
     <% end %>
     <% footer = capture_erb do %>
       <button type="submit" form="recovery-codes-form" data-component="button" data-variant="outline"><%= t("account.two_factor.regenerate_confirm") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "recovery-codes-dialog", title: t("account.two_factor.dialog_title"), body:, footer:, close_label: t("account.two_factor.cancel"), open: (:modal if error)}) %>
+    <%== render("components/dialog", locals: {id: "recovery-codes-dialog", title: t("account.two_factor.dialog_title"), body:, footer:, close_label: t("account.two_factor.cancel"), open: (:modal if reopen)}) %>
   </section>
 </div>

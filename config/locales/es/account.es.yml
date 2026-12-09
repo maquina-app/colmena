@@ -45,7 +45,8 @@ es:
         other: "Activa desde %{date}. Te quedan %{count} códigos de recuperación de 10."
       regenerate: "Generar códigos nuevos"
       dialog_title: "¿Generar códigos de recuperación nuevos?"
-      dialog_body: "Los códigos que tienes dejan de servir y verás 10 nuevos una sola vez. Escribe tu contraseña para seguir."
+      dialog_body: "Los códigos que tienes dejan de servir y verás 10 nuevos una sola vez. Escribe tu contraseña y un código de tu app de autenticación para seguir."
+      code: "Código de tu app de autenticación"
       regenerate_confirm: "Generar códigos"
       cancel: "Cancelar"
   password:

@@ -93,9 +93,29 @@ class AccountRouteTest < RouteTest
     post "/account/sessions", {"_method" => "delete"}, SAME_ORIGIN
     follow_redirect!
     assert_equal 200, last_response.status, "this browser stays signed in"
-    assert_includes last_response.body, "Cerraste 2 sesiones más."
+    assert_includes last_response.body, "Cerraste 1 sesión más.", "the sign-in at the code step is ended but not counted"
     assert_equal 1, olga.sessions.count
     assert_equal 1, users(:viewer).sessions.count
+  end
+
+  test "a session of someone else can't be ended from your account" do
+    victor, = Session.start!(user: users(:viewer), ip: "198.51.100.30", user_agent: "x", verified: true)
+    sign_in_as users(:operator)
+
+    post "/account/sessions/#{victor.id}", {"_method" => "delete"}, SAME_ORIGIN
+    assert last_response.redirect?
+    assert Session.exists?(victor.id)
+    follow_redirect!
+    refute_includes last_response.body, "Cerraste la sesión en ese navegador."
+  end
+
+  test "an expired session isn't listed" do
+    olga = users(:operator)
+    sign_in_as olga
+    old, = Session.start!(user: olga, ip: "198.51.100.40", user_agent: "x", verified: true)
+    old.update_columns(created_at: 31.days.ago, last_seen_at: 31.days.ago)
+    get "/account"
+    refute_includes last_response.body, "198.51.100.40"
   end
 
   test "new recovery codes need the current password and show once" do
@@ -113,10 +133,17 @@ class AccountRouteTest < RouteTest
     assert_includes last_response.body, %(id="recovery-current-password-error")
     assert_equal old.sort, olga.recovery_codes.reload.pluck(:code_digest).sort
 
-    post "/account/recovery_codes", {"current_password" => PASSWORD}, SAME_ORIGIN
+    post "/account/recovery_codes", {"current_password" => PASSWORD, "code" => "000000"}, SAME_ORIGIN
+    assert_equal 422, last_response.status, "the password alone isn't enough"
+    assert_includes last_response.body, %(id="recovery-code-error")
+    assert_equal old.sort, olga.recovery_codes.reload.pluck(:code_digest).sort
+
+    olga.update_column(:totp_last_used_step, nil)
+    post "/account/recovery_codes", {"current_password" => PASSWORD, "code" => ROTP::TOTP.new(olga.totp_secret).now}, SAME_ORIGIN
     assert_equal "/two_factor/recovery_codes", URI(last_response.location).path
     follow_redirect!
     assert_equal 10, last_response.body.scan(/<li>[a-z2-7]{5}-[a-z2-7]{5}<\/li>/).size
+    assert_includes last_response.body, %(href="/account"), "Listo goes back to the account"
     assert_equal 10, olga.recovery_codes.reload.unused.count
     assert_empty old & olga.recovery_codes.pluck(:code_digest)
     assert AuditEvent.exists?(action: "two_factor.recovery_codes_regenerated", actor: olga)

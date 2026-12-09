@@ -48,7 +48,7 @@ class User < ActiveRecord::Base
 
   # Never stored: only so change_password! and regenerate_recovery_codes! can put their errors on
   # their own current-password fields.
-  attr_reader :current_password, :recovery_password
+  attr_reader :current_password, :recovery_password, :recovery_code
 
   # A removed user keeps no name, and its rewritten email may repeat.
   validates :name, presence: true, length: {maximum: 80}, unless: :deactivated?
@@ -182,16 +182,23 @@ class User < ActiveRecord::Base
   end
 
   # POST /account/recovery_codes. Replaces the recovery codes with new ones behind the current
-  # password, which counts against keep when wrong, as on the password change. The new plaintext
-  # codes, shown once; nil with errors[:recovery_password].
-  def regenerate_recovery_codes!(current:, keep:)
-    unless authenticate_password(current.to_s)
+  # password and a code from the authenticator: new codes get past the code step for good (rule
+  # 17), so a stolen cookie plus the password must not be enough to mint them. A wrong one counts
+  # against keep, as on the password change; the code is tried only after a right password. The
+  # new plaintext codes, shown once; nil with errors[:recovery_password] or errors[:recovery_code].
+  def regenerate_recovery_codes!(current:, code:, keep:)
+    if !authenticate_password(current.to_s)
       errors.add(:recovery_password, :wrong_password)
+    elsif !verify_totp(code)
+      errors.add(:recovery_code, :wrong_code)
+    end
+    if errors.any?
       keep.register_wrong_current_password!
       return
     end
 
     transaction do
+      keep.clear_wrong_current_passwords!
       RecoveryCode.generate_for!(self).tap { AuditEvent.record!(actor: self, action: "two_factor.recovery_codes_regenerated", subject: nil) }
     end
   end
@@ -213,6 +220,7 @@ class User < ActiveRecord::Base
 
     transaction do
       save!
+      keep.clear_wrong_current_passwords!
       sessions.where.not(id: keep.id).delete_all
       PasswordReset.where(user: self).delete_all
       AuditEvent.record!(actor: self, action: "password.changed", subject: nil)

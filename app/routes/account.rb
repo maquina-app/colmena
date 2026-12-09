@@ -25,8 +25,10 @@ App.hash_branch("account") do |r|
     user = current_user
     changed = user.change_password!(current: r.params["current_password"].to_s, password: r.params["password"].to_s,
       password_confirmation: r.params["password_confirmation"].to_s, keep: current_session)
-    sign_out_after_wrong_passwords unless changed
-    next account_page(user:, status: 422) unless changed
+    unless changed
+      sign_out_after_wrong_passwords
+      next account_page(user:, status: 422)
+    end
 
     flash["notice"] = t("account.password_changed")
     r.redirect "/account"
@@ -36,30 +38,33 @@ App.hash_branch("account") do |r|
   # the enrolment's codes page (the old ones stop working).
   r.post "recovery_codes" do
     user = current_user
-    codes = user.regenerate_recovery_codes!(current: r.POST["current_password"].to_s, keep: current_session)
+    codes = user.regenerate_recovery_codes!(current: r.POST["current_password"].to_s, code: r.POST["code"].to_s, keep: current_session)
     unless codes
       sign_out_after_wrong_passwords
       next account_page(user:, status: 422)
     end
 
     flash["recovery_codes"] = codes
+    flash["recovery_codes_back"] = "/account"
     r.redirect "/two_factor/recovery_codes"
   end
 
   r.on "sessions" do
     others = current_user.sessions.where.not(id: current_session.id)
 
-    # DELETE /account/sessions: signs out every other browser; this one stays.
+    # DELETE /account/sessions: signs out every other browser; this one stays. The notice counts
+    # the ones the page listed, not sign-ins still at the code step (ended too).
     r.delete true do
-      ended = others.delete_all
+      ended = others.signed_in.delete_all
+      others.delete_all
       flash["notice"] = t("account.sessions.others_ended", count: ended)
       r.redirect "/account"
     end
 
-    # DELETE /account/sessions/:id: signs out one other browser (this one signs out from the menu).
+    # DELETE /account/sessions/:id: signs out one other browser of yours (this one signs out from
+    # the menu); an id that isn't one of them changes nothing and says nothing.
     r.delete Integer do |id|
-      others.where(id:).delete_all
-      flash["notice"] = t("account.sessions.ended")
+      flash["notice"] = t("account.sessions.ended") if others.where(id:).delete_all == 1
       r.redirect "/account"
     end
   end
@@ -81,7 +86,8 @@ class App
   # change (user carries its errors).
   def account_page(user: current_user, status: 200)
     response.status = status
-    sessions = user.sessions.signed_in.order(last_seen_at: :desc).to_a
+    # Expired rows are deleted only when their token comes back, so they're left out here.
+    sessions = user.sessions.signed_in.order(last_seen_at: :desc).reject(&:expired?)
     view "account/show", locals: {user:, sessions:, current: current_session, codes_left: user.recovery_codes.unused.count}
   end
 end

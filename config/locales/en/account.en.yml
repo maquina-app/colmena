@@ -45,7 +45,8 @@ en:
         other: "On since %{date}. You have %{count} recovery codes left of 10."
       regenerate: "Generate new codes"
       dialog_title: "Generate new recovery codes?"
-      dialog_body: "The codes you have stop working and you'll see 10 new ones once. Enter your password to continue."
+      dialog_body: "The codes you have stop working and you'll see 10 new ones once. Enter your password and a code from your authenticator app to continue."
+      code: "Code from your authenticator app"
       regenerate_confirm: "Generate codes"
       cancel: "Cancel"
   password:

@@ -171,6 +171,15 @@ class UserTest < ColmenaTest
     assert ana.authenticate_password(PASSWORD)
   end
 
+  test "a successful change starts the session's wrong-password count again" do
+    ana = users(:owner)
+    keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
+    ana.change_password!(current: "nope-nope-nope", password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:)
+    ana.reload # each request loads the user afresh; a refused change leaves the new password assigned
+    assert ana.change_password!(current: PASSWORD, password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:)
+    assert_equal 0, keep.reload.password_change_failures
+  end
+
   test "change_password! reports a wrong current password and a bad new one together" do
     ana = users(:owner)
     keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
@@ -189,6 +198,8 @@ class UserTest < ColmenaTest
 
     ana.change_password!(current: "nope-nope-nope", password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:)
     assert keep.password_change_tries_used_up?
+    ana.change_password!(current: "nope-nope-nope", password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:)
+    assert_equal 1, AuditEvent.where(action: "password.change_session_ended").count, "one alert, however many follow"
     event = AuditEvent.find_by!(action: "password.change_session_ended")
     assert_equal [ana, {"count" => 5}, :fail], [event.subject, event.data, event.state]
     assert_equal "Se cerró una sesión de Ana Owner tras 5 contraseñas actuales incorrectas", event.sentence
