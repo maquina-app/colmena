@@ -8,6 +8,13 @@ module ApplicationHelper
 
   def t(key, **options) = I18n.t(key, **options)
 
+  # A zone select's option text: the IANA name made readable, with its offset now
+  # ("America/Mexico City · UTC−06:00"). The value stays the IANA name.
+  def time_zone_label(zone)
+    offset = ActiveSupport::TimeZone[zone]&.now&.formatted_offset
+    [zone.tr("_", " "), ("UTC#{offset.tr("-", "−")}" if offset)].compact.join(" · ")
+  end
+
   # The import map, modulepreload links and the entry-point import, for the layout's <head>.
   def javascript_importmap_tags(entry = "application") = Colmena::Importmap.current.tags(entry)
 

@@ -198,7 +198,7 @@ en:
   invitations:
     show:
       title: "Join %{team}"
-      lede: "You were invited as %{role}. Create your account to sign in."
+      lede: "%{inviter} invited you as %{role}. Create your account to sign in."
       email: "Email"
       name: "Name"
       password: "Password"
@@ -208,7 +208,8 @@ en:
       submit: "Create my account"
     gone:
       title: "This link no longer works."
-      body: "Ask for a new invitation."
+      body: "Ask whoever invited you for a new link: each link works once and expires after %{hours} hours."
+      sign_in: "Already have an account? Sign in"
   components:
     secret:
       copy: "Copy"

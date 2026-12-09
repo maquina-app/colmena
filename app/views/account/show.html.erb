@@ -36,7 +36,7 @@
         <% control = capture_erb do %>
           <select data-component="select" required id="account-time-zone" name="time_zone"<% if error %> aria-invalid="true" aria-describedby="account-time-zone-error"<% end %>>
             <% User::TIME_ZONES.each do |zone| %>
-              <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= zone %></option>
+              <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= time_zone_label(zone) %></option>
             <% end %>
           </select>
         <% end %>

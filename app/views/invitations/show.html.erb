@@ -2,7 +2,8 @@
     new account; errors after a 422). %>
 <% errors = user.errors %>
 <h1><%= t("invitations.show.title", team: team_name) %></h1>
-<p data-auth-part="lede"><%= t("invitations.show.lede", role: t("team.roles.#{invitation.role}").downcase) %></p>
+<p data-auth-part="lede"><%= t("invitations.show.lede", inviter: invitation.invited_by.display_name, role: t("team.roles.#{invitation.role}").downcase) %></p>
+<p data-invitation-part="role"><%= t("team.role_descriptions.#{invitation.role}") %></p>
 
 <form method="post" action="/invitations/<%= token %>" data-auth-part="form">
   <%== csrf_tag("/invitations/#{token}") %>
@@ -26,7 +27,6 @@
   <% end %>
   <%== render("components/field", locals: {label: t("invitations.show.password"), id: "invitation-password", body: control, hint: t("invitations.show.password_hint"), error:}) %>
 
-  <div data-auth-part="grid">
     <% error = errors[:locale].first %>
     <% control = capture_erb do %>
       <select data-component="select" required id="invitation-locale" name="locale"<% if error %> aria-invalid="true" aria-describedby="invitation-locale-error"<% end %>>
@@ -39,14 +39,13 @@
 
     <% error = errors[:time_zone].first %>
     <% control = capture_erb do %>
-      <select data-component="select" required id="invitation-time-zone" name="time_zone"<% if error %> aria-invalid="true" aria-describedby="invitation-time-zone-error"<% end %>>
+      <select data-component="select" required id="invitation-time-zone" name="time_zone" data-controller="time-zone" data-time-zone-guess-value="<%= errors.empty? %>"<% if error %> aria-invalid="true" aria-describedby="invitation-time-zone-error"<% end %>>
         <% User::TIME_ZONES.each do |zone| %>
-          <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= zone %></option>
+          <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= time_zone_label(zone) %></option>
         <% end %>
       </select>
     <% end %>
     <%== render("components/field", locals: {label: t("invitations.show.time_zone"), id: "invitation-time-zone", body: control, error:}) %>
-  </div>
 
   <div data-auth-part="submit">
     <%== render("components/button", locals: {label: t("invitations.show.submit"), variant: "primary", size: "lg", type: "submit"}) %>

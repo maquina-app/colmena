@@ -399,6 +399,9 @@
   /* Auth */
   /* ---------- Auth pages: setup, sign-in, enrollment ---------- */
   [data-auth-part="lede"] { margin-top: 6px; margin-bottom: 28px; color: var(--muted-foreground); }
+  /* What the invitee's role does, between the lede and the form. */
+  [data-auth-part="lede"]:has(+ [data-invitation-part="role"]) { margin-bottom: 8px; }
+  [data-invitation-part="role"] { margin-bottom: 28px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
   [data-auth-part="form"] { display: flex; flex-direction: column; gap: 18px; }
   [data-auth-part="form"] [data-component="field"] { margin-top: 0; }
   [data-auth-part="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }

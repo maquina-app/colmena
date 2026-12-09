@@ -11,7 +11,9 @@ App.hash_branch(:public, "invitations") do |r|
       next view("invitations/gone", layout: "layouts/auth")
     end
 
-    blank = -> { User.new(email_address: invitation.email_address, locale: Setting.current&.default_locale, time_zone: User::DEFAULT_TIME_ZONE) }
+    # The page's own language (the browser's, else the team's), and a zone the page replaces with
+    # the browser's (time-zone controller).
+    blank = -> { User.new(email_address: invitation.email_address, locale: I18n.locale.to_s, time_zone: User::DEFAULT_TIME_ZONE) }
 
     r.get true do
       view "invitations/show", locals: {invitation:, token:, user: blank.call}, layout: "layouts/auth"
