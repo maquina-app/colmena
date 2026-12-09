@@ -118,7 +118,7 @@ class App
   def runs_refresh_events
     refresh = %(<turbo-stream action="refresh"></turbo-stream>)
     body = Colmena::EventStream.new("runs", snapshot: -> { [[], false] }, update: ->(message) { [message ? [refresh] : [], false] },
-      throttle: RUNS_REFRESH_EVERY)
+      alive: session_check, throttle: RUNS_REFRESH_EVERY)
     request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
   end
 
@@ -136,7 +136,7 @@ class App
         end
       end
     end
-    body = Colmena::EventStream.new("run:#{run.id}", snapshot: frames, update: ->(_message) { frames.call })
+    body = Colmena::EventStream.new("run:#{run.id}", snapshot: frames, update: ->(_message) { frames.call }, alive: session_check)
     request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
   end
 

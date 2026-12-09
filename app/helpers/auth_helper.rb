@@ -21,6 +21,14 @@ module AuthHelper
 
   def current_user = current_session&.user
 
+  # For a long-lived response (Colmena::EventStream's alive:): re-reads the cookie's session on
+  # every call, so a stream ends once it is signed out, expires, or its person is removed or loses
+  # `action`.
+  def session_check(action = :read)
+    token = session["token"]
+    -> { Session.allows?(token, action) }
+  end
+
   def signed_in? = !current_user.nil?
 
   # Production reached without TLS: HSTS and upgrade-insecure-requests send every redirect after

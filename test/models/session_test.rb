@@ -68,4 +68,23 @@ class SessionTest < ColmenaTest
     refute(raw.values.any? { it.to_s.include?(token) })
     refute_includes raw["ip"], "203.0.113.1"
   end
+
+  test "allows? holds while the session is live and verified and its person keeps the role" do
+    session, token = Session.start!(user: users(:maintainer), ip: nil, user_agent: nil, verified: true)
+    assert Session.allows?(token, :manage_triggers)
+
+    users(:maintainer).update_column(:role, "viewer")
+    refute Session.allows?(token, :manage_triggers)
+    assert Session.allows?(token, :read)
+
+    session.delete
+    refute Session.allows?(token, :read), "signed out"
+    refute Session.allows?(nil, :read)
+
+    _, pending = Session.start!(user: users(:operator), ip: nil, user_agent: nil, verified: false)
+    refute Session.allows?(pending, :read), "the code step isn't done"
+    _, removed = Session.start!(user: users(:operator), ip: nil, user_agent: nil, verified: true)
+    users(:operator).update_column(:deactivated_at, Time.current)
+    refute Session.allows?(removed, :read)
+  end
 end

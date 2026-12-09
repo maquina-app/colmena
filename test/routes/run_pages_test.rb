@@ -327,7 +327,7 @@ class RunPagesTest < RouteTest
     body = Colmena::EventStream.new("runs", snapshot: -> { [[], false] }, update: ->(message) {
       updates << message
       [["refresh"], updates.size == 2]
-    }, broadcaster:, throttle: 0.2)
+    }, alive: -> { true }, broadcaster:, throttle: 0.2)
     out = StringIO.new
     reader = Thread.new { body.call(out) }
     sleep 0.01 until broadcaster.publish("runs", {run_id: 1}).positive?
