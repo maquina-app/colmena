@@ -12,6 +12,7 @@ es:
       preferences_submit: "Guardar"
       password_title: "Cambiar contraseña"
       password_note: "Se cerrará la sesión en los demás navegadores donde entraste."
+      password_retype: "Por seguridad, las tres contraseñas se borraron: escríbelas de nuevo."
       current_password: "Contraseña actual"
       password: "Contraseña nueva"
       password_hint: "Al menos 12 caracteres."
@@ -19,6 +20,7 @@ es:
       submit: "Cambiar contraseña"
     preferences_saved: "Guardamos tu idioma y zona horaria."
     password_changed: "Cambiaste tu contraseña. Se cerró la sesión en los demás navegadores."
+    password_tries_used_up: "Cerramos la sesión tras 5 contraseñas actuales incorrectas. Vuelve a entrar para cambiarla."
   password:
     new:
       title: "¿Olvidaste tu contraseña?"

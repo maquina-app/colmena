@@ -138,6 +138,7 @@ en:
           reset_issued: "%{actor} issued a password reset for %{subject}"
           reset_issued_unattended: "A reset link was issued for %{subject}"
           reset: "%{actor} reset their password"
+          change_session_ended: "A session of %{subject} was signed out after %{count} wrong current passwords"
         invitation:
           created: "%{actor} invited %{subject} as %{role}"
           revoked: "%{actor} revoked the invitation for %{subject}"

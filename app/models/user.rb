@@ -180,20 +180,20 @@ class User < ActiveRecord::Base
     end
   end
 
-  # PATCH /account/password. A new password that is invalid only adds its errors (the current one
-  # isn't checked, so nothing counts as a failed sign-in). A wrong current password adds
-  # errors[:current_password] and counts as a failed sign-in. Otherwise saves the password, ends
-  # every other session (keep is the one making the change), deletes any reset link and records
-  # password.changed. The failure counters and the second factor stay as they were. True on success.
+  # PATCH /account/password. Adds every error at once: a wrong current password and whatever is
+  # wrong with the new one. A wrong current password counts against keep (the session making the
+  # change, Session#register_wrong_current_password!), not as a failed sign-in: the person is
+  # already signed in, and their own typo shouldn't raise the sign-in alarm. Otherwise saves the
+  # password, ends every other session, deletes any reset link and records password.changed. The
+  # failure counters and the second factor stay as they were (rule 45). True on success.
   def change_password!(current:, password:, password_confirmation:, keep:)
     current_ok = authenticate_password(current.to_s)
-    return false unless assign_new_password(password, password_confirmation)
-
+    new_ok = assign_new_password(password, password_confirmation)
     unless current_ok
       errors.add(:current_password, :wrong_password)
-      register_failed_sign_in!
-      return false
+      keep.register_wrong_current_password!
     end
+    return false unless current_ok && new_ok
 
     transaction do
       save!

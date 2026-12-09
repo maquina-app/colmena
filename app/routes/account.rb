@@ -18,11 +18,17 @@ App.hash_branch("account") do |r|
     r.redirect "/account"
   end
 
-  # PATCH /account/password: keeps this browser signed in and ends every other session.
+  # PATCH /account/password: keeps this browser signed in and ends every other session. The fifth
+  # wrong current password in this session signs it out instead.
   r.patch "password" do
     user = current_user
     changed = user.change_password!(current: r.params["current_password"].to_s, password: r.params["password"].to_s,
       password_confirmation: r.params["password_confirmation"].to_s, keep: current_session)
+    if !changed && current_session.password_change_tries_used_up?
+      end_session!
+      flash["notice"] = t("account.password_tries_used_up")
+      r.redirect AuthHelper::SIGN_IN_PATH
+    end
     next account_page(user:, status: 422) unless changed
 
     flash["notice"] = t("account.password_changed")

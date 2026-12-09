@@ -51,6 +51,9 @@
   <section data-account-page-part="section" aria-labelledby="account-password-title">
     <h2 id="account-password-title"><%= t("account.show.password_title") %></h2>
     <p data-account-page-part="note"><%= t("account.show.password_note") %></p>
+    <% if first_error %>
+      <p data-account-page-part="retype"><%= t("account.show.password_retype") %></p>
+    <% end %>
     <form method="post" action="/account/password">
       <%== csrf_tag("/account/password", "PATCH") %>
       <input type="hidden" name="_method" value="patch">

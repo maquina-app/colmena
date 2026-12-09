@@ -160,24 +160,38 @@ class UserTest < ColmenaTest
     refute User.setup_token?("", expected: "")
   end
 
-  test "change_password! with a wrong current password counts a failed sign-in and changes nothing" do
+  test "change_password! with a wrong current password counts on the session, not as a failed sign-in" do
     ana = users(:owner)
     keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
 
     refute ana.change_password!(current: "not-my-password", password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:)
     assert_equal ["No es tu contraseña actual."], ana.errors[:current_password]
-    assert_equal 1, ana.reload.failed_sign_in_attempts
+    assert_equal 0, ana.reload.failed_sign_in_attempts
+    assert_equal 1, keep.reload.password_change_failures
     assert ana.authenticate_password(PASSWORD)
   end
 
-  test "change_password! with an invalid new password doesn't check the current one" do
+  test "change_password! reports a wrong current password and a bad new one together" do
     ana = users(:owner)
     keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
 
-    refute ana.change_password!(current: "not-my-password", password: "short", password_confirmation: "short", keep:)
-    assert ana.errors[:password].any?
-    assert_empty ana.errors[:current_password]
-    assert_equal 0, ana.reload.failed_sign_in_attempts
+    refute ana.change_password!(current: "not-my-password", password: "a-brand-new-password", password_confirmation: "something-else-entirely", keep:)
+    assert_equal ["No es tu contraseña actual."], ana.errors[:current_password]
+    assert ana.errors[:password_confirmation].any?
+  end
+
+  test "the fifth wrong current password in a session records it and uses up the session's tries" do
+    ana = users(:owner)
+    keep, = Session.start!(user: ana, ip: "203.0.113.1", user_agent: "x", verified: true)
+    4.times { ana.change_password!(current: "nope-nope-nope", password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:) }
+    refute keep.password_change_tries_used_up?
+    refute AuditEvent.exists?(action: "password.change_session_ended")
+
+    ana.change_password!(current: "nope-nope-nope", password: "a-brand-new-password", password_confirmation: "a-brand-new-password", keep:)
+    assert keep.password_change_tries_used_up?
+    event = AuditEvent.find_by!(action: "password.change_session_ended")
+    assert_equal [ana, {"count" => 5}, :fail], [event.subject, event.data, event.state]
+    assert_equal "Se cerró una sesión de Ana Owner tras 5 contraseñas actuales incorrectas", event.sentence
   end
 
   test "change_password! keeps this session, ends the others and deletes a reset link" do

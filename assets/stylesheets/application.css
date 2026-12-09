@@ -555,6 +555,9 @@
   [data-account-page-part="grid"] > [data-component="field"] + [data-component="field"] { margin-top: 0; }
   @media (max-width: 480px) { [data-account-page-part="grid"] { grid-template-columns: 1fr; } }
   [data-account-page-part="note"] { margin: 6px 0 18px; color: var(--muted-foreground); }
+  /* After a refused change: the note's margin closes up so the retype line reads with it. */
+  [data-account-page-part="note"]:has(+ [data-account-page-part="retype"]) { margin-bottom: 6px; }
+  [data-account-page-part="retype"] { margin-bottom: 18px; color: var(--destructive); }
   [data-account-page-part="submit"] { margin-top: 24px; }
 
   /* Connections. */

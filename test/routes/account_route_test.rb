@@ -59,14 +59,31 @@ class AccountRouteTest < RouteTest
     assert_equal AuthHelper::SIGN_IN_PATH, URI(last_response.location).path
   end
 
-  test "a wrong current password is a 422 and counts as a failed sign-in" do
+  test "a wrong current password is a 422 that says to retype all three, without a failed sign-in" do
     sign_in_as users(:operator)
-    post "/account/password", CHANGE.merge("current_password" => "not-my-password"), SAME_ORIGIN
+    post "/account/password", CHANGE.merge("current_password" => "not-my-password", "password_confirmation" => "does-not-match-at-all"), SAME_ORIGIN
 
     assert_equal 422, last_response.status
     assert_includes last_response.body, "No es tu contraseña actual."
-    assert_equal 1, users(:operator).reload.failed_sign_in_attempts
+    assert_includes last_response.body, %(id="account-password-confirmation-error")
+    assert_includes last_response.body, "las tres contraseñas se borraron"
+    assert_equal 0, users(:operator).reload.failed_sign_in_attempts
     assert users(:operator).authenticate_password(PASSWORD)
+  end
+
+  test "the fifth wrong current password signs this session out" do
+    sign_in_as users(:operator)
+    4.times { post "/account/password", CHANGE.merge("current_password" => "not-my-password"), SAME_ORIGIN }
+    assert_equal 422, last_response.status
+
+    post "/account/password", CHANGE.merge("current_password" => "not-my-password"), SAME_ORIGIN
+    assert last_response.redirect?
+    assert_equal "/session/new", URI(last_response.location).path
+    follow_redirect!
+    assert_includes last_response.body, "Cerramos la sesión tras 5 contraseñas actuales incorrectas."
+    get "/account"
+    assert last_response.redirect?, "the session is gone"
+    assert_equal 0, users(:operator).reload.sessions.count
   end
 
   test "a short new password is a 422 with the error inline" do

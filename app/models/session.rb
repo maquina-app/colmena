@@ -12,6 +12,8 @@ class Session < ActiveRecord::Base
   PREFIX = "col_ses"
   UNVERIFIED_LIFETIME = 10.minutes
   MAX_LIFETIME = 30.days
+  # Wrong current passwords on /account before this session is signed out.
+  PASSWORD_CHANGE_TRIES = 5
   TOUCH_INTERVAL = 60.seconds
   MAX_SECOND_FACTOR_ATTEMPTS = 5
   USER_AGENT_LIMIT = 512
@@ -68,6 +70,18 @@ class Session < ActiveRecord::Base
 
   # A wrong code on this session: counts against it and the user. The 5th deletes the session
   # (check destroyed? afterwards) so the password has to be typed again.
+  # A wrong current password on /account (User#change_password!), counted on the database's value
+  # (rule 18). The PASSWORD_CHANGE_TRIES-th records password.change_session_ended; the route then
+  # signs this session out, so a stolen cookie can't keep guessing the password behind it.
+  def register_wrong_current_password!
+    count = count_up!(:password_change_failures)
+    return if count < PASSWORD_CHANGE_TRIES
+
+    AuditEvent.record!(actor: nil, action: "password.change_session_ended", subject: user, data: {count:})
+  end
+
+  def password_change_tries_used_up? = password_change_failures >= PASSWORD_CHANGE_TRIES
+
   def register_failed_code!
     attempts = count_up!(:second_factor_attempts)
     user.register_failed_code!
