@@ -5,6 +5,9 @@
   <div>
     <h1 data-agents-part="title"><%= run.package.name %> <%== render("runs/_status", locals: {run:}) %></h1>
     <p data-page-part="lede"><%= run_lede(run) %></p>
+    <% if (partial = run_partial_failure(run, run.failed_tools)) %>
+      <p data-runs-part="partial"><%= partial %></p>
+    <% end %>
     <% if (reason = run_failure_reason(run)) %>
       <p data-runs-part="reason"><span><%= t("runs.show.reason") %></span> <%= reason %></p>
       <% if (hint = run_failure_hint(run)) %>

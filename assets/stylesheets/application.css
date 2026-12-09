@@ -627,6 +627,9 @@
   [data-runs-part="reason"] > span { font-weight: 600; color: var(--destructive); }
   /* A known error in plain words, with what to do next, under the raw reason. */
   [data-runs-part="hint"] { margin-top: 4px; max-width: 72ch; }
+  /* A done run that lost a step: said in words beside "Terminada", in chile, never a new status. */
+  [data-runs-part="partial"] { color: var(--destructive); font-size: 13px; line-height: 18px; }
+  td [data-runs-part="partial"] { display: block; white-space: normal; }
   [data-runs-part="split"] { margin-top: 24px; }
   [data-runs-part="split"] section > [data-runs-part="muted"] { margin-bottom: 12px; }
   [data-runs-part="aside-title"] { margin-bottom: 8px; font-size: 13px; font-weight: 600; }

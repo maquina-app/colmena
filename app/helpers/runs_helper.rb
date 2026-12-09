@@ -176,6 +176,15 @@ module RunsHelper
     run.failed? && run.error_message.to_s.match?(Regexp.union(FAILURE_HINTS.values_at("unauthorized", "forbidden")))
   end
 
+  # "1 herramienta falló: linear.add_label" for a run that finished done though a tool call failed;
+  # nil when nothing failed or the run's status already says so.
+  def run_partial_failure(run, names)
+    return unless run.done? && names.present?
+
+    shown = names.uniq
+    t("runs.partial_failure", count: names.size, tools: shown.first(3).join(", ") + ((shown.size > 3) ? ", …" : ""))
+  end
+
   # [state, text, sub, mono] for an event's trace step: mono is the tool name the text carries,
   # set in monospace by the step.
   def run_event_line(event)

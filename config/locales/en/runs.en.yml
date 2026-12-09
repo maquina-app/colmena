@@ -5,6 +5,9 @@ en:
     title: "Runs"
     someone: "someone"
     deleted_trigger: "(deleted)"
+    partial_failure:
+      one: "1 tool failed: %{tools}"
+      other: "%{count} tools failed: %{tools}"
     run_agent: "Run an agent"
     at_stake:
       waiting:

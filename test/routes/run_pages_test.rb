@@ -145,6 +145,21 @@ class RunPagesTest < RouteTest
     assert_equal 1, last_response.body.scan(%(data-state="wait")).size, "the pending hold still waits for a person"
   end
 
+  test "a done run that lost a tool says so beside Terminada, on its page and in the list, in es and en" do
+    run = finished_run
+    owner = users(:owner)
+    {"es" => "1 herramienta falló: reply_to_ticket", "en" => "1 tool failed: reply_to_ticket"}.each do |locale, text|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      assert_includes last_response.body, %(<p data-runs-part="partial">#{text}</p>), locale
+      get "/runs"
+      assert_includes last_response.body, %(<span data-row-list-part="sub" data-runs-part="partial">#{text}</span>), locale
+    end
+    assert_equal({run.id => ["reply_to_ticket"]}, RunEvent.failed_tools([run.id]))
+    assert_empty RunEvent.failed_tools([])
+  end
+
   test "event partials render each type" do
     run = finished_run
     users(:viewer).update_column(:locale, "en")

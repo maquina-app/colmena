@@ -214,6 +214,9 @@ class Run < ActiveRecord::Base
   end
 
   # The held event the run waits on: the last `held` one while suspended, else nil.
+  # The tools that failed in this run, by name: a "done" run can still have lost a step.
+  def failed_tools = RunEvent.failed_tools([id]).fetch(id, [])
+
   def pending_hold = suspended? ? events.where(kind: "held").reorder(id: :desc).first : nil
 
   # POST /runs/:id/cancellation, and the runtime's limits (reason timeout or max_cost, by nil).

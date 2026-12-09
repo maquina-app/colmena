@@ -84,6 +84,7 @@ class App
     runs = scope.filtered(before: params["before"]).newest_first.limit(Run::PER_PAGE)
       .includes(:package_version, :started_by, :package, :trigger).to_a
     view "runs/index", locals: {runs:, filters:, page: runs_page(scope, runs), summary: Run.summary, unpriced: Run.unpriced_ids(runs),
+                                failed_tools: RunEvent.failed_tools(runs.select(&:done?).map(&:id)),
                                 packages: Package.order(:name).limit(Package::PER_PAGE).pluck(:name)}
   end
 

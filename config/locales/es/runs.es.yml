@@ -5,6 +5,9 @@ es:
     title: "Ejecuciones"
     someone: "alguien"
     deleted_trigger: "(eliminado)"
+    partial_failure:
+      one: "1 herramienta falló: %{tools}"
+      other: "%{count} herramientas fallaron: %{tools}"
     run_agent: "Ejecutar un agente"
     at_stake:
       waiting:
