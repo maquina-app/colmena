@@ -18,7 +18,7 @@
   <%== render("runs/_actions", locals: {run:}) %>
 </div>
 <%== render("runs/_cancel", locals: {run:}) %>
-<%== render("components/tabs", locals: {items: run_tabs(run, current)}) %>
+<%== render("components/tabs", locals: {items: run_tabs(run, current), label: t("runs.tabs.label")}) %>
 <% unless run.finished? %>
   <turbo-stream-source id="run-source" src="/runs/<%= run.id %>/events?after=<%= locals[:after].to_i %>"></turbo-stream-source>
 <% end %>

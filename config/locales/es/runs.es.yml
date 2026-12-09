@@ -94,6 +94,7 @@ es:
       empty_filtered: "Ninguna ejecución coincide con estos filtros."
       clear_filters: "Quitar filtros"
     tabs:
+      label: "Secciones de la ejecución"
       steps: "Pasos"
       conversation: "Conversación"
       input: "Entrada y resultado"

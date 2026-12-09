@@ -17,6 +17,8 @@ es:
     no_agents: "Aún no hay agentes en la colmena"
     no_agents_body: "Sube un paquete .nexo para agregar el primero."
   components:
+    tabs:
+      label: "Secciones"
     trace:
       states:
         ok: "Listo"

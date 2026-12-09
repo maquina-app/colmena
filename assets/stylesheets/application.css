@@ -231,6 +231,14 @@
   [data-component="tabs"] a { padding: 10px 0; color: var(--muted-foreground); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
   [data-component="tabs"] a:hover { text-decoration: none; color: var(--foreground); }
   [data-component="tabs"] a[aria-current="page"] { color: var(--foreground); font-weight: 500; border-bottom-color: var(--brand); }
+  /* Tabs that don't fit scroll sideways: a soft edge shows there is more, and goes once scrolled
+     to the end (the cover scrolls with the content; the edge stays with the box). */
+  [data-component="tabs"] {
+    background:
+      linear-gradient(to left, var(--background) 40%, transparent) right center / 32px 100% no-repeat local,
+      linear-gradient(to left, color-mix(in srgb, var(--foreground) 12%, transparent), transparent) right center / 14px 100% no-repeat scroll;
+    scrollbar-width: none;
+  }
 
   /* ---------- Field and controls ---------- */
   [data-component="field"] { display: flex; flex-direction: column; gap: 6px; }
@@ -428,7 +436,10 @@
     body { overflow-x: hidden; }
     /* A thumb needs 44px: icon buttons, the avatar and the phone links grow their hit area. */
     [data-component="button"][data-size="icon"] { width: 44px; height: 44px; }
-    [data-layout-part="avatar"] { width: 40px; height: 40px; }
+    [data-layout-part="avatar"] { width: 44px; height: 44px; }
+    /* A page's actions and the tabs are thumb targets too. */
+    [data-page-part="actions"] [data-component="button"] { min-height: 44px; }
+    [data-component="tabs"] a { padding: 12px 0; }
     [data-layout-part="mobile-inbox"] { min-height: 44px; }
     #mobile-nav a,
     [data-layout-part="mobile-nav"] a { padding: 12px 0; }

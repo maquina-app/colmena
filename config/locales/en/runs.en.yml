@@ -94,6 +94,7 @@ en:
       empty_filtered: "No run matches these filters."
       clear_filters: "Clear filters"
     tabs:
+      label: "Run sections"
       steps: "Steps"
       conversation: "Conversation"
       input: "Input and result"
