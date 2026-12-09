@@ -407,12 +407,17 @@
   [data-auth-part="form"] { display: flex; flex-direction: column; gap: 18px; }
   [data-auth-part="form"] [data-component="field"] { margin-top: 0; }
   [data-auth-part="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+  /* Language and time zone: the zone's "America/Mexico City · UTC−06:00" needs the room. */
+  [data-auth-part="grid"][data-variant="zone"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   [data-auth-part="submit"] { margin-top: 10px; }
   [data-auth-part="submit"] [data-component="button"] { width: 100%; }
   [data-auth-part="https"] { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 24px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; line-height: 18px; }
   [data-auth-part="https"] [data-component="icon"] { flex: none; margin-top: 1px; color: var(--destructive); }
   [data-auth-part="note"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-auth-part="forgot"] { margin-top: 16px; font-size: 13px; line-height: 18px; }
+  /* "Entraste como …  Cerrar sesión": a quiet way out of the code step and enrollment. */
+  [data-auth-part="leave"] { margin-top: 40px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-auth-part="leave"] button { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   [data-auth-part="foot"] { margin-top: 40px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-component="input"][data-variant="mono"] { font-family: var(--font-mono); font-size: 13px; }
 
@@ -426,17 +431,33 @@
   [data-auth-part="qr"] svg { display: block; width: 100%; height: auto; }
   [data-auth-part="key"] { display: flex; flex-direction: column; gap: 6px; margin-bottom: 28px; }
   [data-auth-part="key"] > label { color: var(--muted-foreground); }
+  /* The typed-key fallback sits after the code boxes, so Tab reaches the boxes first. */
+  [data-auth-part="form"] + [data-auth-part="key"] { margin: 28px 0 0; padding-top: 20px; border-top: 1px solid var(--border); }
   /* The input never shrinks below the 32-character key: a long Copy label wraps under it instead of clipping it. */
   [data-auth-part="key-row"] { display: flex; flex-wrap: wrap; gap: 8px; }
-  [data-auth-part="key-row"] [data-component="input"] { flex: 1 0 calc(32ch + 22px); }
+  [data-auth-part="key-row"] [data-component="input"] { flex: 1 0 calc(39ch + 22px); }
 
   /* Recovery codes: a two-column mono list in a bordered container. */
   [data-auth-part="codes"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin: 0 0 24px; padding: 16px 20px; list-style: none; font-family: var(--font-mono); font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); }
   [data-auth-part="actions"] { display: flex; flex-direction: column; gap: 8px; }
   [data-auth-part="actions"] [data-component="button"] { width: 100%; }
+  /* Home, until anything has run: numbered rows, the next step's action the one ink button. */
+  [data-home-part="steps"] { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+  [data-home-part="step"] { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  [data-home-part="step-number"] { align-self: start; font-size: 14px; line-height: 20px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  [data-home-part="step-text"] { display: flex; flex-direction: column; gap: 2px; }
+  [data-home-part="step-title"] { font-size: 14px; line-height: 20px; font-weight: 500; }
+  [data-home-part="step-body"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); text-wrap: pretty; }
+  [data-home-part="step"][data-done="true"] [data-home-part="step-title"] { color: var(--muted-foreground); font-weight: 400; }
+  [data-home-part="step-end"] { justify-self: end; font-size: 13px; text-align: right; }
+  [data-home-part="guide"] { margin-top: 16px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-auth-part="save"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+  [data-auth-part="save"] > span { display: grid; }
+  [data-auth-part="save"] > span[hidden] { display: none; }
+  [data-component="button"][aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
   @media (max-width: 480px) {
-    [data-auth-part="grid"] { grid-template-columns: 1fr; }
+    [data-auth-part="grid"], [data-auth-part="grid"][data-variant="zone"] { grid-template-columns: 1fr; }
   }
 
   /* Visibility by width: after the button rules so they win at equal specificity. */
@@ -447,6 +468,8 @@
   /* ---------- Under 820px ---------- */
   @media (max-width: 820px) {
     [data-layout-part="topbar"] { gap: 16px; padding: 0 16px; }
+    [data-home-part="step"] { grid-template-columns: 24px minmax(0, 1fr); }
+    [data-home-part="step-end"] { grid-column: 2; justify-self: start; text-align: left; margin-top: 6px; }
     [data-component="toast"] { right: auto; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); }
     [data-layout-part="nav"] { display: none; }
     [data-layout-part="desktop-only"] { display: none; }
@@ -470,8 +493,8 @@
     [data-layout-part="mobile-nav"] a { padding: 12px 0; }
     [data-layout-part="mobile-nav"] [data-account-part="sign-out"] button { padding: 12px 0; }
     /* Signing out sits apart from the places, and "everywhere" reads quieter than the plain sign-out. */
-    [data-layout-part="mobile-nav"] form[data-account-part="sign-out"]:first-of-type { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-    [data-layout-part="mobile-nav"] form[data-account-part="sign-out"]:last-of-type button { color: var(--muted-foreground); font-size: 14px; }
+    [data-layout-part="mobile-nav"] [data-account-part="sign-out"]:not([data-variant]) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    [data-layout-part="mobile-nav"] [data-account-part="sign-out"][data-variant="everywhere"] button { color: var(--muted-foreground); font-size: 14px; }
   }
 
   /* No keyboard to press: the shortcut hints go. */
@@ -702,6 +725,15 @@
     [data-account-page-part="page"] [data-component="input"],
     [data-account-page-part="page"] [data-component="select"] { height: 44px; }
     [data-account-page-part="page"] [data-component="button"] { min-height: 44px; }
+    /* Sign-in, setup and enrollment on a phone: 44px fields and buttons, and the small text links
+       reach 44px tall without moving the text around them. */
+    [data-layout-part="auth"] [data-component="input"]:not([data-otp-target]),
+    [data-layout-part="auth"] [data-component="select"] { height: 44px; }
+    [data-layout-part="auth"] [data-component="button"] { min-height: 44px; }
+    [data-auth-part="forgot"] a,
+    [data-auth-part="note"] a,
+    [data-auth-part="leave"] button,
+    [data-layout-part="made-by"] a { display: inline-block; padding-block: 13px; margin-block: -13px; }
     [data-component="row_list"][data-stack] [data-team-part="empty-cell"] { display: none; }
   }
 }

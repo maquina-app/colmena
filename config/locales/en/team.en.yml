@@ -27,6 +27,10 @@ en:
       account: "Your account"
       sign_out: "Sign out"
       sign_out_everywhere: "Sign out everywhere"
+      sign_out_everywhere_confirm:
+        title: "Sign out everywhere?"
+        body: "Every browser you're signed in on is signed out, this one included. To sign back in you'll need your password and your authenticator app."
+        cancel: "Cancel"
     people:
       invite: "Invite someone"
       columns:

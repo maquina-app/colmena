@@ -5,8 +5,11 @@
 #   GET  /session/totp   code step (?recovery=1) POST /session/totp   code or recovery code → verified session
 #   DELETE /session      sign out (also from an unverified session)
 App.hash_branch(:public, "session") do |r|
+  # A half-finished sign-in goes on where it stopped: signing in again would start a new session,
+  # and with it a new enrollment QR that a phone which already scanned the old one can't match.
   r.get "new" do
     r.redirect "/" if signed_in?
+    path = unfinished_sign_in_path and r.redirect(path)
 
     view "session/new", locals: {email_address: ""}, layout: "layouts/auth"
   end
@@ -46,15 +49,18 @@ App.hash_branch(:public, "session") do |r|
     r.post do
       # A lock refuses app codes only: a recovery code (50 random bits) can't be guessed, so it
       # always lets the real person back in, and its success ends the lock.
-      recovery = r.params.key?("recovery_code")
+      recovery = r.POST.key?("recovery_code")
       if !recovery && user.second_factor_locked?
         response.status = 422
         next view("session/totp", locals: {recovery:, error: t("session.totp.locked")}, layout: "layouts/auth")
       end
 
-      if recovery ? user.use_recovery_code!(r.params["recovery_code"]) : user.verify_totp(r.params["code"])
+      left = recovery ? user.use_recovery_code!(r.POST["recovery_code"]) : user.verify_totp(r.POST["code"])
+      if left
         user.reset_failed_sign_ins!
         start_session!(user, verified: true)
+        # The home page renders in the user's language, not this unverified page's (the browser's).
+        flash["notice"] = I18n.with_locale(user.locale) { t("session.recovery.left", count: left) } if recovery
         r.redirect "/"
       end
 

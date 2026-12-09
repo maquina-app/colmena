@@ -4,18 +4,19 @@ import { Controller } from "@hotwired/stimulus"
 //   <input data-clipboard-target="source" readonly value="col_pat_…">  (or any element: its text)
 //   <button data-action="clipboard#copy">Copiar</button>
 // </div>
-// Copies the source's value (inputs, textareas) or its text. With copiedLabel, the clicked
+// Copies the source's value (inputs, textareas) or its text, or the text value when the shown
+// form differs from the copied one (a key shown in groups of 4). With copiedLabel, the clicked
 // button's label reads it for 2 s; teardown() puts the label back before Turbo caches the page.
 export default class extends Controller {
   static targets = ["source"]
-  static values = { copiedLabel: String }
+  static values = { copiedLabel: String, text: String }
 
   disconnect() {
     this.restore()
   }
 
   async copy(event) {
-    const text = this.isField ? this.sourceTarget.value : this.sourceTarget.innerText.trim()
+    const text = this.hasTextValue ? this.textValue : this.isField ? this.sourceTarget.value : this.sourceTarget.innerText.trim()
     try {
       await navigator.clipboard.writeText(text)
     } catch {

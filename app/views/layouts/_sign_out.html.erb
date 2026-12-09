@@ -1,11 +1,10 @@
-<%# "Cerrar sesión" (this browser) and "Cerrar sesión en todos lados" (every session), for the account menu and the mobile nav. %>
+<%# "Cerrar sesión" (this browser) and "Cerrar sesión en todos lados" (every session, after the
+    confirmation in layouts/_sign_out_everywhere), for the account menu and the mobile nav. %>
 <form method="post" action="/session" data-account-part="sign-out">
   <%== csrf_tag("/session", "DELETE") %>
   <input type="hidden" name="_method" value="delete">
   <button type="submit"><%== icon_for("log-out") %><%= t("team.topbar.sign_out") %></button>
 </form>
-<form method="post" action="/sessions" data-account-part="sign-out">
-  <%== csrf_tag("/sessions", "DELETE") %>
-  <input type="hidden" name="_method" value="delete">
-  <button type="submit"><%= t("team.topbar.sign_out_everywhere") %></button>
-</form>
+<div data-account-part="sign-out" data-variant="everywhere">
+  <button type="button" command="show-modal" commandfor="sign-out-everywhere-dialog"><%= t("team.topbar.sign_out_everywhere") %></button>
+</div>

@@ -18,7 +18,9 @@ class SessionRouteTest < RouteTest
     assert_equal "/session/totp", URI(last_response.location).path
     refute Session.sole.verified?
     get "/"
-    assert_equal "/session/new", URI(last_response.location).path, "an unverified session is signed out"
+    assert_equal "/session/totp", URI(last_response.location).path, "an unverified session goes back to its code step"
+    get "/session/new"
+    assert_equal "/session/totp", URI(last_response.location).path
 
     post "/session/totp", {"code" => current_code}, BROWSER
 
@@ -52,7 +54,7 @@ class SessionRouteTest < RouteTest
     post "/session/totp", {"code" => code}, BROWSER
 
     assert_equal 422, last_response.status
-    assert_includes last_response.body, "Ese código no es válido. Revisa la hora de tu teléfono."
+    assert_includes last_response.body, "Ese código no es válido. Usa el más reciente de tu app; si sigue fallando, revisa la hora de tu teléfono."
     refute Session.sole.verified?
   end
 
@@ -63,6 +65,8 @@ class SessionRouteTest < RouteTest
 
     assert_equal "/", URI(last_response.location).path
     assert_equal({"remaining" => 9}, AuditEvent.find_by!(action: "two_factor.recovery_code_used").data)
+    follow_redirect!
+    assert_includes last_response.body, "Te quedan 9 códigos de recuperación.", "says how many are left"
 
     delete "/session", {}, BROWSER
     password_step

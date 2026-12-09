@@ -64,7 +64,7 @@
         <% error = errors[:time_zone].first %>
         <% control = capture_erb do %>
           <select data-component="select" id="trigger-zone" name="time_zone"<% if first_error == :time_zone %> autofocus<% end %> data-cron-preview-target="zone" data-action="change->cron-preview#queue"<% if error %> aria-invalid="true" aria-describedby="trigger-zone-error"<% end %>>
-            <% User::TIME_ZONES.each do |zone| %>
+            <% time_zones_by_offset.each do |zone| %>
               <option value="<%= zone %>"<% if zone == trigger.time_zone %> selected<% end %>><%= time_zone_label(zone) %></option>
             <% end %>
           </select>

@@ -16,6 +16,31 @@ es:
     all_agents: "Todos los agentes"
     no_agents: "Aún no hay agentes en la colmena"
     no_agents_body: "Sube un paquete .nexo para agregar el primero."
+    first:
+      lede: "La colmena está lista. Estos pasos llevan a la primera ejecución."
+      title: "Primeros pasos"
+      done: "Listo"
+      owner_does_it: "Lo hace quien tiene el rol Administración."
+      waits_for_approval: "Su primera versión espera aprobación"
+      guide_before: "¿Dudas en algún paso?"
+      guide_link: "Lee la guía"
+      guide_after: "."
+      provider:
+        title: "Conecta un proveedor de modelos"
+        body: "Los agentes usan la llave de tu equipo; se guarda cifrada en este servidor."
+        action: "Conectar proveedor"
+      agent:
+        title: "Sube un agente"
+        body: "Un paquete .nexo. Antes de usarlo, revisas qué declara que puede hacer."
+        action: "Subir paquete"
+      run:
+        title: "Ejecuta el agente"
+        body: "A mano la primera vez; después, con un horario o un webhook."
+        action: "Ejecutar agente"
+      team:
+        title: "Invita a tu equipo"
+        body: "Cuando quieras. Cada persona entra con su correo y su app de autenticación."
+        action: "Invitar"
   components:
     tabs:
       label: "Secciones"

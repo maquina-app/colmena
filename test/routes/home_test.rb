@@ -11,7 +11,8 @@ class HomeTest < RouteTest
   end
 
   test "renders in the signed-in user's language" do
-    sign_in_as users(:owner)
+    users(:operator).update_column(:locale, "es")
+    sign_in_as users(:operator)
     get "/", {}, {"HTTP_ACCEPT_LANGUAGE" => "en"}
 
     assert_equal 200, last_response.status
@@ -70,11 +71,43 @@ class HomeTest < RouteTest
   test "an empty instance says how to add the first agent" do
     Package.update_all(active_version_id: nil)
     [Trigger, PackageBinding, Finding, PackageVersion, Package].each(&:delete_all)
-    sign_in_as users(:owner)
+    sign_in_as users(:operator)
     get "/"
     assert_includes last_response.body, "Aún no hay agentes en la colmena"
     assert_includes last_response.body, "Aún no hay ejecuciones."
-    assert_includes last_response.body, %(href="/agents/new")
+  end
+
+  test "until anything has run, the owner sees the first steps with the next one as the primary action" do
+    Package.update_all(active_version_id: nil)
+    [Trigger, PackageBinding, Finding, PackageVersion, Package].each(&:delete_all)
+    owner = users(:owner)
+    sign_in_as owner
+    {"es" => ["Primeros pasos", "Subir paquete", "Ejecutar agente"], "en" => ["First steps", "Upload package", "Run agent"]}.each do |locale, (title, upload, run)|
+      owner.update_column(:locale, locale)
+      get "/"
+      body = last_response.body
+      assert_includes body, title, locale
+      assert_equal 1, body.scan(%(data-variant="primary")).size, "one primary"
+      assert_includes body, %(<a href="/agents/new" data-component="button" data-variant="primary">#{upload}</a>), "the provider is connected, so uploading is next"
+      assert_includes body, %(<a href="/agents" data-component="button" data-variant="outline">#{run}</a>)
+      refute_includes body, "$0", "no empty run totals"
+    end
+  end
+
+  test "an agent waiting for its first approval can't be run yet, and the step says so" do
+    Package.update_all(active_version_id: nil)
+    sign_in_as users(:owner)
+    get "/"
+    assert_includes last_response.body, "Su primera versión espera aprobación"
+    refute_includes last_response.body, %(data-variant="primary">Ejecutar agente</a>)
+  end
+
+  test "the first steps go once anything has run" do
+    sign_in_as users(:owner)
+    Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    get "/"
+    refute_includes last_response.body, "Primeros pasos"
+    assert_includes last_response.body, "Ejecuciones recientes"
   end
 
   test "renders the generated import map tags" do

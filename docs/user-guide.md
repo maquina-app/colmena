@@ -14,11 +14,11 @@ The interface is in Spanish and English. Each person picks a language and a time
 
 2. Open the app. Every page redirects to `/setup` until the first account exists. Paste the token and fill in the team name, your name, email, a password of at least 12 characters, your language and your time zone. You become the **owner**.
 
-3. Set up two-step sign-in. Scan the QR code with an authenticator app (or type the key it shows) and enter the 6-digit code. Colmena then shows 10 recovery codes once: save them. Each works once, in place of a code from your phone.
+3. Set up two-step sign-in. Scan the QR code with an authenticator app (or type the key it shows) and enter the 6-digit code. Colmena then shows 10 recovery codes once: copy or download them before you go on. Each works once, in place of a code from your phone. If you leave this step halfway, opening Colmena again in the same browser brings back the same QR code.
 
 After this, `/setup` answers 404. Signing in is always email and password, then a 6-digit code (or "Use a recovery code"). Too many wrong codes lock the code step for a while.
 
-The home page shows what needs attention: the last 7 days of runs, how many runs wait for a person (with a link to the Inbox), the latest runs and the agents.
+Until anything has run, the home page shows the owner and maintainers the **first steps**: connect a model provider, upload an agent, run it, and (whenever you like) invite the team. Each says when it's done, and the next one is the page's main button. After the first run, the home page shows what needs attention: the last 7 days of runs, how many runs wait for a person (with a link to the Inbox), the latest runs and the agents.
 
 Then, in **Team and settings → Instance**:
 

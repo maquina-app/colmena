@@ -155,7 +155,7 @@ class UserTest < ColmenaTest
     user = User.claim_instance!(token: "wrong", **attributes)
 
     refute user.persisted?
-    assert_equal ["El token no coincide con el del log del servidor."], user.errors[:setup_token]
+    assert_equal ["No coincide con el último token del log. Si el servidor se reinició, imprimió uno nuevo."], user.errors[:setup_token]
     assert User.setup_token?("cst_right", expected: "cst_right")
     refute User.setup_token?("", expected: "")
   end

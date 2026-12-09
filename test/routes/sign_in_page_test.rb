@@ -21,8 +21,8 @@ class SignInPageTest < RouteTest
   end
 
   test "renders in es and en" do
-    {"es" => ["Entrar", "Usa el correo con el que te invitó tu equipo."],
-     "en" => ["Sign in", "Use the email your team invited."]}.each do |locale, (title, lede)|
+    {"es" => ["Entrar", "Usa el correo de tu cuenta de Colmena."],
+     "en" => ["Sign in", "Use the email of your Colmena account."]}.each do |locale, (title, lede)|
       get "/session/new", {}, {"HTTP_ACCEPT_LANGUAGE" => locale}
 
       assert_equal 200, last_response.status

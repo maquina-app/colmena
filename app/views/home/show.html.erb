@@ -1,19 +1,50 @@
 <%# GET /: what needs a person (held runs, then recent failures), the latest runs and the agents.
     Locals: waiting (runs held for a person), summary (Run::Summary), failures (Run.recent_failures),
     runs and packages (the first App::HOME_ROWS of each). With nothing waiting, running an agent
-    is the page's one primary action. %>
+    is the page's one primary action. Until anything has run, an owner or maintainer sees the
+    first steps instead of the empty inbox and runs, and the next step is the primary action. %>
+<% steps = first_steps %>
 <div data-page-part="head">
   <div>
     <h1><%= team_name %></h1>
-    <p data-page-part="lede"><%= runs_lede(summary) %></p>
+    <p data-page-part="lede"><%= steps ? t("home.first.lede") : runs_lede(summary) %></p>
   </div>
-  <% if waiting.zero? && can?(:run) && packages.any? %>
+  <% if !steps && waiting.zero? && can?(:run) && packages.any? %>
     <div data-page-part="actions">
       <%== render("components/button", locals: {label: t("runs.run_agent"), variant: "primary", href: "/agents"}) %>
     </div>
   <% end %>
 </div>
 
+<% if steps %>
+  <% next_step = next_first_step(steps) %>
+  <section data-home-part="section" aria-labelledby="home-first">
+    <h2 id="home-first"><%= t("home.first.title") %></h2>
+    <ol data-home-part="steps">
+      <% steps.each_with_index do |step, index| %>
+        <li data-home-part="step"<% if step.done %> data-done="true"<% end %>>
+          <span data-home-part="step-number" aria-hidden="true"><%= index + 1 %></span>
+          <div data-home-part="step-text">
+            <span data-home-part="step-title"><%= t("home.first.#{step.key}.title") %></span>
+            <span data-home-part="step-body"><%= t("home.first.#{step.key}.body") %></span>
+          </div>
+          <div data-home-part="step-end">
+            <% if step.done %>
+              <%== render("components/status", locals: {variant: "done", label: t("home.first.done")}) %>
+            <% elsif !step.allowed %>
+              <span data-muted="true"><%= t("home.first.owner_does_it") %></span>
+            <% elsif step.blocked %>
+              <a href="/agents"><%= t("home.first.waits_for_approval") %></a>
+            <% else %>
+              <%== render("components/button", locals: {label: t("home.first.#{step.key}.action"), variant: (step.equal?(next_step) ? "primary" : "outline"), href: step.href}) %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ol>
+    <p data-home-part="guide"><%= t("home.first.guide_before") %> <a href="/help"><%= t("home.first.guide_link") %></a><%= t("home.first.guide_after") %></p>
+  </section>
+<% else %>
 <section data-home-part="section" aria-labelledby="home-inbox">
   <h2 id="home-inbox"><%= t("home.inbox") %></h2>
   <div data-home-part="line">
@@ -75,7 +106,9 @@
     <p data-muted="true"><%= t("home.no_runs") %></p>
   <% end %>
 </section>
+<% end %>
 
+<% unless steps && packages.none? %>
 <section data-home-part="section" aria-labelledby="home-agents">
   <div data-home-part="title">
     <h2 id="home-agents"><%= t("agents.title") %></h2>
@@ -100,3 +133,4 @@
     <%== render("components/empty", locals: {title: t("home.no_agents"), body: t("home.no_agents_body"), action:}) %>
   <% end %>
 </section>
+<% end %>

@@ -22,11 +22,35 @@ class TwoFactorRouteTest < RouteTest
     refute_includes last_response.body, "<?xml"
     assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
     secret = Session.sole.totp_secret
-    assert_includes last_response.body, %(value="#{secret}")
+    assert_includes last_response.body, %(data-clipboard-text-value="#{secret}")
+    assert_includes last_response.body, %(value="#{secret.scan(/.{4}/).join(" ")}"), "shown in groups of 4, copied whole"
     assert_nil @user.reload.totp_secret, "the user keeps a secret only once it is confirmed"
 
     get "/two_factor/new"
-    assert_includes last_response.body, %(value="#{secret}")
+    assert_includes last_response.body, %(data-clipboard-text-value="#{secret}")
+  end
+
+  test "leaving enrollment halfway comes back to the same qr, not a new sign-in" do
+    get "/two_factor/new"
+    secret = Session.sole.totp_secret
+
+    get "/"
+    assert_equal "/two_factor/new", URI(last_response.location).path
+    get "/session/new"
+    assert_equal "/two_factor/new", URI(last_response.location).path
+    follow_redirect!
+    assert_includes last_response.body, %(data-clipboard-text-value="#{secret}")
+    assert_includes last_response.body, "Entraste como #{@user.email_address}."
+  end
+
+  test "enrollment can be left: sign out goes back to the password step" do
+    get "/two_factor/new"
+    post "/session", {"_method" => "delete"}, BROWSER
+
+    assert_equal "/session/new", URI(last_response.location).path
+    refute Session.exists?
+    get "/session/new"
+    assert_equal 200, last_response.status
   end
 
   test "each browser enrolling gets its own secret, and the confirmed one is kept" do
@@ -48,7 +72,7 @@ class TwoFactorRouteTest < RouteTest
     get "/two_factor/new"
     post "/two_factor", {"code" => "000000"}, BROWSER
     assert_equal 422, last_response.status
-    assert_includes last_response.body, "Ese código no es válido. Revisa la hora de tu teléfono."
+    assert_includes last_response.body, "Ese código no es válido. Usa el más reciente de tu app; si sigue fallando, revisa la hora de tu teléfono."
 
     post "/two_factor", {"code" => ROTP::TOTP.new(Session.sole.totp_secret).now}, BROWSER
 
@@ -62,6 +86,10 @@ class TwoFactorRouteTest < RouteTest
     assert_equal 200, last_response.status
     assert_equal 10, last_response.body.scan(%r{<li>[a-z2-7]{5}-[a-z2-7]{5}</li>}).size
     assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
+    refute_includes last_response.body, "data:text/plain", "no data: URL to land in the download history"
+    file = CGI.unescapeHTML(last_response.body[/data-recovery-codes-file-value="([^"]+)"/, 1])
+    assert_includes file, @user.email_address
+    assert_equal 10, file.scan(/^[a-z2-7]{5}-[a-z2-7]{5}$/).size, "the download carries the same codes"
 
     get "/two_factor/recovery_codes"
     assert_equal "/", URI(last_response.location).path, "the codes are shown once"

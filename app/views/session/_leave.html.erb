@@ -1,0 +1,7 @@
+<%# The way out of a half-finished sign-in (the code step, two-factor enrollment): says whose
+    password opened it and signs this browser out, back to the password step. %>
+<form method="post" action="/session" data-auth-part="leave">
+  <%== csrf_tag("/session", "DELETE") %>
+  <input type="hidden" name="_method" value="delete">
+  <p><%= t("session.leave.signed_in_as", email: pending_session.user.email_address) %> <button type="submit"><%= t("session.leave.sign_out") %></button></p>
+</form>

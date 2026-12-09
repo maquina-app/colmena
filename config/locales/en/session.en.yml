@@ -2,10 +2,13 @@ en:
   session:
     footer: "No account yet? Ask the person who runs Colmena on your team for an invitation."
     too_many_attempts: "Too many attempts. Enter your password again."
+    leave:
+      signed_in_as: "Signed in as %{email}."
+      sign_out: "Sign out"
     signed_out: "You signed out."
     new:
       title: "Sign in"
-      lede: "Use the email your team invited."
+      lede: "Use the email of your Colmena account."
       email_address: "Email"
       password: "Password"
       submit: "Continue"
@@ -17,7 +20,7 @@ en:
       submit: "Sign in"
       lost_phone: "Lost your phone?"
       use_recovery: "Use a recovery code"
-      invalid: "That code isn't valid. Check your phone's clock."
+      invalid: "That code isn't valid. Use the newest one in your app; if it keeps failing, check your phone's clock."
       locked: "Too many wrong codes. Try again later, or use a recovery code."
     recovery:
       title: "Use a recovery code"
@@ -26,19 +29,23 @@ en:
       submit: "Sign in"
       use_app: "Use my authenticator app"
       invalid: "That code isn't valid or was already used."
+      left:
+        zero: "You used your last recovery code. Generate new ones in Your account."
+        one: "You have 1 recovery code left."
+        other: "You have %{count} recovery codes left."
   otp:
     label: "Code"
     digit: "Digit %{position} of 6"
   two_factor:
     new:
       title: "Set up your authenticator app"
-      lede: "Scan the QR code with your authenticator app and enter the 6 digits it shows."
+      lede: "Scan the QR code with your authenticator app (or type the key further down) and enter the 6 digits it shows."
       qr: "QR code for your authenticator app"
       manual: "Can't scan it? Enter this key:"
       copy: "Copy"
       copied: "Copied"
       submit: "Turn on"
-      invalid: "That code isn't valid. Check your phone's clock."
+      invalid: "That code isn't valid. Use the newest one in your app; if it keeps failing, check your phone's clock."
       locked: "Too many wrong codes. Try again later."
     recovery_codes:
       title: "Save your recovery codes"
@@ -46,6 +53,11 @@ en:
       list: "Recovery codes"
       copy_all: "Copy all"
       copied: "Copied"
+      download: "Download"
+      file_name: "colmena-recovery-codes.txt"
+      file_title: "Colmena recovery codes · %{team} · %{email}"
+      file_note: "Each code lets you in once if you lose your phone."
+      save_first: "Copy or download them to continue."
       done: "I saved them"
   throttled:
     title: "Too many attempts"

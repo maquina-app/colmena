@@ -2,10 +2,13 @@ es:
   session:
     footer: "¿Aún sin cuenta? Pide una invitación a quien administra Colmena en tu equipo."
     too_many_attempts: "Demasiados intentos. Vuelve a escribir tu contraseña."
+    leave:
+      signed_in_as: "Entraste como %{email}."
+      sign_out: "Cerrar sesión"
     signed_out: "Cerraste sesión."
     new:
       title: "Entrar"
-      lede: "Usa el correo con el que te invitó tu equipo."
+      lede: "Usa el correo de tu cuenta de Colmena."
       email_address: "Correo"
       password: "Contraseña"
       submit: "Continuar"
@@ -17,7 +20,7 @@ es:
       submit: "Entrar"
       lost_phone: "¿Perdiste tu teléfono?"
       use_recovery: "Usa un código de recuperación"
-      invalid: "Ese código no es válido. Revisa la hora de tu teléfono."
+      invalid: "Ese código no es válido. Usa el más reciente de tu app; si sigue fallando, revisa la hora de tu teléfono."
       locked: "Demasiados códigos incorrectos. Intenta de nuevo más tarde o usa un código de recuperación."
     recovery:
       title: "Usa un código de recuperación"
@@ -26,19 +29,23 @@ es:
       submit: "Entrar"
       use_app: "Usar mi app de autenticación"
       invalid: "Ese código no es válido o ya se usó."
+      left:
+        zero: "Usaste tu último código de recuperación. Genera nuevos en Tu cuenta."
+        one: "Te queda 1 código de recuperación."
+        other: "Te quedan %{count} códigos de recuperación."
   otp:
     label: "Código"
     digit: "Dígito %{position} de 6"
   two_factor:
     new:
       title: "Configura tu app de autenticación"
-      lede: "Escanea el código QR con tu app de autenticación y escribe los 6 dígitos que muestra."
+      lede: "Escanea el código QR con tu app de autenticación (o escribe la clave que está más abajo) y escribe los 6 dígitos que muestra."
       qr: "Código QR para tu app de autenticación"
       manual: "¿No puedes escanear? Escribe esta clave:"
       copy: "Copiar"
       copied: "Copiada"
       submit: "Activar"
-      invalid: "Ese código no es válido. Revisa la hora de tu teléfono."
+      invalid: "Ese código no es válido. Usa el más reciente de tu app; si sigue fallando, revisa la hora de tu teléfono."
       locked: "Demasiados códigos incorrectos. Intenta de nuevo más tarde."
     recovery_codes:
       title: "Guarda tus códigos de recuperación"
@@ -46,6 +53,11 @@ es:
       list: "Códigos de recuperación"
       copy_all: "Copiar todos"
       copied: "Copiados"
+      download: "Descargar"
+      file_name: "colmena-codigos-de-recuperacion.txt"
+      file_title: "Códigos de recuperación de Colmena · %{team} · %{email}"
+      file_note: "Cada código te deja entrar una vez si pierdes tu teléfono."
+      save_first: "Cópialos o descárgalos para seguir."
       done: "Ya los guardé"
   throttled:
     title: "Demasiados intentos"
