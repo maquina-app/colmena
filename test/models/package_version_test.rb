@@ -194,7 +194,7 @@ class PackageVersionTest < ColmenaTest
       end
       refute version.bind!(bound_params.merge("model" => ""), by: users(:maintainer)), "a blank model differs from the kept one"
     end
-    assert_equal "Solo la persona Propietaria elige el proveedor del modelo.", I18n.with_locale(:es) { version.binding_errors["provider_config_id"] }
+    assert_equal "Solo quien tiene el rol Administración elige el proveedor del modelo.", I18n.with_locale(:es) { version.binding_errors["provider_config_id"] }
     assert_equal({"reason" => "provider_owner_only"}, AuditEvent.where(action: "package.binding_refused").last.data)
   end
 
@@ -209,7 +209,7 @@ class PackageVersionTest < ColmenaTest
     event = AuditEvent.where(action: "package.bindings_updated").last
     assert_equal({"count" => 3, "provider_copied_from" => "1.4.0"}, event.data)
     assert_equal "Model provider copied from 1.4.0, as the owner chose it", I18n.with_locale(:en) { event.detail }
-    assert_equal "Proveedor del modelo copiado de 1.4.0, como lo eligió la persona Propietaria", I18n.with_locale(:es) { event.detail }
+    assert_equal "Proveedor del modelo copiado de 1.4.0, como lo eligió quien tiene el rol Administración", I18n.with_locale(:es) { event.detail }
 
     assert version.bind!(bound_params.merge("provider_config_id" => provider_configs(:openai).id.to_s, "model" => "gpt-5-mini"), by: users(:maintainer)),
       "the same values aren't a change"

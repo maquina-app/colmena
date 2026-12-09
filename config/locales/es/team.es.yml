@@ -10,7 +10,7 @@ es:
       audit: "Bitácora"
       instance: "Instancia"
     roles:
-      owner: "Propietaria"
+      owner: "Administración"
       maintainer: "Mantenimiento"
       operator: "Operación"
       viewer: "Lectura"
@@ -103,13 +103,13 @@ es:
         other: "Quedan %{count} códigos"
       replaced_version: "Antes: %{version}"
       carried_from: "Conexiones copiadas de %{version}, que pide las mismas"
-      provider_copied: "Proveedor del modelo copiado de %{version}, como lo eligió la persona Propietaria"
+      provider_copied: "Proveedor del modelo copiado de %{version}, como lo eligió quien tiene el rol Administración"
       self_approved: "Autoaprobada: nadie más podía aprobar"
       uploaded_again: "Al subir el mismo archivo otra vez"
       refusal_reasons:
-        own_upload: "La subió esa persona; la aprueba otra persona con rol Propietaria o Mantenimiento"
+        own_upload: "La subió esa persona; la aprueba otra persona con rol Administración o Mantenimiento"
         not_needed: "No necesitaba aprobación"
-        provider_owner_only: "Solo la persona Propietaria elige el proveedor del modelo"
+        provider_owner_only: "Solo quien tiene el rol Administración elige el proveedor del modelo"
       and_more: "%{list} y %{count} más"
       actions:
         memory:

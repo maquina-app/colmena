@@ -23,7 +23,7 @@ class AuditEventTest < ColmenaTest
       record.call("package.warnings_acknowledged", {self_approved: false}) =>
         {"es" => ["Mario Maintainer aprobó support-triage-1.5.0", nil], "en" => ["Mario Maintainer approved support-triage-1.5.0", nil]},
       record.call("package.acknowledgement_refused", {reason: "own_upload"}) =>
-        {"es" => ["Se rechazó que Mario Maintainer aprobara support-triage-1.5.0", "La subió esa persona; la aprueba otra persona con rol Propietaria o Mantenimiento"],
+        {"es" => ["Se rechazó que Mario Maintainer aprobara support-triage-1.5.0", "La subió esa persona; la aprueba otra persona con rol Administración o Mantenimiento"],
          "en" => ["Mario Maintainer was refused approving support-triage-1.5.0", "They uploaded it; another owner or maintainer approves it"]},
       record.call("package.acknowledgement_refused", {reason: "not_needed"}) =>
         {"es" => ["Se rechazó que Mario Maintainer aprobara support-triage-1.5.0", "No necesitaba aprobación"],
@@ -32,7 +32,7 @@ class AuditEventTest < ColmenaTest
         {"es" => ["Se rechazó que Mario Maintainer activara support-triage-1.5.0", "Falta que otra persona la apruebe"],
          "en" => ["Mario Maintainer was refused activating support-triage-1.5.0", "Needs a second person's approval"]},
       record.call("package.binding_refused", {reason: "provider_owner_only"}) =>
-        {"es" => ["Se rechazó que Mario Maintainer cambiara el proveedor del modelo de support-triage-1.5.0", "Solo la persona Propietaria elige el proveedor del modelo"],
+        {"es" => ["Se rechazó que Mario Maintainer cambiara el proveedor del modelo de support-triage-1.5.0", "Solo quien tiene el rol Administración elige el proveedor del modelo"],
          "en" => ["Mario Maintainer was refused changing the model provider of support-triage-1.5.0", "Only the owner sets the model provider"]}
     }
     cases.each do |event, locales|

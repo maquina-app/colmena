@@ -135,7 +135,7 @@ class TeamRouteTest < RouteTest
 
     patch "/users/#{owner.id}", {"role" => "viewer"}, SAME_ORIGIN
     assert_equal 422, last_response.status
-    assert_includes last_response.body, "No se puede cambiar el rol de la persona propietaria."
+    assert_includes last_response.body, "El rol Administración no se puede cambiar."
     assert owner.reload.owner?
 
     patch "/users/#{users(:operator).id}", {"role" => "maintainer"}, SAME_ORIGIN

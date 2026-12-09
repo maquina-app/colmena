@@ -79,7 +79,7 @@ es:
       save: "Guardar servidor"
       url_hint: "Para http y sse: una dirección https:// en internet, no en tu red."
       command_hint: "Solo para stdio."
-      command_edit_hint: "Si cambias el comando, la persona propietaria tiene que volver a permitirlo."
+      command_edit_hint: "Si cambias el comando, quien tiene el rol Administración tiene que volver a permitirlo."
       token_hint: "Solo para token."
       review_command: "Revisar comando"
       replace_token: "Reemplazar token"
@@ -110,7 +110,7 @@ es:
       access_by: "OAuth, %{name}"
       needs_public_url: "Para entrar a servidores OAuth hace falta la dirección pública https de Colmena."
       set_public_url: "Configúrala en Equipo → Instancia."
-      owner_sets_public_url: "La configura la persona propietaria en Equipo → Instancia."
+      owner_sets_public_url: "La configura quien tiene el rol Administración en Equipo → Instancia."
       connected: "Conectado a %{name}"
       failed: "No se completó el inicio de sesión. Inténtalo de nuevo."
       redirect:

@@ -194,7 +194,7 @@ class AgentsRouteTest < RouteTest
 
   test "a maintainer can't approve their own upload" do
     maintainer = users(:maintainer)
-    {"es" => "Tú subiste 1.5.0, así que otra persona con rol Propietaria o Mantenimiento tiene que aprobarla.",
+    {"es" => "Tú subiste 1.5.0, así que otra persona con rol Administración o Mantenimiento tiene que aprobarla.",
      "en" => "You uploaded 1.5.0, so another owner or maintainer has to approve it."}.each do |locale, text|
       maintainer.update_column(:locale, locale)
       sign_in_as maintainer
@@ -278,7 +278,7 @@ class AgentsRouteTest < RouteTest
 
   test "a maintainer can't change the provider" do
     maintainer = users(:maintainer)
-    {"es" => "Solo la persona Propietaria elige el proveedor del modelo.", "en" => "Only the owner sets the model provider."}.each do |locale, text|
+    {"es" => "Solo quien tiene el rol Administración elige el proveedor del modelo.", "en" => "Only the owner sets the model provider."}.each do |locale, text|
       maintainer.update_column(:locale, locale)
       sign_in_as maintainer
       patch "/agents/support-triage/bindings", binding_params, SAME_ORIGIN
@@ -313,7 +313,7 @@ class AgentsRouteTest < RouteTest
 
   test "a maintainer sees the provider read-only" do
     maintainer = users(:maintainer)
-    {"es" => "Solo la persona Propietaria elige el proveedor del modelo.", "en" => "Only the owner sets the model provider."}.each do |locale, text|
+    {"es" => "Solo quien tiene el rol Administración elige el proveedor del modelo.", "en" => "Only the owner sets the model provider."}.each do |locale, text|
       maintainer.update_column(:locale, locale)
       sign_in_as maintainer
       get "/agents/support-triage/connections"
@@ -351,7 +351,7 @@ class AgentsRouteTest < RouteTest
 
     sign_in_as users(:maintainer)
     get "/agents/support-triage/connections"
-    assert_includes last_response.body, "Pide a la persona Propietaria que agregue uno en Conexiones."
+    assert_includes last_response.body, "Pide a quien tiene el rol Administración que agregue uno en Conexiones."
     refute_includes last_response.body, "Agrega uno en Conexiones"
   end
 
