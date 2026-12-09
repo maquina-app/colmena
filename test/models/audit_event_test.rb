@@ -10,7 +10,7 @@ class AuditEventTest < ColmenaTest
     assert_equal users(:owner), event.reload.actor
     assert_equal users(:viewer), event.subject
     assert_equal({"from" => "viewer", "to" => "operator"}, event.data)
-    assert_equal :ok, event.state
+    assert_equal :note, event.state
   end
 
   test "package approvals and refusals read in es and en" do
@@ -42,7 +42,7 @@ class AuditEventTest < ColmenaTest
           detail ? assert_equal(detail, event.detail) : assert_nil(event.detail)
         end
       end
-      assert_equal event.action.end_with?("_refused") ? :fail : :ok, event.state
+      assert_equal event.action.end_with?("_refused") ? :fail : :note, event.state
     end
   end
 
@@ -59,7 +59,15 @@ class AuditEventTest < ColmenaTest
         assert_equal [all, detail], [cleared.sentence, cleared.detail]
       end
     end
-    assert_equal [:fail, :fail], [deleted.state, cleared.state]
+    assert_equal [:note, :note], [deleted.state, cleared.state], "a choice someone made, not a failure"
+  end
+
+  test "only failures read as failures, and an expired sign-in waits on a person" do
+    record = ->(action) { AuditEvent.record!(actor: users(:owner), action:, subject: users(:owner)).state }
+    assert_equal :fail, record.call("sign_in.locked")
+    assert_equal :wait, record.call("mcp_server.sign_in_expired")
+    assert_equal :note, record.call("api_token.revoked")
+    assert_equal :note, record.call("user.deactivated")
   end
 
   test "an unknown action raises" do

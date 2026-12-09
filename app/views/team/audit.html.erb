@@ -4,7 +4,7 @@
 <% if events.any? %>
   <% steps = capture_erb do %>
     <% events.each do |event| %>
-      <%== render("components/trace/step", locals: {state: event.state.to_s, text: event.sentence, sub: event.detail, at: event.created_at}) %>
+      <%== render("components/trace/step", locals: {state: event.state.to_s, text: event.sentence, sub: event.detail, at: event.created_at, quiet: true}) %>
     <% end %>
   <% end %>
   <div data-team-part="audit">

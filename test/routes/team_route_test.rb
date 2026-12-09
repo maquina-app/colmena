@@ -18,9 +18,13 @@ class TeamRouteTest < RouteTest
     get "/team"
     assert_equal 403, last_response.status
 
+    AuditEvent.record!(actor: users(:owner), action: "api_token.revoked", subject: users(:owner))
     get "/team/audit"
     assert_equal 200, last_response.status
     refute_includes last_response.body, %(href="/team/tokens")
+    assert_includes last_response.body, %(data-state="note">)
+    refute_includes last_response.body, "Falló:", "a revocation is no failure"
+    refute_includes last_response.body, "Registro:"
   end
 
   test "the owner invites someone and sees the link once" do
