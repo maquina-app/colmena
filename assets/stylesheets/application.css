@@ -491,8 +491,8 @@
     [data-layout-part="mobile-nav"] a { padding: 12px 0; }
     [data-layout-part="mobile-nav"] [data-account-part="sign-out"] button { padding: 12px 0; }
     /* Signing out sits apart from the places, and "everywhere" reads quieter than the plain sign-out. */
-    [data-layout-part="mobile-nav"] form[data-account-part="sign-out"]:first-of-type { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-    [data-layout-part="mobile-nav"] form[data-account-part="sign-out"]:last-of-type button { color: var(--muted-foreground); font-size: 14px; }
+    [data-layout-part="mobile-nav"] [data-account-part="sign-out"]:not([data-variant]) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    [data-layout-part="mobile-nav"] [data-account-part="sign-out"][data-variant="everywhere"] button { color: var(--muted-foreground); font-size: 14px; }
   }
 
   /* No keyboard to press: the shortcut hints go. */

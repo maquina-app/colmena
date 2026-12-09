@@ -66,6 +66,16 @@ class LayoutTest < RouteTest
     assert_includes last_response.body, %(action="/sessions")
   end
 
+  test "signing out everywhere asks first, from one dialog both menus open" do
+    sign_in_as users(:operator)
+    get "/"
+    body = last_response.body
+
+    assert_equal 1, body.scan(%(id="sign-out-everywhere-dialog")).size
+    assert_equal 2, body.scan(%(commandfor="sign-out-everywhere-dialog">)).size - 1, "the account menu and the mobile nav, plus the dialog's own Cancelar"
+    assert_match %r{<dialog[^>]*id="sign-out-everywhere-dialog".*?action="/sessions".*?</dialog>}m, body
+  end
+
   test "the bandeja count shows waiting runs and hides at 0" do
     sign_in_as users(:viewer)
     get "/runs"
@@ -89,7 +99,7 @@ class LayoutTest < RouteTest
 
     sign_in_as users(:viewer)
     get "/runs"
-    menu = last_response.body[/<div id="account-menu".*?<\/div>/m]
+    menu = last_response.body[/<div id="account-menu".*?(?=<nav id="mobile-nav")/m]
     assert_includes menu, credit.call("Built and used by")
     assert_equal 1, last_response.body.scan(%(data-layout-part="made-by")).size, "only in the account menu, not on the page"
   end

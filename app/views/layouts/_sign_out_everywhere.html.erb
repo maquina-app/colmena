@@ -1,0 +1,13 @@
+<%# The confirmation behind "Cerrar sesión en todos lados", rendered once per page: it signs out
+    every browser, this one included, so it asks first. %>
+<% body = capture_erb do %>
+  <p><%= t("team.topbar.sign_out_everywhere_confirm.body") %></p>
+<% end %>
+<% footer = capture_erb do %>
+  <form method="post" action="/sessions">
+    <%== csrf_tag("/sessions", "DELETE") %>
+    <input type="hidden" name="_method" value="delete">
+    <button type="submit" data-component="button" data-variant="destructive"><%= t("team.topbar.sign_out_everywhere") %></button>
+  </form>
+<% end %>
+<%== render("components/dialog", locals: {id: "sign-out-everywhere-dialog", title: t("team.topbar.sign_out_everywhere_confirm.title"), body:, footer:, close_label: t("team.topbar.sign_out_everywhere_confirm.cancel")}) %>

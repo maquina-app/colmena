@@ -27,6 +27,10 @@ es:
       account: "Tu cuenta"
       sign_out: "Cerrar sesión"
       sign_out_everywhere: "Cerrar sesión en todos lados"
+      sign_out_everywhere_confirm:
+        title: "¿Cerrar sesión en todos lados?"
+        body: "Se cierra la sesión en todos los navegadores donde entraste, este incluido. Para volver a entrar necesitarás tu contraseña y tu app de autenticación."
+        cancel: "Cancelar"
     people:
       invite: "Invitar a alguien"
       columns:
