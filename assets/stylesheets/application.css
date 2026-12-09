@@ -231,6 +231,14 @@
   [data-component="tabs"] a { padding: 10px 0; color: var(--muted-foreground); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
   [data-component="tabs"] a:hover { text-decoration: none; color: var(--foreground); }
   [data-component="tabs"] a[aria-current="page"] { color: var(--foreground); font-weight: 500; border-bottom-color: var(--brand); }
+  /* Tabs that don't fit scroll sideways: a soft edge shows there is more, and goes once scrolled
+     to the end (the cover scrolls with the content; the edge stays with the box). */
+  [data-component="tabs"] {
+    background:
+      linear-gradient(to left, var(--background) 40%, transparent) right center / 32px 100% no-repeat local,
+      linear-gradient(to left, color-mix(in srgb, var(--foreground) 12%, transparent), transparent) right center / 14px 100% no-repeat scroll;
+    scrollbar-width: none;
+  }
 
   /* ---------- Field and controls ---------- */
   [data-component="field"] { display: flex; flex-direction: column; gap: 6px; }
@@ -261,7 +269,11 @@
   [data-trace-part="step"][data-state="todo"] [data-trace-part="dot"] { background: transparent; border: 1.5px solid var(--input); }
   [data-trace-part="text"] { display: flex; flex-direction: column; gap: 2px; }
   [data-trace-part="sub"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
-  [data-trace-part="step"][data-state="wait"] [data-trace-part="text"] > span:first-child { color: var(--attention); font-weight: 500; }
+  /* A note only records something happened: a small filled dot, quieter than a result. */
+  [data-trace-part="step"][data-state="note"] [data-trace-part="dot"] { background: var(--input); transform: scale(.75); }
+  /* The word carries the state too, not only the dot: a hold waiting on a person, a step that failed. */
+  [data-trace-part="step"][data-state="wait"] [data-trace-part="label"] { color: var(--attention); font-weight: 500; }
+  [data-trace-part="step"][data-state="fail"] [data-trace-part="label"] { color: var(--destructive); font-weight: 500; }
 
   /* ---------- Empty ---------- */
   [data-component="empty"] { padding: 64px 24px; text-align: center; color: var(--muted-foreground); }
@@ -424,7 +436,10 @@
     body { overflow-x: hidden; }
     /* A thumb needs 44px: icon buttons, the avatar and the phone links grow their hit area. */
     [data-component="button"][data-size="icon"] { width: 44px; height: 44px; }
-    [data-layout-part="avatar"] { width: 40px; height: 40px; }
+    [data-layout-part="avatar"] { width: 44px; height: 44px; }
+    /* A page's actions and the tabs are thumb targets too. */
+    [data-page-part="actions"] [data-component="button"] { min-height: 44px; }
+    [data-component="tabs"] a { padding: 12px 0; }
     [data-layout-part="mobile-inbox"] { min-height: 44px; }
     #mobile-nav a,
     [data-layout-part="mobile-nav"] a { padding: 12px 0; }
@@ -623,6 +638,15 @@
   [data-runs-part="reason"] > span { font-weight: 600; color: var(--destructive); }
   /* A known error in plain words, with what to do next, under the raw reason. */
   [data-runs-part="hint"] { margin-top: 4px; max-width: 72ch; }
+  /* A done run that lost a step: said in words beside "Terminada", in chile, never a new status. */
+  [data-runs-part="partial"] { color: var(--destructive); font-size: 13px; line-height: 18px; }
+  td [data-runs-part="partial"] { display: block; white-space: normal; }
+  /* The runs list: the whole row opens the run (the id's link stretches over it), and a failed
+     row says why under its status, with Retry when a second try usually works. */
+  [data-component="row_list"] tr:has([data-runs-part="row-link"]) { position: relative; cursor: pointer; }
+  [data-runs-part="row-link"]::after { content: ""; position: absolute; inset: 0; }
+  [data-runs-part="reason-short"] { display: block; max-width: 28ch; white-space: normal; color: var(--muted-foreground); }
+  [data-runs-part="row-action"] { position: relative; z-index: 1; margin-top: 6px; }
   [data-runs-part="split"] { margin-top: 24px; }
   [data-runs-part="split"] section > [data-runs-part="muted"] { margin-bottom: 12px; }
   [data-runs-part="aside-title"] { margin-bottom: 8px; font-size: 13px; font-weight: 600; }

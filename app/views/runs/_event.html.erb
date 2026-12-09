@@ -1,4 +1,4 @@
 <%# One step of a run, by id run-event-<id>: the same partial for the first render and every SSE
     frame, so a reconnect never duplicates a row. Locals: event. %>
-<% state, text, sub = run_event_line(event) %>
-<%== render("components/trace/step", locals: {id: "run-event-#{event.id}", state:, text:, sub:, time: run_event_time(event)}) %>
+<% state, text, sub, mono = run_event_line(event) %>
+<%== render("components/trace/step", locals: {id: "run-event-#{event.id}", state:, text:, sub:, mono:, time: run_event_time(event)}) %>

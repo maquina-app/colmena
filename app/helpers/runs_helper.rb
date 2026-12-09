@@ -9,9 +9,11 @@ module RunsHelper
                      "done" => "done", "failed" => "failed", "cancelled" => "cancelled", "interrupted" => "off"}.freeze
   TABS = %w[steps conversation input outputs].freeze
   # The trace dot each event kind shows (a tool's depends on whether it worked).
-  EVENT_STATES = {"started" => "todo", "model_call" => "todo", "held" => "wait", "decided" => "ok", "limit" => "fail", "cancelled" => "todo",
-                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok", "memory_tainted" => "todo", "memory_dropped" => "todo",
-                  "memory_saved" => "ok", "memory_discarded" => "todo", "output_saved" => "ok"}.freeze
+  # A step that only records something (it started, it thought) is a "note", never the hollow
+  # "not started" ring. A hold waits for a person only while it is the run's pending one (#event_state).
+  EVENT_STATES = {"started" => "note", "model_call" => "note", "held" => "note", "decided" => "ok", "limit" => "fail", "cancelled" => "note",
+                  "interrupted" => "fail", "failed" => "fail", "finished" => "ok", "memory_tainted" => "note", "memory_dropped" => "fail",
+                  "memory_saved" => "ok", "memory_discarded" => "note", "output_saved" => "ok"}.freeze
   # [status variant, label key under runs.facts.delivery] for an OutputDelivery's status.
   DELIVERY_STATUSES = {"pending" => %w[queued sending], "delivered" => %w[done delivered], "failed" => %w[failed failed],
                        "dropped" => %w[off dropped]}.freeze
@@ -96,7 +98,9 @@ module RunsHelper
   # The 7-day lede for Run::Summary, its cost read the same way.
   def runs_lede(summary)
     runs = t("runs.index.runs", count: summary.count)
+    # Counted as the status filter counts: "3 fallaron, 1 interrumpida", not one sum of both.
     failed = t("runs.index.failed", count: summary.failed)
+    failed = t("runs.index.failed_and_interrupted", failed:, interrupted: t("runs.index.interrupted", count: summary.interrupted)) if summary.interrupted.positive?
     if summary.unpriced? && summary.cost_micros.zero? then t("runs.index.lede_no_price", runs:, failed:)
     else t("runs.index.lede", runs:, failed:, cost: priced_cost(summary.cost_micros, unpriced: summary.unpriced?))
     end
@@ -111,6 +115,22 @@ module RunsHelper
   def delimited(number) = ActiveSupport::NumberHelper.number_to_delimited(number.to_i)
 
   # "42 s", "2 min 14 s", "1 h 3 min"; "—" for nil.
+  # The Entorno fact in plain words; who keeps the server (Policy :manage_packages) also gets the
+  # backend and the OS user, which only they can act on.
+  def run_environment(run)
+    return t("runs.facts.none") if run.sandbox_backend.blank?
+    return t("runs.facts.environment_plain") unless can?(:manage_packages)
+
+    t("runs.facts.environment_value", backend: run.sandbox_backend, user: worker_user)
+  end
+
+  # The Duración fact: how long it took, or for a run still going, how long so far.
+  def run_duration_fact(run)
+    return run_duration(run.duration) if run.duration || run.started_at.nil?
+
+    t("runs.facts.so_far", duration: run_duration(Time.current - run.started_at))
+  end
+
   def run_duration(seconds)
     return "—" if seconds.nil?
 
@@ -164,20 +184,53 @@ module RunsHelper
                    "rate_limited" => /\b429\b|rate[ _-]?limit/i, "timeout" => /timed?[ _-]?out\b|timeout/i}.freeze
 
   def run_failure_hint(run)
+    kind = run_failure_kind(run)
+    t("runs.show.hints.#{kind}") if kind
+  end
+
+  # "unauthorized", "timeout"…: which FAILURE_HINTS a failed run's error matches, or nil.
+  def run_failure_kind(run)
     return unless run.failed? && run.error_message.present?
 
-    kind, = FAILURE_HINTS.find { |_, pattern| run.error_message.match?(pattern) }
-    t("runs.show.hints.#{kind}") if kind
+    FAILURE_HINTS.find { |_, pattern| run.error_message.match?(pattern) }&.first
+  end
+
+  # Why a run stopped, short enough for its list row: "Llave rechazada", "Tiempo agotado", the
+  # error's start for an unknown one, "El proceso se detuvo" for an interruption. Nil otherwise.
+  def run_failure_label(run)
+    if (kind = run_failure_kind(run)) then t("runs.failure_kinds.#{kind}")
+    elsif run.failed? then run.error_message.to_s.truncate(70).presence
+    elsif run.interrupted? then t("runs.failure_kinds.interrupted")
+    end
+  end
+
+  # A failure a second try usually fixes (a timeout, a rate limit, an interruption): the list
+  # offers Retry on its row. A rejected key or a bug won't pass again, so it doesn't.
+  def run_retry_inline?(run)
+    run.retryable? && !run.purged? && (run.interrupted? || %w[timeout rate_limited].include?(run_failure_kind(run)))
   end
 
   def run_needs_connection?(run)
     run.failed? && run.error_message.to_s.match?(Regexp.union(FAILURE_HINTS.values_at("unauthorized", "forbidden")))
   end
 
-  # [state, text, sub] for an event's trace step.
+  # "1 herramienta falló: linear.add_label" for a run that finished done though a tool call failed;
+  # nil when nothing failed or the run's status already says so.
+  def run_partial_failure(run, names)
+    return unless run.done? && names.present?
+
+    shown = names.uniq
+    t("runs.partial_failure", count: names.size, tools: shown.first(3).join(", ") + ((shown.size > 3) ? ", …" : ""))
+  end
+
+  # [state, text, sub, mono] for an event's trace step: mono is the tool name the text carries,
+  # set in monospace by the step.
   def run_event_line(event)
     data = event.data
-    [event_state(event.kind, data), *event_words(event.kind, data)]
+    state = (event.kind == "held" && pending_hold?(event)) ? "wait" : event_state(event.kind, data)
+    text, sub = event_words(event.kind, data)
+    sub = [held_effect(event), sub].compact.join(". ") if state == "wait"
+    [state, text, sub, {"tool" => data["name"], "held" => data["tool"]}[event.kind].presence]
   end
 
   # "HH:MM:SS" in the viewer's zone.
@@ -188,11 +241,20 @@ module RunsHelper
 
   def pretty_json(value) = JSON.pretty_generate(value)
 
-  # The run's facts: "Itzel Moreno aprobó a las 10:42", "… rechazó a las 10:42: “reason”".
+  # A conversation message that is a JSON object or array (the run's input), laid out to read;
+  # nil for plain text.
+  def message_json(content)
+    value = JSON.parse(content.to_s)
+    pretty_json(value) if value.is_a?(Hash) || value.is_a?(Array)
+  rescue JSON::ParserError
+    nil
+  end
+
+  # The run's facts: "Itzel Moreno aprobó reply_to_ticket a las 10:42", "… rechazó … a las 10:42: “reason”".
   def decision_line(decision)
     time = decision.decided_at.in_time_zone.strftime("%H:%M")
     name = decision.user&.display_name || t("team.former_member")
-    line = t("runs.decisions.#{decision.kind}", name:, time:)
+    line = t("runs.decisions.#{decision.kind}", name:, time:, tool: decision.tool)
     decision.reason.present? ? t("runs.decisions.with_reason", line:, reason: decision.reason) : line
   end
 
@@ -203,9 +265,16 @@ module RunsHelper
   # The trigger's name, or "(eliminado)" once it is gone (runs.trigger_id nullified).
   def run_trigger_name(run) = run.trigger&.name || t("runs.deleted_trigger")
 
+  # What a waiting hold would do, for someone who decides: "Mover 1,250.00 MXN a Cafetería La
+  # Parroquia". Real values, so nil for everyone else, and for a call with no amount or recipient.
+  def held_effect(event) = can?(:decide) ? effect_title(hold_effect(event)) : nil
+
+  # Rosa only while the hold still waits: once decided, it is history.
+  def pending_hold?(event) = event.run.suspended? && event.run.pending_hold&.id == event.id
+
   def event_state(kind, data)
     case kind
-    when "tool" then (data["ok"] == false) ? "fail" : "ok"
+    when "tool" then tool_failed?(data) ? "fail" : "ok"
     when "output_delivery" then delivered?(data) ? "ok" : "fail"
     else EVENT_STATES.fetch(kind, "todo")
     end
@@ -217,7 +286,7 @@ module RunsHelper
     case kind
     when "started" then [t("runs.events.started", version: data["version"].to_s), nil]
     when "model_call" then [t("runs.events.model_call"), model_call_sub(data)]
-    when "tool" then [t("runs.events.tool", name: data["name"].to_s), data["summary"].to_s[0, 200].presence]
+    when "tool" then [t(tool_failed?(data) ? "runs.events.tool_failed" : "runs.events.tool", name: data["name"].to_s), data["summary"].to_s[0, 200].presence]
     when "held" then held_words(data)
     when "decided" then decided_words(data)
     when "limit" then [limit_text(data), nil]
@@ -233,6 +302,8 @@ module RunsHelper
     else [t("runs.events.finished"), nil]
     end
   end
+
+  def tool_failed?(data) = data["ok"] == false
 
   def model_call_sub(data)
     tokens = t("runs.events.tokens", input: delimited(data["input_tokens"]), output: delimited(data["output_tokens"]))

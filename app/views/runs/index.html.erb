@@ -1,6 +1,6 @@
 <%# Locals: runs (a page, newest first), filters ({status:, agent:, source:}), page (runs_page),
-    summary (Run::Summary), unpriced (ids of runs with a call that had no price), packages (names
-    for the agent filter). %>
+    summary (Run::Summary), unpriced (ids of runs with a call that had no price), failed_tools
+    (RunEvent.failed_tools of the done runs), packages (names for the agent filter). %>
 <div data-page-part="head">
   <div>
     <h1><%= t("runs.title") %></h1>
@@ -42,8 +42,17 @@
     <% runs.each do |run| %>
       <% variant, label = run_status(run) %>
       <% cells = capture_erb do %>
-        <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
-        <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+        <%# The id's link covers the whole row (data-runs-part="row-link"); a row's own button sits above it. %>
+        <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true" data-runs-part="row-link"><%= run.label %></a></td>
+        <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %>
+          <% if (partial = run_partial_failure(run, failed_tools[run.id])) %><span data-row-list-part="sub" data-runs-part="partial"><%= partial %></span><% end %>
+          <% if (reason = run_failure_label(run)) %><span data-row-list-part="sub" data-runs-part="reason-short"><%= reason %></span><% end %>
+          <% if can?(:run) && run_retry_inline?(run) %>
+            <form method="post" action="/runs/<%= run.id %>/retries" data-runs-part="row-action">
+              <%== csrf_tag("/runs/#{run.id}/retries") %>
+              <%== render("components/button", locals: {label: t("runs.show.retry"), variant: "outline", size: "sm", type: "submit"}) %>
+            </form>
+          <% end %></td>
         <td data-row-list-part="lead"><span data-row-list-part="title"><%= run.package.name %></span> <span data-muted="true" data-runs-part="small"><%= run.package_version.version %></span></td>
         <td data-muted="true"><%= run_started_by(run) %></td>
         <td data-muted="true" data-agents-part="nowrap"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time></td>
@@ -71,7 +80,8 @@
     <% end %>
   </nav>
 <% elsif filters.values.any? %>
-  <%== render("components/empty", locals: {title: t("runs.index.empty_title"), body: t("runs.index.empty_filtered")}) %>
+  <%== render("components/empty", locals: {title: t("runs.index.empty_filtered_title"), body: t("runs.index.empty_filtered"),
+                                          action: render("components/button", locals: {label: t("runs.index.clear_filters"), variant: "outline", href: "/runs"})}) %>
 <% else %>
   <%== render("components/empty", locals: {title: t("runs.index.empty_title"), body: t("runs.index.empty_body")}) %>
 <% end %>

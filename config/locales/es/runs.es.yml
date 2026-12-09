@@ -5,6 +5,19 @@ es:
     title: "Ejecuciones"
     someone: "alguien"
     deleted_trigger: "(eliminado)"
+    failure_kinds:
+      unauthorized: "Llave rechazada"
+      forbidden: "Sin permiso para esa acción"
+      rate_limited: "Demasiadas llamadas"
+      timeout: "Tiempo agotado"
+      interrupted: "El proceso se detuvo"
+    working:
+      queued: "En cola: espera un proceso libre"
+      running: "Trabajando…"
+      cancelling: "Cancelando…"
+    partial_failure:
+      one: "1 herramienta falló: %{tools}"
+      other: "%{count} herramientas fallaron: %{tools}"
     run_agent: "Ejecutar un agente"
     at_stake:
       waiting:
@@ -44,6 +57,10 @@ es:
       failed:
         one: "1 falló"
         other: "%{count} fallaron"
+      interrupted:
+        one: "1 interrumpida"
+        other: "%{count} interrumpidas"
+      failed_and_interrupted: "%{failed}, %{interrupted}"
       columns:
         id: "ID"
         status: "Estado"
@@ -73,8 +90,11 @@ es:
       older: "Anteriores"
       empty_title: "Todavía no hay ejecuciones"
       empty_body: "Ejecuta un agente desde su página."
+      empty_filtered_title: "Ninguna ejecución coincide"
       empty_filtered: "Ninguna ejecución coincide con estos filtros."
+      clear_filters: "Quitar filtros"
     tabs:
+      label: "Secciones de la ejecución"
       steps: "Pasos"
       conversation: "Conversación"
       input: "Entrada y resultado"
@@ -92,7 +112,7 @@ es:
       still_going: "La ejecución sigue en curso; pueden llegar más archivos."
       empty:
         title: "Sin archivos"
-        body: "Los agentes que declaran capabilities.outputs guardan archivos con Colmena.output."
+        body: "Esta ejecución no guardó archivos."
       bytes:
         one: "1 B"
         other: "%{count} B"
@@ -151,8 +171,10 @@ es:
       permissions: "Permisos"
       environment: "Entorno"
       environment_value: "Proceso aislado (%{backend}), usuario %{user}"
+      environment_plain: "Aislado del servidor"
       decisions: "Decisiones"
       no_decisions: "Ninguna todavía"
+      no_decisions_finished: "Ninguna"
       retry_of: "Reintento de"
       delivery: "Envío"
       delivery_statuses:
@@ -161,11 +183,13 @@ es:
         failed: "Falló"
         dropped: "No se envió"
       none: "—"
+      so_far: "%{duration} hasta ahora"
     events:
       started: "Empezó en la versión %{version}"
       model_call: "Pensó el siguiente paso"
       tokens: "%{input} → %{output} tokens"
       tool: "Usó %{name}"
+      tool_failed: "Falló %{name}"
       held: "Pidió permiso para usar %{tool}"
       held_sub: "%{tool} %{verb}. La conversación quedó guardada; sigue cuando alguien decida."
       verbs:

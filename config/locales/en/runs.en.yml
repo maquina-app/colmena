@@ -5,6 +5,19 @@ en:
     title: "Runs"
     someone: "someone"
     deleted_trigger: "(deleted)"
+    failure_kinds:
+      unauthorized: "Key rejected"
+      forbidden: "Not allowed to do that"
+      rate_limited: "Too many calls"
+      timeout: "Timed out"
+      interrupted: "The process stopped"
+    working:
+      queued: "Queued: waiting for a free process"
+      running: "Working…"
+      cancelling: "Cancelling…"
+    partial_failure:
+      one: "1 tool failed: %{tools}"
+      other: "%{count} tools failed: %{tools}"
     run_agent: "Run an agent"
     at_stake:
       waiting:
@@ -28,7 +41,7 @@ en:
       webhook: "Webhook %{trigger}"
       from_trigger: "%{line}, from the trigger %{trigger}"
       untrusted: "%{line}, untrusted input"
-      manual: "By hand, %{name}"
+      manual: "%{name}, by hand"
       retry: "Retry of %{run}, %{name}"
     duration:
       seconds: "%{s} s"
@@ -44,6 +57,10 @@ en:
       failed:
         one: "1 failed"
         other: "%{count} failed"
+      interrupted:
+        one: "1 interrupted"
+        other: "%{count} interrupted"
+      failed_and_interrupted: "%{failed}, %{interrupted}"
       columns:
         id: "ID"
         status: "Status"
@@ -73,12 +90,15 @@ en:
       older: "Older"
       empty_title: "No runs yet"
       empty_body: "Run an agent from its page."
+      empty_filtered_title: "No runs match"
       empty_filtered: "No run matches these filters."
+      clear_filters: "Clear filters"
     tabs:
+      label: "Run sections"
       steps: "Steps"
       conversation: "Conversation"
       input: "Input and result"
-      outputs: "Outputs"
+      outputs: "Files"
     outputs:
       columns:
         name: "Name"
@@ -92,7 +112,7 @@ en:
       still_going: "The run is still going; more files may arrive."
       empty:
         title: "No files"
-        body: "Agents that declare capabilities.outputs save files with Colmena.output."
+        body: "This run saved no files."
       bytes:
         one: "1 B"
         other: "%{count} B"
@@ -151,8 +171,10 @@ en:
       permissions: "Permissions"
       environment: "Sandbox"
       environment_value: "Isolated process (%{backend}), user %{user}"
+      environment_plain: "Kept apart from the server"
       decisions: "Decisions"
       no_decisions: "None yet"
+      no_decisions_finished: "None"
       retry_of: "Retry of"
       delivery: "Delivery"
       delivery_statuses:
@@ -161,11 +183,13 @@ en:
         failed: "Failed"
         dropped: "Not sent"
       none: "—"
+      so_far: "%{duration} so far"
     events:
       started: "Started on version %{version}"
       model_call: "Thought about the next step"
       tokens: "%{input} → %{output} tokens"
       tool: "Used %{name}"
+      tool_failed: "%{name} failed"
       held: "Asked for permission to use %{tool}"
       held_sub: "%{tool} %{verb}. The conversation is saved; it continues once someone decides."
       verbs:

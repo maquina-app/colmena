@@ -1,7 +1,8 @@
-<%# Locals: state (ok wait fail run todo), text, id (optional), sub (optional), time (optional text) or
+<%# Locals: state (ok wait fail run note todo), text, id (optional), sub (optional), mono (optional:
+    a part of text, such as a tool name, set in monospace), time (optional text) or
     at (optional Time: a <time> that the relative-time controller turns into "hace 3 min" under 24 h).
     Pass time or at on every step of a timed trace. %>
-<% raise ArgumentError, "unknown trace step state: #{state.inspect}" unless %w[ok wait fail run todo].include?(state) %>
+<% raise ArgumentError, "unknown trace step state: #{state.inspect}" unless %w[ok wait fail run note todo].include?(state) %>
 <li<% if locals[:id] %> id="<%= locals[:id] %>"<% end %> data-trace-part="step" data-state="<%= state %>">
   <% if locals[:at] %>
     <span data-trace-part="time"><time datetime="<%= locals[:at].utc.iso8601 %>" data-controller="relative-time"><%= format_time(locals[:at]) %></time></span>
@@ -11,7 +12,8 @@
   <span data-trace-part="dot"></span>
   <span data-trace-part="text">
     <span class="sr-only"><%= t("components.trace.states.#{state}") %>:</span>
-    <span><%= text %></span>
+    <% before, mono, after = locals[:mono] ? text.to_s.partition(locals[:mono]) : [text, "", ""] %>
+    <span data-trace-part="label"><%= before %><% if mono.present? %><span data-mono="true"><%= mono %></span><% end %><%= after %></span>
     <% if locals[:sub] %>
       <span data-trace-part="sub"><%= locals[:sub] %></span>
     <% end %>

@@ -73,7 +73,7 @@ end
 
 class App
   # Targets every run frame replaces.
-  RUN_TARGETS = %w[run-status run-actions run-facts].freeze
+  RUN_TARGETS = %w[run-status run-actions run-facts run-working].freeze
   RUNS_REFRESH_EVERY = 2
 
   private
@@ -84,6 +84,7 @@ class App
     runs = scope.filtered(before: params["before"]).newest_first.limit(Run::PER_PAGE)
       .includes(:package_version, :started_by, :package, :trigger).to_a
     view "runs/index", locals: {runs:, filters:, page: runs_page(scope, runs), summary: Run.summary, unpriced: Run.unpriced_ids(runs),
+                                failed_tools: RunEvent.failed_tools(runs.select(&:done?).map(&:id)),
                                 packages: Package.order(:name).limit(Package::PER_PAGE).pluck(:name)}
   end
 
@@ -136,6 +137,10 @@ class App
   # the end (result, conversation). [frames, done].
   def run_frames(run, events)
     frames = events.map { turbo_stream("append", "run-events", render("runs/_event", locals: {event: it})) }
+    # A decision ends its hold's wait: the held step, already shown, drops its rosa.
+    if events.any? { it.kind == "decided" }
+      frames += run.events.where(kind: "held").map { turbo_stream("replace", "run-event-#{it.id}", render("runs/_event", locals: {event: it})) }
+    end
     frames += RUN_TARGETS.map { turbo_stream("replace", it, render("runs/_#{it.delete_prefix("run-")}", locals: {run:})) }
     return [frames, false] unless run.finished?
 

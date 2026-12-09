@@ -1,5 +1,6 @@
-<%# Locals: items ([{label:, href:, current:, count: (optional, shown muted)}]). %>
-<nav data-component="tabs">
+<%# Locals: items ([{label:, href:, current:, count: (optional, shown muted)}]), label (optional:
+    the landmark's name, default "Secciones"). %>
+<nav data-component="tabs" aria-label="<%= locals.fetch(:label) { t("components.tabs.label") } %>">
   <% items.each do |item| %>
     <% if item[:current] %>
       <a href="<%= item[:href] %>" aria-current="page"><%= item[:label] %><% if item[:count] %> <span data-tabs-part="count"><%= item[:count] %></span><% end %></a>

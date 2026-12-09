@@ -12,7 +12,11 @@
           <% messages.each do |message| %>
             <% term = (message.role == "tool") ? t("runs.conversation.roles.tool", name: message.tool_name.to_s) : t("runs.conversation.roles.#{message.role}") %>
             <% content = capture_erb do %>
-              <span data-runs-part="message"><%= message.content %></span>
+              <% if (json = message_json(message.content)) %>
+                <pre data-agents-part="code"><%= json %></pre>
+              <% else %>
+                <span data-runs-part="message"><%= message.content %></span>
+              <% end %>
             <% end %>
             <%== render("components/facts/item", locals: {term:, body: content}) %>
           <% end %>

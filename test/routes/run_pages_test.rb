@@ -129,6 +129,83 @@ class RunPagesTest < RouteTest
     end
   end
 
+  test "the trace says what happened: notes are not pending, a failed tool says so, a hold is rosa only while it waits" do
+    run = finished_run
+    users(:viewer).update_column(:locale, "es")
+    sign_in_as users(:viewer)
+    get "/runs/#{run.id}"
+    body = last_response.body
+    assert_match %r{data-state="note">\s*<span data-trace-part="time">[^<]*</span>\s*<span data-trace-part="dot"></span>\s*<span data-trace-part="text">\s*<span class="sr-only">Registro:</span>\s*<span data-trace-part="label">Pensó el siguiente paso}, body
+    refute_includes body, %(data-state="todo"), "a finished run has nothing still to do"
+    assert_includes body, %(<span data-trace-part="label">Falló <span data-mono="true">reply_to_ticket</span></span>)
+    refute_includes body, %(data-state="wait"), "the hold of a finished run is history, not rosa"
+
+    held = runs(:held_reply)
+    get "/runs/#{held.id}"
+    assert_equal 1, last_response.body.scan(%(data-state="wait")).size, "the pending hold still waits for a person"
+  end
+
+  test "a finished run with no decisions says Ninguna, a JSON message reads laid out, and a decision names its tool" do
+    run = finished_run
+    run.record_message!(position: 3, role: "user", content: %({"ticket":7,"tags":["export"]}))
+    sign_in_as users(:owner)
+    get "/runs/#{run.id}/conversation"
+    body = last_response.body
+    assert_includes body, %(<pre data-agents-part="code">{\n  &quot;ticket&quot;: 7,)
+    assert_includes body, %(<span data-runs-part="message">Ticket &lt;EMAIL_1&gt;</span>), "plain text stays as it is"
+    assert_includes body, %(<span data-runs-part="muted">Ninguna</span>)
+  end
+
+  test "the environment reads plainly; who keeps the server also sees the sandbox and its user" do
+    run = finished_run
+    sign_in_as users(:maintainer)
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, "Proceso aislado (landlock), usuario"
+    sign_in_as users(:operator)
+    get "/runs/#{run.id}"
+    assert_includes last_response.body, "Aislado del servidor"
+    refute_includes last_response.body, "landlock"
+  end
+
+  test "a done run that lost a tool says so beside Terminada, on its page and in the list, in es and en" do
+    run = finished_run
+    owner = users(:owner)
+    {"es" => "1 herramienta falló: reply_to_ticket", "en" => "1 tool failed: reply_to_ticket"}.each do |locale, text|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      assert_includes last_response.body, %(<p data-runs-part="partial">#{text}</p>), locale
+      get "/runs"
+      assert_includes last_response.body, %(<span data-row-list-part="sub" data-runs-part="partial">#{text}</span>), locale
+    end
+    assert_equal({run.id => ["reply_to_ticket"]}, RunEvent.failed_tools([run.id]))
+    assert_empty RunEvent.failed_tools([])
+  end
+
+  test "a running run shows what it is doing now and how long so far; a held one shows a decider what the call would do" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    run.reload.update_columns(started_at: 3.minutes.ago)
+    owner = users(:owner)
+    {"es" => ["Trabajando…", "3 min hasta ahora"], "en" => ["Working…", "3 min so far"]}.each do |locale, (working, so_far)|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      body = last_response.body
+      assert_match %r{<div id="run-working">.*data-state="run".*#{working}}m, body, locale
+      assert_includes body, so_far, locale
+      assert_match %r{<dt>[^<]+</dt>\s*<dd>\s*<span data-runs-part="num">—</span>}, body, "no tokens yet reads —, not 0 and 0"
+    end
+
+    held = runs(:held_refund)
+    get "/runs/#{held.id}"
+    assert_includes last_response.body, "Move 1,250.00 MXN to Cafetería La Parroquia.", "the owner decides: the amount and who gets it"
+    refute_match %r{<div id="run-working">\s*<ol}, last_response.body, "a held run's step already says it waits"
+    sign_in_as users(:viewer)
+    get "/runs/#{held.id}"
+    refute_includes last_response.body, "1,250.00", "a viewer never sees the real values"
+  end
+
   test "event partials render each type" do
     run = finished_run
     users(:viewer).update_column(:locale, "en")
@@ -136,9 +213,9 @@ class RunPagesTest < RouteTest
     get "/runs/#{run.id}"
 
     body = last_response.body
-    ["Started on version 1.4.0", "Thought about the next step", "1,200 → 85 tokens, 1.4 s", "Used search_tickets", "3 tickets",
-      "Asked for permission to use reply_to_ticket", "reply_to_ticket writes.", "Cancelled: it passed the $0.50 USD cost limit",
-      "Cancelled: it passed the 10 min limit", "Finished", "gpt-5", "via OpenAI", "$0.007 USD", "Isolated process (landlock)"].each do |text|
+    ["Started on version 1.4.0", "Thought about the next step", "1,200 → 85 tokens, 1.4 s", %(Used <span data-mono="true">search_tickets</span>), "3 tickets",
+      %(Asked for permission to use <span data-mono="true">reply_to_ticket</span>), "reply_to_ticket writes.", "Cancelled: it passed the $0.50 USD cost limit",
+      "Cancelled: it passed the 10 min limit", "Finished", "gpt-5", "via OpenAI", "$0.007 USD", "Kept apart from the server"].each do |text|
       assert_includes body, text
     end
     assert_includes body, %(id="run-events")
@@ -227,8 +304,21 @@ class RunPagesTest < RouteTest
     events = last_response.body.split("\n\n")
     actions = events.map { [it[/action="([^"]+)"/, 1], it[/target="([^"]+)"/, 1]] }
     assert_equal [%w[append run-events]] * 7 + [%w[replace run-status], %w[replace run-actions], %w[replace run-facts],
-      %w[remove run-source], ["refresh", nil]], actions
+      %w[replace run-working], %w[remove run-source], ["refresh", nil]], actions
     refute_includes last_response.body, %(id="run-event-#{started.id}"), "events up to `after` are not repeated"
+  end
+
+  test "a decision streamed in redraws its hold, which no longer waits" do
+    run = runs(:held_reply)
+    held = run.pending_hold
+    run.record_event!("decided", {})
+    run.update_columns(status: "done", finished_at: Time.current)
+    sign_in_as users(:viewer)
+    get "/runs/#{run.id}/events", {"after" => held.id}
+
+    frame = last_response.body.split("\n\n").find { it.include?(%(target="run-event-#{held.id}")) }
+    assert_includes frame, %(action="replace")
+    assert_includes frame, %(data-state="note")
   end
 
   test "the runs list refreshes, throttled" do
@@ -271,13 +361,13 @@ class RunPagesTest < RouteTest
       Decision.record!(run:, user: operator, kind: "decline", held_event_id: run.pending_hold.id, reason: "Ya se respondió")
     end
     get "/runs/#{run.id}"
-    assert_includes last_response.body, "Olga Operator rechazó a las 10:42: “Ya se respondió”"
+    assert_includes last_response.body, "Olga Operator rechazó reply_to_ticket a las 10:42: “Ya se respondió”"
     assert_includes last_response.body, "Olga Operator rechazó; siguió desde la conversación guardada"
     refute_includes last_response.body, %(action="/runs/#{run.id}/decisions")
 
     operator.update_column(:locale, "en")
     get "/runs/#{run.id}"
-    assert_includes last_response.body, "Olga Operator declined at 10:42: “Ya se respondió”"
+    assert_includes last_response.body, "Olga Operator declined reply_to_ticket at 10:42: “Ya se respondió”"
   ensure
     Colmena::Broadcaster.unsubscribe("worker:#{run.package_version_id}", channel) if channel
   end

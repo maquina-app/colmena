@@ -1,0 +1,11 @@
+<%# The live step under the trace, by id run-working (replaced by SSE frames): what an unfinished
+    run is doing now, with the pulsing "run" dot. Empty once it finishes or waits for a person
+    (its held step says so). Locals: run. %>
+<div id="run-working">
+  <% if run.queued? || run.running? || run.cancelling? %>
+    <% step = capture_erb do %>
+      <%== render("components/trace/step", locals: {state: "run", text: t("runs.working.#{run.status}"), time: ""}) %>
+    <% end %>
+    <%== render("components/trace", locals: {body: step, timed: true}) %>
+  <% end %>
+</div>

@@ -91,9 +91,9 @@ es:
       decide: "Decidir en la Bandeja"
       open_inbox: "Abrir en la Bandeja"
     decisions:
-      approve: "%{name} aprobó a las %{time}"
-      approve_always: "%{name} aprobó siempre a las %{time}"
-      decline: "%{name} rechazó a las %{time}"
+      approve: "%{name} aprobó %{tool} a las %{time}"
+      approve_always: "%{name} aprobó siempre %{tool} a las %{time}"
+      decline: "%{name} rechazó %{tool} a las %{time}"
       answer: "%{name} respondió a las %{time}"
       with_reason: "%{line}: “%{reason}”"
     events:

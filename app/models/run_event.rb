@@ -14,6 +14,16 @@ class RunEvent < ActiveRecord::Base
 
   validates :kind, inclusion: {in: KINDS}
 
+  # {run_id => ["linear.add_label", …]}: the tools whose call failed in each of these runs, in order.
+  # Payloads are encrypted, so this reads them rather than asking SQLite.
+  def self.failed_tools(run_ids)
+    return {} if run_ids.empty?
+
+    where(run_id: run_ids, kind: "tool").order(:id).each_with_object({}) do |event, failed|
+      (failed[event.run_id] ||= []) << event.data["name"].to_s if event.data["ok"] == false
+    end
+  end
+
   # The payload as a Hash, whatever was stored.
   def data = payload.is_a?(Hash) ? payload : {}
 end

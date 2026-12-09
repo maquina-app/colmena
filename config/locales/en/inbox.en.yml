@@ -91,9 +91,9 @@ en:
       decide: "Decide in the Inbox"
       open_inbox: "Open in the Inbox"
     decisions:
-      approve: "%{name} approved at %{time}"
-      approve_always: "%{name} always approved at %{time}"
-      decline: "%{name} declined at %{time}"
+      approve: "%{name} approved %{tool} at %{time}"
+      approve_always: "%{name} approved %{tool} always at %{time}"
+      decline: "%{name} declined %{tool} at %{time}"
       answer: "%{name} answered at %{time}"
       with_reason: "%{line}: “%{reason}”"
     events:
