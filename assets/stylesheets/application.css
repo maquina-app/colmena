@@ -300,6 +300,8 @@
   [data-component="dialog"]::backdrop { background: var(--backdrop); }
   [data-dialog-part="body"] { padding: 20px 20px 4px; }
   [data-dialog-part="body"] p { color: var(--muted-foreground); margin-top: 6px; }
+  /* A field's error keeps its color inside a dialog, where the line above would grey it. */
+  [data-dialog-part="body"] [data-field-part="error"] { color: var(--destructive); }
   [data-dialog-part="footer"] { padding: 16px 20px; display: flex; justify-content: flex-end; gap: 8px; }
 
   /* ---------- Toast (flash): fades out after 2.4s ---------- */
