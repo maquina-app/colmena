@@ -135,7 +135,8 @@ class User < ActiveRecord::Base
   # The owner's role never changes, and nobody becomes owner.
   def role_assignable?(new_role) = !owner? && !deactivated? && INVITABLE_ROLES.include?(new_role.to_s)
 
-  # PATCH /users/:id. Records user.role_changed with the old and new role.
+  # PATCH /users/:id. Records user.role_changed with the old and new role. A role that may not
+  # keep API tokens (Policy :manage_api_tokens) revokes the live ones, each as api_token.revoked.
   def change_role!(new_role, by:)
     raise RoleLocked unless role_assignable?(new_role)
     return if role == new_role.to_s
@@ -144,6 +145,7 @@ class User < ActiveRecord::Base
       from = role
       update!(role: new_role)
       AuditEvent.record!(actor: by, action: "user.role_changed", subject: self, data: {from:, to: role})
+      api_tokens.active.each { it.revoke!(by:) } unless Policy::RULES.fetch(:manage_api_tokens).include?(role)
     end
   end
 
