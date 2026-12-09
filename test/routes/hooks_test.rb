@@ -151,6 +151,28 @@ class HooksTest < RouteTest
     refute_includes linear.deliveries.pluck(:signature_digest).compact.join, hmac(LINEAR_SECRET, captured), "a digest, not the signature"
   end
 
+  test "a captured GitHub delivery still replays as a duplicate after accepted deliveries are pruned" do
+    github = webhook("github")
+    sign = ->(body, id) { {"HTTP_X_HUB_SIGNATURE_256" => "sha256=#{hmac(github.revealed_secret, body)}", "HTTP_X_GITHUB_DELIVERY" => id} }
+    captured = %({"n":1})
+    post "/hooks/#{github.slug}", captured, sign.call(captured, "g-1")
+    post "/hooks/#{github.slug}", %({"n":2}), sign.call(%({"n":2}), "g-2") # the trigger's newest accepted, kept anyway
+    assert_equal 202, last_response.status
+
+    Delivery.prune!(now: 31.days.from_now)
+    assert_nil github.deliveries.accepted.find_by(delivery_id: "g-1"), "the sender id is let go"
+
+    assert_no_difference -> { Run.count } do
+      post "/hooks/#{github.slug}", captured, sign.call(captured, "g-3")
+    end
+    assert_equal 200, last_response.status
+    assert json["duplicate"]
+
+    assert_difference -> { Run.count }, 1, "the sender id is free for a new body" do
+      post "/hooks/#{github.slug}", %({"n":3}), sign.call(%({"n":3}), "g-1")
+    end
+  end
+
   test "ten unsigned requests from one address lock that address out of that URL for the minute, not the real sender" do
     Rack::Attack.reset!
     freeze_time # one counting window throughout

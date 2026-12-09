@@ -12,6 +12,9 @@ class Trigger
   # `id`, read by Trigger#receive).
   module Verifier
     TOLERANCE = 300
+    # Signatures with no timestamp: a captured request stays valid for ever, so Delivery.prune!
+    # keeps the accepted signature digests of these triggers.
+    UNTIMED = %w[github].freeze
     # `signature_digest`: SHA-256 of the signature that matched, nil for bearer (nothing signed).
     # The delivery id header is outside what colmena, github and linear sign, so a captured request
     # replayed with a new id passes the signature: Trigger#receive deduplicates on this too.

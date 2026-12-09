@@ -32,11 +32,17 @@ class Delivery < ActiveRecord::Base
   end
 
   # Rejected and duplicate rows after REJECTED_DAYS, accepted ones after ACCEPTED_DAYS except
-  # each trigger's newest accepted row (Run now replays it). Returns how many were deleted.
+  # each trigger's newest accepted row (Run now replays it). A signature with no timestamp
+  # (Trigger::Verifier::UNTIMED) never expires, so those rows keep only their signature_digest:
+  # a captured request replayed later is still a duplicate, and the sender id is free again.
+  # Returns how many were deleted.
   def self.prune!(now: Time.current)
     newest = accepted.group(:trigger_id).select("MAX(id)")
+    stale = accepted.where(received_at: ...(now - ACCEPTED_DAYS.days)).where.not(id: newest)
+    kept = stale.where.not(signature_digest: nil).where(trigger_id: Trigger.where(verifier: Trigger::Verifier::UNTIMED).select(:id))
+    kept.where.not(delivery_id: nil).update_all(delivery_id: nil, run_id: nil)
     where.not(status: "accepted").where(received_at: ...(now - REJECTED_DAYS.days)).delete_all +
-      accepted.where(received_at: ...(now - ACCEPTED_DAYS.days)).where.not(id: newest).delete_all
+      stale.where.not(id: kept.select(:id)).delete_all
   end
 
   # Each trigger's newest delivery, by trigger id (one indexed query for the list).
