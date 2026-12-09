@@ -526,6 +526,9 @@
   [data-team-part="note"] { display: flex; gap: 10px; align-items: flex-start; margin-top: 24px; color: var(--muted-foreground); }
   [data-team-part="note"] [data-component="icon"] { margin-top: 3px; }
   [data-team-part="foot"] { margin-top: 24px; display: flex; gap: 8px; }
+  [data-team-part="foot"] [data-team-part="test"] { order: -1; }
+  [data-team-part="foot"] + [data-field-part="hint"] { margin-top: 8px; }
+  [data-team-part="test-result"]:not(:empty) { margin-top: 8px; font-size: 13px; line-height: 18px; }
 
   /* Top bar: avatar and the account menu it opens. */
   [data-layout-part="avatar"] { width: 32px; height: 32px; border-radius: 9999px; border: 1px solid var(--border); background: var(--muted); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; margin-left: 4px; }

@@ -52,6 +52,27 @@ class NotificationSetting < ActiveRecord::Base
   # PATCH /notification_settings. A blank URL keeps the stored one; remove_<channel>=1 ("Quitar")
   # clears it. Records notifications.updated with the changed key names. False with errors.
   def update_by(params, by:, resolver: Addrinfo, mailer: Colmena::Mailer.default)
+    changed_keys = assign_form(params, resolver:, mailer:)
+    return false unless valid?
+
+    transaction do
+      self.updated_by = by
+      save!
+      AuditEvent.record!(actor: by, action: "notifications.updated", subject: nil, data: {changed: changed_keys})
+    end
+    true
+  end
+
+  # PATCH /notification_settings with test=1 ("Enviar aviso de prueba"): checks the form as typed,
+  # as update_by does (the private-address check included), and sends one test message per channel
+  # it enables, saving nothing. Nil with errors; otherwise the channels that failed.
+  def test_by(params, by:, resolver: Addrinfo, mailer: Colmena::Mailer.default, http: Colmena::Webhook.new, log: Colmena::Log.new)
+    assign_form(params, resolver:, mailer:)
+    send_test(by:, http:, mailer:, log:) if valid?
+  end
+
+  # The form's values onto this record, unsaved. Answers the editable keys that changed.
+  private def assign_form(params, resolver:, mailer:)
     self.resolver = resolver
     self.mailer = mailer
     params = params.to_h
@@ -64,15 +85,7 @@ class NotificationSetting < ActiveRecord::Base
       elsif url.present? then self["#{channel}_webhook_url"] = url
       end
     end
-    changed_keys = changed & EDITABLE
-    return false unless valid?
-
-    transaction do
-      self.updated_by = by
-      save!
-      AuditEvent.record!(actor: by, action: "notifications.updated", subject: nil, data: {changed: changed_keys})
-    end
-    true
+    changed & EDITABLE
   end
 
   def webhook_url(channel) = self["#{channel}_webhook_url"]
@@ -160,7 +173,7 @@ class NotificationSetting < ActiveRecord::Base
     end
   end
 
-  # POST /notification_settings/tests: one test message per enabled channel. The failed ones.
+  # One test message per enabled channel (see test_by). The failed ones.
   def send_test(by:, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new)
     enabled_channels.reject do |channel|
       status = case channel

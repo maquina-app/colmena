@@ -43,7 +43,7 @@ es:
         minutes_120: "2 horas"
         never: "Nunca"
       test: "Enviar aviso de prueba"
-      test_hint: "La prueba usa lo guardado: guarda antes tus cambios."
+      test_hint: "La prueba usa lo que hay en el formulario, sin guardarlo."
       paste_again: "Pégala de nuevo: por seguridad, una dirección rechazada no se vuelve a mostrar."
       save: "Guardar"
   team:

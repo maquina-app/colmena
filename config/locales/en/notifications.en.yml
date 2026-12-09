@@ -43,7 +43,7 @@ en:
         minutes_120: "2 hours"
         never: "Never"
       test: "Send test"
-      test_hint: "The test uses what is saved: save your changes first."
+      test_hint: "The test uses what's in the form, without saving it."
       paste_again: "Paste it again: for safety, a rejected address isn't shown back."
       save: "Save"
   team:

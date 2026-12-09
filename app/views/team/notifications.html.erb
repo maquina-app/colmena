@@ -78,12 +78,11 @@
   <%== render("components/field", locals: {label: t("notifications.page.reminder"), id: "notify-reminder", body: control, error:}) %>
 </form>
 
-<%# Siblings, not nested forms: the test send posts on its own; Guardar submits the settings form. %>
+<%# Both submit the settings form. Guardar comes first in the page so Enter in a field saves; the
+    test button (test=1) sends what is typed without saving, and is drawn first. %>
 <div data-team-part="foot">
-  <form method="post" action="/notification_settings/tests" data-agents-part="inline">
-    <%== csrf_tag("/notification_settings/tests") %>
-    <button type="submit" data-component="button" data-variant="outline" aria-describedby="notify-test-hint"><%= t("notifications.page.test") %></button>
-  </form>
   <button type="submit" form="notification-settings" data-component="button" data-variant="primary"><%= t("notifications.page.save") %></button>
+  <button type="submit" form="notification-settings" name="test" value="1" data-component="button" data-variant="outline" data-team-part="test" aria-describedby="notify-test-hint"><%= t("notifications.page.test") %></button>
 </div>
 <p data-field-part="hint" id="notify-test-hint"><%= t("notifications.page.test_hint") %></p>
+<p data-team-part="test-result" id="notify-test-result" role="status"></p>
