@@ -22,6 +22,7 @@ require_relative "helpers/runs_helper"
 require_relative "helpers/inbox_helper"
 require_relative "helpers/triggers_helper"
 require_relative "helpers/help_helper"
+require_relative "helpers/home_helper"
 
 class App < Roda
   VIEWS_PATH = Colmena.root.join("app/views").to_s
@@ -81,6 +82,7 @@ class App < Roda
   include InboxHelper
   include TriggersHelper
   include HelpHelper
+  include HomeHelper
 
   # Compiles every view at boot so a template that fails Herb's SecurityValidator stops the server.
   def self.precompile_views!

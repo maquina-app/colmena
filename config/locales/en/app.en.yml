@@ -15,6 +15,30 @@ en:
     no_runs: "No runs yet."
     all_agents: "All agents"
     no_agents: "No agents in the hive yet"
+    first:
+      lede: "The hive is ready. These steps lead to the first run."
+      title: "First steps"
+      done: "Done"
+      owner_does_it: "Someone with the owner role does this."
+      guide_before: "Stuck on a step?"
+      guide_link: "Read the guide"
+      guide_after: "."
+      provider:
+        title: "Connect a model provider"
+        body: "Agents use your team's key; it's stored encrypted on this server."
+        action: "Connect provider"
+      agent:
+        title: "Upload an agent"
+        body: "A .nexo package. Before using it, you review what it declares it may do."
+        action: "Upload package"
+      run:
+        title: "Run the agent"
+        body: "By hand the first time; later on a schedule or from a webhook."
+        action: "Run agent"
+      team:
+        title: "Invite your team"
+        body: "Whenever you like. Each person signs in with their email and an authenticator app."
+        action: "Invite"
     no_agents_body: "Upload a .nexo package to add the first one."
   components:
     tabs:
