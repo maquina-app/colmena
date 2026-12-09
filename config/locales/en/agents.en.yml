@@ -31,6 +31,11 @@ en:
       last_run: "Last run"
     cant_start_hint: "Version %{version} can't start: its connections no longer pass review. No run of this agent starts until it's fixed."
     cant_start_fix: "Check its connections"
+    version_line:
+      showing: "Version"
+      see_active: "See the active one, %{version}"
+      see_pending: "See the waiting one, %{version}"
+    cant_start_ask: "Tell an owner or maintainer: they are the ones who can fix it."
     status:
       active: "Active"
       cant_start: "Can't start"
@@ -318,6 +323,9 @@ en:
       save: "Save connections"
       restart_warning: "Saving restarts the agent's process for version %{version} and interrupts %{list}. Interrupted runs don't resume: start them again if you need them."
       save_and_interrupt: "Save and interrupt"
+      broken:
+        gone: "It no longer exists or no longer fits: choose another."
+        missing: "Missing: the agent can't start without it."
       version: "Connections for version %{version}."
       needs_words:
         tools: "tools"

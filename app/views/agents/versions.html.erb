@@ -8,7 +8,7 @@
   <% versions.each do |version| %>
     <% variant, label = version_checks(version) %>
     <% cells = capture_erb do %>
-      <td data-mono="true" data-row-list-part="title"><%= version.version %></td>
+      <td data-mono="true" data-row-list-part="title"><a href="<%= agent_path(package, "findings", version:) %>"><%= version.version %></a></td>
       <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
       <td data-muted="true"><%= t("agents.versions.uploaded", date: format_time(version.created_at), name: version.uploaded_by.display_name) %></td>
       <% previous = version.previous_version %>

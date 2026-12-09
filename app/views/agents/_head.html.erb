@@ -14,7 +14,7 @@
     <% end %>
     <% if key == "cant_start" %>
       <p data-runs-part="hint"><%= t("agents.cant_start_hint", version: package.active_version.version) %>
-        <% if can?(:manage_packages) %><a href="<%= agent_path(package, "connections", version: package.active_version) %>"><%= t("agents.cant_start_fix") %></a><% end %></p>
+        <% if can?(:manage_packages) %><a href="<%= agent_path(package, "connections", version: package.active_version) %>"><%= t("agents.cant_start_fix") %></a><% else %><%= t("agents.cant_start_ask") %><% end %></p>
     <% end %>
   </div>
   <%# Run now is the Overview's one primary; the other tabs have their own. A version that can't
@@ -52,3 +52,16 @@
 <% findings_count = (version || package.default_version)&.findings&.count %>
 <% memory_count = locals.fetch(:memory_count) { package.memories.count } %>
 <%== render("components/tabs", locals: {items: agent_tabs(package, current, version:, findings_count:, memory_count:)}) %>
+<%# The versioned tabs say which version they show, and lead to the other one that matters. %>
+<% if version %>
+  <% checks_variant, checks_label = version_checks(version) %>
+  <% active = package.active_version %>
+  <% other = (active && version != active) ? active : package.default_version %>
+  <p data-agents-part="version-line">
+    <span><%= t("agents.version_line.showing") %> <span data-mono="true" data-agents-part="version"><%= version.version %></span></span>
+    <%== render("components/status", locals: {variant: checks_variant, label: checks_label}) %>
+    <% if other && other != version %>
+      <a href="<%= agent_path(package, current, version: other) %>"><%= t(other == active ? "agents.version_line.see_active" : "agents.version_line.see_pending", version: other.version) %></a>
+    <% end %>
+  </p>
+<% end %>

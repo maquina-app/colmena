@@ -47,6 +47,28 @@ class AgentPagesTest < RouteTest
     end
   end
 
+  test "connections mark a binding that no longer passes; an operator is told who fixes a stuck agent" do
+    package = packages(:support_triage)
+    package_bindings(:triage_140_helpdesk).update_column(:target_id, 0)
+    sign_in_as users(:owner)
+    get "/agents/support-triage/connections?version=1.4.0"
+    assert_includes last_response.body, "Ya no existe o ya no sirve: elige otro."
+    assert_includes last_response.body, %(href="/agents/support-triage/connections?version=1.5.0">Ver la que espera, 1.5.0</a>)
+    get "/agents/support-triage/connections"
+    assert_includes last_response.body, %(href="/agents/support-triage/connections?version=1.4.0">Ver la activa, 1.4.0</a>)
+    refute_includes last_response.body, "Falta: sin esto", "an unbound requirement only counts for the active version"
+
+    sign_in_as users(:operator)
+    get "/agents/support-triage", {}, {"colmena.stuck_versions" => [package.active_version_id]}
+    assert_includes last_response.body, "Avisa a alguien con rol Propietaria o Mantenimiento"
+  end
+
+  test "Versions link each number to its findings" do
+    sign_in_as users(:viewer)
+    get "/agents/support-triage/versions"
+    assert_includes last_response.body, %(<a href="/agents/support-triage/findings?version=1.3.2">1.3.2</a>)
+  end
+
   test "findings render severity styles" do
     sign_in_as users(:viewer)
     get "/agents/support-triage/findings"

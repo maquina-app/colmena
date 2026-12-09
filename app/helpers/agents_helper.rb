@@ -114,6 +114,11 @@ module AgentsHelper
     t("agents.connections.needs", list:)
   end
 
+  # Why a saved binding no longer passes (PackageVersion#broken_bindings), as a field error.
+  def binding_problem(problem)
+    %i[gone missing].include?(problem) ? t("agents.connections.broken.#{problem}") : t("errors.messages.#{problem}")
+  end
+
   # nexo.yml as stored (parsed at intake), re-serialised for the Manifest tab.
   def manifest_yaml(version) = version.manifest.is_a?(Hash) ? YAML.dump(version.manifest).delete_prefix("---\n") : ""
 

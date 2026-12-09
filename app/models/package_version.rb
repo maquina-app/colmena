@@ -368,6 +368,23 @@ class PackageVersion < ActiveRecord::Base
   # Model capability needs from nexo.yml (["tools", "structured_output"]), [] when absent.
   def model_needs = self.class.strings((manifest.is_a?(Hash) && manifest["model"].is_a?(Hash)) ? manifest["model"]["needs"] : nil)
 
+  # The saved bindings that no longer pass (a deleted target, a stdio server whose approval was
+  # cleared, an OAuth server nobody signed in to), by form field (PackageBinding#field), with why:
+  # :gone, :missing or the binding's error type (:stdio_not_approved, ...). An unbound requirement
+  # counts only for the active version: that is what keeps its worker from starting.
+  def broken_bindings
+    saved = bindings.includes(:target).index_by { [it.kind, it.requirement] }
+    requirements.each_with_object({}) do |requirement, broken|
+      binding = saved[[requirement.kind, requirement.name]] || PackageBinding.new(kind: requirement.kind, requirement: requirement.name)
+      if binding.new_record?
+        broken[binding.field] = :missing if active?
+      elsif !binding.valid?
+        type = binding.errors.where(:target).first&.type
+        broken[binding.field] = (type.nil? || type == :invalid) ? :gone : type
+      end
+    end
+  end
+
   # Every requirement has a saved binding whose target still exists and still fits (a stdio
   # server edited after binding loses its approval).
   def bindings_complete?

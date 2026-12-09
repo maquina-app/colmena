@@ -31,6 +31,11 @@ es:
       last_run: "Última ejecución"
     cant_start_hint: "La versión %{version} no puede arrancar: sus conexiones ya no pasan la revisión. Ninguna ejecución de este agente arranca hasta que se arregle."
     cant_start_fix: "Revisar sus conexiones"
+    version_line:
+      showing: "Versión"
+      see_active: "Ver la activa, %{version}"
+      see_pending: "Ver la que espera, %{version}"
+    cant_start_ask: "Avisa a alguien con rol Propietaria o Mantenimiento: son quienes la arreglan."
     status:
       active: "Activo"
       cant_start: "No puede arrancar"
@@ -318,6 +323,9 @@ es:
       save: "Guardar conexiones"
       restart_warning: "Guardar reinicia el proceso del agente de la versión %{version} e interrumpe %{list}. Las ejecuciones interrumpidas no se reanudan: vuelve a iniciarlas si las necesitas."
       save_and_interrupt: "Guardar e interrumpir"
+      broken:
+        gone: "Ya no existe o ya no sirve: elige otro."
+        missing: "Falta: sin esto el agente no arranca."
       version: "Conexiones de la versión %{version}."
       needs_words:
         tools: "herramientas"

@@ -597,6 +597,8 @@
   [data-agents-part="last-run"] { color: inherit; text-decoration: none; }
   [data-agents-part="last-run"]:hover time { text-decoration: underline; }
   [data-agents-part="fact-sub"] { display: block; color: var(--muted-foreground); }
+  [data-agents-part="version-line"] { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin: -12px 0 20px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-agents-part="version-line"] [data-agents-part="version"] { color: var(--foreground); }
   [data-agents-part="toolbar"] { display: flex; justify-content: flex-end; margin-bottom: 12px; }
   [data-agents-part="num"] { font-variant-numeric: tabular-nums; white-space: nowrap; }
   [data-agents-part="aside"] > form { display: block; margin-top: 20px; }
