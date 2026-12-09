@@ -51,6 +51,9 @@ es:
         fail: "Los comandos de shell no pueden correr aislados: los agentes reciben un error en lugar de una shell"
         todo: "El sandbox de shell aún no se revisa: ningún proceso de agente ha respondido"
         unnested: "Los comandos de shell no pueden correr aislados en macOS, donde Seatbelt no se anida: los agentes reciben un error en lugar de una shell. Linux sí los aísla"
+      kernel:
+        ok: "Linux %{release}: Landlock también impide que los agentes envíen señales a otros procesos"
+        todo: "Linux %{release} es anterior a %{minimum}: Landlock no puede impedir que un agente envíe señales a otros procesos de su usuario (el proceso de otro agente) ni que use sockets unix abstractos. Actualiza el kernel del servidor"
       isolation:
         ok: "%{name} %{version}: proceso, mxc en %{backend}"
         pending: "%{name} %{version}: proceso, su sandbox aún no se revisa"

@@ -51,6 +51,9 @@ en:
         fail: "Shell commands can't run confined: agents get an error instead of a shell"
         todo: "Shell sandbox not checked yet: no agent worker has answered"
         unnested: "Shell commands can't run confined on macOS, where Seatbelt can't nest: agents get an error instead of a shell. Linux confines them"
+      kernel:
+        ok: "Linux %{release}: Landlock also keeps agents from signalling other processes"
+        todo: "Linux %{release} is older than %{minimum}: Landlock can't keep an agent from signalling other processes of its user (another agent's worker) or reaching abstract unix sockets. Upgrade the host kernel"
       isolation:
         ok: "%{name} %{version}: process, mxc on %{backend}"
         pending: "%{name} %{version}: process, its sandbox not checked yet"

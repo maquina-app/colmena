@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "active_record"
+require "etc"
 require "i18n"
 require "sqlite3"
 require_relative "herb_template"
@@ -40,6 +41,9 @@ module Colmena
     EXPECTED_PRAGMAS = {journal_mode: "wal", foreign_keys: 1, synchronous: 1}.freeze
     MIN_BUSY_TIMEOUT = 5_000
     BACKUP_MAX_AGE = 26 * 3600 # a nightly backup, plus slack
+    # Landlock ABI 6: from this Linux release a sandbox can't signal processes outside it or reach
+    # abstract unix sockets (LANDLOCK_SCOPE_SIGNAL, LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET).
+    LANDLOCK_SCOPES = Gem::Version.new("6.12")
 
     # A sandbox's reason and remediation as sentences: mxc's own strings end without a period.
     def self.explain(availability)
@@ -66,7 +70,8 @@ module Colmena
     # only). Given, workers that fail only for this process's missing capabilities are to do and
     # name it; the server itself, missing them, still fails.
     def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
-      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, server_command: nil, now: Time.now, platform: RUBY_PLATFORM)
+      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, server_command: nil, now: Time.now, platform: RUBY_PLATFORM,
+      kernel: Etc.uname[:release])
       @env = env
       @connection_pool = connection_pool
       @views = views
@@ -78,9 +83,10 @@ module Colmena
       @server_command = server_command
       @now = now
       @platform = platform
+      @kernel = kernel
     end
 
-    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, *isolation, backups].compact
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, kernel, *isolation, backups].compact
 
     private
 
@@ -192,6 +198,17 @@ module Colmena
 
       detail = @with_reason ? found[:reason] : I18n.t("doctor.checks.sandbox.see_cli")
       check(:shell, found[:supported], backend: found[:backend].to_s, detail:)
+    end
+
+    # Linux only, beside the sandbox checks: a kernel older than LANDLOCK_SCOPES is to do, since a
+    # worker could signal another process of the same user (another version's worker: they share
+    # one uid) or reach an abstract unix socket. Upgrading the host kernel closes both.
+    def kernel
+      return if [@sandbox, @boot_probe, @workers].none? || !@platform.include?("linux")
+
+      release = @kernel.to_s[/\A\d+\.\d+/] or return
+      state = (Gem::Version.new(release) < LANDLOCK_SCOPES) ? :todo : :ok
+      Check.new(key: :kernel, state:, params: {release:, minimum: LANDLOCK_SCOPES.to_s})
     end
 
     # One line per active version: how its agent runs (always a process, confined by mxc on the
