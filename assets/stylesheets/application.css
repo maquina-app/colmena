@@ -510,6 +510,7 @@
   [data-team-part="aside"] [data-component="facts"] { grid-template-columns: 110px minmax(0, 1fr); font-size: 13px; line-height: 18px; }
   [data-team-part="role"] { width: auto; height: 32px; }
   [data-team-part="seen"] { white-space: nowrap; }
+  [data-team-part="role-form"] { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   [data-team-part="actions"] { display: inline-flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-end; }
   [data-team-part="actions"] [data-component="button"][data-variant="destructive"] { border-color: transparent; }
   [data-team-part="dialog-form"] { margin-top: 16px; }

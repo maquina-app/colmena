@@ -52,6 +52,18 @@ class TeamRouteTest < RouteTest
     assert_includes last_response.body, %(id="token-dialog" aria-labelledby="token-dialog-title" aria-describedby="token-dialog-body" open data-dialog-open="modal")
   end
 
+  test "a role is saved with Guardar, not on change, and removal says what it can't undo" do
+    sign_in_as users(:owner)
+    get "/team"
+    operator = users(:operator)
+    assert_includes last_response.body, %(data-controller="role-change" data-role-change-saved-value="operator" data-action="turbo:morph@document->role-change#sync")
+    assert_includes last_response.body, %(aria-label="Guardar el rol de Olga Operator">Guardar</button>)
+    refute_includes last_response.body, "auto-submit"
+    assert_includes last_response.body, "se revocan sus tokens de API"
+    assert_includes last_response.body, "No se puede deshacer"
+    assert_includes last_response.body, %(action="/users/#{operator.id}")
+  end
+
   test "a maintainer sees their tokens but can't revoke another's" do
     owner_token = ApiToken.issue(user: users(:owner), name: "laptop-ana")
     sign_in_as users(:maintainer)
@@ -60,6 +72,10 @@ class TeamRouteTest < RouteTest
     assert_equal 200, last_response.status
     assert_includes last_response.body, "CI push"
     refute_includes last_response.body, "laptop-ana"
+    token = api_tokens(:ci_push)
+    assert_includes last_response.body, %(command="show-modal" commandfor="revoke-token-#{token.id}")
+    assert_includes last_response.body, "¿Revocar CI push?"
+    assert_includes last_response.body, %(<button type="submit" form="revoke-token-#{token.id}-form" data-component="button" data-variant="destructive">Revocar</button>)
 
     delete "/api_tokens/#{owner_token.id}", {}, SAME_ORIGIN
     assert_equal 403, last_response.status

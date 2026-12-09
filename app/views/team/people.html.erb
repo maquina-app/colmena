@@ -25,14 +25,15 @@
             <% if user.owner? %>
               <%= t("team.roles.owner") %>
             <% else %>
-              <form method="post" action="/users/<%= user.id %>" data-controller="auto-submit">
+              <form method="post" action="/users/<%= user.id %>" data-team-part="role-form" data-controller="role-change" data-role-change-saved-value="<%= user.role %>" data-action="turbo:morph@document->role-change#sync">
                 <%== csrf_tag("/users/#{user.id}", "PATCH") %>
                 <input type="hidden" name="_method" value="patch">
-                <select data-component="select" data-team-part="role" name="role" aria-label="<%= t("team.people.role_of", name: user.display_name) %>" data-action="auto-submit#submit">
+                <select data-component="select" data-team-part="role" name="role" aria-label="<%= t("team.people.role_of", name: user.display_name) %>" data-role-change-target="select" data-action="role-change#sync keydown.esc->role-change#reset">
                   <% User::INVITABLE_ROLES.each do |role| %>
                     <option value="<%= role %>"<% if role == user.role %> selected<% end %>><%= t("team.roles.#{role}") %></option>
                   <% end %>
                 </select>
+                <button type="submit" data-component="button" data-variant="outline" data-size="sm" data-role-change-target="save" aria-label="<%= t("team.people.save_role_for", name: user.display_name) %>"><%= t("team.people.save_role") %></button>
               </form>
             <% end %>
           </td>
