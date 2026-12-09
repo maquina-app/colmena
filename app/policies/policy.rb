@@ -12,6 +12,9 @@ module Policy
     manage_api_tokens: %w[owner maintainer],
     manage_packages: %w[owner maintainer],
     manage_triggers: %w[owner maintainer],
+    # Turning a webhook's trusted input on: a maintainer's say-so alone would let one person hand
+    # an outside sender the agent's own permissions.
+    trust_webhook_input: %w[owner],
     diagnose: %w[owner maintainer],
     decide: %w[owner maintainer operator],
     run: %w[owner maintainer operator],

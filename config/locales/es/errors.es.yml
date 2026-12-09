@@ -54,3 +54,4 @@ es:
       invalid_cron: "No es un horario válido. Son cinco campos: minuto (0–59), hora (0–23), día (1–31), mes (1–12) y día de la semana (0–6, 0 es domingo)."
       agent_not_runnable: "Ese agente no tiene versión activa. Activa una en su página primero."
       too_many_uploads: "Ya pusiste %{count} paquetes a revisión en la última hora. Espera un poco antes de subir otro."
+      trust_owner_only: "Solo quien tiene el rol Administración puede marcar como confiable lo que llega."

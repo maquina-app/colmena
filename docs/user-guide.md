@@ -223,7 +223,7 @@ A webhook trigger has a URL, `<public URL>/hooks/<id>` (the address you opened C
 
 The trigger page shows **How to call it**: the headers each check expects, a curl example for Colmena and bearer, and the recent deliveries with their status. "Replace" makes a new secret (the old one stops working at once) or saves a newly pasted one. The details for senders are in [Webhooks](webhooks.md).
 
-**Trust.** Webhook input is **untrusted** by default, and that is the recommended setting. With untrusted input, writing, shell commands, payments, web access and every MCP tool ask a person in the Inbox, even tools that are always approved, and the payload reaches the model as data, never as instructions. **Trusted** uses the agent's own permissions; choose it only for senders you control.
+**Trust.** Webhook input is **untrusted** by default, and that is the recommended setting. With untrusted input, writing, shell commands, payments, web access and every MCP tool ask a person in the Inbox, even tools that are always approved, and the payload reaches the model as data, never as instructions. **Trusted** uses the agent's own permissions; choose it only for senders you control. Only the owner can turn trust on; a maintainer can keep a trusted trigger as it is or make it untrusted.
 
 **Run now** on a webhook trigger replays the newest accepted delivery's payload, with the trust the trigger has now.
 

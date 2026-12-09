@@ -176,6 +176,7 @@ es:
       generate_secret: "Generar uno nuevo"
       save_secret: "Guardar secreto"
       trust: "Cuánto confiar en lo que llega"
+      trust_owner_only: "Solo quien tiene el rol Administración puede elegir Confiable."
       trust_options:
         untrusted: "No confiable (recomendado)"
         untrusted_hint: "Escribir, usar la terminal, pagar y consultar la web piden a una persona. Lo que llega se le pasa al modelo como datos, nunca como instrucciones."

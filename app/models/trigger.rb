@@ -70,6 +70,8 @@ class Trigger < ActiveRecord::Base
   attr_reader :revealed_delivery_secret
   # Resolves the delivery URL's host for the public-address check (a test seam).
   attr_writer :resolver
+  # Who is saving the form (create_from, update_from): only the owner turns trusted input on.
+  attr_accessor :editor
 
   normalizes :name, with: -> { it.strip }
   normalizes :cron, with: -> { it.squish }
@@ -91,6 +93,7 @@ class Trigger < ActiveRecord::Base
   validates :verifier, inclusion: {in: VERIFIERS}, if: :webhook?
   validate :pasted_secret_given, on: :create, if: :webhook?
   validate :delivery_url_is_public_https
+  validate :trust_raised_by_owner, if: :webhook?
 
   before_validation :generate_slug, on: :create, if: :webhook?
   before_save :schedule_next_fire, if: :schedule?
@@ -118,7 +121,7 @@ class Trigger < ActiveRecord::Base
   # POST /triggers: a new trigger from the form, with its secret and trigger.created. Returns it,
   # unsaved with errors when invalid.
   def self.create_from(params, by:)
-    trigger = new(created_by: by, kind: params["kind"].to_s)
+    trigger = new(created_by: by, kind: params["kind"].to_s, editor: by)
     trigger.assign_form(params)
     transaction do
       next unless trigger.save
@@ -194,6 +197,7 @@ class Trigger < ActiveRecord::Base
 
   # PATCH /triggers/:id: recorded as trigger.updated with the changed fields. False with errors.
   def update_from(params, by:)
+    self.editor = by
     assign_form(params)
     return false unless valid? # input is parsed into place by validation
 
@@ -422,6 +426,15 @@ class Trigger < ActiveRecord::Base
 
   def schedule_next_fire
     self.next_fire_at = next_after(Time.current) if self.class.valid_cron?(cron)
+  end
+
+  # Trusted input gives whoever holds the webhook's secret the agent's own permissions, so turning
+  # it on (on create, or from untrusted) takes the owner, and so does pointing a trusted webhook at
+  # another agent (its permissions are what the trust grants); anyone who manages triggers can turn
+  # it off.
+  def trust_raised_by_owner
+    raised = trusted_input && (new_record? || trusted_input_changed?(from: false, to: true) || will_save_change_to_package_id?)
+    errors.add(:trusted_input, :trust_owner_only) if raised && !Policy.can?(editor, :trust_webhook_input)
   end
 
   # The form offers only agents with an active version; a hand-made request must not do more.
