@@ -110,6 +110,7 @@ en:
       provider_copied: "Model provider copied from %{version}, as the owner chose it"
       self_approved: "Self-approved: no one else could approve"
       uploaded_again: "By uploading the same file again"
+      replaced_sign_in: "Replaced %{name}'s sign-in"
       refusal_reasons:
         own_upload: "They uploaded it; another owner or maintainer approves it"
         not_needed: "It didn't need an approval"

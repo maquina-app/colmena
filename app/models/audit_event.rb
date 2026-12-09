@@ -138,6 +138,7 @@ class AuditEvent < ActiveRecord::Base
     when "package.activated", "package.rolled_back" then values["from"] && I18n.t("team.audit.replaced_version", version: values["from"])
     when "package.bindings_updated" then bindings_detail(values)
     when "package.warnings_acknowledged" then (I18n.t("team.audit.self_approved") if values["self_approved"])
+    when "mcp_server.connected" then values.key?("replaced_connected_by_id") ? replaced_sign_in(values["replaced_connected_by_id"]) : nil
     when "package.decline_undone" then (I18n.t("team.audit.uploaded_again") if values["uploaded_again"])
     when "package.declined" then (subject.is_a?(PackageVersion) && subject.decline_reason.present?) ? I18n.t("team.audit.quoted", text: subject.decline_reason) : nil
     when "package.acknowledgement_refused", "package.decline_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
@@ -153,6 +154,9 @@ class AuditEvent < ActiveRecord::Base
 
   # A reset link from the forgot email or the CLI has no actor: "A reset link was issued for Pia".
   def sentence_key = (action == "password.reset_issued" && actor_id.nil?) ? "password.reset_issued_unattended" : action
+
+  # A reconnect replaced the team's earlier grant: whose it was.
+  def replaced_sign_in(user_id) = I18n.t("team.audit.replaced_sign_in", name: User.find_by(id: user_id)&.display_name || I18n.t("team.former_member"))
 
   # "a, b, c", the first KEYS_SHOWN then "and N more".
   def cleared_keys(keys)

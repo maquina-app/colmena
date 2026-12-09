@@ -24,7 +24,7 @@ class OAuthTest < RouteTest
 
     assert_equal 200, last_response.status
     assert_equal "public, max-age=3600", last_response.headers["cache-control"]
-    assert_equal({"client_id" => "https://colmena.example.mx/oauth/client.json", "client_name" => "Equipo Maquina",
+    assert_equal({"client_id" => "https://colmena.example.mx/oauth/client.json", "client_name" => "Colmena",
                   "client_uri" => "https://colmena.example.mx", "redirect_uris" => [callback_url, callback_url(other)],
                   "grant_types" => %w[authorization_code refresh_token], "response_types" => ["code"],
                   "token_endpoint_auth_method" => "none"}, JSON.parse(last_response.body))
@@ -306,7 +306,7 @@ class OAuthTest < RouteTest
 
     get "/oauth/callback/#{@server.id}", {"state" => start_sign_in, "code" => "again"}
     assert_equal 1, McpConnection.count
-    assert_equal({"reconnected" => true}, AuditEvent.where(action: "mcp_server.connected").last.data)
+    assert_equal({"reconnected" => true, "replaced_connected_by_id" => users(:operator).id}, AuditEvent.where(action: "mcp_server.connected").last.data)
     assert_nil broadcaster_messages.pop(timeout: 0), "reconnecting needs no restart"
   ensure
     Colmena::Broadcaster.unsubscribe("supervisors", broadcaster_messages) if broadcaster_messages

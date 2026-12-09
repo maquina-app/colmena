@@ -25,7 +25,8 @@ class McpConnection < ActiveRecord::Base
 
   # A token answer for the worker of `version_id` asking for its MCP server `server` (a binding
   # name): {"access_token" => …} or {"error" => …}. Only a server bound to that version (kind
-  # mcp) with OAuth access is answered. `lock` serializes refreshes of one connection
+  # mcp) with OAuth access is answered, and only while the person who signed in is still on the
+  # team: a removed member's grant is expired (once, so the team is told) and refused. `lock` serializes refreshes of one connection
   # (Runtime::TokenBroker); a refresh re-checks inside it, so requests that waited don't refresh
   # again. No transaction is held across the HTTP call.
   def self.token_for(version_id:, server:, lock: ->(_id, &block) { block.call }, transport: Colmena::OAuth::Transport.new,
@@ -38,18 +39,21 @@ class McpConnection < ActiveRecord::Base
     return {"error" => "mcp #{server}: not bound"} unless url
     return expired_answer(server) unless connection
 
+    connection.expire!(broadcaster:, now: now.call) if connection.connected_by.deactivated?
     connection.token(server, lock:, transport:, broadcaster:, now:)
   end
 
   # POST /mcp_servers/:id/oauth's callback: the grant for `server`, replacing any earlier one,
-  # recorded as mcp_server.connected. A first connection restarts the workers bound to the server.
+  # recorded as mcp_server.connected; a replacement names whose sign-in it replaced
+  # (replaced_connected_by_id). A first connection restarts the workers bound to the server.
   def self.connect!(server:, by:, grant:, token_endpoint:, issuer:, resource:, now: Time.current)
     connection = find_or_initialize_by(mcp_server: server)
     reconnected = connection.persisted?
+    replaced = {replaced_connected_by_id: connection.connected_by_id} if reconnected
     transaction do
       connection.update!(connected_by: by, connected_at: now, expired_at: nil, refreshed_at: nil, token_endpoint:, issuer:, resource:,
         credentials: grant.slice(*GRANT), access_expires_at: expiry(grant, now))
-      AuditEvent.record!(actor: by, action: "mcp_server.connected", subject: server, data: {reconnected:})
+      AuditEvent.record!(actor: by, action: "mcp_server.connected", subject: server, data: {reconnected:, **replaced})
     end
     server.reconfigure_workers! unless reconnected
     connection

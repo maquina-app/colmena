@@ -103,4 +103,26 @@ class McpConnectionTest < ColmenaTest
     assert_equal 0, McpConnection.count
     assert_equal 0, McpAuthorization.count
   end
+
+  test "a removed member's grant is expired and refused" do
+    connection = connect!(@server, access_expires_at: 10.minutes.from_now, by: users(:maintainer))
+    users(:maintainer).update_column(:deactivated_at, Time.current)
+    transport = FakeOAuth.new
+
+    assert_equal({"error" => "mcp linear: sign-in expired"}, McpConnection.token_for(version_id: @version.id, server: "linear", transport:))
+    assert connection.reload.expired?
+    assert_empty transport.calls
+    assert_equal 1, AuditEvent.where(action: "mcp_server.sign_in_expired").count
+  end
+
+  test "a reconnect records whose sign-in it replaced" do
+    connect!(@server, by: users(:maintainer))
+    McpConnection.connect!(server: @server, by: users(:owner), grant: {"access_token" => "at-9"}, token_endpoint: FakeOAuth::TOKEN_URL,
+      issuer: FakeOAuth::ISSUER, resource: FakeOAuth::MCP_URL)
+
+    event = AuditEvent.where(action: "mcp_server.connected").sole
+    assert_equal({"reconnected" => true, "replaced_connected_by_id" => users(:maintainer).id}, event.data)
+    assert_equal "Replaced #{users(:maintainer).display_name}'s sign-in", I18n.with_locale(:en) { event.detail }
+    assert_equal "Reemplazó la sesión de #{users(:maintainer).display_name}", I18n.with_locale(:es) { event.detail }
+  end
 end

@@ -165,6 +165,17 @@ class ConnectionsRouteTest < RouteTest
     assert_includes last_response.body, %(href="/connections/mcp")
   end
 
+  test "an operator sees MCP servers without their URL, command or token" do
+    sign_in_as users(:operator)
+    get "/connections/mcp"
+
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "github"
+    refute_includes last_response.body, mcp_servers(:github).url
+    refute_includes last_response.body, mcp_servers(:files).command
+    refute_includes last_response.body, mcp_servers(:github).secret.masked
+  end
+
   test "viewer gets 403 on every Connections page and no Conexiones link" do
     sign_in_as users(:viewer)
     %w[/connections /connections/mcp /connections/secrets].each do |path|

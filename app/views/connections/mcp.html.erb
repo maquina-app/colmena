@@ -28,12 +28,14 @@
       <% cells = capture_erb do %>
         <td data-row-list-part="lead">
           <span data-row-list-part="title"><%= server.name %></span>
-          <span data-row-list-part="sub" data-mono="true"><%= server.stdio? ? server.command : server.url %></span>
+          <% if manage %>
+            <span data-row-list-part="sub" data-mono="true"><%= server.stdio? ? server.command : server.url %></span>
+          <% end %>
         </td>
         <% if server.stdio? %>
           <td data-label="<%= t("connections.columns.access") %>" data-muted="true"><%= t("connections.mcp.access.stdio") %></td>
         <% elsif server.auth_kind == "bearer" %>
-          <td data-label="<%= t("connections.columns.access") %>"><%= t("connections.mcp.access.bearer") %> <span data-mono="true"><%= server.secret&.masked %></span></td>
+          <td data-label="<%= t("connections.columns.access") %>"><%= t("connections.mcp.access.bearer") %><% if manage %> <span data-mono="true"><%= server.secret&.masked %></span><% end %></td>
         <% elsif server.oauth? && server.connection %>
           <td data-label="<%= t("connections.columns.access") %>"><%= t("connections.oauth.access_by", name: server.connection.connected_by.display_name) %></td>
         <% else %>
