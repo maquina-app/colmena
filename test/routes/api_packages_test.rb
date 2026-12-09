@@ -30,6 +30,24 @@ class ApiPackagesTest < RouteTest
     assert_equal :own_upload, version.acknowledgement_refusal
   end
 
+  test "past the hourly intakes, or rechecking the same bytes minutes later, answers 429" do
+    post "/api/packages", {"package" => upload(NEXO)}, bearer(CI_PUSH_TOKEN)
+    version = PackageVersion.order(:id).last
+    version.update!(status: "rejected")
+    version.findings.create!(stage: "s0", category: "cell_timeout", severity: "high", path: ".", message: "The cell ran for more than 120 seconds")
+    AuditEvent.record!(actor: users(:maintainer), action: "package.rechecked", subject: version)
+
+    post "/api/packages", {"package" => upload(NEXO)}, bearer(CI_PUSH_TOKEN)
+    assert_equal 429, last_response.status
+    assert_includes JSON.parse(last_response.body)["error"], "10 minutos"
+    assert version.reload.rejected?
+
+    (PackageVersion::INTAKES_PER_HOUR - 2).times { AuditEvent.record!(actor: users(:maintainer), action: "package.uploaded", subject: nil) }
+    post "/api/packages", {"package" => upload(NEXO + "x")}, bearer(CI_PUSH_TOKEN)
+    assert_equal 429, last_response.status
+    assert_includes JSON.parse(last_response.body)["error"], "20 paquetes"
+  end
+
   test "viewer token is forbidden" do
     token = ApiToken.issue(user: users(:viewer), name: "laptop").token
     post "/api/packages", {"package" => upload(NEXO)}, bearer(token)

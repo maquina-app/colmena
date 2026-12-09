@@ -14,12 +14,12 @@ App.hash_branch("packages") do |r|
     if version.persisted?
       if version.uploaded? then Runtime::IntakeRunner.wake!
       elsif version.reopened then flash["notice"] = t("agents.notices.decline_undone", version: version.version)
+      elsif version.recheck_too_soon then flash["notice"] = t("agents.notices.recheck_too_soon", minutes: PackageVersion::RECHECK_COOLDOWN.in_minutes.to_i)
       elsif !version.previously_new_record? then flash["notice"] = t("agents.notices.same_file")
       end
       r.redirect "/package_versions/#{version.id}"
     else
-      too_large = version.errors.details[:package].any? { it[:error] == :package_too_large }
-      agents_new_page(error: version.errors[:package].first, status: too_large ? 413 : 422)
+      agents_new_page(error: version.errors[:package].first, status: version.refusal_status)
     end
   end
 end

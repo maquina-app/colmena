@@ -529,6 +529,41 @@ class PackageVersionTest < ColmenaTest
     assert_equal "rejected", PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)).status, "a blocking finding in the code still stands"
   end
 
+  test "the same bytes are checked again at most once per cooldown" do
+    body = ZSTD + "stuck"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    stuck = -> { version.reload.update!(status: "rejected", step_states: {"unpack" => "fail"}) }
+    stuck.call
+    version.findings.create!(stage: "s0", category: "cell_timeout", severity: "high", path: ".", message: "The cell ran for more than 120 seconds")
+    assert_equal "uploaded", PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)).status
+
+    stuck.call
+    again = PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    assert_equal "rejected", again.status
+    assert again.recheck_too_soon
+    assert_equal 1, AuditEvent.where(action: "package.rechecked", subject: version).count
+
+    travel PackageVersion::RECHECK_COOLDOWN + 1.second do
+      again = PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+      assert_equal "uploaded", again.status
+      refute again.recheck_too_soon
+    end
+  end
+
+  test "one person queues at most INTAKES_PER_HOUR intakes an hour" do
+    PackageVersion::INTAKES_PER_HOUR.times { AuditEvent.record!(actor: users(:maintainer), action: "package.uploaded", subject: nil) }
+
+    refused = PackageVersion.receive!(io: StringIO.new(ZSTD + "one more"), by: users(:maintainer))
+    refute refused.persisted?
+    assert_equal [:too_many_uploads], refused.errors.details[:package].map { it[:error] }
+    assert_equal 429, refused.refusal_status
+    assert PackageVersion.receive!(io: StringIO.new(ZSTD + "one more"), by: users(:owner)).persisted?, "another person has their own budget"
+
+    travel 1.hour + 1.second do
+      assert PackageVersion.receive!(io: StringIO.new(ZSTD + "one more"), by: users(:maintainer)).persisted?
+    end
+  end
+
   test "a copy that fails halfway leaves no partial file" do
     broken = StringIO.new(ZSTD + "bytes")
     def broken.read(length = nil, *) = (length == PackageVersion::CHUNK) ? raise(Errno::ENOSPC) : super

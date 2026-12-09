@@ -25,6 +25,10 @@ class PackageVersion < ActiveRecord::Base
   VERSION_FORMAT = /\A\d{1,9}\.\d{1,9}\.\d{1,9}(?:[-+][0-9A-Za-z.-]{1,40})?\z/
   TOOL_CAPABILITIES = %w[read write shell pay].freeze
   PER_PAGE = 50
+  # Intake runs one version at a time, so each person may queue this many an hour (uploads and
+  # rechecks), and one version is checked again at most once per RECHECK_COOLDOWN.
+  INTAKES_PER_HOUR = 20
+  RECHECK_COOLDOWN = 10.minutes
   # A decline's reason, as typed.
   MAX_DECLINE_REASON = 500
   # Run limits when nexo.yml's `limits` leaves one out (seconds, runs at once, USD or none).
@@ -113,6 +117,10 @@ class PackageVersion < ActiveRecord::Base
   # Why the last #acknowledge! was refused: :own_upload or :not_needed.
   attr_reader :acknowledgement_refusal
 
+  # True when the last #recheck! was refused because this version was checked again within
+  # RECHECK_COOLDOWN.
+  attr_reader :recheck_too_soon
+
   # Where stored packages live (COLMENA_PACKAGES, else storage/packages).
   def self.storage = Pathname(ENV.fetch("COLMENA_PACKAGES") { Colmena.root.join("storage/packages").to_s })
 
@@ -123,6 +131,7 @@ class PackageVersion < ActiveRecord::Base
   # error on :package.
   def self.receive!(io:, by:)
     version = new(uploaded_by: by)
+    return version.refuse(:too_many_uploads, count: INTAKES_PER_HOUR) if intakes_spent?(by)
     head = io.read(MAGIC.bytesize).to_s.b
     return version.refuse(:empty_package) if head.empty?
     return version.refuse(:not_a_package) unless head == MAGIC
@@ -147,6 +156,11 @@ class PackageVersion < ActiveRecord::Base
     find_by!(digest: version.digest)
   ensure
     FileUtils.rm_f(stored[:partial]) if stored
+  end
+
+  # True once `by` queued INTAKES_PER_HOUR intakes (uploads and rechecks) in the last hour.
+  def self.intakes_spent?(by, now: Time.current)
+    AuditEvent.where(actor: by, action: %w[package.uploaded package.rechecked], created_at: (now - 1.hour)..).count >= INTAKES_PER_HOUR
   end
 
   # Copies io in chunks to a partial file while hashing it, then moves it to its digest's name.
@@ -201,6 +215,10 @@ class PackageVersion < ActiveRecord::Base
     errors.add(:package, type, **options)
     self
   end
+
+  # The HTTP status an unsaved upload answers: 413 over the size limit, 429 over the hourly
+  # intakes, else 422.
+  def refusal_status = {package_too_large: 413, too_many_uploads: 429}.fetch(errors.details[:package].first&.dig(:error), 422)
 
   def path = self.class.storage.join("#{digest}.nexo")
 
@@ -507,7 +525,12 @@ class PackageVersion < ActiveRecord::Base
   # UPDATE; a version rejected for what it contains stays rejected. True when queued, with its
   # audit event (package.rechecked by `by`, naming the categories that rejected it).
   def recheck!(by:)
+    @recheck_too_soon = false
     return false unless recheckable?
+    if rechecked_since?(RECHECK_COOLDOWN.ago)
+      @recheck_too_soon = true
+      return false
+    end
 
     reasons = findings.blocking.distinct.pluck(:category).sort
     return false unless self.class.where(id:, status: "rejected").update_all(status: "uploaded", updated_at: Time.current) == 1
@@ -643,6 +666,8 @@ class PackageVersion < ActiveRecord::Base
 
   # The saved bindings with their targets, by [kind, requirement].
   def saved_bindings = bindings.includes(:target).index_by { [it.kind, it.requirement] }
+
+  def rechecked_since?(time) = AuditEvent.where(action: "package.rechecked", subject: self, created_at: time..).exists?
 
   # Rejected only because intake didn't finish, or for what the host couldn't do (#recheck!).
   def recheckable?
