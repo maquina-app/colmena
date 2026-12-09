@@ -77,7 +77,7 @@ class ColmenaTest < Minitest::Test
   # A fresh instance: no users, no settings, nothing they made. Children first (foreign keys).
   def empty_instance!
     Package.update_all(active_version_id: nil)
-    [AuditEvent, Delivery, Trigger, PackageBinding, Finding, WarningAcknowledgement, PackageVersion, Package, ProviderConfig, McpServer,
+    [AuditEvent, Delivery, Trigger, PackageBinding, Finding, WarningAcknowledgement, PackageUploader, PackageVersion, Package, ProviderConfig, McpServer,
       Secret, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
   end
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000071) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000072) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -224,6 +224,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000071) do
     t.index ["copied_from_id"], name: "index_package_bindings_on_copied_from_id"
     t.index ["package_version_id", "kind", "requirement"], name: "index_package_bindings_on_requirement", unique: true
     t.index ["target_type", "target_id"], name: "index_package_bindings_on_target"
+  end
+
+  create_table "package_uploaders", force: :cascade do |t|
+    t.integer "package_version_id", null: false
+    t.integer "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["package_version_id", "user_id"], name: "index_package_uploaders_on_package_version_id_and_user_id", unique: true
+    t.index ["user_id"], name: "index_package_uploaders_on_user_id"
   end
 
   create_table "package_versions", force: :cascade do |t|
@@ -531,6 +540,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000071) do
   add_foreign_key "package_bindings", "package_bindings", column: "copied_from_id", on_delete: :nullify
   add_foreign_key "package_bindings", "package_versions"
   add_foreign_key "package_bindings", "users", column: "bound_by_id"
+  add_foreign_key "package_uploaders", "package_versions"
+  add_foreign_key "package_uploaders", "users"
   add_foreign_key "package_versions", "packages"
   add_foreign_key "package_versions", "users", column: "uploaded_by_id"
   add_foreign_key "packages", "package_versions", column: "active_version_id"

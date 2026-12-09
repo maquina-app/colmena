@@ -108,6 +108,43 @@ class PackageVersionTest < ColmenaTest
     assert AuditEvent.where(action: "package.decline_undone").last.data["uploaded_again"]
   end
 
+  test "uploading the same bytes again makes you an uploader, who can't approve or decline it" do
+    body = ZSTD + "co-uploaded"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    version.update_columns(package_id: packages(:support_triage).id, version: "1.6.0", status: "needs_review")
+    mia = User.create!(name: "Mia", email_address: "mia@example.com", role: "maintainer", password: PASSWORD)
+
+    assert_difference -> { AuditEvent.where(action: "package.uploaded", subject: version).count }, 1 do
+      2.times { assert_equal version, PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)) }
+    end
+    PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    assert_equal [users(:maintainer).id], version.co_uploaders.pluck(:user_id), "the first uploader isn't added"
+
+    refute version.approvable_by?(users(:maintainer))
+    refute version.acknowledge!(by: users(:maintainer))
+    refute version.decline!(by: users(:maintainer))
+    refute version.approvable_by?(users(:owner)), "another approver (mia) is left"
+    assert version.approvable_by?(mia)
+
+    mia.update_column(:role, "operator")
+    assert version.acknowledge!(by: users(:owner)), "with nobody else, the owner self-approves"
+    assert version.reload.self_approved?
+  end
+
+  test "someone else's upload of a declined file leaves the decline standing" do
+    body = ZSTD + "declined-by-owner"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:operator))
+    version.update_columns(package_id: packages(:support_triage).id, version: "1.6.0", status: "needs_review",
+      declined_at: Time.current, declined_by_id: users(:owner).id)
+
+    PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    assert version.reload.declined?, "a maintainer who didn't upload it can't lift the owner's decline"
+    refute AuditEvent.exists?(action: "package.decline_undone")
+
+    PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    refute version.reload.declined?, "an owner's upload asks for a review again"
+  end
+
   test "a decline keeps at most MAX_DECLINE_REASON characters" do
     version = package_versions(:triage_150)
     assert version.decline!(by: users(:owner), reason: "x" * 600)

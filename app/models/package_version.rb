@@ -91,6 +91,8 @@ class PackageVersion < ActiveRecord::Base
   has_many :findings, dependent: :delete_all
   has_many :bindings, class_name: "PackageBinding", dependent: :delete_all
   has_one :acknowledgement, class_name: "WarningAcknowledgement", dependent: :delete
+  # People who uploaded these exact bytes again (#receive!): uploaders too, see #uploaded_by?.
+  has_many :co_uploaders, class_name: "PackageUploader", dependent: :delete_all
   # The second person who declined it instead (#decline!); no foreign key, as users stay.
   belongs_to :declined_by, class_name: "User", optional: true
   # Typed by a person, like an Inbox decline's reason.
@@ -126,7 +128,9 @@ class PackageVersion < ActiveRecord::Base
 
   # POST /packages, POST /api/packages: streams `io` to storage/packages/<sha256>.nexo and records
   # the version as uploaded (package.uploaded). The same bytes again return the existing version
-  # (#previously_new_record? false), back to uploaded when its intake never finished (#recheck!).
+  # (#previously_new_record? false), back to uploaded when its intake never finished (#recheck!);
+  # `by` becomes one of its uploaders, and a decline is lifted only when the first uploader or an
+  # owner sends the file again (#undo_decline!).
   # An empty file, one without the zstd magic or one over the limit comes back unsaved, with the
   # error on :package.
   def self.receive!(io:, by:)
@@ -143,6 +147,7 @@ class PackageVersion < ActiveRecord::Base
     version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
     existing = find_by(digest: version.digest)
     if existing
+      existing.add_uploader!(by)
       existing.undo_decline!(by:, upload: true) if existing.declined?
       return existing.tap { it.recheck!(by:) }
     end
@@ -434,18 +439,34 @@ class PackageVersion < ActiveRecord::Base
     needs_review? || (ready? && diff_against(package.active_version).additions?)
   end
 
-  def uploaded_by?(user) = user&.id == uploaded_by_id
+  # `user` uploaded these bytes, first or again (co_uploaders): never the second person.
+  def uploaded_by?(user) = user.present? && (user.id == uploaded_by_id || co_uploaders.exists?(user_id: user.id))
 
-  # Approved by its own uploader: only allowed when no other owner or maintainer could.
-  def self_approved? = acknowledgement.present? && acknowledgement.user_id == uploaded_by_id
+  def uploader_ids = [uploaded_by_id, *co_uploaders.pluck(:user_id)]
 
-  # `user` may approve: the version waits for a second person and `user` isn't its uploader,
-  # unless `user` is the owner and no other active owner or maintainer exists (recorded as
-  # self-approved). The role check stays with Policy (:manage_packages).
+  # Approved by one of its uploaders: only allowed when no other owner or maintainer could.
+  def self_approved? = acknowledgement.present? && uploaded_by?(acknowledgement.user)
+
+  # `user` may approve: the version waits for a second person and `user` isn't one of its
+  # uploaders, unless `user` is the owner and no other active owner or maintainer exists
+  # (recorded as self-approved). The role check stays with Policy (:manage_packages).
   def approvable_by?(user)
     return false unless user && needs_second_person? && acknowledgement.nil? && !declined?
 
-    !uploaded_by?(user) || (user.owner? && !User.approvers.where.not(id: uploaded_by_id).exists?)
+    !uploaded_by?(user) || (user.owner? && !User.approvers.where.not(id: uploader_ids).exists?)
+  end
+
+  # The same bytes sent again by `by` (#receive!): records them as an uploader, with a
+  # package.uploaded event, the first time. The first uploader isn't recorded twice.
+  def add_uploader!(by)
+    return if by.nil? || uploaded_by?(by)
+
+    transaction do
+      co_uploaders.create!(user: by)
+      AuditEvent.record!(actor: by, action: "package.uploaded", subject: self, data: {again: true})
+    end
+  rescue ActiveRecord::RecordNotUnique # the same person's two uploads at once
+    nil
   end
 
   # Why this version can't be activated (:blocked, :checking, :active, :declined,
@@ -507,11 +528,12 @@ class PackageVersion < ActiveRecord::Base
   end
 
   # DELETE /agents/:name/declines: the owner takes a decline back; or, with upload: true, the
-  # same file was uploaded again (#receive!), which asks for a review once more. The version waits
-  # for a second person again. True with a package.decline_undone event; false, changing nothing,
-  # when it isn't declined or `by` isn't the owner.
+  # same file was uploaded again (#receive!) by its first uploader or an owner, which asks for a
+  # review once more. Anyone else's upload leaves the decline standing: it isn't theirs to lift.
+  # The version waits for a second person again. True with a package.decline_undone event; false,
+  # changing nothing, when it isn't declined or `by` may not lift it.
   def undo_decline!(by:, upload: false)
-    return false if !declined? || !(upload || by&.owner?)
+    return false if !declined? || !(by&.owner? || (upload && by&.id == uploaded_by_id))
 
     undone = transaction do
       next false unless self.class.where(id:).where.not(declined_at: nil).update_all(declined_at: nil, declined_by_id: nil, decline_reason: nil, updated_at: Time.current) == 1
