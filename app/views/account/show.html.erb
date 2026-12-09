@@ -1,6 +1,7 @@
 <%# GET /account. Locals: user (current_user; errors on current_password and password, on
     recovery_password, or on locale and time_zone, after a 422), sessions (signed-in ones, most
-    recent first), current (this browser's session), codes_left (unused recovery codes). %>
+    recent first), current (this browser's session), codes_left (unused recovery codes),
+    codes_outdated_since (when a key rotation voided them, or nil). %>
 <% errors = user.errors %>
 <% first_error = %i[current_password password password_confirmation].find { errors[it].any? } %>
 <div data-page-part="head">
@@ -124,6 +125,9 @@
   <section data-account-page-part="section" aria-labelledby="account-two-factor-title">
     <h2 id="account-two-factor-title"><%= t("account.two_factor.title") %></h2>
     <p data-account-page-part="note"><%= t("account.two_factor.note", date: format_time(user.totp_enabled_at), count: codes_left) %></p>
+    <% if codes_outdated_since %>
+      <p data-account-page-part="note" id="recovery-codes-outdated"><%= t("account.two_factor.codes_outdated", date: format_time(codes_outdated_since)) %></p>
+    <% end %>
     <div data-account-page-part="submit">
       <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="recovery-codes-dialog"><%= t("account.two_factor.regenerate") %></button>
     </div>

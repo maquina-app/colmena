@@ -184,6 +184,13 @@ class User < ActiveRecord::Base
     end
   end
 
+  # When the instance's key rotated after this person's unused recovery codes were made, or nil.
+  # Codes are stored as an HMAC under COLMENA_KEY, so they stopped working then (/account says so).
+  def recovery_codes_outdated_since
+    rotated = AuditEvent.where(action: "key.rotated").maximum(:created_at) or return
+    rotated if recovery_codes.unused.where(created_at: ...rotated).exists?
+  end
+
   # POST /account/recovery_codes. Replaces the recovery codes with new ones behind the current
   # password and a code from the authenticator: new codes get past the code step for good (rule
   # 17), so a stolen cookie plus the password must not be enough to mint them. A wrong one counts

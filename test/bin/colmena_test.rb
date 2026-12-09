@@ -86,6 +86,16 @@ class ColmenaCliTest < ColmenaTest
     assert_includes output, "Set COLMENA_PREVIOUS_KEY to the old key and deploy first."
   end
 
+  test "rotate-key says what stops working under the new key" do
+    with_scratch_instance do |env|
+      output, status = Open3.capture2e(env.merge("COLMENA_KEY" => "d" * 64, "COLMENA_PREVIOUS_KEY" => "c" * 64), BIN, "rotate-key")
+
+      assert_equal 0, status.exitstatus, output
+      assert_match(/\ARe-encrypted \d+ rows\. Remove COLMENA_PREVIOUS_KEY and redeploy\.\n/, output)
+      ["every session", "API tokens", "invitation", "password reset", "recovery codes"].each { assert_includes output, it }
+    end
+  end
+
   test "backup prints only the archive name and size, or only the error class" do
     output, status = colmena("backup", "COLMENA_DB" => File.join(Dir.tmpdir, "colmena-missing-#{Process.pid}.sqlite3"))
     assert_equal [1, "Colmena::Backup::Failed\n"], [status.exitstatus, output]
