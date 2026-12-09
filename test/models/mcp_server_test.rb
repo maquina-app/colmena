@@ -33,9 +33,10 @@ class McpServerTest < ColmenaTest
     add = ->(url, resolver = PUBLIC) { McpServer.add({"name" => "remote", "transport" => "http", "url" => url}, by: users(:maintainer), resolver:) }
 
     assert add.call("https://mcp.example.com/mcp").persisted?
-    assert add.call("http://mcp.example.com/mcp").errors.of_kind?(:url, :invalid)
-    assert add.call("https://u:p@mcp.example.com/mcp").errors.of_kind?(:url, :invalid)
+    assert add.call("http://mcp.example.com/mcp").errors.of_kind?(:url, :public_https)
+    assert add.call("https://u:p@mcp.example.com/mcp").errors.of_kind?(:url, :public_https)
     assert add.call("https://internal.example.com", FakeResolver.new(["10.0.0.5"])).errors.of_kind?(:url, :private_address)
+    assert_equal ["Use a public https:// address, like https://mcp.example.com/mcp."], I18n.with_locale(:en) { add.call("http://mcp.example.com/mcp").errors[:url] }
 
     # Another request saves the same name while this one resolves the address (the reactor yields).
     racing = Struct.new(:maintainer) do

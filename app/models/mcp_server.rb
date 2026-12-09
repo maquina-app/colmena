@@ -35,7 +35,7 @@ class McpServer < ActiveRecord::Base
 
   normalizes :name, :url, :command, with: -> { it.strip.presence }
 
-  validates :name, presence: true, uniqueness: true, format: {with: Secret::NAME_FORMAT, allow_blank: true}
+  validates :name, presence: true, uniqueness: true, format: {with: Secret::NAME_FORMAT, allow_blank: true, message: :name_format}
   validates :transport, inclusion: {in: TRANSPORTS}
   validates :auth_kind, inclusion: {in: AUTH_KINDS}
   validates :url, length: {maximum: 2048}
@@ -153,22 +153,22 @@ class McpServer < ActiveRecord::Base
 
   private
 
-  # Not connected, connected, or connected but the sign-in expired.
+  # Not connected, connected, or connected but the sign-in expired (waiting: it needs a person).
   def oauth_status
     if connection.nil? then %w[off not_connected]
-    elsif connection.expired? then %w[failed sign_in_expired]
+    elsif connection.expired? then %w[waiting sign_in_expired] # a person signs in again
     else %w[done connected]
     end
   end
 
   def url_is_public_https
     uri = URI.parse(url)
-    return errors.add(:url, :invalid) unless uri.is_a?(URI::HTTPS) && uri.host.present? && uri.userinfo.nil?
+    return errors.add(:url, :public_https) unless uri.is_a?(URI::HTTPS) && uri.host.present? && uri.userinfo.nil?
 
     problem = Colmena::PublicAddress.check(url, resolver: @resolver || Addrinfo)
     errors.add(:url, problem, host: uri.host) if problem
   rescue URI::InvalidURIError
-    errors.add(:url, :invalid)
+    errors.add(:url, :public_https)
   end
 
   def token_fits_a_header = errors.add(:token, :invalid)

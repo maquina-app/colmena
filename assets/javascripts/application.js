@@ -24,14 +24,18 @@ document.addEventListener("turbo:before-render", closeModals)
 document.addEventListener("turbo:before-cache", closeModals)
 
 // A dialog the server renders open as a modal (data-dialog-open="modal": Activate right after an
-// approval) comes up again with showModal(), so it gets the backdrop, focus and Esc.
-document.addEventListener("turbo:load", () => {
+// approval, a form's 422) comes up again with showModal(), so it gets the backdrop, focus and Esc,
+// with the focus on its first wrong field. A visit fires turbo:load; a 422 only turbo:render.
+const reopenModals = () => {
   document.querySelectorAll('dialog[data-dialog-open="modal"][open]').forEach((dialog) => {
     if (dialog.matches(":modal")) return
     dialog.close()
     dialog.showModal()
+    dialog.querySelector("[aria-invalid='true']")?.focus()
   })
-})
+}
+document.addEventListener("turbo:load", reopenModals)
+document.addEventListener("turbo:render", reopenModals)
 
 // A form re-rendered with errors (a 422) marks its first wrong field autofocus. Turbo renders that
 // response in place and leaves the focus on the button that sent it, so move it there.

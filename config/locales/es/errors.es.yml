@@ -38,6 +38,8 @@ es:
       hidden_characters: "Quita los caracteres invisibles o de control."
       retype_for_new_address: "Escribe la llave otra vez para enviarla a una dirección nueva."
       private_address: "Esta dirección apunta dentro de tu red; Colmena solo se conecta a servidores públicos."
+      name_format: "Usa minúsculas, números y guiones, sin espacios; empieza con una letra o un número."
+      public_https: "Usa una dirección https:// pública, como https://mcp.example.com/mcp."
       empty_package: "El archivo está vacío."
       not_a_package: "No es un paquete .nexo: créalo con nexo-pack pack."
       package_too_large: "El paquete pasa de %{count} MB."

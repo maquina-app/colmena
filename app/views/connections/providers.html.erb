@@ -1,4 +1,6 @@
-<%# Locals: providers, failed (the ProviderConfig or ModelPrice with errors after a 422, or nil), open (dialog id). %>
+<%# Locals: providers, failed (the ProviderConfig or ModelPrice with errors after a 422, or nil), open (dialog id),
+    agents (PackageBinding.agent_names), prices (the dialog to reopen after a price was saved or
+    removed: {"id" => config id, "removed" => {"model", "input", "output", "cache_read"}}, or nil). %>
 <% owner = can?(:manage_providers) %>
 <% error = ->(record, attribute) { record&.errors&.[](attribute)&.first } %>
 <% failed_price = failed if failed.is_a?(ModelPrice) %>
@@ -15,14 +17,17 @@
     <% providers.each do |config| %>
       <% secret = config.secret %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <span data-row-list-part="title"><%= config.label %></span>
           <span data-row-list-part="sub" data-mono="true"><%= config.effective_base_url %></span>
+          <% if config.default_model %>
+            <span data-row-list-part="sub"><%= t("connections.providers.default_model", model: config.default_model) %></span>
+          <% end %>
         </td>
         <% if secret %>
-          <td data-mono="true"><%= secret.masked %></td>
+          <td data-mono="true" data-connections-part="masked" data-label="<%= t("connections.columns.key") %>"><%= secret.masked %></td>
         <% else %>
-          <td data-muted="true"><%= t("connections.providers.no_key") %></td>
+          <td data-muted="true" data-label="<%= t("connections.columns.key") %>"><%= t("connections.providers.no_key") %></td>
         <% end %>
         <%== render("connections/_saved_by", locals: {user: secret&.saved_by || config.created_by, at: secret&.set_at || config.created_at, last_used_at: secret&.last_used_at}) %>
         <td data-row-list-part="end">
@@ -33,7 +38,7 @@
               <% if secret %>
                 <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="provider-<%= config.id %>-key"><%= t("connections.providers.replace_key") %></button>
               <% end %>
-              <%== render("connections/_delete", locals: {path: "/providers/#{config.id}"}) %>
+              <%== render("connections/_delete", locals: {path: "/providers/#{config.id}", id: "provider-#{config.id}-delete", name: config.label, kind: secret ? "provider" : "provider_no_key", agents: agents.fetch(config.id, [])}) %>
             </div>
           <% end %>
         </td>
@@ -42,7 +47,7 @@
     <% end %>
   <% end %>
   <% columns = %w[provider key saved_by last_used].map { {label: t("connections.columns.#{it}")} } + [{label: "", end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   <% if owner %>
     <div data-team-part="more"><%== add_button %></div>
   <% end %>
@@ -52,19 +57,19 @@
 
 <% if owner %>
   <% body = capture_erb do %>
-    <form id="provider-form" method="post" action="/providers" data-team-part="dialog-form">
+    <form id="provider-form" method="post" action="/providers" data-team-part="dialog-form" data-controller="provider-form" data-action="change->provider-form#sync turbo:morph@document->provider-form#sync" data-provider-form-urls-value="<%= ProviderConfig::PROVIDERS.transform_values { it[:base_url].to_s }.to_json %>">
       <%== csrf_tag("/providers") %>
       <%== render("connections/_select", locals: {id: "provider-provider", name: "provider", label: t("connections.fields.provider"), options: ProviderConfig::PROVIDERS.map { |key, spec| [key, spec[:name]] }, selected: added&.provider, error: error.(added, :provider)}) %>
       <%== render("connections/_field", locals: {id: "provider-label", name: "label", label: t("connections.fields.label"), value: added&.label, maxlength: 80, hint: t("connections.providers.label_hint"), error: error.(added, :label)}) %>
       <%== render("connections/_field", locals: {id: "provider-api-key", name: "api_key", label: t("connections.fields.api_key"), type: "password", mono: true, error: error.(added, :api_key)}) %>
-      <%== render("connections/_field", locals: {id: "provider-base-url", name: "base_url", label: t("connections.fields.base_url"), type: "url", mono: true, value: added&.base_url, placeholder: "https://api.openai.com/v1", hint: t("connections.providers.base_url_hint"), error: error.(added, :base_url)}) %>
+      <%== render("connections/_field", locals: {id: "provider-base-url", name: "base_url", label: t("connections.fields.base_url"), type: "url", mono: true, value: added&.base_url, placeholder: ProviderConfig::PROVIDERS.dig(added&.provider || ProviderConfig::PROVIDERS.keys.first, :base_url) || "https://…", hint: t("connections.providers.base_url_hint"), error: error.(added, :base_url)}) %>
       <%== render("connections/_field", locals: {id: "provider-default-model", name: "default_model", label: t("connections.fields.default_model"), mono: true, value: added&.default_model, maxlength: 200, hint: t("connections.optional"), error: error.(added, :default_model)}) %>
     </form>
   <% end %>
   <% footer = capture_erb do %>
     <button type="submit" form="provider-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
   <% end %>
-  <%== render("components/dialog", locals: {id: "provider-dialog", title: t("connections.providers.add"), body:, footer:, open: open == "provider-dialog"}) %>
+  <%== render("components/dialog", locals: {id: "provider-dialog", title: t("connections.providers.add"), body:, footer:, open: (:modal if open == "provider-dialog")}) %>
 
   <% providers.each do |config| %>
     <% shown = (failed&.persisted? && failed.id == config.id) ? failed : config %>
@@ -83,12 +88,19 @@
     <% footer = capture_erb do %>
       <button type="submit" form="provider-<%= config.id %>-edit-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "provider-#{config.id}-edit", title: t("connections.providers.edit_title", name: config.label), body:, footer:, open: open == "provider-#{config.id}-edit"}) %>
+    <%== render("components/dialog", locals: {id: "provider-#{config.id}-edit", title: t("connections.providers.edit_title", name: config.label), body:, footer:, open: (:modal if open == "provider-#{config.id}-edit")}) %>
 
     <% retried = failed_price if failed_price&.provider_config_id == config.id %>
+    <% reopened = prices if prices && prices["id"] == config.id %>
+    <% removed = reopened&.dig("removed") %>
+    <% typed = ->(kind) { retried ? retried.typed(kind) : removed&.dig(kind) } %>
     <% price_error = ->(attribute) { retried&.errors&.[](attribute)&.first } %>
     <% body = capture_erb do %>
+      <div data-controller="price-form">
       <p data-team-part="intro"><%= t("connections.prices.intro") %></p>
+      <% if removed %>
+        <p data-connections-part="removed" role="status"><%= t("connections.prices.removed", model: removed["model"]) %></p>
+      <% end %>
       <% if config.model_prices.any? %>
         <% rows = capture_erb do %>
           <% config.model_prices.each do |price| %>
@@ -97,27 +109,33 @@
                 <span data-row-list-part="title" data-mono="true"><%= price.model %></span>
                 <span data-row-list-part="sub"><%= model_price_line(price) %></span>
               </td>
-              <td data-row-list-part="end"><%== render("connections/_delete", locals: {path: "#{path}/prices/#{price.id}"}) %></td>
+              <td data-row-list-part="end">
+                <div data-team-part="actions">
+                  <button type="button" data-component="button" data-variant="ghost" data-size="sm" data-action="price-form#fill" data-price-form-price-param="<%= price.to_worker.merge("model" => price.model).to_json %>" aria-label="<%= t("connections.prices.edit_label", model: price.model) %>"><%= t("connections.edit") %></button>
+                  <%== render("connections/_delete_price", locals: {path: "#{path}/prices/#{price.id}"}) %>
+                </div>
+              </td>
             <% end %>
             <%== render("components/row_list/row", locals: {body: cells}) %>
           <% end %>
         <% end %>
         <%== render("components/row_list", locals: {columns: [{label: t("connections.prices.model")}, {label: "", end: true}], body: rows}) %>
       <% end %>
-      <form id="provider-<%= config.id %>-prices-form" method="post" action="<%= path %>/prices" data-team-part="dialog-form">
+      <form id="provider-<%= config.id %>-prices-form" method="post" action="<%= path %>/prices" data-team-part="dialog-form" data-price-form-target="form">
         <%== csrf_tag("#{path}/prices") %>
-        <%== render("connections/_field", locals: {id: "provider-#{config.id}-price-model", name: "model", label: t("connections.prices.model"), mono: true, value: retried ? retried.model : (config.default_model unless config.model_prices.any? { it.model == config.default_model }), maxlength: 200, required: true, autofocus: true, hint: t("connections.prices.model_hint"), error: price_error.(:model)}) %>
+        <%== render("connections/_field", locals: {id: "provider-#{config.id}-price-model", name: "model", label: t("connections.prices.model"), mono: true, value: retried&.model || removed&.dig("model") || (config.default_model unless config.model_prices.any? { it.model == config.default_model }), maxlength: 200, required: true, autofocus: true, hint: t("connections.prices.model_hint"), error: price_error.(:model)}) %>
         <div data-team-part="grid">
-          <%== render("connections/_field", locals: {id: "provider-#{config.id}-price-input", name: "input", label: t("connections.prices.input"), mono: true, value: retried&.typed("input"), placeholder: "0.30", inputmode: "decimal", error: price_error.(:input_micros) || price_error.(:base)}) %>
-          <%== render("connections/_field", locals: {id: "provider-#{config.id}-price-output", name: "output", label: t("connections.prices.output"), mono: true, value: retried&.typed("output"), placeholder: "1.20", inputmode: "decimal", error: price_error.(:output_micros)}) %>
+          <%== render("connections/_field", locals: {id: "provider-#{config.id}-price-input", name: "input", label: t("connections.prices.input"), mono: true, value: typed.("input"), placeholder: "0.30", inputmode: "decimal", error: price_error.(:input_micros) || price_error.(:base)}) %>
+          <%== render("connections/_field", locals: {id: "provider-#{config.id}-price-output", name: "output", label: t("connections.prices.output"), mono: true, value: typed.("output"), placeholder: "1.20", inputmode: "decimal", error: price_error.(:output_micros)}) %>
         </div>
-        <%== render("connections/_field", locals: {id: "provider-#{config.id}-price-cache-read", name: "cache_read", label: t("connections.prices.cache_read"), mono: true, value: retried&.typed("cache_read"), placeholder: "0.006", inputmode: "decimal", error: price_error.(:cache_read_micros)}) %>
+        <%== render("connections/_field", locals: {id: "provider-#{config.id}-price-cache-read", name: "cache_read", label: t("connections.prices.cache_read"), mono: true, value: typed.("cache_read"), placeholder: "0.006", inputmode: "decimal", error: price_error.(:cache_read_micros)}) %>
       </form>
+      </div>
     <% end %>
     <% footer = capture_erb do %>
       <button type="submit" form="provider-<%= config.id %>-prices-form" data-component="button" data-variant="primary"><%= t("connections.prices.save") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "provider-#{config.id}-prices", title: t("connections.prices.title", name: config.label), body:, footer:, open: open == "provider-#{config.id}-prices"}) %>
+    <%== render("components/dialog", locals: {id: "provider-#{config.id}-prices", title: t("connections.prices.title", name: config.label), body:, footer:, open: (:modal if open == "provider-#{config.id}-prices" || reopened)}) %>
 
     <% next unless config.secret %>
     <% body = capture_erb do %>
@@ -130,6 +148,6 @@
     <% footer = capture_erb do %>
       <button type="submit" form="provider-<%= config.id %>-key-form" data-component="button" data-variant="primary"><%= t("connections.providers.test_and_save") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "provider-#{config.id}-key", title: t("connections.providers.replace_key_title", name: config.label), body:, footer:, open: open == "provider-#{config.id}-key"}) %>
+    <%== render("components/dialog", locals: {id: "provider-#{config.id}-key", title: t("connections.providers.replace_key_title", name: config.label), body:, footer:, open: (:modal if open == "provider-#{config.id}-key")}) %>
   <% end %>
 <% end %>

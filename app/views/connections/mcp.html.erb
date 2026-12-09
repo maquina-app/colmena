@@ -1,4 +1,4 @@
-<%# Locals: servers, failed (the record with errors after a 422, or nil), open (dialog id). %>
+<%# Locals: servers, failed (the record with errors after a 422, or nil), open (dialog id), agents (PackageBinding.agent_names). %>
 <% owner = can?(:approve_stdio) %>
 <% manage = can?(:manage_connections) %>
 <% oauth_ready = McpAuthorization.public_base.present? %>
@@ -11,7 +11,14 @@
 <% end %>
 
 <% if servers.any?(&:oauth?) && !oauth_ready %>
-  <p data-connections-part="note"><%= t("connections.oauth.needs_public_url") %></p>
+  <p data-connections-part="note" id="oauth-needs-public-url">
+    <%= t("connections.oauth.needs_public_url") %>
+    <% if can?(:manage_instance) %>
+      <a href="/team/instance"><%= t("connections.oauth.set_public_url") %></a>
+    <% else %>
+      <%= t("connections.oauth.owner_sets_public_url") %>
+    <% end %>
+  </p>
 <% end %>
 
 <% if servers.any? %>
@@ -19,18 +26,18 @@
     <% servers.each do |server| %>
       <% variant, status_key = server.status %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <span data-row-list-part="title"><%= server.name %></span>
           <span data-row-list-part="sub" data-mono="true"><%= server.stdio? ? server.command : server.url %></span>
         </td>
         <% if server.stdio? %>
-          <td data-muted="true"><%= t("connections.mcp.access.stdio") %></td>
+          <td data-label="<%= t("connections.columns.access") %>" data-muted="true"><%= t("connections.mcp.access.stdio") %></td>
         <% elsif server.auth_kind == "bearer" %>
-          <td><%= t("connections.mcp.access.bearer") %> <span data-mono="true"><%= server.secret&.masked %></span></td>
+          <td data-label="<%= t("connections.columns.access") %>"><%= t("connections.mcp.access.bearer") %> <span data-mono="true"><%= server.secret&.masked %></span></td>
         <% elsif server.oauth? && server.connection %>
-          <td><%= t("connections.oauth.access_by", name: server.connection.connected_by.display_name) %></td>
+          <td data-label="<%= t("connections.columns.access") %>"><%= t("connections.oauth.access_by", name: server.connection.connected_by.display_name) %></td>
         <% else %>
-          <td data-muted="true"><%= t("connections.mcp.access.#{server.auth_kind}") %></td>
+          <td data-label="<%= t("connections.columns.access") %>" data-muted="true"><%= t("connections.mcp.access.#{server.auth_kind}") %></td>
         <% end %>
         <td><%== render("components/status", locals: {variant:, label: t("connections.mcp.status.#{status_key}")}) %></td>
         <td data-row-list-part="end">
@@ -46,7 +53,7 @@
             <% end %>
             <% if manage %>
               <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="mcp-<%= server.id %>-edit"><%= t("connections.edit") %></button>
-              <%== render("connections/_delete", locals: {path: "/mcp_servers/#{server.id}"}) %>
+              <%== render("connections/_delete", locals: {path: "/mcp_servers/#{server.id}", id: "mcp-#{server.id}-delete", name: server.name, kind: "mcp", agents: agents.fetch(server.id, [])}) %>
             <% end %>
           </div>
         </td>
@@ -55,7 +62,7 @@
     <% end %>
   <% end %>
   <% columns = %w[server access status].map { {label: t("connections.columns.#{it}")} } + [{label: "", end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   <% if manage %>
     <div data-team-part="more"><%== add_button %></div>
   <% end %>
@@ -65,9 +72,9 @@
 
 <% if manage %>
 <% body = capture_erb do %>
-  <form id="mcp-form" method="post" action="/mcp_servers" data-team-part="dialog-form">
+  <form id="mcp-form" method="post" action="/mcp_servers" data-team-part="dialog-form" data-controller="mcp-form" data-action="change->mcp-form#sync turbo:morph@document->mcp-form#sync">
     <%== csrf_tag("/mcp_servers") %>
-    <%== render("connections/_field", locals: {id: "mcp-name", name: "name", label: t("connections.fields.name"), mono: true, required: true, value: added&.name, pattern: "[a-z0-9][a-z0-9-]*", maxlength: 63, placeholder: "github", error: error.(added, :name)}) %>
+    <%== render("connections/_field", locals: {id: "mcp-name", name: "name", label: t("connections.fields.name"), mono: true, required: true, value: added&.name, pattern: "[a-z0-9][a-z0-9-]*", maxlength: 63, placeholder: "github", hint: t("connections.name_hint"), error: error.(added, :name)}) %>
     <%== render("connections/_select", locals: {id: "mcp-transport", name: "transport", label: t("connections.fields.transport"), options: McpServer::TRANSPORTS.map { [it, t("connections.mcp.transports.#{it}")] }, selected: added&.transport, error: error.(added, :transport)}) %>
     <%== render("connections/_field", locals: {id: "mcp-url", name: "url", label: t("connections.fields.url"), type: "url", mono: true, value: added&.url, placeholder: "https://mcp.example.com/mcp", hint: t("connections.mcp.url_hint"), error: error.(added, :url)}) %>
     <%== render("connections/_field", locals: {id: "mcp-command", name: "command", label: t("connections.fields.command"), mono: true, value: added&.command, maxlength: McpServer::MAX_COMMAND, hint: t("connections.mcp.command_hint"), error: error.(added, :command)}) %>
@@ -78,7 +85,7 @@
 <% footer = capture_erb do %>
   <button type="submit" form="mcp-form" data-component="button" data-variant="primary"><%= t("connections.mcp.save") %></button>
 <% end %>
-<%== render("components/dialog", locals: {id: "mcp-dialog", title: t("connections.mcp.add"), body:, footer:, open: open == "mcp-dialog"}) %>
+<%== render("components/dialog", locals: {id: "mcp-dialog", title: t("connections.mcp.add"), body:, footer:, open: (:modal if open == "mcp-dialog")}) %>
 
 <% servers.each do |server| %>
   <% shown = (failed&.persisted? && failed.id == server.id) ? failed : server %>
@@ -97,7 +104,7 @@
   <% footer = capture_erb do %>
     <button type="submit" form="mcp-<%= server.id %>-edit-form" data-component="button" data-variant="primary"><%= t("connections.mcp.save") %></button>
   <% end %>
-  <%== render("components/dialog", locals: {id: "mcp-#{server.id}-edit", title: t("connections.mcp.edit_title", name: server.name), body:, footer:, open: open == "mcp-#{server.id}-edit"}) %>
+  <%== render("components/dialog", locals: {id: "mcp-#{server.id}-edit", title: t("connections.mcp.edit_title", name: server.name), body:, footer:, open: (:modal if open == "mcp-#{server.id}-edit")}) %>
 
   <% if server.auth_kind == "bearer" && server.secret %>
     <% body = capture_erb do %>
@@ -110,7 +117,7 @@
     <% footer = capture_erb do %>
       <button type="submit" form="mcp-<%= server.id %>-token-form" data-component="button" data-variant="primary"><%= t("connections.mcp.replace_token") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "mcp-#{server.id}-token", title: t("connections.mcp.replace_token_title", name: server.name), body:, footer:, open: open == "mcp-#{server.id}-token"}) %>
+    <%== render("components/dialog", locals: {id: "mcp-#{server.id}-token", title: t("connections.mcp.replace_token_title", name: server.name), body:, footer:, open: (:modal if open == "mcp-#{server.id}-token")}) %>
   <% end %>
 
   <% if owner && server.stdio? && !server.stdio_approved? %>
@@ -126,7 +133,7 @@
     <% footer = capture_erb do %>
       <button type="submit" form="stdio-<%= server.id %>-form" data-component="button" data-variant="primary"><%= t("connections.stdio.allow") %></button>
     <% end %>
-    <%== render("components/dialog", locals: {id: "stdio-#{server.id}-dialog", title: t("connections.stdio.title"), body:, footer:, close_label: t("connections.stdio.deny"), open: open == "stdio-#{server.id}-dialog"}) %>
+    <%== render("components/dialog", locals: {id: "stdio-#{server.id}-dialog", title: t("connections.stdio.title"), body:, footer:, close_label: t("connections.stdio.deny"), open: (:modal if open == "stdio-#{server.id}-dialog")}) %>
   <% end %>
 <% end %>
 <% end %>

@@ -33,6 +33,7 @@ App.hash_branch("providers") do |r|
         next connections_providers_page(failed: price, open: "provider-#{config.id}-prices", status: 422) if price.errors.any?
 
         flash["notice"] = restart_notice(t("connections.notices.price_saved", model: price.model), config)
+        flash["prices"] = {"id" => config.id}
         r.redirect "/connections"
       end
 
@@ -43,6 +44,8 @@ App.hash_branch("providers") do |r|
 
         price.remove!(by: current_user)
         flash["notice"] = restart_notice(t("connections.notices.price_removed", model: price.model), config)
+        # Reopen the dialog with the removed price in the form: saving it again is the undo.
+        flash["prices"] = {"id" => config.id, "removed" => price.to_worker.merge("model" => price.model)}
         r.redirect "/connections"
       end
     end

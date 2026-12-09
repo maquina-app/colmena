@@ -7,7 +7,7 @@ App.hash_branch("secrets") do |r|
   # POST /secrets with name, value.
   r.post true do
     secret = Secret.store(name: r.params["name"].to_s, value: r.params["value"].to_s, by: current_user)
-    next connections_secrets_page(failed: secret, status: 422) unless secret.persisted?
+    next connections_secrets_page(failed: secret, open: "secret-dialog", status: 422) unless secret.persisted?
 
     flash["notice"] = t("connections.notices.secret_saved")
     r.redirect "/connections/secrets"

@@ -36,6 +36,13 @@ class PackageBinding < ActiveRecord::Base
     ids
   end
 
+  # The names of the agents with a version bound to each of targets (records of one model), by
+  # target id: those deleting it would leave unable to run (PackageVersion#bindings_complete?).
+  def self.agent_names(targets)
+    joins(package_version: :package).where(target: targets).distinct.order("packages.name")
+      .pluck(:target_id, "packages.name").group_by(&:first).transform_values { it.map(&:last) }
+  end
+
   # The form field a binding's error shows under: provider_config_id, model, mcp[<name>] or
   # secrets[<NAME>].
   def field

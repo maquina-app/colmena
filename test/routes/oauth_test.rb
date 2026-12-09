@@ -395,9 +395,9 @@ class OAuthTest < RouteTest
     sign_in_as users(:owner)
 
     {"es" => ["Sin conectar", "Conectado", "La sesión venció", ">Conectar<", ">Reconectar<", ">Volver a entrar<", "OAuth, Mario Maintainer",
-      "Para conectar servidores OAuth"],
+      "Para entrar a servidores OAuth"],
      "en" => ["Not connected", "Connected", "Sign-in expired", ">Connect<", ">Reconnect<", ">Sign in again<", "OAuth, Mario Maintainer",
-       "To connect OAuth servers"]}.each do |locale, texts|
+       "Signing in to OAuth servers"]}.each do |locale, texts|
       users(:owner).update_column(:locale, locale)
       Setting.current.update!(public_url: "https://colmena.example.mx")
       get "/connections/mcp"

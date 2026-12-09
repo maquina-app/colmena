@@ -28,6 +28,7 @@ class ConnectionsRouteTest < RouteTest
 
     assert_equal 422, last_response.status
     assert_includes last_response.body, %(id="secret-name-error")
+    assert_includes last_response.body, %(id="secret-dialog" aria-labelledby="secret-dialog-title" aria-describedby="secret-dialog-body" open data-dialog-open="modal")
     assert_includes last_response.body, %(id="secret-value" name="value" type="password" value="")
     refute_includes last_response.body, "a-value-to-keep-secret"
   end
@@ -96,7 +97,8 @@ class ConnectionsRouteTest < RouteTest
     end
     assert_equal 422, last_response.status
     assert_includes last_response.body, "El proveedor rechazó esta llave."
-    assert_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" aria-describedby="provider-dialog-body" open)
+    assert_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" aria-describedby="provider-dialog-body" open data-dialog-open="modal")
+    assert_includes last_response.body, %(<a href="/connections" aria-current="page">), "Conexiones stays marked on POST /providers"
     refute_includes last_response.body, "sk-submitted-key-zzzz"
   end
 
@@ -109,6 +111,10 @@ class ConnectionsRouteTest < RouteTest
     follow_redirect!
     assert_includes last_response.body, "Precio de deepseek-v4.1-flash guardado"
     assert_includes last_response.body, "$0.30 de entrada · $1.20 de salida · $0.006 en caché"
+    assert_includes last_response.body, %(aria-describedby="provider-#{config.id}-prices-body" open data-dialog-open="modal"), "the prices dialog stays open"
+    assert_includes last_response.body, %(data-action="price-form#fill" data-price-form-price-param="{&quot;input&quot;:&quot;0.3&quot;,)
+    get "/connections"
+    refute_includes last_response.body, %(data-dialog-open="modal"), "only once"
     users(:owner).update_column(:locale, "en")
     get "/connections"
     assert_includes last_response.body, "$0.30 in · $1.20 out · $0.006 cached"
@@ -125,6 +131,10 @@ class ConnectionsRouteTest < RouteTest
     delete "/providers/#{config.id}/prices/#{price.id}", {}, SAME_ORIGIN
     assert last_response.redirect?
     assert_equal 0, ModelPrice.count
+    follow_redirect!
+    assert_includes last_response.body, "The price for deepseek-v4.1-flash was removed. To undo it, save it"
+    assert_includes last_response.body, %(value="deepseek-v4.1-flash")
+    assert_includes last_response.body, %(value="0.006")
     delete "/providers/#{config.id}/prices/#{price.id}", {}, SAME_ORIGIN
     assert_equal 404, last_response.status
   end

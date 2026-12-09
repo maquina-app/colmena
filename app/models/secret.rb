@@ -23,7 +23,7 @@ class Secret < ActiveRecord::Base
 
   validates :scope, inclusion: {in: SCOPES}
   validates :name, presence: true, uniqueness: {scope: :scope}
-  validates :name, format: {with: NAME_FORMAT}, allow_blank: true, if: -> { scope == "package" }
+  validates :name, format: {with: NAME_FORMAT, message: :name_format}, allow_blank: true, if: -> { scope == "package" }
   validates :value, presence: true, length: {maximum: MAX_VALUE}
 
   before_validation :remember_last_four
