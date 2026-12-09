@@ -480,6 +480,10 @@ class PackageVersion < ActiveRecord::Base
   # A second person said no (#decline!): it never activates. Its status stays intake's verdict.
   def declined? = declined_at.present?
 
+  # Gives its version number to a new upload of other bytes (Intake::Pipeline#identify): rejected,
+  # or declined before it ever ran, so a fixed package keeps its number.
+  def number_releasable? = rejected? || (declined? && activated_at.nil?)
+
   # POST /agents/:name/declines: `by` declines this version instead of approving it, under the
   # same rule (#approvable_by?), with an optional reason (encrypted) and a package.declined event.
   # Checked and claimed inside the transaction (BEGIN IMMEDIATE), so an approval and a decline at
