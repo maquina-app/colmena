@@ -219,14 +219,16 @@ module Colmena
         end
       end
 
-      # The error's class only, since its message may carry anything; an MCP server the run
-      # couldn't sign in to or start (McpUnavailable, also as a cause) is named by its message.
+      # An MCP server the run couldn't sign in to or start (McpUnavailable, also as a cause) is
+      # named by its message. Any other error is its class and its message ("Pkg::Failed: /x
+      # answered HTTP 401"), without bound credentials, redacted like a tool's summary and cut to one line of SUMMARY
+      # characters, so the run page can say what went wrong; the bare class when it has none.
       def fail(error)
         return result("cancelled") if cancelled?
 
         unavailable = error
         unavailable = unavailable.cause until unavailable.nil? || unavailable.is_a?(McpUnavailable)
-        result("failed", error: unavailable ? redactor.redact(unavailable.message[0, SUMMARY]) : error.class.name)
+        result("failed", error: unavailable ? redactor.redact(unavailable.message[0, SUMMARY]) : described(error))
       end
 
       def result(status, result: nil, error: nil)
@@ -252,6 +254,15 @@ module Colmena
       end
 
       private
+
+      # Every bound credential comes out first (the redactor knows only patterns and personal data),
+      # then format characters (bidi overrides, zero-width) go with the line breaks.
+      def described(error)
+        name = error.class.name
+        message = Configuration.credentials(Runtime.settings).reduce(error.message.to_s) { |text, value| text.gsub(value, "[secret]") }
+        message = redactor.redact(message).gsub(/[\s\p{Cc}\p{Cf}]+/, " ").strip[0, SUMMARY]
+        (message.empty? || message == name) ? name : "#{name}: #{message}"
+      end
 
       # What the person decides on. Unlike other events it carries real values (restored), for the
       # Inbox only: the host stores it encrypted and shows it to those who can decide.

@@ -124,7 +124,7 @@ class TokenBridgeTest < Minitest::Test
       Colmena::Worker::Run.new("run_#{index}", outbox:).fail(error)
     end
 
-    assert_equal ["mcp linear: #{"x" * 188}", "mcp linear: sign-in expired", "RuntimeError"], lines.all.map { it["error"] }
+    assert_equal ["mcp linear: #{"x" * 188}", "mcp linear: sign-in expired", "RuntimeError: <EMAIL_1>"], lines.all.map { it["error"] }
   end
 
   def test_a_stdio_server_that_cannot_start_fails_naming_it
