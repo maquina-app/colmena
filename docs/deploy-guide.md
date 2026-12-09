@@ -25,6 +25,7 @@ Edit `config/deploy.yml` and replace the placeholders:
 - `registry.username`.
 - `env.clear.COLMENA_HOSTS`: the host names the app answers on, comma-separated. Usually the same as `proxy.host`. Boot refuses to start in production without it, and any other `Host` gets a blank 403, logged as `event=host.refused`.
 - `env.clear.COLMENA_MAIL_FROM`: the sender of notification emails.
+- `env.clear.COLMENA_TRUSTED_PROXIES`: the network kamal-proxy reaches the app from. See [Client addresses](#client-addresses).
 
 The database and uploaded packages live on the `colmena_storage` volume at `/colmena/storage`; nightly backups go to `colmena_backups` at `/colmena/backups`.
 
@@ -59,6 +60,20 @@ Without it, Colmena sends no email; Slack and Teams notifications still work.
 - Every response carries `Strict-Transport-Security` and a content security policy with `upgrade-insecure-requests`, so the browser sends form posts and their redirects to `https://`. Over plain HTTP the browser stays on the form after you submit it. The setup and sign-in pages say Colmena must be served over HTTPS, and `/setup` and invitation links create nothing until a request arrives over HTTPS (the scheme as Rack reads it, `X-Forwarded-Proto` included), so the setup token and invitation stay unused.
 
 If TLS ends at a load balancer in front of the server instead, make sure it forwards the original `Host` header.
+
+## Client addresses
+
+Every per-IP limit (sign-in, codes, password resets, uploads, webhooks) and the address in Account → Sessions use the client's address. Colmena takes it from `X-Forwarded-For` only when the request comes from an address in `COLMENA_TRUSTED_PROXIES` (comma-separated CIDRs, default loopback: `127.0.0.0/8` and `::1`). The `Forwarded:` header is never read. From any other address, the address the connection came from is the client.
+
+Under Kamal, kamal-proxy runs in its own container and reaches the app over Docker's `kamal` network, so the app sees the proxy's address on that network, not loopback. Set `COLMENA_TRUSTED_PROXIES` to that network's subnet. Docker picks the subnet when it creates the network, so look it up on the server rather than assuming it:
+
+    docker network inspect kamal --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'
+
+`config/deploy.yml` ships `172.18.0.0/16`, a common value, as a placeholder. Trust only that network: any container on it can name any client. Keep other services off it, or list just the proxy's address.
+
+A wrong or missing value fails safe but blunt. Nobody can forge an address, but every person then shares the proxy's address, so ten failed sign-ins from anyone lock everyone out for three minutes. After the first deploy, sign in and check Account → Sessions: it should show your public address, not a `172.x` one. If it doesn't, also check that kamal-proxy sets `X-Forwarded-For` in your version: Colmena reads the last address in that header that isn't a trusted proxy.
+
+If another proxy or load balancer sits in front of kamal-proxy, add its addresses too, or every client appears as that proxy. Boot refuses a value that isn't a list of addresses or CIDRs.
 
 ## First deploy
 

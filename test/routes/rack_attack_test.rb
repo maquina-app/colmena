@@ -126,14 +126,34 @@ class RackAttackTest < RouteTest
     assert_equal 429, last_response.status
   end
 
+  test "a peer outside COLMENA_TRUSTED_PROXIES can't name another client to step around a limit" do
+    10.times do |i|
+      sign_in("user#{i}@example.com", ip: "172.18.0.2", forged: {"HTTP_FORWARDED" => "for=198.51.100.#{i}", "HTTP_X_FORWARDED_FOR" => "203.0.113.#{i}"})
+    end
+    refute_equal 429, last_response.status
+
+    sign_in("user10@example.com", ip: "172.18.0.2", forged: {"HTTP_FORWARDED" => "for=198.51.100.99", "HTTP_X_FORWARDED_FOR" => "203.0.113.99"})
+    assert_equal 429, last_response.status
+    keys = Rack::Attack.cache.store.instance_variable_get(:@data).keys
+    assert keys.any? { it.include?("logins/ip:172.18.0.2") }
+    refute keys.any? { it.match?(/198\.51\.100|203\.0\.113/) }
+  end
+
+  test "a trusted proxy's X-Forwarded-For names the client the throttle counts" do
+    sign_in("maria@example.com", ip: "127.0.0.1", forged: {"HTTP_X_FORWARDED_FOR" => "203.0.113.50"})
+
+    keys = Rack::Attack.cache.store.instance_variable_get(:@data).keys
+    assert keys.any? { it.include?("logins/ip:203.0.113.50") }
+  end
+
   private
 
   def forgot(email, ip: "198.51.100.7")
     post "/password/reset", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin"}
   end
 
-  def sign_in(email, ip: "198.51.100.7")
-    post "/session", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin"}
+  def sign_in(email, ip: "198.51.100.7", forged: {})
+    post "/session", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin", **forged}
   end
 
   test "the 61st post to one webhook in a minute is throttled" do

@@ -25,7 +25,8 @@ module AuthHelper
 
   # Production reached without TLS: HSTS and upgrade-insecure-requests send every redirect after
   # a form to https://, and the browser drops the Secure session cookie, so no form can finish.
-  # Behind a proxy that ends TLS, Rack reads the scheme from X-Forwarded-Proto or Forwarded.
+  # Behind a proxy that ends TLS, Rack reads the scheme from X-Forwarded-Proto (never Forwarded:,
+  # Colmena::TrustedProxies).
   # Anyone can send that header, so this only ever refuses: it must never grant a permission,
   # set a cookie or pick a redirect. Tests set env["colmena.production"] (no header reaches it).
   def plain_http? = env.fetch("colmena.production") { Colmena.production? } && !request.ssl?

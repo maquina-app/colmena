@@ -29,6 +29,10 @@ env:
     COLMENA_DB: /colmena/storage/colmena.sqlite3
     COLMENA_HOSTS: colmena.example.com
     COLMENA_MAIL_FROM: colmena@colmena.example.com
+    # The network kamal-proxy reaches the app from: only it may name the client in X-Forwarded-For.
+    # Placeholder: confirm with `docker network inspect kamal` on the server (deploy guide,
+    # "Client addresses"). Unset, every client shares the proxy's address in per-IP limits.
+    COLMENA_TRUSTED_PROXIES: 172.18.0.0/16
     # Nightly archives (03:00 owner time, the last 7 kept): database and packages, never the key.
     COLMENA_BACKUPS: /colmena/backups
     # Set when the litestream accessory below is enabled, so Doctor reports it.
