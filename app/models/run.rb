@@ -30,7 +30,7 @@ class Run < ActiveRecord::Base
 
   # The 7-day lede: runs, failed (failed and interrupted), cost in micros, and whether a model
   # call in them had no price (#unpriced?).
-  Summary = Data.define(:count, :failed, :cost_micros, :unpriced) do
+  Summary = Data.define(:count, :failed, :interrupted, :cost_micros, :unpriced) do
     def unpriced? = unpriced
   end
 
@@ -125,13 +125,14 @@ class Run < ActiveRecord::Base
   # One aggregate query over the last SUMMARY_DAYS days.
   def self.summary(now: Time.current)
     window = where(created_at: (now - SUMMARY_DAYS.days)..)
-    count, failed, cost = window.pick(
+    count, failed, interrupted, cost = window.pick(
       Arel.sql("COUNT(*)"),
-      Arel.sql("COALESCE(SUM(CASE WHEN status IN ('failed', 'interrupted') THEN 1 ELSE 0 END), 0)"),
+      Arel.sql("COALESCE(SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END), 0)"),
+      Arel.sql("COALESCE(SUM(CASE WHEN status = 'interrupted' THEN 1 ELSE 0 END), 0)"),
       Arel.sql("COALESCE(SUM(cost_micros), 0)")
     )
     unpriced = UsageRecord.where(run_id: window.select(:id), cost_micros: nil).exists?
-    Summary.new(count: count.to_i, failed: failed.to_i, cost_micros: cost.to_i, unpriced:)
+    Summary.new(count: count.to_i, failed: failed.to_i, interrupted: interrupted.to_i, cost_micros: cost.to_i, unpriced:)
   end
 
   # Text typed into the Run now dialog → [payload, nil], or [nil, error key] (runs.input_errors.*)

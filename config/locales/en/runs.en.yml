@@ -53,6 +53,10 @@ en:
       failed:
         one: "1 failed"
         other: "%{count} failed"
+      interrupted:
+        one: "1 interrupted"
+        other: "%{count} interrupted"
+      failed_and_interrupted: "%{failed}, %{interrupted}"
       columns:
         id: "ID"
         status: "Status"
@@ -82,7 +86,9 @@ en:
       older: "Older"
       empty_title: "No runs yet"
       empty_body: "Run an agent from its page."
+      empty_filtered_title: "No runs match"
       empty_filtered: "No run matches these filters."
+      clear_filters: "Clear filters"
     tabs:
       steps: "Steps"
       conversation: "Conversation"

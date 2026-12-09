@@ -132,6 +132,25 @@ class RunsRouteTest < RouteTest
     refute_includes last_response.body, %(data-runs-part="row-action"), "a viewer can't retry"
   end
 
+  test "the lede counts failed and interrupted runs apart, as the filter does, and a filter that finds nothing offers a way out" do
+    failed = failed_run
+    interrupted = queued
+    Run.claim(interrupted.id)
+    interrupted.reload.finish!("interrupted")
+    owner = users(:owner)
+    {"es" => ["1 falló, 1 interrumpida", "Ninguna ejecución coincide", "Quitar filtros"],
+     "en" => ["1 failed, 1 interrupted", "No runs match", "Clear filters"]}.each do |locale, (counts, title, clear)|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs"
+      assert_includes last_response.body, counts, locale
+      get "/runs", {"status" => "cancelled"}
+      assert_includes last_response.body, title, locale
+      assert_includes last_response.body, %(<a href="/runs" data-component="button" data-variant="outline">#{clear}</a>), locale
+    end
+    assert failed
+  end
+
   test "filters by status, agent and source" do
     first = queued
     failed = failed_run

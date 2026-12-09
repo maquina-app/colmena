@@ -53,6 +53,10 @@ es:
       failed:
         one: "1 falló"
         other: "%{count} fallaron"
+      interrupted:
+        one: "1 interrumpida"
+        other: "%{count} interrumpidas"
+      failed_and_interrupted: "%{failed}, %{interrupted}"
       columns:
         id: "ID"
         status: "Estado"
@@ -82,7 +86,9 @@ es:
       older: "Anteriores"
       empty_title: "Todavía no hay ejecuciones"
       empty_body: "Ejecuta un agente desde su página."
+      empty_filtered_title: "Ninguna ejecución coincide"
       empty_filtered: "Ninguna ejecución coincide con estos filtros."
+      clear_filters: "Quitar filtros"
     tabs:
       steps: "Pasos"
       conversation: "Conversación"

@@ -98,7 +98,9 @@ module RunsHelper
   # The 7-day lede for Run::Summary, its cost read the same way.
   def runs_lede(summary)
     runs = t("runs.index.runs", count: summary.count)
+    # Counted as the status filter counts: "3 fallaron, 1 interrumpida", not one sum of both.
     failed = t("runs.index.failed", count: summary.failed)
+    failed = t("runs.index.failed_and_interrupted", failed:, interrupted: t("runs.index.interrupted", count: summary.interrupted)) if summary.interrupted.positive?
     if summary.unpriced? && summary.cost_micros.zero? then t("runs.index.lede_no_price", runs:, failed:)
     else t("runs.index.lede", runs:, failed:, cost: priced_cost(summary.cost_micros, unpriced: summary.unpriced?))
     end

@@ -80,7 +80,8 @@
     <% end %>
   </nav>
 <% elsif filters.values.any? %>
-  <%== render("components/empty", locals: {title: t("runs.index.empty_title"), body: t("runs.index.empty_filtered")}) %>
+  <%== render("components/empty", locals: {title: t("runs.index.empty_filtered_title"), body: t("runs.index.empty_filtered"),
+                                          action: render("components/button", locals: {label: t("runs.index.clear_filters"), variant: "outline", href: "/runs"})}) %>
 <% else %>
   <%== render("components/empty", locals: {title: t("runs.index.empty_title"), body: t("runs.index.empty_body")}) %>
 <% end %>
