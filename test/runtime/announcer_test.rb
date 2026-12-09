@@ -50,6 +50,27 @@ class AnnouncerTest < ColmenaTest
     assert_equal [triggers(:daily_refunds).id], announced
   end
 
+  test "a failed run is announced only when Avisos asks, and not past its trigger's failing streak" do
+    announced = []
+    on = false
+    announcer = Runtime::Announcer.new(failure_notifier: ->(run) { announced << run.id }, failures_on: -> { on })
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    run.update_columns(status: "failed", finished_at: Time.current)
+
+    refute announcer.run_failed(run.id), "off by default"
+    on = true
+    assert announcer.run_failed(run.id)
+    refute announcer.run_failed(0)
+
+    trigger = triggers(:daily_refunds)
+    run.update_column(:trigger_id, trigger.id)
+    trigger.update_column(:consecutive_failures, Trigger::FAILING_AT)
+    refute announcer.run_failed(run.id), "the trigger's announcement covers it"
+    trigger.update_column(:consecutive_failures, 1)
+    assert announcer.run_failed(run.id)
+    assert_equal [run.id, run.id], announced
+  end
+
   test "a trigger whose deliveries keep failing is announced" do
     announced = []
     broadcaster = Colmena::Broadcaster.new

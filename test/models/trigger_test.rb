@@ -54,7 +54,8 @@ class TriggerTest < ColmenaTest
     assert_equal %w[failed failing], daily.status
     runs[3].reload.finish!("failed", broadcaster:)
 
-    assert_equal [["notifications", {trigger_failing: daily.id}]], published.select { it.first == "notifications" }
+    assert_equal [{trigger_failing: daily.id}], published.select { it.first == "notifications" }.map(&:last).select { it.key?(:trigger_failing) }
+    assert_equal runs.map { {run_failed: it.id} }, published.select { it.first == "notifications" }.map(&:last).select { it.key?(:run_failed) }
     assert_equal 4, daily.reload.consecutive_failures
 
     done = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: nil, trigger: daily)

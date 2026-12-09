@@ -317,6 +317,7 @@ class Run < ActiveRecord::Base
     broadcaster.publish("runs", {run_id: id})
     broadcaster.publish("inbox", {finished: id})
     count_for_trigger(status, broadcaster:) if trigger_id
+    broadcaster.publish("notifications", {run_failed: id}) if %w[failed interrupted].include?(status)
     broadcaster.publish("deliveries", {run_id: id}) if finished == :delivering
     true
   end

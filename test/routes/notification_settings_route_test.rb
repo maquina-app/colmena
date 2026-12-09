@@ -5,8 +5,8 @@ require "test_helper"
 class NotificationSettingsRouteTest < RouteTest
   test "owner sees the avisos tab in es and en" do
     owner = users(:owner)
-    {"es" => ["Avisos", "Recordar si nadie decide en", "Configura COLMENA_SMTP_URL en el servidor"],
-     "en" => ["Notifications", "Remind again if nobody decides within", "Set COLMENA_SMTP_URL on the server"]}.each do |locale, texts|
+    {"es" => ["Avisos", "Recordar si nadie decide en", "Configura COLMENA_SMTP_URL en el servidor", "Avisar también cuando una ejecución falla"],
+     "en" => ["Notifications", "Remind again if nobody decides within", "Set COLMENA_SMTP_URL on the server", "Also tell the team when a run fails"]}.each do |locale, texts|
       owner.update_column(:locale, locale)
       sign_in_as owner
       get "/team/notifications"
@@ -26,6 +26,15 @@ class NotificationSettingsRouteTest < RouteTest
     assert_equal ["notifications.updated", {"changed" => ["reminder_minutes"]}], AuditEvent.last.values_at(:action, :data)
     follow_redirect!
     assert_includes last_response.body, "Guardado"
+  end
+
+  test "the owner turns failure notices on and off" do
+    sign_in_as users(:owner)
+    patch "/notification_settings", {"notify_failures" => "1", "reminder_minutes" => ""}, SAME_ORIGIN
+    assert NotificationSetting.current.notify_failures?
+    assert_equal ["notify_failures"], AuditEvent.last.data["changed"]
+    patch "/notification_settings", {"notify_failures" => "0", "reminder_minutes" => ""}, SAME_ORIGIN
+    refute NotificationSetting.current.notify_failures?
   end
 
   test "invalid is 422 with the error inline" do

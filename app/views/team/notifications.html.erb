@@ -51,6 +51,15 @@
     <% end %>
   <% end %>
 
+  <div data-component="field">
+    <input type="hidden" name="notify_failures" value="0">
+    <label data-agents-part="choice">
+      <input type="checkbox" name="notify_failures" value="1" aria-describedby="notify-failures-hint"<% if setting.notify_failures? %> checked<% end %>>
+      <span><%= t("notifications.page.failures") %></span>
+    </label>
+    <p data-field-part="hint" id="notify-failures-hint"><%= t("notifications.page.failures_hint", count: Trigger::FAILING_AT) %></p>
+  </div>
+
   <% error = errors[:reminder_minutes].first %>
   <% control = capture_erb do %>
     <select data-component="select" id="notify-reminder" name="reminder_minutes" data-team-part="narrow"<% if error %> aria-invalid="true" aria-describedby="notify-reminder-error"<% end %>>
