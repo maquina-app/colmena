@@ -49,6 +49,8 @@
         <td data-agents-part="nowrap">
           <% if trigger.failing? %>
             <a href="<%= trigger_runs_path(trigger, status: "failed") %>" data-triggers-part="status-link"><%== render("components/status", locals: {variant:, label:}) %></a>
+          <% elsif trigger.status.last == "delivery_failing" && can?(:manage_triggers) %>
+            <a href="/triggers/<%= trigger.id %>/edit#trigger-delivery" data-triggers-part="status-link"><%== render("components/status", locals: {variant:, label:}) %></a>
           <% else %>
             <%== render("components/status", locals: {variant:, label:}) %>
           <% end %>

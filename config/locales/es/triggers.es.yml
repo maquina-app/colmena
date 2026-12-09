@@ -18,6 +18,7 @@ es:
     status:
       on_state: "Activo"
       paused: "En pausa"
+      delivery_failing: "Sus envíos fallan"
       failing:
         one: "1 falla"
         other: "%{count} fallas seguidas"
@@ -183,4 +184,6 @@ es:
         secret: "Secreto de envío"
         replace_secret: "Reemplazar secreto"
         secret_once: "Copia el secreto de envío ahora: no se volverá a mostrar"
-        failing: "Los últimos 3 envíos fallaron"
+        failing: "Los últimos %{count} envíos fallaron"
+        last_failure: "El último, %{time}: %{reason}."
+        answered: "el receptor respondió %{status}"

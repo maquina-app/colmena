@@ -153,6 +153,7 @@ class Trigger < ActiveRecord::Base
   def status
     if paused? then %w[off paused]
     elsif failing? then %w[failed failing]
+    elsif delivery_url.present? && delivery_failing? then %w[failed delivery_failing]
     else %w[done on_state]
     end
   end
@@ -334,6 +335,9 @@ class Trigger < ActiveRecord::Base
     run = deliveries.where(status: "accepted").where.not(run_id: nil).first&.run
     run unless run.nil? || run.purged?
   end
+
+  # The newest output delivery that failed for good: what "Send outputs to" says went wrong.
+  def last_failed_delivery = OutputDelivery.where(trigger_id: id, status: "failed").order(id: :desc).first
 
   # The newest RUNS_SHOWN runs it started, for the edit page's side panel.
   def recent_runs = runs.order(created_at: :desc, id: :desc).limit(RUNS_SHOWN)

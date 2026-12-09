@@ -18,6 +18,7 @@ en:
     status:
       on_state: "On"
       paused: "Paused"
+      delivery_failing: "Outputs failing"
       failing:
         one: "1 failure"
         other: "%{count} failures in a row"
@@ -183,4 +184,6 @@ en:
         secret: "Delivery secret"
         replace_secret: "Replace secret"
         secret_once: "Copy the delivery secret now: it won't be shown again"
-        failing: "The last 3 deliveries failed"
+        failing: "The last %{count} deliveries failed"
+        last_failure: "The last one, %{time}: %{reason}."
+        answered: "the receiver answered %{status}"
