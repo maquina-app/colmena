@@ -37,6 +37,13 @@ class Delivery < ActiveRecord::Base
   end
 
   # Each trigger's newest delivery, by trigger id (one indexed query for the list).
+  # The ids of `triggers` whose newest accepted delivery has a run with its input still there: what
+  # Run now can replay (Trigger#last_delivered_run, for a whole list in two queries).
+  def self.replayable_trigger_ids(triggers)
+    newest = where(trigger_id: triggers.map(&:id), status: "accepted").where.not(run_id: nil).group(:trigger_id).select("MAX(id)")
+    where(id: newest).joins(:run).where(runs: {content_purged_at: nil}).pluck(:trigger_id).to_set
+  end
+
   def self.latest_for(triggers) = where(id: where(trigger_id: triggers.map(&:id)).group(:trigger_id).select("MAX(id)")).index_by(&:trigger_id)
 
   # The status dot's variant (nil: a muted word, for duplicates).

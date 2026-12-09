@@ -38,7 +38,8 @@
     <input type="hidden" name="trigger" value="<%= filters[:trigger] %>">
     <p data-runs-part="scope">
       <span><%= t("runs.index.filters.trigger_only", name: filters[:trigger]) %></span>
-      <a href="/runs?<%= Rack::Utils.build_query(filters.except(:trigger).compact) %>"><%= t("runs.index.filters.all_triggers") %></a>
+      <% rest = Rack::Utils.build_query(filters.except(:trigger).compact) %>
+      <a href="<%= rest.empty? ? "/runs" : "/runs?#{rest}" %>"><%= t("runs.index.filters.all_triggers") %></a>
     </p>
   <% end %>
   <noscript><%== render("components/button", locals: {label: t("runs.index.filters.apply"), type: "submit", size: "sm"}) %></noscript>

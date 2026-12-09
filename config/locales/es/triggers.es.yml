@@ -101,6 +101,10 @@ es:
       none: "Todavía no ha iniciado ninguna ejecución."
       all: "Ver todas sus ejecuciones"
       failed: "Ver las que fallaron"
+      columns:
+        started: "Inició"
+        status: "Estado"
+        run: "Ejecución"
     deliveries:
       title: "Entregas recientes"
       none: "Aún no llega ninguna entrega."

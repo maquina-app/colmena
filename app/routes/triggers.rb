@@ -10,7 +10,7 @@ App.hash_branch("triggers") do |r|
   # GET /triggers.
   r.get(true) do
     triggers = Trigger.includes(:package).order(:name).limit(Trigger::PER_PAGE).to_a
-    view "triggers/index", locals: {triggers:, last_deliveries: Delivery.latest_for(triggers)}
+    view "triggers/index", locals: {triggers:, last_deliveries: Delivery.latest_for(triggers), replayable: Delivery.replayable_trigger_ids(triggers)}
   end
 
   # POST /triggers.

@@ -59,11 +59,18 @@ class TriggerPagesTest < RouteTest
     assert_includes last_response.body, run.label
     assert_includes last_response.body, %(href="/runs?trigger=daily-refunds">Ver todas sus ejecuciones)
 
+    users(:maintainer).update_column(:runs_seen_at, 1.hour.ago)
+    seen = users(:maintainer).reload.runs_seen_at
     get "/runs?trigger=daily-refunds"
+    assert_equal seen, users(:maintainer).reload.runs_seen_at, "one trigger's runs don't clear the top bar's count"
     assert_includes last_response.body, "Solo del disparador daily-refunds"
+    assert_includes last_response.body, %(<a href="/runs">Ver todas</a>)
     assert_includes last_response.body, %(<input type="hidden" name="trigger" value="daily-refunds">)
     assert_includes last_response.body, %(href="/runs/#{run.id}")
     refute_includes last_response.body, %(href="/runs/#{other.id}")
+
+    get "/runs?trigger=%3Cb%3E"
+    refute_includes last_response.body, "Solo del disparador", "not a trigger name: ignored"
   end
 
   test "Run now says replay on a webhook and waits for a delivery; a zone unlike yours is named" do
@@ -75,6 +82,10 @@ class TriggerPagesTest < RouteTest
 
     run = Run.start!(version: package_versions(:triage_140), payload: {"issue" => "LIN-1"}, started_by: nil, source: "webhook", trigger: triggers(:linear_issues))
     triggers(:linear_issues).deliveries.create!(delivery_id: "d-1", status: "accepted", run:, received_at: Time.current)
+    assert_equal Set[triggers(:linear_issues).id], Delivery.replayable_trigger_ids(Trigger.all)
+    run.update_column(:content_purged_at, Time.current)
+    assert_empty Delivery.replayable_trigger_ids(Trigger.all), "a purged input can't be replayed"
+    run.update_column(:content_purged_at, nil)
     triggers(:daily_refunds).update_column(:time_zone, "Asia/Tokyo")
     get "/triggers"
     body = last_response.body

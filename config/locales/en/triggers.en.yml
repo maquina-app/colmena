@@ -101,6 +101,10 @@ en:
       none: "It hasn't started a run yet."
       all: "See all its runs"
       failed: "See the failed ones"
+      columns:
+        started: "Started"
+        status: "Status"
+        run: "Run"
     deliveries:
       title: "Recent deliveries"
       none: "No deliveries yet."

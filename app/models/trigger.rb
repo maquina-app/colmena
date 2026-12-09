@@ -54,6 +54,7 @@ class Trigger < ActiveRecord::Base
   belongs_to :paused_by, class_name: "User", optional: true
   has_many :deliveries, -> { order(id: :desc) }, dependent: :delete_all
   has_many :runs, dependent: nil # runs.trigger_id is nullified by its foreign key
+  has_many :output_deliveries, dependent: nil # nullified by its foreign key, like runs
 
   # serialize first: encryption wraps the JSON text, as on Run#payload.
   serialize :input, coder: JSON
@@ -142,6 +143,9 @@ class Trigger < ActiveRecord::Base
   # The last DELIVERY_FAILING_AT deliveries to the "Send outputs to" URL all failed.
   def delivery_failing? = consecutive_delivery_failures >= DELIVERY_FAILING_AT
 
+  # It still has a URL to send to, and the last deliveries there failed: what the list shows.
+  def outputs_failing? = delivery_url.present? && delivery_failing?
+
   def pasted_secret? = PASTED.include?(verifier)
 
   # Its secret is a token sent as is, not a key that signs.
@@ -153,7 +157,7 @@ class Trigger < ActiveRecord::Base
   def status
     if paused? then %w[off paused]
     elsif failing? then %w[failed failing]
-    elsif delivery_url.present? && delivery_failing? then %w[failed delivery_failing]
+    elsif outputs_failing? then %w[failed delivery_failing]
     else %w[done on_state]
     end
   end
@@ -337,7 +341,7 @@ class Trigger < ActiveRecord::Base
   end
 
   # The newest output delivery that failed for good: what "Send outputs to" says went wrong.
-  def last_failed_delivery = OutputDelivery.where(trigger_id: id, status: "failed").order(id: :desc).first
+  def last_failed_delivery = output_deliveries.where(status: "failed").order(id: :desc).first
 
   # The newest RUNS_SHOWN runs it started, for the edit page's side panel.
   def recent_runs = runs.order(created_at: :desc, id: :desc).limit(RUNS_SHOWN)

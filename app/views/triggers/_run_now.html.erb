@@ -1,6 +1,8 @@
 <%# Run now: a schedule runs with its input; a webhook replays its last accepted delivery, so it
-    says so, and isn't offered until there is one. Locals: trigger, variant. %>
-<% if can?(:run) && (trigger.schedule? || trigger.last_delivered_run) %>
+    says so, and isn't offered until there is one. Locals: trigger, variant, replayable (optional:
+    the list's batched answer; otherwise asked of the trigger). %>
+<% replayable = locals.key?(:replayable) ? locals[:replayable] : trigger.webhook? && trigger.last_delivered_run.present? %>
+<% if can?(:run) && (trigger.schedule? || replayable) %>
   <form method="post" action="/triggers/<%= trigger.id %>/runs" data-agents-part="inline">
     <%== csrf_tag("/triggers/#{trigger.id}/runs") %>
     <%== render("components/button", locals: {label: t(trigger.schedule? ? "triggers.run_now" : "triggers.replay"), variant:, size: "sm", type: "submit"}) %>

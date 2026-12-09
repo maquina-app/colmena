@@ -90,10 +90,7 @@ module TriggersHelper
   def trigger_delivery_failure(trigger)
     delivery = trigger.last_failed_delivery or return
     status = delivery.last_status.to_s[0, 40]
-    reason = if status.match?(/\A\d{3}\z/) then t("triggers.form.delivery.answered", status:)
-    elsif I18n.exists?("runs.events.delivery_reasons.#{status}") then t("runs.events.delivery_reasons.#{status}")
-    else status
-    end
+    reason = status.match?(/\A\d{3}\z/) ? t("triggers.form.delivery.answered", status:) : delivery_reason(status)
     t("triggers.form.delivery.last_failure", time: format_time(delivery.updated_at), reason:)
   end
 

@@ -53,7 +53,7 @@
 
   <% if !editing || trigger.schedule? %>
     <% hidden = !trigger.schedule? %>
-    <fieldset data-kind="schedule" data-triggers-part="section" data-controller="cron-preview" data-cron-preview-url-value="/triggers/preview"<% if hidden %> hidden disabled<% end %>>
+    <fieldset data-kind="schedule" data-triggers-part="section" data-controller="cron-preview" data-cron-preview-url-value="/triggers/preview" data-cron-preview-paused-value="<%= trigger.paused? %>"<% if hidden %> hidden disabled<% end %>>
       <div data-agents-part="grid">
         <% error = errors[:cron].first %>
         <% control = capture_erb do %>
@@ -196,7 +196,7 @@
       <input data-component="input" data-mono="true" id="trigger-delivery-url" name="delivery_url"<% if first_error == :delivery_url %> autofocus<% end %> type="url" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://…" value="<%= error ? trigger.delivery_url : "" %>" aria-describedby="trigger-delivery-url-hint<% if error %> trigger-delivery-url-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
     <% end %>
     <%== render("components/field", locals: {label: t("triggers.form.delivery.url"), id: "trigger-delivery-url", body: control, hint: t("triggers.form.delivery.hint"), error:}) %>
-    <% if editing && trigger.delivery_url.present? && trigger.delivery_failing? %>
+    <% if editing && trigger.outputs_failing? %>
       <p data-triggers-part="delivery-failing">
         <%== render("components/status", locals: {variant: "failed", label: t("triggers.form.delivery.failing", count: trigger.consecutive_delivery_failures)}) %>
         <% if (failure = trigger_delivery_failure(trigger)) %>
