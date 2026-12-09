@@ -203,6 +203,25 @@ class PasswordResetRouteTest < RouteTest
     assert_equal({"via" => "email"}, AuditEvent.where(action: "password.reset_issued").last.data)
   end
 
+  test "a known address is looked up and mailed only after the response" do
+    Setting.current.update_column(:public_url, PUBLIC_URL)
+    later = []
+    queries = []
+    counting = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+    ActiveSupport::Notifications.subscribed(counting, "sql.active_record") do
+      post "/password/reset", {"email_address" => "victor@example.com"}, SAME_ORIGIN.merge("colmena.mailer" => @mailer, "colmena.later" => ->(&work) { later << work })
+    end
+
+    assert last_response.redirect?
+    assert_empty queries.grep(/email_address|password_resets/), "nothing about the address is read or written before the response"
+    assert_equal 0, PasswordReset.count
+    assert_equal 1, later.size
+
+    later.each(&:call)
+    assert_equal 1, PasswordReset.count
+    assert_equal ["victor@example.com"], @outbox.sent.sole.to
+  end
+
   # The per-email throttle (config/rack_attack.rb) reads only the form body, so the route must too.
   test "an address in the query string sends nothing" do
     Setting.current.update_column(:public_url, PUBLIC_URL)

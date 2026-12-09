@@ -45,19 +45,21 @@ App.hash_branch(:public, "password") do |r|
       view "password/new", locals: {email: password_email?(mailer, public_url)}, layout: "layouts/auth"
     end
 
-    # The same redirect and notice for a blank, unknown, removed or real address. The mail goes
-    # out in a child task after the response, so the reply doesn't wait on SMTP either.
+    # The same redirect and notice for a blank, unknown, removed or real address. The lookup, the
+    # link and the mail happen in a child task after the response (colmena.later), so a known
+    # address answers no slower than an unknown one and the reply doesn't wait on SMTP either.
     r.post true do
       next unless password_email?(mailer, public_url)
 
       # The body only, never the query string: the per-email throttle (LOGIN_EMAIL) reads the body.
       email_address = r.POST["email_address"].to_s.strip
-      user = User.active.find_by(email_address:) unless email_address.empty?
-      if user
-        message = PasswordReset.issue!(user:, by: nil, via: "email").email(base: public_url, team: team_name)
+      unless email_address.empty?
+        team = team_name
         log = env.fetch("colmena.log") { Colmena::Log.new }
-        Async do
-          mailer.deliver(**message)
+        env.fetch("colmena.later") { method(:after_response) }.call do
+          user = User.active.find_by(email_address:)
+          reset = user && PasswordReset.issue!(user:, by: nil, via: "email")
+          mailer.deliver(**reset.email(base: public_url, team:)) if reset
         rescue => error
           log.error("password.reset_mail_failed", error_class: error.class.name)
         end
@@ -75,6 +77,14 @@ class App
   # Email is offered only when the server can send it and links can be built from the public URL.
   def password_email?(mailer = env.fetch("colmena.mailer") { Colmena::Mailer.default }, public_url = Setting.current&.public_url)
     mailer.configured? && public_url.present?
+  end
+
+  # Runs work in a child task of the request's, on its own database connection, so the response
+  # goes out first. Outside a reactor (Rack::Test) there is no request task: it runs inline.
+  def after_response(&work)
+    return work.call unless Async::Task.current?
+
+    Async::Task.current.async { ActiveRecord::Base.with_connection { work.call } }
   end
 
   # With email, the page offers a new link; without it, it says who can make one.

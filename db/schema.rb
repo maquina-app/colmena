@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000070) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000071) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -267,6 +267,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000070) do
     t.datetime "claimed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "via"
     t.index ["expires_at"], name: "index_password_resets_on_expires_at"
     t.index ["token_digest"], name: "index_password_resets_on_token_digest", unique: true
     t.index ["user_id"], name: "index_password_resets_on_user_id", unique: true
