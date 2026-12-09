@@ -57,6 +57,7 @@ They are skills, not agent types: as a `subagent_type` they fail with "Agent typ
 - Every screen ships in light and dark and in es and en. Semantic utilities only; palette steps live in `application.css`.
 - **Herb's `SecurityValidator` is fatal at boot**: ERB in an attribute name or an unquoted value is a boot error. Quote every attribute value.
 - **Tailwind compiles only class names written out in full**: never interpolate one from an ERB variable.
+- A refresh morph strips a modal `<dialog>`'s `open` without `close()`, leaving it hidden in the top layer and the page inert: `application.js` closes `dialog:modal` on `turbo:before-render`, so open dialogs only with `command="show-modal"` or `showModal()`.
 - Every layout renders `<html lang="<%= I18n.locale %>">`: Turbo drops `lang` when the incoming page has none.
 - **I18n and `Time.zone` are fiber-local** (`isolation_level = :fiber`). Set them only inside the per-request `I18n.with_locale { Time.use_zone { … } }` wrapper, or locale leaks across requests on the reactor.
 - A locale key named `on`, `off`, `yes` or `no` parses as a YAML boolean and the parity test can't see it: name it `on_date` and so on.
