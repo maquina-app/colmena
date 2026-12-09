@@ -655,6 +655,13 @@
     [data-agents-part="pending-row"] [data-component="button"] { min-height: 44px; }
     [data-agents-part="choice"] { min-height: 44px; }
     [data-agents-part="choice"] input { width: 20px; height: 20px; }
+    /* A trigger's form on a phone: fields, its buttons and the kind switch at thumb size. */
+    [data-triggers-part="form"] [data-component="input"],
+    [data-triggers-part="form"] [data-component="select"] { height: 44px; }
+    [data-triggers-part="form"] [data-component="button"],
+    [data-triggers-part="foot"] [data-component="button"],
+    [data-triggers-part="switch"] button { min-height: 44px; }
+    [data-triggers-part="choice"] { min-height: 44px; }
   }
 }
 

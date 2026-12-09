@@ -17,15 +17,15 @@
     <% triggers.each do |trigger| %>
       <% variant, label = trigger_status(trigger) %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <% if can?(:manage_triggers) %>
-            <a href="/triggers/<%= trigger.id %>/edit" data-row-list-part="title"><%= trigger.name %></a>
+            <a href="/triggers/<%= trigger.id %>/edit" data-row-list-part="title" class="whitespace-nowrap"><%= trigger.name %></a>
           <% else %>
-            <span data-row-list-part="title"><%= trigger.name %></span>
+            <span data-row-list-part="title" class="whitespace-nowrap"><%= trigger.name %></span>
           <% end %>
           <span data-row-list-part="sub"><%= trigger.package.name %></span>
         </td>
-        <td>
+        <td data-label="<%= t("triggers.columns.when") %>">
           <% if trigger.schedule? %>
             <span><%= cron_words(trigger.cron) %></span>
             <span data-row-list-part="sub" data-mono="true"><%= trigger.cron %></span>
@@ -34,7 +34,7 @@
             <span data-row-list-part="sub" data-mono="true"><%= trigger_hook_path(trigger) %></span>
           <% end %>
         </td>
-        <td data-muted="true" data-agents-part="nowrap">
+        <td data-muted="true" data-agents-part="nowrap" data-label="<%= t("triggers.columns.next") %>">
           <% delivery = last_deliveries[trigger.id] %>
           <% if trigger.paused? %>
             —
@@ -68,7 +68,7 @@
     <% end %>
   <% end %>
   <% columns = %w[name when next status].map { {label: t("triggers.columns.#{it}")} } + [{label: t("triggers.columns.actions"), end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
 <% else %>
   <%== render("components/empty", locals: {title: t("triggers.empty_title"), body: t("triggers.empty_body")}) %>
 <% end %>
