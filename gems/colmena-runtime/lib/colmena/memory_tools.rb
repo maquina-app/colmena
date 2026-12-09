@@ -8,7 +8,7 @@ module Colmena
   # {"error" => …} and the run goes on; MemoryUnavailable fails the run, as it does for code.
   # Intake reserves these four names and their capabilities (NexoPack::Manifest::BUILTIN_TOOLS).
   class MemoryTool < Tool
-    KEY_RULE = "Keys are 1 to 64 characters of a-z, 0-9, _ . and -, not only dots. " \
+    KEY_RULE = "Keys are 1 to 64 characters of a-z, 0-9, _ . and -, not only dots or digits. " \
       "Never put personal data (names, emails, phone numbers) in a key."
 
     # The model sees the short name ("recall"), not ruby_llm's derived "colmena--recall".

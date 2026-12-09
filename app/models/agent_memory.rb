@@ -10,8 +10,12 @@ require "json"
 # entry makes the reader untrusted (Run#taint!).
 class AgentMemory < ActiveRecord::Base
   # Like the worker's Colmena::Memory::KEY: never only dots, which a URL path treats as a step
-  # (the key page and Delete couldn't reach "." or "..").
-  KEY = /\A(?!\.+\z)[a-z0-9_.-]{1,64}\z/
+  # (the key page and Delete couldn't reach "." or ".."), and never only digits, which is how a
+  # phone number or an account number would look (keys are stored and shown in the clear).
+  KEY = /\A(?!\.+\z)(?!\d+\z)[a-z0-9_.-]{1,64}\z/
+  # Any key the store may hold, including digit-only ones saved before KEY refused them: what the
+  # key page and Delete accept, so such an entry can still be read and removed.
+  STORED_KEY = /\A(?!\.+\z)[a-z0-9_.-]{1,64}\z/
   MAX_VALUE_BYTES = 16_384
   # Colmena's memory tools for the model (colmena-runtime's Colmena::Recall and friends) and the one
   # capability each runs with. Intake reserves the names (Intake::Reflect, and nexo_pack's own
@@ -34,6 +38,8 @@ class AgentMemory < ActiveRecord::Base
   scope :listed, -> { select(:id, :package_id, :key, :byte_size, :trusted, :written_by_run_id, :updated_at).includes(:written_by_run).order(:key) }
 
   def self.valid_key?(key) = key.is_a?(String) && key.match?(KEY)
+
+  def self.stored_key?(key) = key.is_a?(String) && key.match?(STORED_KEY)
 
   # The bytes a value counts against the limits (JSON.generate of the real value), or nil when
   # it is nil or not JSON-encodable.

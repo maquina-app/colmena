@@ -92,6 +92,17 @@ class AgentMemoryRouteTest < RouteTest
     assert_equal 1, AuditEvent.where(action: "memory.deleted").count
   end
 
+  test "a digit-only key saved before the rule still opens and deletes" do
+    legacy = AgentMemory.new(package: @package, key: "5512345678", value: "x", byte_size: 3)
+    legacy.save!(validate: false)
+    sign_in_as users(:maintainer)
+
+    get "/agents/support-triage/memory/5512345678"
+    assert_equal 200, last_response.status
+    delete "/agents/support-triage/memory/5512345678", {}, SAME_ORIGIN
+    refute AgentMemory.exists?(legacy.id)
+  end
+
   test "an owner clears the memory behind a dialog that names the agent" do
     sign_in_as users(:owner)
     get "/agents/support-triage/memory"

@@ -205,7 +205,7 @@ memory.delete("draft")                   # returns nil
 memory.keys                              # sorted Array of Strings
 ```
 
-- **Keys** match `[a-z0-9_.-]`, 1 to 64 characters, and aren't only dots (`.` and `..` are refused). Any other key raises `ArgumentError` before anything is sent. Keys are stored and logged in the clear (only values are encrypted), so never put personal data in a key: `customer.42`, not `customer.ana.perez`.
+- **Keys** match `[a-z0-9_.-]`, 1 to 64 characters, and aren't only dots (`.` and `..` are refused) or only digits (`5512345678` is refused: it reads like a phone number). Any other key raises `ArgumentError` before anything is sent. Keys are stored and logged in the clear (only values are encrypted), so never put personal data in a key: `customer.42`, not `customer.ana.perez`.
 - **Values** are JSON: a string, number, boolean, array or object, at most 16 KB encoded. `nil` raises `ArgumentError` (use `delete`), and so does anything that isn't JSON, such as a `Time` (store `time.iso8601`).
 - **Limits per agent:** 200 keys and 1 MB of values. A `put` past them raises `Colmena::MemoryFull`.
 - **Unavailable:** outside a run (when the class loads, in reflect mode, in your package's own tests), without `capabilities.memory: true`, or when Colmena doesn't answer within 15 seconds, every call raises `Colmena::MemoryUnavailable`. In tests, stand in a Hash-backed `Colmena.memory` (see `examples/daily-digest/test/test_helper.rb`).
