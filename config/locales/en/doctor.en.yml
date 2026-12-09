@@ -57,6 +57,10 @@ en:
       proxies:
         ok: "Client addresses: requests come through a trusted proxy"
         todo: "Requests from %{peer} (last %{time}) carry X-Forwarded-For, but COLMENA_TRUSTED_PROXIES doesn't include that address: every client shares it, so one person's failed sign-ins lock everyone out. Add the proxy's network (deploy guide, Client addresses) and restart"
+      tokens:
+        todo:
+          one: "1 bearer webhook token never expires: generate a new one in Triggers (/triggers) so it expires in 90 days"
+          other: "%{count} bearer webhook tokens never expire: generate a new one for each in Triggers (/triggers) so it expires in 90 days"
       isolation:
         ok: "%{name} %{version}: process, mxc on %{backend}"
         pending: "%{name} %{version}: process, its sandbox not checked yet"

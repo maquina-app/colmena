@@ -68,12 +68,14 @@ module Colmena
     # backups: the backups directory (Colmena::Backup.directory) to report on; nil leaves it out.
     # proxies: what the server saw of its proxies (Colmena::TrustedProxies, /doctor only: the CLI
     # serves no requests); nil leaves the check out.
+    # tokens: the active bearer triggers whose token never expires (Trigger.never_expiring_tokens,
+    # /doctor only), answering #count; nil leaves the check out.
     # server_command: how to run this doctor with the server's identity and capabilities (bin/colmena
     # only). Given, workers that fail only for this process's missing capabilities are to do and
     # name it; the server itself, missing them, still fails.
     def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
       sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, server_command: nil, now: Time.now, platform: RUBY_PLATFORM,
-      kernel: Etc.uname[:release], proxies: nil)
+      kernel: Etc.uname[:release], proxies: nil, tokens: nil)
       @env = env
       @connection_pool = connection_pool
       @views = views
@@ -87,9 +89,10 @@ module Colmena
       @platform = platform
       @kernel = kernel
       @proxies = proxies
+      @tokens = tokens
     end
 
-    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, kernel, *isolation, backups, proxies].compact
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, kernel, *isolation, backups, proxies, tokens].compact
 
     private
 
@@ -239,6 +242,13 @@ module Colmena
       elsif @proxies.forwarded_at
         Check.new(key: :proxies, state: :ok, params: {})
       end
+    end
+
+    # To do while an active bearer trigger keeps a token from before tokens expired: it still works,
+    # so this only nudges toward a new one. Left out when there is none.
+    def tokens
+      count = @tokens&.count.to_i
+      Check.new(key: :tokens, state: :todo, params: {count:}) if count.positive?
     end
 
     # The newest archive, read from the directory (not the database, so it reports when the

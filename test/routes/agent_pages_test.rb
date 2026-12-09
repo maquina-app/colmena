@@ -387,4 +387,24 @@ class AgentPagesTest < RouteTest
     assert_includes last_response.body, "Ya no se aprueba siempre linear.create_comment."
     refute_includes last_response.body, "Aprobadas siempre"
   end
+
+  test "the agent's page lists the input fields its active version declares as personal data" do
+    owner = users(:owner)
+    sign_in_as owner
+    get "/agents/support-triage"
+    refute_includes last_response.body, "Datos personales declarados"
+
+    version = package_versions(:triage_140)
+    version.update!(manifest: version.manifest.merge("inputs" => {"schema" => "schemas/input.json"}))
+    FileUtils.mkdir_p(version.runtime_path.join("app/schemas"))
+    File.write(version.runtime_path.join("app/schemas/input.json"), JSON.generate({"type" => "object", "properties" => {
+      "customer" => {"type" => "object", "properties" => {"name" => {"type" => "string", "x-colmena-pii" => "NAME"},
+                                                          "address" => {"type" => "string", "x-colmena-pii" => "ADDRESS"}}}
+    }}))
+    get "/agents/support-triage"
+    assert_includes last_response.body, %(<p data-agents-part="note">Datos personales declarados: customer.name, customer.address</p>)
+    owner.update_column(:locale, "en")
+    get "/agents/support-triage"
+    assert_includes last_response.body, "Declared personal data: customer.name, customer.address"
+  end
 end

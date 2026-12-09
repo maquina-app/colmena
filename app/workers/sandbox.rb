@@ -13,6 +13,14 @@ module Workers
   # version, <runtimes>/<digest> (read), its tmp and the socket directory (read and write). No
   # grant may equal or contain what Intake::Sandbox.forbidden lists (the app root, storage/
   # packages, the database's folder, .env); a policy that would is unavailable, never run.
+  #
+  # Workers share one uid, so a worker must not signal another version's worker or reach an
+  # abstract unix socket. Nothing here asks for that, because mxc has no policy setting for it:
+  # mxc 0.4.1's Landlock backend turns on LANDLOCK_SCOPE_SIGNAL and
+  # LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET by itself when the kernel has Landlock ABI 6 (Linux 6.12),
+  # and runs without them on an older kernel (MXC.backends' warnings say so; Doctor's kernel row
+  # is to do). Bubblewrap's PID and network namespaces and Seatbelt's same-sandbox signal rule
+  # cover the same ground. test/verify/worker_scope_test.rb checks it on this host's backend.
   class Sandbox < MXC::Sandbox
     MEMORY = RUBY_PLATFORM.include?("linux") ? {memory: 2 * 1024**3} : {}
     CPU_SECONDS = 3600

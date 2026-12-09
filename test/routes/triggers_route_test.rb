@@ -77,8 +77,8 @@ class TriggersRouteTest < RouteTest
     sign_in_as users(:maintainer)
     post "/triggers", schedule_params(cron: "@daily"), SAME_ORIGIN
     assert_equal 422, last_response.status
-    assert_match(/value="0" checked/, last_response.body)
-    refute_match(/value="1" checked/, last_response.body)
+    assert_match(/name="trusted_input" value="0" checked/, last_response.body)
+    refute_match(/name="trusted_input" value="1" checked/, last_response.body)
   end
 
   test "a stripe webhook without a pasted secret is 422" do
@@ -273,5 +273,86 @@ class TriggersRouteTest < RouteTest
 
     get "/triggers/preview", {"cron" => "", "tz" => "America/Mexico_City"}
     refute_includes last_response.body, "It takes five fields", "a fresh form shows no error"
+  end
+
+  test "a bearer trigger requires an Idempotency-Key unless the form turns it off" do
+    owner = users(:owner)
+    sign_in_as owner
+    get "/triggers/new"
+    assert_includes last_response.body, %(<div data-component="field" data-trigger-form-target="bearer" hidden>)
+    assert_includes last_response.body, %(name="require_idempotency_key" value="1" checked disabled)
+
+    bearer_params = {"kind" => "webhook", "name" => "ci-push", "package_id" => packages(:support_triage).id, "verifier" => "bearer", "trusted_input" => "0"}
+    post "/triggers", bearer_params, SAME_ORIGIN
+    assert Trigger.find_by!(name: "ci-push").require_idempotency_key, "on by default"
+    post "/triggers", bearer_params.merge("name" => "ci-loose", "require_idempotency_key" => "0"), SAME_ORIGIN
+    loose = Trigger.find_by!(name: "ci-loose")
+    refute loose.require_idempotency_key
+    post "/triggers", bearer_params.merge("name" => "gh-push", "verifier" => "github", "require_idempotency_key" => "1"), SAME_ORIGIN
+    refute Trigger.find_by!(name: "gh-push").require_idempotency_key, "only bearer triggers carry it"
+
+    get "/triggers/#{loose.id}/edit"
+    assert_includes last_response.body, %(<input type="checkbox" id="trigger-idempotency" name="require_idempotency_key" value="1" aria-describedby="trigger-idempotency-hint">)
+    assert_includes last_response.body, "Opcional: un ID único por entrega."
+    post "/triggers/#{loose.id}", {"name" => "ci-loose", "package_id" => loose.package_id, "trusted_input" => "0",
+                                    "require_idempotency_key" => "1", "_method" => "patch"}, SAME_ORIGIN
+    assert loose.reload.require_idempotency_key
+    assert_includes AuditEvent.where(action: "trigger.updated").last.data["changed"], "require_idempotency_key"
+    get "/triggers/#{loose.id}/edit"
+    assert_includes last_response.body, "Obligatorio: un ID único por entrega"
+    assert_includes last_response.body, "-H &quot;Idempotency-Key: $(uuidgen)&quot;"
+
+    get "/triggers/#{linear.id}/edit"
+    refute_includes last_response.body, "require_idempotency_key", "a signed trigger has no such setting"
+  end
+
+  test "a bearer token's expiry shows on the list and the page, and a new token resets it" do
+    owner = users(:owner)
+    sign_in_as owner
+    bearer = Trigger.create_from({"kind" => "webhook", "name" => "ci-push", "package_id" => packages(:support_triage).id, "verifier" => "bearer"}, by: owner)
+    expires = I18n.with_locale(:es) { I18n.l(bearer.secret_expires_at.in_time_zone(owner.time_zone), format: :short) }
+
+    get "/triggers"
+    assert_includes last_response.body, "vence #{expires}"
+    get "/triggers/#{bearer.id}/edit"
+    assert_includes last_response.body, %(<span data-runs-part="muted">vence #{expires}</span>)
+
+    bearer.update_column(:secret_expires_at, 1.day.ago)
+    get "/triggers"
+    assert_includes last_response.body, "Token vencido"
+    assert_includes last_response.body, "venció "
+
+    post "/triggers/#{bearer.id}/secret", {}, SAME_ORIGIN
+    assert_in_delta 90.days.from_now, bearer.reload.secret_expires_at, 5
+    refute bearer.secret_expired?
+    assert_nil triggers(:linear_issues).secret_expires_at, "a signing secret doesn't expire"
+  end
+
+  test "a bearer token from before expiry says it never expires until a new one is generated" do
+    owner = users(:owner)
+    sign_in_as owner
+    bearer = Trigger.create_from({"kind" => "webhook", "name" => "ci-old", "package_id" => packages(:support_triage).id, "verifier" => "bearer"}, by: owner)
+    bearer.update_column(:secret_expires_at, nil)
+    note = {es: "Este token no vence: genera uno nuevo para que venza en 90 días.", en: "This token never expires: generate a new one so it expires in 90 days."}
+
+    get "/triggers"
+    assert_includes last_response.body, "token bearer · no vence"
+    get "/triggers/#{bearer.id}/edit"
+    assert_includes last_response.body, %(<span data-runs-part="muted">#{note[:es]}</span>)
+    get "/triggers/#{triggers(:linear_issues).id}/edit"
+    refute_includes last_response.body, note[:es], "a signing secret has no expiry to nudge"
+
+    owner.update_column(:locale, "en")
+    get "/triggers"
+    assert_includes last_response.body, "bearer token · never expires"
+    refute_includes last_response.body, "Linear signature · never expires"
+    get "/triggers/#{bearer.id}/edit"
+    assert_includes last_response.body, note[:en]
+
+    post "/triggers/#{bearer.id}/secret", {}, SAME_ORIGIN
+    get "/triggers/#{bearer.id}/edit"
+    refute_includes last_response.body, note[:en]
+    get "/triggers"
+    refute_includes last_response.body, "never expires"
   end
 end

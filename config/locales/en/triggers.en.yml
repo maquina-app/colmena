@@ -21,11 +21,17 @@ en:
       on_state: "On"
       paused: "Paused"
       delivery_failing: "Outputs failing"
+      token_expired: "Token expired"
       failing:
         one: "1 failure"
         other: "%{count} failures in a row"
     when:
       webhook: "Webhook, %{signature}"
+    token:
+      expires: "expires %{time}"
+      expired: "expired %{time}"
+      never: "never expires"
+      never_note: "This token never expires: generate a new one so it expires in 90 days."
     signatures:
       colmena: "Colmena signature"
       github: "GitHub signature"
@@ -82,7 +88,8 @@ en:
           Linear-Delivery: "The delivery ID. A repeated ID starts nothing."
         bearer:
           Authorization: "Bearer and the token."
-          Idempotency-Key: "Optional: a unique ID per delivery. A repeated key starts nothing; without one every request is a new run."
+          Idempotency-Key: "Optional: a unique ID per delivery. A repeated key starts nothing; without one, the same body within 10 minutes counts as a repeat."
+      idempotency_required: "Required: a unique ID per delivery, up to 255 characters with no spaces. A repeated key starts nothing."
       body: "Body"
       body_text: "A JSON object up to 1 MB that matches the agent's input."
       wait_text: "Optional, 1 to 30 seconds: answers 200 with the run's result if it finishes in time, else 202 with its status."
@@ -90,8 +97,8 @@ en:
       answers_list:
         s202: "202: with the run ID"
         s200: "200: a repeated delivery"
-        s401: "401: a bad signature or an old timestamp"
-        s400: "400: invalid_body when the body isn't a JSON object; invalid_delivery_id when the delivery ID is missing or invalid"
+        s401: "401: a bad signature or an old timestamp; token_expired when a bearer token has expired"
+        s400: "400: invalid_body when the body isn't a JSON object; invalid_delivery_id when the delivery ID is missing or invalid; idempotency_key_required when the trigger requires an Idempotency-Key and none came"
         s413: "413: over 1 MB"
         s422: "422: the body doesn't match the input"
         s409: "409: the agent has no active version"
@@ -116,9 +123,11 @@ en:
         duplicate: "Duplicate, ignored"
         bad_signature: "Bad signature"
         expired: "Too old"
+        token_expired: "Token expired"
         too_large: "Too large"
         invalid_body: "Invalid body"
         invalid_delivery_id: "Missing or invalid delivery ID"
+        idempotency_key_required: "Missing Idempotency-Key"
         schema_mismatch: "Doesn't match the input"
         no_active_version: "No active version"
     notices:
@@ -140,6 +149,7 @@ en:
       input: "Input"
       overlap: "If still running"
       trusted_input: "Trust"
+      require_idempotency_key: "Require an Idempotency-Key"
       delivery_url: "Send outputs to"
     form:
       lede: "Start an agent on a schedule, or when another service calls a URL."
@@ -175,6 +185,8 @@ en:
       replace_generated: "The current secret stops working as soon as you make a new one."
       generate_secret: "Make a new one"
       save_secret: "Save secret"
+      idempotency: "Require an Idempotency-Key"
+      idempotency_hint: "Refuses a request without one, so a captured request can't start runs again and again. Without it, the same body within 10 minutes counts as a repeat."
       trust: "How much to trust the payload"
       trust_owner_only: "Only the owner can choose Trusted."
       trust_options:

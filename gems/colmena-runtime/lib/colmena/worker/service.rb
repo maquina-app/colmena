@@ -99,6 +99,7 @@ module Colmena
         return error("run #{run.id} is already running") unless claim(run)
 
         run.trusted = message["trusted"] != false
+        seed_personal_data(run.redactor, message["pii"])
         run.nexo_run = Nexo.config.run_store.create(workflow_class: target.name || AgentRun.name, payload:)
         run.seeded_approvals = seed_approvals(run.nexo_run, message["approvals"]) if run.trusted?
         Thread.new { perform(run) { target.execute(run.nexo_run, payload: payload.transform_keys(&:to_sym)) } }
@@ -121,6 +122,14 @@ module Colmena
             run.nexo_run = resumed if resumed.respond_to?(:status)
           end
         end
+      end
+
+      # `pii: [[value, kind], …]`: the values at the input fields the package declares as personal
+      # data (the host reads them from the payload). Each reaches the model only as a placeholder.
+      def seed_personal_data(redactor, pairs)
+        return unless pairs.is_a?(Array)
+
+        pairs.each { |pair| redactor.seed(*pair) if pair.is_a?(Array) && pair.size == 2 }
       end
 
       # Standing approvals (`approvals: {"mcp:<tool>:*" => true}`) the run starts with, so an MCP

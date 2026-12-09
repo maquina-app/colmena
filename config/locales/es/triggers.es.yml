@@ -21,11 +21,17 @@ es:
       on_state: "Activo"
       paused: "En pausa"
       delivery_failing: "Sus envíos fallan"
+      token_expired: "Token vencido"
       failing:
         one: "1 falla"
         other: "%{count} fallas seguidas"
     when:
       webhook: "Webhook, %{signature}"
+    token:
+      expires: "vence %{time}"
+      expired: "venció %{time}"
+      never: "no vence"
+      never_note: "Este token no vence: genera uno nuevo para que venza en 90 días."
     signatures:
       colmena: "firma de Colmena"
       github: "firma de GitHub"
@@ -82,7 +88,8 @@ es:
           Linear-Delivery: "El ID de la entrega. Un ID repetido no inicia nada."
         bearer:
           Authorization: "Bearer y el token."
-          Idempotency-Key: "Opcional: un ID único por entrega. Una clave repetida no inicia nada; sin ella, cada solicitud es una ejecución nueva."
+          Idempotency-Key: "Opcional: un ID único por entrega. Una clave repetida no inicia nada; sin ella, el mismo cuerpo dentro de 10 minutos cuenta como repetido."
+      idempotency_required: "Obligatorio: un ID único por entrega, de hasta 255 caracteres sin espacios. Una clave repetida no inicia nada."
       body: "Cuerpo"
       body_text: "Un objeto JSON de hasta 1 MB que coincida con la entrada del agente."
       wait_text: "Opcional, de 1 a 30 segundos: responde 200 con el resultado de la ejecución si termina a tiempo; si no, 202 con su estado."
@@ -90,8 +97,8 @@ es:
       answers_list:
         s202: "202: con el ID de la ejecución"
         s200: "200: una entrega repetida"
-        s401: "401: firma inválida o timestamp viejo"
-        s400: "400: invalid_body si el cuerpo no es un objeto JSON; invalid_delivery_id si falta el ID de entrega o es inválido"
+        s401: "401: firma inválida o timestamp viejo; token_expired si el token bearer venció"
+        s400: "400: invalid_body si el cuerpo no es un objeto JSON; invalid_delivery_id si falta el ID de entrega o es inválido; idempotency_key_required si el disparador exige Idempotency-Key y no llegó"
         s413: "413: pasa de 1 MB"
         s422: "422: el cuerpo no coincide con la entrada"
         s409: "409: el agente no tiene versión activa"
@@ -116,9 +123,11 @@ es:
         duplicate: "Duplicada, ignorada"
         bad_signature: "Firma inválida"
         expired: "Fuera de tiempo"
+        token_expired: "Token vencido"
         too_large: "Demasiado grande"
         invalid_body: "Cuerpo inválido"
         invalid_delivery_id: "Falta el ID de entrega o es inválido"
+        idempotency_key_required: "Falta Idempotency-Key"
         schema_mismatch: "No coincide con la entrada"
         no_active_version: "Sin versión activa"
     notices:
@@ -140,6 +149,7 @@ es:
       input: "Entrada"
       overlap: "Si sigue en curso"
       trusted_input: "Confianza"
+      require_idempotency_key: "Exigir Idempotency-Key"
       delivery_url: "Enviar resultados a"
     form:
       lede: "Inicia un agente en un horario o cuando otro servicio llame a una URL."
@@ -175,6 +185,8 @@ es:
       replace_generated: "El secreto actual deja de servir en cuanto generes uno nuevo."
       generate_secret: "Generar uno nuevo"
       save_secret: "Guardar secreto"
+      idempotency: "Exigir Idempotency-Key"
+      idempotency_hint: "Rechaza una solicitud sin ella, así una solicitud capturada no puede iniciar ejecuciones una y otra vez. Sin ella, el mismo cuerpo dentro de 10 minutos cuenta como repetido."
       trust: "Cuánto confiar en lo que llega"
       trust_owner_only: "Solo quien tiene el rol Administración puede elegir Confiable."
       trust_options:

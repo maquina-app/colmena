@@ -15,8 +15,9 @@ module Runtime
     POLL = 5
     BATCH = 20
 
-    # What execute needs, read before any socket call.
-    Claimed = Data.define(:id, :connection, :payload, :timeout, :trusted, :approvals)
+    # What execute needs, read before any socket call. `pii`: [[value, kind]] at the input fields
+    # the version declares as personal data (PackageVersion::PersonalData).
+    Claimed = Data.define(:id, :connection, :payload, :timeout, :trusted, :approvals, :pii)
 
     def self.default = @default ||= new
 
@@ -59,12 +60,14 @@ module Runtime
         @log.info("run.claimed", run_id: id, package_version_id: version_id)
         # Untrusted input never starts with standing approvals: every write asks (decisions.md).
         Claimed.new(id:, connection:, payload: run.payload, timeout: run.package_version.limits["timeout"], trusted: run.trusted_input,
-          approvals: run.trusted_input ? StandingApproval.approvals_for(run.package_id) : {})
+          approvals: run.trusted_input ? StandingApproval.approvals_for(run.package_id) : {},
+          pii: run.package_version.personal_data.values(run.payload, log: @log))
       end
     end
 
     def execute(claimed)
-      claimed.connection.execute(claimed.id, payload: claimed.payload, timeout: claimed.timeout, trusted: claimed.trusted, approvals: claimed.approvals)
+      claimed.connection.execute(claimed.id, payload: claimed.payload, timeout: claimed.timeout, trusted: claimed.trusted, approvals: claimed.approvals,
+        pii: claimed.pii)
     end
   end
 end

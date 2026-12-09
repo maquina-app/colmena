@@ -301,6 +301,9 @@ class PackageVersion < ActiveRecord::Base
     "/"
   end
 
+  # The input fields its schema declares as personal data (PersonalData); none without a schema.
+  def personal_data = PersonalData.new(input_schema_name && input_schema_document)
+
   # An input to show a sender: each required top-level property with a placeholder of its type
   # ("…" for a string). {} without a readable schema.
   def sample_input
@@ -849,3 +852,4 @@ class PackageVersion < ActiveRecord::Base
 end
 
 require_relative "package_version/reflected_agent"
+require_relative "package_version/personal_data"

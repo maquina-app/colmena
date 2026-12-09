@@ -6,9 +6,17 @@ module Colmena
   # Swaps personal data and credentials for numbered placeholders (<EMAIL_1>, <CARD_2>) before text
   # reaches a model or the host, and puts the real values back into tool arguments. One per run:
   # the same value always gets the same placeholder, and the mapping lives only in this object.
+  # Values the host seeds (#seed: the input fields a package declares as personal data) go first,
+  # then the patterns.
   class Redactor
     KINDS = %w[EMAIL PHONE RFC CURP CARD IBAN CLABE API_KEY IP].freeze
-    PLACEHOLDER = /<(?:#{KINDS.join("|")})_\d+>/
+    # Kinds only a seeded value has: no pattern finds a name or an address.
+    SEEDED_KINDS = %w[NAME ADDRESS ID TEXT].freeze
+    # What "x-colmena-pii" may say in an input schema (the host's PackageVersion::PersonalData::KINDS).
+    PII_KINDS = (SEEDED_KINDS + KINDS).freeze
+    # Shorter values would replace parts of ordinary words.
+    MIN_SEED = 3
+    PLACEHOLDER = /<(?:#{PII_KINDS.join("|")})_\d+>/
     TOKEN = "[A-Za-z0-9_-]"
     # Specific before general: an account number is not a card, and neither is a phone number.
     PATTERNS = [
@@ -33,7 +41,22 @@ module Colmena
       @placeholders = {}
       @values = {}
       @counts = Hash.new(0)
+      @seeds = {}
       @lock = Mutex.new
+    end
+
+    # A value to replace wherever it appears as a whole word, whatever its case, as <KIND_n>: what the
+    # host found at an input field the package declares as personal data. Ignores anything but a
+    # String of at least MIN_SEED characters and a kind in PII_KINDS. Each spelling found gets its own
+    # placeholder and restores as exactly that text, so a tool argument comes back unchanged.
+    def seed(value, kind)
+      return unless value.is_a?(String) && value.strip.length >= MIN_SEED && PII_KINDS.include?(kind)
+
+      value = value.dup.force_encoding(Encoding::UTF_8).scrub
+      @lock.synchronize do
+        @seeds[value.downcase] ||= [value, kind]
+        @seeded = nil
+      end
     end
 
     def redact(text)
@@ -42,6 +65,7 @@ module Colmena
       text = text.dup.force_encoding(Encoding::UTF_8).scrub unless text.encoding == Encoding::UTF_8 && text.valid_encoding?
       return text if text.match?(DATA_URL)
 
+      text = redact_seeded(text)
       PATTERNS.reduce(text) do |current, (kind, pattern, check)|
         current.gsub(pattern) { |match| (check.nil? || self.class.public_send(check, match)) ? placeholder(kind, match) : match }
       end
@@ -112,6 +136,31 @@ module Colmena
     end
 
     private
+
+    # One pass, so a placeholder already in the text (or just written) is never matched again; the
+    # longest seed first, so a full name wins over the given name inside it. Only whole words, so
+    # "Ana" leaves "banana" alone.
+    def redact_seeded(text)
+      pattern = seeded_pattern or return text
+
+      text.gsub(pattern) do |found|
+        next found if $~[:kept]
+
+        _, kind = @lock.synchronize { @seeds.fetch(found.downcase) { @seeds.find { |key, _| key.casecmp?(found) }&.last } }
+        kind ? placeholder(kind, found) : found
+      end
+    end
+
+    def seeded_pattern
+      @lock.synchronize do
+        return if @seeds.empty?
+
+        @seeded ||= begin
+          values = @seeds.values.map(&:first).sort_by { -it.length }.map { Regexp.escape(it) }
+          Regexp.new("(?<kept>(?-i:#{PLACEHOLDER.source}))|(?<![[:alnum:]])(?:#{values.join("|")})(?![[:alnum:]])", Regexp::IGNORECASE)
+        end
+      end
+    end
 
     def placeholder(kind, value)
       @lock.synchronize do

@@ -119,16 +119,18 @@ module Runtime
     # Runs one claimed run on the worker, in its own task: waits its turn, sends execute, then
     # waits for the result, the timeout or a cancel. A run cancelled before its turn is finished
     # here, never sent.
-    # `approvals` are the package's standing approvals ({"mcp:<tool>:*" => true}).
-    def execute(run_id, payload:, timeout:, trusted: true, approvals: {})
-      converse(run_id, self.class.execute_message(run_id, payload:, trusted:, approvals:), timeout)
+    # `approvals` are the package's standing approvals ({"mcp:<tool>:*" => true}); `pii` the
+    # personal data values to seed the run's redactor with ([[value, kind]]).
+    def execute(run_id, payload:, timeout:, trusted: true, approvals: {}, pii: [])
+      converse(run_id, self.class.execute_message(run_id, payload:, trusted:, approvals:, pii:), timeout)
     end
 
     # The execute line: `trusted` false makes the worker hold every write, shell, fetch, pay and
-    # MCP call for a person; approvals are sent only when there are any.
-    def self.execute_message(run_id, payload:, trusted: true, approvals: {})
+    # MCP call for a person; approvals and pii are sent only when there are any.
+    def self.execute_message(run_id, payload:, trusted: true, approvals: {}, pii: [])
       message = {"type" => "execute", "run_id" => run_id, "payload" => payload, "trusted" => trusted}
       message["approvals"] = approvals if approvals.present?
+      message["pii"] = pii if pii.present?
       message
     end
 

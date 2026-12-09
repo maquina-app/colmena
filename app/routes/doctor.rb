@@ -10,6 +10,6 @@ App.hash_branch("doctor") do |r|
 
   r.get true do
     view "doctor/show", locals: {checks: Colmena::Doctor.new(boot_probe: Runtime::IntakeRunner.default, workers: Runtime::Supervisors.default, backups: Colmena::Backup.directory,
-      proxies: Colmena::TrustedProxies).checks}
+      proxies: Colmena::TrustedProxies, tokens: Trigger.never_expiring_tokens).checks}
   end
 end

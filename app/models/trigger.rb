@@ -41,7 +41,11 @@ class Trigger < ActiveRecord::Base
   # A run of the trigger in one of these is still going: overlap "skip" starts nothing.
   BUSY = %w[queued running suspended cancelling].freeze
   # The editable fields recorded in trigger.updated's `changed` list.
-  EDITABLE = %w[name package_id cron time_zone input overlap trusted_input delivery_url].freeze
+  EDITABLE = %w[name package_id cron time_zone input overlap trusted_input require_idempotency_key delivery_url].freeze
+  # A bearer token signs nothing: a new or replaced one stops working after this.
+  TOKEN_LIFETIME = 90.days
+  # A bearer request without Idempotency-Key repeating an accepted body this recently is a duplicate.
+  REPEAT_WINDOW = 10.minutes
 
   # What POST /hooks/:slug answers: the HTTP status, the JSON body (nil: empty), the run it
   # started and the Delivery it recorded.
@@ -79,6 +83,9 @@ class Trigger < ActiveRecord::Base
   scope :schedule, -> { where(kind: "schedule") }
   scope :webhook, -> { where(kind: "webhook") }
   scope :active, -> { where(paused_at: nil) }
+  # Active bearer triggers whose token was made before tokens expired: they keep working, and
+  # Doctor and the trigger pages nudge toward a new one (#token_never_expires?).
+  scope :never_expiring_tokens, -> { webhook.active.where(verifier: "bearer", secret_expires_at: nil).where.not(secret_id: nil) }
 
   validates :name, presence: true, length: {maximum: MAX_NAME}, uniqueness: true
   validates :name, format: {with: NAME_FORMAT}, allow_blank: true
@@ -160,6 +167,7 @@ class Trigger < ActiveRecord::Base
   # [status variant, label key under triggers.status].
   def status
     if paused? then %w[off paused]
+    elsif secret_expired? then %w[failed token_expired]
     elsif failing? then %w[failed failing]
     elsif outputs_failing? then %w[failed delivery_failing]
     else %w[done on_state]
@@ -183,6 +191,8 @@ class Trigger < ActiveRecord::Base
       self.verifier = params["verifier"].to_s if new_record?
       self.secret_value = params["secret"].to_s if new_record?
       self.trusted_input = params["trusted_input"] == "1"
+      # On unless the form says otherwise: the field is a hidden 0 before the checkbox.
+      self.require_idempotency_key = bearer? && (params.key?("require_idempotency_key") ? params["require_idempotency_key"] == "1" : new_record?)
     end
     assign_delivery_url(params)
   end
@@ -218,20 +228,28 @@ class Trigger < ActiveRecord::Base
   end
 
   # Saves the signing secret after create (its name needs the id): generated for colmena, github
-  # and bearer (kept in #revealed_secret to show once), the pasted one for stripe and linear.
+  # and bearer (kept in #revealed_secret to show once), the pasted one for stripe and linear. A
+  # bearer token expires after TOKEN_LIFETIME.
   def store_secret!(by:)
     return unless webhook?
 
     value = pasted_secret? ? secret_value.to_s : (@revealed_secret = self.class.generate_secret)
-    update_column(:secret_id, Secret.store_for!(self, scope: "webhook", value:, by:).id)
+    update_columns(secret_id: Secret.store_for!(self, scope: "webhook", value:, by:).id, secret_expires_at: token_expiry)
   end
 
   # POST /triggers/:id/secret: a new generated value (in #revealed_secret) or the pasted one,
-  # through Secret#replace! (secret.replaced). False with errors on the secret.
+  # through Secret#replace! (secret.replaced); a new bearer token gets a new TOKEN_LIFETIME. False
+  # with errors on the secret.
   def replace_secret!(value, by:)
     value = pasted_secret? ? value.to_s : (@revealed_secret = self.class.generate_secret)
-    secret.replace!(value, by:)
+    secret.replace!(value, by:).tap { update_column(:secret_expires_at, token_expiry) if it }
   end
+
+  # Its bearer token is past secret_expires_at (tokens made before expiry existed have none).
+  def secret_expired?(now = Time.current) = secret_expires_at.present? && secret_expires_at <= now
+
+  # A bearer token made before tokens expired: it has no secret_expires_at until replaced.
+  def token_never_expires? = bearer? && secret_id.present? && secret_expires_at.nil?
 
   def self.generate_secret = "#{SECRET_PREFIX}#{SecureRandom.base58(32)}"
 
@@ -355,23 +373,28 @@ class Trigger < ActiveRecord::Base
   def recent_deliveries = deliveries.includes(:run).limit(DELIVERIES_SHOWN)
 
   # POST /hooks/:slug after the size check: verifies, records the Delivery and starts the run.
-  # The rejection order is the spec's: signature, timestamp, body and delivery id, active
-  # version, input schema, duplicate. A rejected delivery keeps status and time only.
+  # The rejection order is the spec's: signature (then a bearer token's expiry), timestamp, body
+  # and delivery id, active version, input schema, duplicate. A rejected delivery keeps status
+  # and time only. A bearer request with no Idempotency-Key (when the trigger allows that) is
+  # deduplicated on its body for REPEAT_WINDOW.
   def receive(headers:, body:, now: Time.current, broadcaster: Colmena::Broadcaster)
     check = Verifier.check(verifier, secret: secret&.value.to_s, headers:, body:, now:)
     return reject(check.problem, now:) if check.problem
+    return reject("token_expired", now:) if secret_expired?(now)
 
     payload = parse_object(body)
     delivery_id = (verifier == "stripe") ? payload&.dig("id") : check.delivery_id
     return reject("invalid_body", now:) unless payload
-    return reject("invalid_delivery_id", now:) unless Delivery.valid_sender_id?(delivery_id, required: verifier != "bearer")
+    return reject("idempotency_key_required", now:) if delivery_id.nil? && bearer? && require_idempotency_key
+    return reject("invalid_delivery_id", now:) unless Delivery.valid_sender_id?(delivery_id, required: !bearer?)
 
     active = package.active_version or return reject("no_active_version", now:)
     if (pointer = active.input_schema_error(payload))
       return reject("schema_mismatch", now:, body: {"error" => "schema", "pointer" => pointer})
     end
 
-    accept(active, payload, delivery_id, check.signature_digest, now:, broadcaster:)
+    digest = check.signature_digest || (Verifier.body_digest(body) if bearer? && delivery_id.nil?)
+    accept(active, payload, delivery_id, digest, now:, broadcaster:)
   end
 
   # A rejected request: one body-less Delivery and the answer for its status.
@@ -383,23 +406,31 @@ class Trigger < ActiveRecord::Base
   private
 
   # A duplicate is the same sender delivery id, or the same signature under a new id: a captured
-  # request replayed (the id header isn't signed). Bearer signs nothing, so only its id counts.
+  # request replayed (the id header isn't signed). Bearer signs nothing, so its id counts, and
+  # without one its body digest (Verifier.body_digest) within REPEAT_WINDOW.
   def accept(active, payload, delivery_id, signature_digest, now:, broadcaster:)
-    original = accepted_before(delivery_id, signature_digest)
+    original = accepted_before(delivery_id, signature_digest, now:)
     return duplicate(original, now:) if original
 
     delivery = transaction do
+      # The same body accepted before the window: free the digest for the unique index.
+      deliveries.release_digest(signature_digest, before: now - REPEAT_WINDOW) if bearer? && signature_digest
       deliveries.create!(status: "accepted", delivery_id:, signature_digest:, received_at: now).tap do |accepted|
         accepted.update!(run: Run.start!(version: active, payload:, started_by: nil, source: "webhook", trigger: self, trusted_input:, broadcaster:))
       end
     end
     Reception.new(status: 202, body: {"run_id" => delivery.run_id}, run: delivery.run, delivery:)
   rescue ActiveRecord::RecordNotUnique # the same delivery id or signature accepted by a concurrent request
-    duplicate(accepted_before(delivery_id, signature_digest), now:)
+    duplicate(accepted_before(delivery_id, signature_digest, now:), now:)
   end
 
-  def accepted_before(delivery_id, signature_digest)
-    (delivery_id && deliveries.accepted.find_by(delivery_id:)) || (signature_digest && deliveries.accepted.find_by(signature_digest:))
+  def accepted_before(delivery_id, signature_digest, now:)
+    (delivery_id && deliveries.accepted.find_by(delivery_id:)) || (signature_digest && same_signature(signature_digest, now:).first)
+  end
+
+  def same_signature(signature_digest, now:)
+    same = deliveries.accepted.where(signature_digest:)
+    bearer? ? same.where(received_at: (now - REPEAT_WINDOW)..) : same
   end
 
   def duplicate(original, now:)
@@ -417,6 +448,8 @@ class Trigger < ActiveRecord::Base
   rescue JSON::ParserError, EncodingError
     nil
   end
+
+  def token_expiry = (TOKEN_LIFETIME.from_now if bearer?)
 
   def wall_minute(time) = time.in_time_zone(time_zone).strftime("%F %H:%M")
 

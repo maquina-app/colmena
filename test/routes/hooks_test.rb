@@ -113,12 +113,76 @@ class HooksTest < RouteTest
     assert_equal "evt_1", stripe.deliveries.first.delivery_id
 
     bearer = webhook("bearer")
-    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer #{bearer.revealed_secret}"}
-    assert_equal 202, last_response.status, "bearer without Idempotency-Key"
-    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer #{bearer.revealed_secret}"}
-    assert_equal 202, last_response.status, "no dedupe without a key"
-    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer nope"}
+    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer #{bearer.revealed_secret}", "HTTP_IDEMPOTENCY_KEY" => "k-1"}
+    assert_equal 202, last_response.status, "bearer"
+    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer #{bearer.revealed_secret}", "HTTP_IDEMPOTENCY_KEY" => "k-2"}
+    assert_equal 202, last_response.status, "the same body under a new key is a new delivery"
+    post "/hooks/#{bearer.slug}", %({"a":1}), {"HTTP_AUTHORIZATION" => "Bearer nope", "HTTP_IDEMPOTENCY_KEY" => "k-3"}
     assert_equal 401, last_response.status
+  end
+
+  def post_bearer(trigger, body, key: nil, token: trigger.revealed_secret)
+    headers = {"CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer #{token}"}
+    headers["HTTP_IDEMPOTENCY_KEY"] = key if key
+    post "/hooks/#{trigger.slug}", body, headers
+  end
+
+  test "a new bearer trigger refuses a request without an Idempotency-Key" do
+    bearer = webhook("bearer")
+    assert bearer.require_idempotency_key
+    assert_no_difference -> { Run.count } do
+      post_bearer(bearer, %({"a":1}))
+    end
+    assert_equal [400, {"error" => "idempotency_key_required"}], [last_response.status, json]
+    assert_equal ["idempotency_key_required"], bearer.deliveries.pluck(:status)
+
+    post_bearer(bearer, %({"a":1}), key: "k-1")
+    assert_equal 202, last_response.status
+    assert_not webhook("github").require_idempotency_key, "only bearer triggers require it"
+  end
+
+  test "without the requirement a repeated bearer body is a duplicate for 10 minutes" do
+    bearer = webhook("bearer")
+    bearer.update_column(:require_idempotency_key, false)
+    start = Time.current
+    post_bearer(bearer, %({"a":1}))
+    assert_equal 202, last_response.status
+    first = json["run_id"]
+
+    travel_to(start + 9.minutes) do
+      assert_no_difference -> { Run.count } do
+        post_bearer(bearer, %({"a":1}))
+      end
+      assert_equal [200, {"duplicate" => true, "run_id" => first}], [last_response.status, json]
+      post_bearer(bearer, %({"a":2}))
+      assert_equal 202, last_response.status, "another body"
+      post_bearer(bearer, %({"a":1}), key: "k-1")
+      assert_equal 202, last_response.status, "a key decides on its own"
+    end
+
+    travel_to(start + 11.minutes) do
+      assert_difference -> { Run.count }, 1 do
+        post_bearer(bearer, %({"a":1}))
+      end
+      assert_equal 202, last_response.status, "the window is over: a legitimate repeat runs"
+      second = json["run_id"]
+      post_bearer(bearer, %({"a":1}))
+      assert_equal [200, {"duplicate" => true, "run_id" => second}], [last_response.status, json]
+    end
+  end
+
+  test "an expired bearer token answers 401 token_expired" do
+    bearer = webhook("bearer")
+    assert_in_delta 90.days.from_now, bearer.secret_expires_at, 5
+    bearer.update_column(:secret_expires_at, 1.minute.ago)
+
+    assert_no_difference -> { Run.count } do
+      post_bearer(bearer, %({"a":1}), key: "k-1")
+    end
+    assert_equal [401, {"error" => "token_expired"}], [last_response.status, json]
+    post_bearer(bearer, %({"a":1}), key: "k-2", token: "nope")
+    assert_equal [401, ""], [last_response.status, last_response.body], "a wrong token learns nothing about expiry"
+    assert_equal %w[bad_signature token_expired], bearer.deliveries.pluck(:status)
   end
 
   test "a captured delivery replayed under a new delivery id starts nothing" do

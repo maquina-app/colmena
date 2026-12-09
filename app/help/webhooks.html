@@ -159,7 +159,9 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
 
 <h3 id="bearer-token">Bearer token</h3>
 
-<p>The token is shown once when the trigger is created.</p>
+<p>A bearer token signs nothing: anyone who holds the token can start runs, and a request captured on the way can be sent again. Prefer a signed type when the sender supports one.</p>
+
+<p>The token is shown once when the trigger is created, and it expires 90 days later (the trigger page and the list show when). After that every request answers 401 <code>{"error": "token_expired"}</code> until you make a new one with <strong>Replace</strong>, which starts another 90 days. Tokens made before expiry existed don’t expire: the list says “never expires”, the trigger page and Doctor suggest replacing them, and a new one expires in 90 days.</p>
 
 <table>
   <thead>
@@ -175,10 +177,12 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
     </tr>
     <tr>
       <td><code>Idempotency-Key</code></td>
-      <td>Optional. A unique ID per delivery, 1 to 255 printable characters; a repeated key starts nothing. Without it, every request starts a new run.</td>
+      <td>A unique ID per delivery, 1 to 255 printable characters; a repeated key starts nothing. Required unless the trigger’s <strong>Require an Idempotency-Key</strong> is off.</td>
     </tr>
   </tbody>
 </table>
+
+<p><strong>Require an Idempotency-Key</strong> is on for every new bearer trigger: a request without the header answers 400 <code>{"error": "idempotency_key_required"}</code> and starts nothing. Triggers made before the setting existed have it off. With it off, a request without the header whose body is byte for byte the same as one this trigger accepted in the last 10 minutes is a duplicate: it answers 200 with the first run’s ID and starts nothing. After 10 minutes the same body starts a new run, so a sender that repeats a body on purpose should wait that long or send a key.</p>
 
 <pre><code class="language-sh">curl -X POST 'https://colmena.example.com/hooks/brr-1a2b3c4d5e' \
   -H "Authorization: Bearer $TOKEN" \
@@ -208,7 +212,7 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
     <tr>
       <td>200</td>
       <td><code>{"duplicate": true, "run_id": 42}</code></td>
-      <td>The delivery ID, or the same signature under another ID, was already accepted. Nothing new starts; <code>run_id</code> is the first run.</td>
+      <td>The delivery ID, or the same signature under another ID, was already accepted (for a bearer request with no key, the same body in the last 10 minutes). Nothing new starts; <code>run_id</code> is the first run.</td>
     </tr>
     <tr>
       <td>200</td>
@@ -226,9 +230,19 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
       <td>The delivery ID is missing (where it’s required) or invalid.</td>
     </tr>
     <tr>
+      <td>400</td>
+      <td><code>{"error": "idempotency_key_required"}</code></td>
+      <td>A bearer trigger that requires an <code>Idempotency-Key</code> got none.</td>
+    </tr>
+    <tr>
       <td>401</td>
       <td>empty</td>
       <td>Bad signature or token, or the timestamp is too old or too far ahead.</td>
+    </tr>
+    <tr>
+      <td>401</td>
+      <td><code>{"error": "token_expired"}</code></td>
+      <td>The right bearer token, but it has expired.</td>
     </tr>
     <tr>
       <td>404</td>
@@ -253,12 +267,12 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
     <tr>
       <td>429</td>
       <td>empty</td>
-      <td>Too many requests: more than 300 a minute to one trigger URL, 120 a minute from one IP to all of them, or 10 a minute from one IP to one URL that failed the signature, timestamp or size check.</td>
+      <td>Too many requests: more than 300 a minute to one trigger URL, 120 a minute from one IP to all of them, or 10 a minute from one IP to one URL that failed the signature, token, timestamp or size check.</td>
     </tr>
   </tbody>
 </table>
 
-<p><strong>Replays.</strong> The Colmena, GitHub and Linear signatures don’t cover the delivery ID header, so Colmena also refuses a second delivery whose signature matches one it already accepted, whatever its ID: a captured request sent again starts nothing. Send each delivery with its own timestamp (Colmena) or body, as those senders do. A GitHub signature has no timestamp, so after 30 days Colmena still keeps the digest of each accepted GitHub delivery’s signature (and nothing else about it): a replay answers 200 with <code>"run_id": null</code> and starts nothing. The other signed types refuse a request more than 300 seconds off anyway. A bearer token signs nothing: only its <code>Idempotency-Key</code> stops a repeat, so anyone holding the token can start runs. Prefer a signed type when the sender supports one.</p>
+<p><strong>Replays.</strong> The Colmena, GitHub and Linear signatures don’t cover the delivery ID header, so Colmena also refuses a second delivery whose signature matches one it already accepted, whatever its ID: a captured request sent again starts nothing. Send each delivery with its own timestamp (Colmena) or body, as those senders do. A GitHub signature has no timestamp, so after 30 days Colmena still keeps the digest of each accepted GitHub delivery’s signature (and nothing else about it): a replay answers 200 with <code>"run_id": null</code> and starts nothing. The other signed types refuse a request more than 300 seconds off anyway. A bearer token signs nothing: its <code>Idempotency-Key</code> stops a repeat (or, when the trigger doesn’t require one, the same body within 10 minutes), so anyone holding the token can start runs until it expires. Prefer a signed type when the sender supports one.</p>
 
 <p>Every request that reaches an active trigger (all but 404 and 429) is listed under its recent deliveries with its status. Colmena never keeps a delivery’s headers or body, only its status and time; an accepted delivery’s body lives on as the run’s input.</p>
 

@@ -221,7 +221,7 @@ A webhook trigger has a URL, `<public URL>/hooks/<id>` (the address you opened C
 | GitHub signature | Colmena makes it; paste it in the repository's webhook settings |
 | Stripe signature | Paste the endpoint's signing secret from Stripe |
 | Linear signature | Paste the secret Linear shows |
-| Bearer token | Colmena makes it and shows it once |
+| Bearer token | Colmena makes it and shows it once; it expires after 90 days |
 
 The trigger page shows **How to call it**: the headers each check expects, a curl example for Colmena and bearer, and the recent deliveries with their status. "Replace" makes a new secret (the old one stops working at once) or saves a newly pasted one. The details for senders are in [Webhooks](webhooks.md).
 

@@ -49,7 +49,21 @@ module TriggersHelper
   def trigger_hook_url(trigger) = secret_base_url.delete_suffix("/") + trigger_hook_path(trigger)
 
   # [[header, what to send]] for a webhook's "How to call it", as Trigger::Verifier reads them.
-  def trigger_call_headers(trigger) = CALL_HEADERS.fetch(trigger.verifier).map { [it, t("triggers.calling.headers.#{trigger.verifier}.#{it}")] }
+  def trigger_call_headers(trigger)
+    CALL_HEADERS.fetch(trigger.verifier).map do |header|
+      required = header == "Idempotency-Key" && trigger.require_idempotency_key
+      [header, t(required ? "triggers.calling.idempotency_required" : "triggers.calling.headers.#{trigger.verifier}.#{header}")]
+    end
+  end
+
+  # "vence 9 mar 18:22" (or "venció …") for a bearer token that expires, "no vence" for one made
+  # before tokens expired; nil for a signing secret.
+  def trigger_token_expiry(trigger)
+    return t("triggers.token.never") if trigger.token_never_expires?
+
+    at = trigger.secret_expires_at or return
+    t(trigger.secret_expired? ? "triggers.token.expired" : "triggers.token.expires", time: format_time(at))
+  end
 
   # A curl call for the senders a team writes itself (colmena, bearer); nil for a service's own.
   # The body is a sample of the active version's input (#sample_input), single-quoted for sh.
@@ -74,6 +88,7 @@ module TriggersHelper
         curl -X POST '#{url}' \\
           -H "Authorization: Bearer $TOKEN" \\
           -H 'Content-Type: application/json' \\
+          -H "Idempotency-Key: $(uuidgen)" \\
           -d #{body}
       SH
     end

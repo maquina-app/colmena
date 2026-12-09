@@ -19,7 +19,7 @@ class Finding < ActiveRecord::Base
   HOST_BOUND = %w[unsupported_ruby install_failed reflect_failed].freeze
   PER_PAGE = 50
   # Data keys a localized headline or detail may name.
-  INTERPOLATED = %i[tool host mcp secret version name from detail].freeze
+  INTERPOLATED = %i[tool host mcp secret version name from detail total].freeze
 
   belongs_to :package_version
 

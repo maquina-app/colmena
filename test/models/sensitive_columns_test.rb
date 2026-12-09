@@ -42,6 +42,8 @@ class SensitiveColumnsTest < ColmenaTest
     "triggers.name" => "identifier the team chooses ([a-z0-9-]), not personal data",
     "triggers.secret_id" => "foreign key, not a value",
     "triggers.delivery_secret_id" => "foreign key, not a value",
+    "triggers.require_idempotency_key" => "a flag",
+    "triggers.secret_expires_at" => "a timestamp",
     "run_outputs.name" => "identifier package code chooses, [a-z0-9_.-]{1,80}; plaintext for the unique index",
     "triggers.trusted_input" => "a flag",
     "mcp_connections.token_endpoint" => "public URL from server metadata",

@@ -118,6 +118,11 @@
           <div data-triggers-part="saved-secret" data-reveal-target="saved"<% if error %> hidden<% end %>>
             <span data-mono="true"><%= trigger.secret&.masked %></span>
             <span data-runs-part="muted"><%= t("triggers.form.secret_shown_once") %></span>
+            <% if trigger.token_never_expires? %>
+              <span data-runs-part="muted"><%= t("triggers.token.never_note") %></span>
+            <% elsif (expiry = trigger_token_expiry(trigger)) %>
+              <span data-runs-part="muted"><%= expiry %></span>
+            <% end %>
             <button type="button" data-component="button" data-variant="link" data-action="reveal#show"><%= t("triggers.form.replace") %></button>
           </div>
           <div data-reveal-target="field" data-triggers-part="replace"<% unless error %> hidden<% end %>>
@@ -154,6 +159,20 @@
           <%== render("components/field", locals: {label: t("triggers.form.secret"), id: "trigger-secret", body: control, hint: t("triggers.form.secret_pasted_hint"), error:}) %>
         </div>
         <p data-field-part="hint" data-trigger-form-target="generated"<% if pasted %> hidden<% end %>><%= t("triggers.form.secret_generated_hint") %></p>
+      <% end %>
+
+      <%# Bearer only (shown by the trigger-form controller on a new trigger): refuse a request with
+          no Idempotency-Key. A new trigger offers it on; the hidden 0 says "off" when unchecked. %>
+      <% if !editing || trigger.bearer? %>
+        <% bearer = trigger.bearer? %>
+        <div data-component="field" data-trigger-form-target="bearer"<% unless bearer %> hidden<% end %>>
+          <input type="hidden" name="require_idempotency_key" value="0"<% unless bearer %> disabled<% end %>>
+          <label data-agents-part="choice">
+            <input type="checkbox" id="trigger-idempotency" name="require_idempotency_key" value="1"<% if !bearer || trigger.require_idempotency_key %> checked<% end %><% unless bearer %> disabled<% end %> aria-describedby="trigger-idempotency-hint">
+            <span><%= t("triggers.form.idempotency") %></span>
+          </label>
+          <p data-field-part="hint" id="trigger-idempotency-hint"><%= t("triggers.form.idempotency_hint") %></p>
+        </div>
       <% end %>
 
       <%# Only the owner turns trusted input on; anyone else keeps it as saved or turns it off. %>

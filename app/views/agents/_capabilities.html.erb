@@ -1,6 +1,7 @@
 <%# What a version can do: one row per tool, MCP tool and web host, with its gate under trusted and
     untrusted input. Locals: version, against (optional: the version to compare with; a row it
-    doesn't have reads "Nueva en <version>"). %>
+    doesn't have reads "Nueva en <version>"). Ends with the input fields it declares as personal data
+    (redacted before the model sees them), when there are any. %>
 <% against = locals[:against] %>
 <% added = against ? version.added_tool_names(against) : [] %>
 <p data-agents-part="note"><%= version.reflection ? t("agents.overview.reflected") : t("agents.overview.declared") %></p>
@@ -33,4 +34,8 @@
   <%== render("components/row_list", locals: {columns: %w[tool capability trusted untrusted].map { {label: t("agents.overview.columns.#{it}")} }, body:, stack: true}) %>
 <% else %>
   <p data-agents-part="note"><%= t("agents.overview.nothing") %></p>
+<% end %>
+<% personal = version.personal_data.fields.map(&:label).uniq %>
+<% if personal.any? %>
+  <p data-agents-part="note"><%= t("agents.overview.personal_data", fields: personal.join(", ")) %></p>
 <% end %>
