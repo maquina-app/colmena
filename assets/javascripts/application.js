@@ -15,6 +15,14 @@ document.addEventListener("turbo:before-cache", () => {
   application.controllers.forEach((controller) => controller.teardown?.())
 })
 
+// A dialog opened with showModal() lives in the top layer and makes the rest of the page inert.
+// A refresh morph after a form inside it only strips its open attribute, which hides it but
+// leaves it modal: no click lands until a hard reload. Close it properly before any render, and
+// before a snapshot so a cached preview never carries one.
+const closeModals = () => document.querySelectorAll("dialog:modal").forEach((dialog) => dialog.close())
+document.addEventListener("turbo:before-render", closeModals)
+document.addEventListener("turbo:before-cache", closeModals)
+
 // A refresh morph leaves an element marked data-refresh="keep" as it is (the Inbox's decision pane,
 // so a reason being typed survives), unless the incoming copy is marked "replace" (a refused
 // decision showing its errors). An element by another id is replaced as usual.
