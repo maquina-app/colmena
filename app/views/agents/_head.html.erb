@@ -23,7 +23,7 @@
   <% if can?(:manage_packages) || runnable %>
     <div data-page-part="actions">
       <% if can?(:manage_packages) %>
-        <%== render("components/button", locals: {label: t("agents.upload_version"), variant: "outline", href: "/agents/new"}) %>
+        <%== render("components/button", locals: {label: t("agents.upload_version"), variant: "outline", href: "/agents/new?agent=#{Rack::Utils.escape(package.name)}"}) %>
       <% end %>
       <% if runnable %>
         <button type="button" data-component="button" data-variant="primary" command="show-modal" commandfor="run-now-dialog"><%= t("agents.run_now.button") %></button>

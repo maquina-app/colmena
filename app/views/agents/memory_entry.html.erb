@@ -4,6 +4,9 @@
 <div data-agents-part="split">
   <section aria-labelledby="memory-key">
     <h2 id="memory-key" data-mono="true"><%= memory.key %></h2>
+    <% unless memory.trusted %>
+      <p data-agents-part="note"><%= t("agents.memory.untrusted_note") %></p>
+    <% end %>
     <% if memory.value.is_a?(String) %>
       <pre data-agents-part="code" data-wrap="true"><%= memory.value %></pre>
     <% else %>

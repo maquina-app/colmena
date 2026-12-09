@@ -26,7 +26,7 @@ en:
       agent: "Agent"
       version: "Version"
       status: "Status"
-      starts: "Starts"
+      starts: "Starts on"
       can: "Can"
       last_run: "Last run"
     cant_start_hint: "Version %{version} can't start: its connections no longer pass review. No run of this agent starts until it's fixed."
@@ -71,13 +71,14 @@ en:
         trust: "Trust"
         saved_by: "Saved by"
       updated: "Updated"
+      untrusted_note: "A run with untrusted input (a webhook) saved it. The next run that reads it asks a person before using write tools. If you don't recognize it, delete it."
       bytes:
         one: "1 B"
         other: "%{count} B"
       kilobytes: "%{size} KB"
       trust:
-        trusted: "trusted"
-        untrusted: "from a webhook"
+        trusted: "Trusted"
+        untrusted: "From a webhook"
       deleted_run: "a deleted run"
       delete: "Delete"
       delete_key: "Delete %{key}"
@@ -109,8 +110,18 @@ en:
       memory: "Memory"
       manifest: "Manifest"
       connections: "Connections"
+      counts:
+        findings:
+          one: "1 finding"
+          other: "%{count} findings"
+        memory:
+          one: "1 key"
+          other: "%{count} keys"
     new:
       crumb: "Upload package"
+      version_crumb: "Upload version"
+      version_title: "Upload a version of %{name}"
+      version_lede: "A .nexo file of %{name} with a new version number. Nothing runs until the checks pass and a maintainer turns it on."
       title: "Upload a package"
       lede: "A .nexo file made with nexo-pack. Nothing runs until the checks pass and a maintainer turns it on."
       drop: "Drop a .nexo file here"
@@ -169,10 +180,10 @@ en:
         untrusted: "With untrusted input"
       facts:
         active_version: "Active version"
-        uploaded_by: "Uploaded by"
+        uploaded_by: "Last upload"
         last_run: "Last run"
         none: "None"
-      uploaded: "%{name}, %{date}"
+      uploaded: "%{version}, %{name}, %{date}"
     findings:
       header: "Version %{version}, uploaded %{date} by %{name}. Blocking findings stop activation; warnings and new capabilities need a second person's approval."
       none: "No findings in this version."

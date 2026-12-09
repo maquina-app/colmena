@@ -51,4 +51,4 @@
   <%== render("components/empty", locals: {title: t("agents.empty_title"), body: t("agents.empty_body")}) %>
 <% end %>
 
-<p data-agents-part="hint"><%= t("agents.from_terminal") %> <code>nexo-pack push --to <%= secret_base_url %></code></p>
+<p data-agents-part="hint"><%= t("agents.from_terminal") %> <code>nexo-pack push --to <%= secret_base_url %></code> <%= t("agents.with_token") %></p>

@@ -84,6 +84,22 @@ class AgentPagesTest < RouteTest
     assert_includes last_response.body, %(id="delete-key-dialog")
   end
 
+  test "Subir versión keeps the agent in the upload page's crumbs and title, in es and en" do
+    owner = users(:owner)
+    sign_in_as owner
+    get "/agents/support-triage"
+    assert_includes last_response.body, %(href="/agents/new?agent=support-triage")
+    {"es" => "Sube una versión de support-triage", "en" => "Upload a version of support-triage"}.each do |locale, title|
+      owner.update_column(:locale, locale)
+      get "/agents/new?agent=support-triage"
+      assert_includes last_response.body, title
+      assert_includes last_response.body, %(<a href="/agents/support-triage">support-triage</a>)
+      assert_includes last_response.body, %(<input type="hidden" name="agent" value="support-triage">)
+    end
+    get "/agents/new?agent=no-such-agent"
+    assert_includes last_response.body, "Upload a package"
+  end
+
   test "findings render severity styles" do
     sign_in_as users(:viewer)
     get "/agents/support-triage/findings"

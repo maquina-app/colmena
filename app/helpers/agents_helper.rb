@@ -15,14 +15,17 @@ module AgentsHelper
   end
 
   # The tab items for components/tabs; Connections only for those who bind. Findings and Memory
-  # carry a muted count.
+  # carry a muted count, read out as "3 hallazgos".
   def agent_tabs(package, current, version: nil, findings_count: nil, memory_count: nil)
     TABS.filter_map do |tab|
       next if tab == "connections" && !can?(:manage_packages)
 
       item = {label: t("agents.tabs.#{tab}"), href: agent_path(package, tab, version: VERSIONED_TABS.include?(tab) ? version : nil), current: tab == current}
-      item[:count] = findings_count if tab == "findings" && findings_count
-      item[:count] = memory_count if tab == "memory" && memory_count
+      count = {"findings" => findings_count, "memory" => memory_count}[tab]
+      if count
+        item[:count] = count
+        item[:count_label] = t("agents.tabs.counts.#{tab}", count:)
+      end
       item
     end
   end

@@ -168,9 +168,11 @@ end
 class App
   private
 
+  # ?agent=<name> (from an agent's "Subir versión") keeps that agent in the crumbs and the title.
   def agents_new_page(error: nil, status: 200)
     response.status = status
-    view "agents/new", locals: {error:}
+    agent = request.params["agent"].then { Package.valid_name?(it) ? Package.find_by(name: it) : nil }
+    view "agents/new", locals: {error:, agent:}
   end
 
   def agent_connections_page(package, version, status: 200)

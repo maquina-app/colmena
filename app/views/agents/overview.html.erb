@@ -62,7 +62,7 @@
       <% end %>
       <%== render("components/facts/item", locals: {term: t("agents.overview.facts.last_run"), body: last}) %>
       <% if version %>
-        <%== render("components/facts/item", locals: {term: t("agents.overview.facts.uploaded_by"), value: t("agents.overview.uploaded", name: version.uploaded_by.display_name, date: format_time(version.created_at))}) %>
+        <%== render("components/facts/item", locals: {term: t("agents.overview.facts.uploaded_by"), value: t("agents.overview.uploaded", version: version.version, name: version.uploaded_by.display_name, date: format_time(version.created_at))}) %>
       <% end %>
     <% end %>
     <%== render("components/facts", locals: {body: facts}) %>
