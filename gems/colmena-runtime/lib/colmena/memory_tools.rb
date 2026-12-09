@@ -57,6 +57,8 @@ module Colmena
 
     def execute(key:, value:)
       return {"error" => "value must be a string"} unless value.is_a?(String)
+      # Nothing to remember, and a blank value in the Inbox looks like a mistake to approve.
+      return {"error" => "value must not be blank: use forget to delete a key"} if value.match?(/\A[[:space:]]*\z/)
 
       remembering do
         Colmena.memory.put(key, value)

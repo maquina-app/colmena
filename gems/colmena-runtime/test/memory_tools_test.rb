@@ -109,6 +109,7 @@ class MemoryToolsTest < Minitest::Test
       assert_equal({"key" => "greeting", "saved" => true}, Colmena::Remember.new.call(key: "greeting", value: "hola"))
       assert_equal({"key" => "greeting", "forgotten" => true}, Colmena::Forget.new.call(key: "greeting"))
       assert_equal({"error" => "value must be a string"}, Colmena::Remember.new.call(key: "greeting", value: {"a" => 1}))
+      ["", "  \n\t", "\u00A0\u3000"].each { assert_match(/must not be blank/, Colmena::Remember.new.call(key: "greeting", value: it)["error"]) }
       assert_match(/memory keys are 1 to 64/, Colmena::Remember.new.call(key: "Bad Key", value: "x")["error"])
       assert_match(/over 16384/, Colmena::Remember.new.call(key: "big", value: "x" * 16_383)["error"])
       assert_match(/memory is full/, Colmena::Remember.new.call(key: "full", value: "x")["error"])
