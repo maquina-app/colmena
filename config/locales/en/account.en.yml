@@ -43,6 +43,7 @@ en:
         zero: "On since %{date}. You have no recovery codes left: generate new ones in case you lose your phone."
         one: "On since %{date}. You have 1 recovery code left of 10."
         other: "On since %{date}. You have %{count} recovery codes left of 10."
+      codes_outdated: "On since %{date}. Your recovery codes stopped working when the instance's encryption key changed on %{rotated}: generate new ones in case you lose your phone."
       regenerate: "Generate new codes"
       dialog_title: "Generate new recovery codes?"
       dialog_body: "The codes you have stop working and you'll see 10 new ones once. Enter your password and a code from your authenticator app to continue."

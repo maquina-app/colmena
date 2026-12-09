@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "open3"
 require "tmpdir"
 
 class LaunchTest < ColmenaTest
@@ -52,6 +53,23 @@ class LaunchTest < ColmenaTest
     assert_equal "seatbelt", launch.child_env(backend: :seatbelt)["COLMENA_SHELL_BACKEND"]
     assert_equal "landlock", launch.child_env(backend: :bubblewrap)["COLMENA_SHELL_BACKEND"]
     assert_nil launch.child_env(backend: :auto)["COLMENA_SHELL_BACKEND"]
+  end
+
+  test "a worker under its own uid also gets a process limit" do
+    script = Workers::Launch::SWITCHED_LIMITS
+    out, status = Open3.capture2(*script, RbConfig.ruby, "-e", "print Process.getrlimit(:NPROC).first, ' ', Process.getrlimit(:NOFILE).first")
+
+    assert status.success?
+    assert_equal "#{Workers::Launch::MAX_PROCESSES} 256", out
+    assert_equal Workers::Launch::LIMITS[2], script[2].split("; ", 2).last, "the same limits and umask, plus NPROC"
+  end
+
+  test "the deployed container has a pids limit above the workers' own" do
+    deploy = YAML.safe_load_file(Colmena.root.join("config/deploy.yml"))
+    limit = deploy.dig("servers", "web", "options", "pids-limit")
+
+    assert_kind_of Integer, limit
+    assert_operator limit, :>, Workers::Launch::MAX_PROCESSES, "the server's own processes fit beside a worker user at its limit"
   end
 
   test "commands run confined, with the limits wrapper, writing only tmp, the socket and (installing) the bundle" do

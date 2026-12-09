@@ -118,6 +118,28 @@ class AccountRouteTest < RouteTest
     refute_includes last_response.body, "198.51.100.40"
   end
 
+  test "recovery codes made before a key rotation are flagged until new ones are generated" do
+    olga = users(:operator)
+    sign_in_as olga
+    RecoveryCode.generate_for!(olga)
+    olga.recovery_codes.update_all(created_at: 2.days.ago)
+    get "/account"
+    refute_includes last_response.body, %(id="recovery-codes-outdated")
+
+    AuditEvent.record!(actor: nil, action: "key.rotated", subject: nil, data: {count: 3})
+    {"es" => "Tus códigos de recuperación dejaron de funcionar cuando cambió la llave de cifrado",
+     "en" => "Your recovery codes stopped working when the instance&#39;s encryption key changed"}.each do |locale, text|
+      olga.update_column(:locale, locale)
+      get "/account"
+      assert_includes last_response.body, text
+      refute_match(/recovery codes? left|códigos? de recuperación de 10|código de recuperación de 10/, last_response.body, "the count of void codes isn't shown")
+    end
+
+    RecoveryCode.generate_for!(olga)
+    get "/account"
+    refute_includes last_response.body, %(id="recovery-codes-outdated")
+  end
+
   test "new recovery codes need the current password and show once" do
     olga = users(:operator)
     sign_in_as olga

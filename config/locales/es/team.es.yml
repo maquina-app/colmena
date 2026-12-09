@@ -110,6 +110,7 @@ es:
       provider_copied: "Proveedor del modelo copiado de %{version}, como lo eligió quien tiene el rol Administración"
       self_approved: "Autoaprobada: nadie más podía aprobar"
       uploaded_again: "Al subir el mismo archivo otra vez"
+      replaced_sign_in: "Reemplazó la sesión de %{name}"
       refusal_reasons:
         own_upload: "La subió esa persona; la aprueba otra persona con rol Administración o Mantenimiento"
         not_needed: "No necesitaba aprobación"

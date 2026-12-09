@@ -34,6 +34,45 @@ class UntrustedInputTest < Minitest::Test
     end
   end
 
+  def test_a_trusted_run_holds_a_payment_its_package_lets_through
+    service = ColmenaRuntimeTest.trusting_service
+    ChargeCard.received = nil
+    stub_model(function_call("charge_card", amount: "120.00"), reply("Done."))
+    held = until_held_or_result(service, "run_trusted_pay", trusted: true).last
+
+    assert_equal ["held", "pay", "charge_card"], [held["kind"], held["payload"]["capability"], held["payload"]["tool"]],
+      "a package under :auto still asks a person before it pays"
+    assert_nil ChargeCard.received
+  ensure
+    begin
+      service&.handle({"type" => "cancel", "run_id" => "run_trusted_pay"})
+    rescue
+      nil
+    end
+  end
+
+  def test_a_trusted_gate_holds_pay_in_every_declared_mode
+    run = Colmena::Worker::Run.new("run_pay_gate", outbox: Colmena::Worker::Outbox.new)
+    [
+      Nexo::Permissions.new(mode: :auto, allow: %i[read glob write shell fetch search]),
+      Nexo::Permissions.new(mode: :read_only),
+      Nexo::Permissions.new(mode: :approve, allow: %i[read glob pay])
+    ].each do |declared|
+      gate = Colmena::Worker::Hooks::LiveGate.new(declared, run:, decisions: {})
+
+      assert gate.needs_approval?(:pay, "charge_card {}"), declared.mode
+      assert_raises(Nexo::ApprovalRequired, declared.mode) { gate.authorize!(:pay, "charge_card {}") }
+      refute gate.always_allows?(:pay), "no provider-side tool pays unasked"
+      assert gate.authorize!(:read, "notes.md")
+      assert_equal declared.mode, gate.mode
+    end
+
+    approved = Colmena::Worker::Hooks::LiveGate.new(Nexo::Permissions.new(mode: :auto), run:, decisions: {"pay:charge_card {}" => true, "pay:charge_card {\"a\":1}" => false})
+    assert approved.authorize!(:pay, "charge_card {}"), "a person's approval lets it run"
+    assert_raises(Nexo::Permissions::Denied) { approved.authorize!(:pay, "charge_card {\"a\":1}") }
+    assert approved.authorize!(:write, "notes.md"), "the declared gate still answers everything else"
+  end
+
   def test_untrusted_run_ignores_a_seeded_mcp_approval
     FindContact.received = nil
     stub_model(function_call("find_contact", email: "ana@example.com"), reply("Found."))

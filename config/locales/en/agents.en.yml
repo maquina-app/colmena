@@ -390,6 +390,7 @@ en:
         other: "%{count} secrets"
     notices:
       same_file: "This file was uploaded before, and its result still stands."
+      recheck_too_soon: "This file was checked again a few minutes ago. Upload it again in %{minutes} minutes."
       activated: "%{version} is now active."
       rolled_back: "Rolled back to %{version}."
       not_activatable: "%{version} can't be activated. %{reason}."

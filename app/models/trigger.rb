@@ -70,6 +70,8 @@ class Trigger < ActiveRecord::Base
   attr_reader :revealed_delivery_secret
   # Resolves the delivery URL's host for the public-address check (a test seam).
   attr_writer :resolver
+  # Who is saving the form (create_from, update_from): only the owner turns trusted input on.
+  attr_accessor :editor
 
   normalizes :name, with: -> { it.strip }
   normalizes :cron, with: -> { it.squish }
@@ -82,6 +84,7 @@ class Trigger < ActiveRecord::Base
   validates :name, format: {with: NAME_FORMAT}, allow_blank: true
   # Standalone ActiveRecord does not require a belongs_to: an unknown agent is a form error.
   validates :package, presence: true
+  validate :package_runnable, if: -> { new_record? || will_save_change_to_package_id? }
   validates :kind, inclusion: {in: KINDS}
   validates :overlap, inclusion: {in: OVERLAPS}
   validates :time_zone, inclusion: {in: ->(_) { User::TIME_ZONES }}, if: :schedule?
@@ -90,6 +93,7 @@ class Trigger < ActiveRecord::Base
   validates :verifier, inclusion: {in: VERIFIERS}, if: :webhook?
   validate :pasted_secret_given, on: :create, if: :webhook?
   validate :delivery_url_is_public_https
+  validate :trust_raised_by_owner, if: :webhook?
 
   before_validation :generate_slug, on: :create, if: :webhook?
   before_save :schedule_next_fire, if: :schedule?
@@ -117,7 +121,7 @@ class Trigger < ActiveRecord::Base
   # POST /triggers: a new trigger from the form, with its secret and trigger.created. Returns it,
   # unsaved with errors when invalid.
   def self.create_from(params, by:)
-    trigger = new(created_by: by, kind: params["kind"].to_s)
+    trigger = new(created_by: by, kind: params["kind"].to_s, editor: by)
     trigger.assign_form(params)
     transaction do
       next unless trigger.save
@@ -193,6 +197,7 @@ class Trigger < ActiveRecord::Base
 
   # PATCH /triggers/:id: recorded as trigger.updated with the changed fields. False with errors.
   def update_from(params, by:)
+    self.editor = by
     assign_form(params)
     return false unless valid? # input is parsed into place by validation
 
@@ -366,7 +371,7 @@ class Trigger < ActiveRecord::Base
       return reject("schema_mismatch", now:, body: {"error" => "schema", "pointer" => pointer})
     end
 
-    accept(active, payload, delivery_id, now:, broadcaster:)
+    accept(active, payload, delivery_id, check.signature_digest, now:, broadcaster:)
   end
 
   # A rejected request: one body-less Delivery and the answer for its status.
@@ -377,18 +382,24 @@ class Trigger < ActiveRecord::Base
 
   private
 
-  def accept(active, payload, delivery_id, now:, broadcaster:)
-    original = delivery_id && deliveries.find_by(status: "accepted", delivery_id:)
+  # A duplicate is the same sender delivery id, or the same signature under a new id: a captured
+  # request replayed (the id header isn't signed). Bearer signs nothing, so only its id counts.
+  def accept(active, payload, delivery_id, signature_digest, now:, broadcaster:)
+    original = accepted_before(delivery_id, signature_digest)
     return duplicate(original, now:) if original
 
     delivery = transaction do
-      deliveries.create!(status: "accepted", delivery_id:, received_at: now).tap do |accepted|
+      deliveries.create!(status: "accepted", delivery_id:, signature_digest:, received_at: now).tap do |accepted|
         accepted.update!(run: Run.start!(version: active, payload:, started_by: nil, source: "webhook", trigger: self, trusted_input:, broadcaster:))
       end
     end
     Reception.new(status: 202, body: {"run_id" => delivery.run_id}, run: delivery.run, delivery:)
-  rescue ActiveRecord::RecordNotUnique # the same delivery id accepted by a concurrent request
-    duplicate(deliveries.find_by!(status: "accepted", delivery_id:), now:)
+  rescue ActiveRecord::RecordNotUnique # the same delivery id or signature accepted by a concurrent request
+    duplicate(accepted_before(delivery_id, signature_digest), now:)
+  end
+
+  def accepted_before(delivery_id, signature_digest)
+    (delivery_id && deliveries.accepted.find_by(delivery_id:)) || (signature_digest && deliveries.accepted.find_by(signature_digest:))
   end
 
   def duplicate(original, now:)
@@ -415,6 +426,20 @@ class Trigger < ActiveRecord::Base
 
   def schedule_next_fire
     self.next_fire_at = next_after(Time.current) if self.class.valid_cron?(cron)
+  end
+
+  # Trusted input gives whoever holds the webhook's secret the agent's own permissions, so turning
+  # it on (on create, or from untrusted) takes the owner, and so does pointing a trusted webhook at
+  # another agent (its permissions are what the trust grants); anyone who manages triggers can turn
+  # it off.
+  def trust_raised_by_owner
+    raised = trusted_input && (new_record? || trusted_input_changed?(from: false, to: true) || will_save_change_to_package_id?)
+    errors.add(:trusted_input, :trust_owner_only) if raised && !Policy.can?(editor, :trust_webhook_input)
+  end
+
+  # The form offers only agents with an active version; a hand-made request must not do more.
+  def package_runnable
+    errors.add(:package, :agent_not_runnable) if package && !package.runnable?
   end
 
   def cron_is_valid

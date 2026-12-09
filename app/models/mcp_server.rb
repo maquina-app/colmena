@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
-require "digest"
 require_relative "../../lib/colmena/broadcaster"
 require_relative "secret"
+require_relative "concerns/token_digestible"
 
 # An MCP server an agent can use once bound: remote (http/sse, https only, public addresses
 # only) or a local stdio command the owner must approve. Editing the command withdraws approval.
+# The URL and command are encrypted (they can carry hostnames, paths and arguments a backup
+# shouldn't reveal); command_digest, a keyed digest of the command, is what approval matches on.
 class McpServer < ActiveRecord::Base
   include BindingTarget
 
@@ -33,6 +35,7 @@ class McpServer < ActiveRecord::Base
   # http and sse servers signed in to with OAuth.
   scope :oauth, -> { where(auth_kind: "oauth").where.not(transport: "stdio") }
 
+  encrypts :url, :command
   normalizes :name, :url, :command, with: -> { it.strip.presence }
 
   validates :name, presence: true, uniqueness: true, format: {with: Secret::NAME_FORMAT, allow_blank: true, message: :name_format}
@@ -51,6 +54,7 @@ class McpServer < ActiveRecord::Base
   validate :url_is_public_https, if: -> { url.present? && !stdio? && will_save_change_to_url? }
 
   before_save :withdraw_approval, if: -> { persisted? && will_save_change_to_command? }
+  before_save -> { self.command_digest = self.class.digest(command) }, if: :will_save_change_to_command?
 
   # POST /mcp_servers: the server and its bearer secret (mcp_server.added). Returns it, unsaved
   # with errors when invalid.
@@ -79,8 +83,9 @@ class McpServer < ActiveRecord::Base
   # An http or sse server signed in to with OAuth (POST /mcp_servers/:id/oauth).
   def oauth? = auth_kind == "oauth" && !stdio?
 
-  # SHA-256 of the command the owner was shown in the approval dialog.
-  def command_digest = Digest::SHA256.hexdigest(command.to_s)
+  # HMAC of a command (TokenDigestible's key, so a stolen backup can't confirm a guessed
+  # command): stored as command_digest and sent back by the approval dialog.
+  def self.digest(command) = command && TokenDigestible.digest(command)
 
   # [status variant, label key] for the MCP tab.
   def status
@@ -123,14 +128,15 @@ class McpServer < ActiveRecord::Base
   end
 
   # PUT /mcp_servers/:id/stdio_approval: approves the command only if it is still the one the
-  # owner saw (digest). One conditional UPDATE on that command, so an edit landing between the
-  # check and the write can't be approved. False when it changed in the meantime.
+  # owner saw (digest). One conditional UPDATE on its stored digest (the command itself is
+  # encrypted, so SQL can't compare it), so an edit landing between the check and the write
+  # can't be approved. False when it changed in the meantime.
   def approve_stdio!(by:, digest:)
-    return false unless stdio? && ActiveSupport::SecurityUtils.secure_compare(digest.to_s, command_digest)
+    return false unless stdio? && command_digest && ActiveSupport::SecurityUtils.secure_compare(digest.to_s, command_digest)
 
     now = Time.current
     approved = transaction do
-      claimed = self.class.where(id:, command:).update_all(approved_stdio_at: now, approved_stdio_by_id: by.id, updated_at: now) == 1
+      claimed = self.class.where(id:, command_digest:).update_all(approved_stdio_at: now, approved_stdio_by_id: by.id, updated_at: now) == 1
       AuditEvent.record!(actor: by, action: "mcp_server.stdio_approved", subject: self) if claimed
       claimed
     end

@@ -23,10 +23,23 @@ class McpServerTest < ColmenaTest
     refute server.reload.stdio_approved?
 
     seen = server.command_digest
-    McpServer.where(id: server.id).update_all(command: "npx -y changed-meanwhile")
+    McpServer.find(server.id).update!(command: "npx -y changed-meanwhile")
     refute server.approve_stdio!(by: users(:owner), digest: seen), "an edit after the page loaded"
     refute server.reload.stdio_approved?
     refute AuditEvent.exists?(action: "mcp_server.stdio_approved")
+  end
+
+  test "the URL and command are encrypted at rest and approval matches their digest" do
+    remote = McpServer.add({"name" => "remote", "transport" => "http", "url" => "https://mcp.example.com/mcp"}, by: users(:maintainer), resolver: PUBLIC)
+    local = McpServer.add({"name" => "local", "transport" => "stdio", "command" => "npx -y files /srv/private"}, by: users(:maintainer))
+
+    raw = McpServer.connection.select_rows("SELECT url, command, command_digest FROM mcp_servers WHERE id IN (#{remote.id}, #{local.id}) ORDER BY id")
+    refute_includes raw.flatten.compact.join, "mcp.example.com"
+    refute_includes raw.flatten.compact.join, "/srv/private"
+    assert_equal TokenDigestible.digest("npx -y files /srv/private"), raw.last.last
+    assert_equal ["https://mcp.example.com/mcp", "npx -y files /srv/private"], [remote.reload.url, local.reload.command]
+
+    assert local.approve_stdio!(by: users(:owner), digest: local.command_digest)
   end
 
   test "remote servers need a public https URL" do

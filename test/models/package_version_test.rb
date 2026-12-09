@@ -108,6 +108,78 @@ class PackageVersionTest < ColmenaTest
     assert AuditEvent.where(action: "package.decline_undone").last.data["uploaded_again"]
   end
 
+  test "uploading the same bytes again makes you an uploader, who can't approve or decline it" do
+    body = ZSTD + "co-uploaded"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    version.update_columns(package_id: packages(:support_triage).id, version: "1.6.0", status: "needs_review")
+    mia = User.create!(name: "Mia", email_address: "mia@example.com", role: "maintainer", password: PASSWORD)
+
+    assert_difference -> { AuditEvent.where(action: "package.uploaded", subject: version).count }, 1 do
+      2.times { assert_equal version, PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)) }
+    end
+    PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    assert_equal [users(:maintainer).id], version.co_uploaders.pluck(:user_id), "the first uploader isn't added"
+
+    refute version.approvable_by?(users(:maintainer))
+    refute version.acknowledge!(by: users(:maintainer))
+    refute version.decline!(by: users(:maintainer))
+    refute version.approvable_by?(users(:owner)), "another approver (mia) is left"
+    assert version.approvable_by?(mia)
+
+    mia.update_column(:role, "operator")
+    assert version.acknowledge!(by: users(:owner)), "with nobody else, the owner self-approves"
+    assert version.reload.self_approved?
+  end
+
+  test "the same bytes uploaded by two people at once make the second an uploader too" do
+    body = ZSTD + "raced"
+    digest = Digest::SHA256.hexdigest(body)
+    raced = false
+    # The other upload lands right after this one looked for the digest. (Between the uniqueness
+    # check and the insert can't be staged: the insert's savepoint would roll the other row back.)
+    race = lambda do |*, payload|
+      next if raced || !payload[:sql].match?(/SELECT .*"package_versions"\."digest" = /)
+
+      raced = true
+      PackageVersion.create!(digest:, byte_size: body.bytesize, uploaded_by: users(:owner))
+    end
+    version = ActiveSupport::Notifications.subscribed(race, "sql.active_record") do
+      PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    end
+
+    assert raced
+    assert_equal users(:owner), version.uploaded_by
+    assert_equal [users(:maintainer).id], version.co_uploaders.pluck(:user_id)
+    assert version.uploaded_by?(users(:maintainer)), "so they can't approve it"
+  end
+
+  test "approving, then uploading the same bytes again, isn't a self-approval" do
+    body = ZSTD + "approved-then-uploaded"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    version.update_columns(package_id: packages(:support_triage).id, version: "1.6.0", status: "needs_review")
+    assert version.acknowledge!(by: users(:owner))
+    refute version.self_approved?
+
+    travel 1.minute
+    PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    assert version.reload.uploaded_by?(users(:owner))
+    refute version.self_approved?, "the upload came after the approval"
+  end
+
+  test "someone else's upload of a declined file leaves the decline standing" do
+    body = ZSTD + "declined-by-owner"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:operator))
+    version.update_columns(package_id: packages(:support_triage).id, version: "1.6.0", status: "needs_review",
+      declined_at: Time.current, declined_by_id: users(:owner).id)
+
+    PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    assert version.reload.declined?, "a maintainer who didn't upload it can't lift the owner's decline"
+    refute AuditEvent.exists?(action: "package.decline_undone")
+
+    PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    refute version.reload.declined?, "an owner's upload asks for a review again"
+  end
+
   test "a decline keeps at most MAX_DECLINE_REASON characters" do
     version = package_versions(:triage_150)
     assert version.decline!(by: users(:owner), reason: "x" * 600)
@@ -527,6 +599,41 @@ class PackageVersionTest < ColmenaTest
     again.update!(status: "rejected")
     again.findings.create!(stage: "s3", category: "Nexo/NoEval", severity: "critical", path: "agent.rb", line: 1, message: "eval runs code")
     assert_equal "rejected", PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)).status, "a blocking finding in the code still stands"
+  end
+
+  test "the same bytes are checked again at most once per cooldown" do
+    body = ZSTD + "stuck"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    stuck = -> { version.reload.update!(status: "rejected", step_states: {"unpack" => "fail"}) }
+    stuck.call
+    version.findings.create!(stage: "s0", category: "cell_timeout", severity: "high", path: ".", message: "The cell ran for more than 120 seconds")
+    assert_equal "uploaded", PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer)).status
+
+    stuck.call
+    again = PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    assert_equal "rejected", again.status
+    assert again.recheck_too_soon
+    assert_equal 1, AuditEvent.where(action: "package.rechecked", subject: version).count
+
+    travel PackageVersion::RECHECK_COOLDOWN + 1.second do
+      again = PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+      assert_equal "uploaded", again.status
+      refute again.recheck_too_soon
+    end
+  end
+
+  test "one person queues at most INTAKES_PER_HOUR intakes an hour" do
+    PackageVersion::INTAKES_PER_HOUR.times { AuditEvent.record!(actor: users(:maintainer), action: "package.uploaded", subject: nil) }
+
+    refused = PackageVersion.receive!(io: StringIO.new(ZSTD + "one more"), by: users(:maintainer))
+    refute refused.persisted?
+    assert_equal [:too_many_uploads], refused.errors.details[:package].map { it[:error] }
+    assert_equal 429, refused.refusal_status
+    assert PackageVersion.receive!(io: StringIO.new(ZSTD + "one more"), by: users(:owner)).persisted?, "another person has their own budget"
+
+    travel 1.hour + 1.second do
+      assert PackageVersion.receive!(io: StringIO.new(ZSTD + "one more"), by: users(:maintainer)).persisted?
+    end
   end
 
   test "a copy that fails halfway leaves no partial file" do

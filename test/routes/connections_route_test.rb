@@ -71,7 +71,7 @@ class ConnectionsRouteTest < RouteTest
     sign_in_as users(:owner)
     server = mcp_servers(:files)
     stale = server.command_digest
-    server.update_column(:command, "npx -y something-else")
+    server.update!(command: "npx -y something-else")
     put "/mcp_servers/#{server.id}/stdio_approval", {"command_digest" => stale}, SAME_ORIGIN
 
     assert_equal 422, last_response.status
@@ -139,6 +139,16 @@ class ConnectionsRouteTest < RouteTest
     assert_equal 404, last_response.status
   end
 
+  test "the add-provider form recommends a zero-retention account, in es and en" do
+    owner = users(:owner)
+    sign_in_as owner
+    {"es" => "Mejor una cuenta sin retención de datos", "en" => "Prefer an account with zero data retention"}.each do |locale, text|
+      owner.update_column(:locale, locale)
+      get "/connections"
+      assert_includes last_response.body, text
+    end
+  end
+
   test "maintainer gets 403 on providers and sees them read-only" do
     sign_in_as users(:maintainer)
     post "/providers", {"provider" => "ollama"}, SAME_ORIGIN
@@ -163,6 +173,17 @@ class ConnectionsRouteTest < RouteTest
     assert_equal 403, last_response.status
     refute_includes last_response.body, %(href="/connections")
     assert_includes last_response.body, %(href="/connections/mcp")
+  end
+
+  test "an operator sees MCP servers without their URL, command or token" do
+    sign_in_as users(:operator)
+    get "/connections/mcp"
+
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "github"
+    refute_includes last_response.body, mcp_servers(:github).url
+    refute_includes last_response.body, mcp_servers(:files).command
+    refute_includes last_response.body, mcp_servers(:github).secret.masked
   end
 
   test "viewer gets 403 on every Connections page and no Conexiones link" do

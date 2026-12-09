@@ -88,6 +88,7 @@ class App
     response.status = status
     # Expired rows are deleted only when their token comes back, so they're left out here.
     sessions = user.sessions.signed_in.order(last_seen_at: :desc).reject(&:expired?)
-    view "account/show", locals: {user:, sessions:, current: current_session, codes_left: user.recovery_codes.unused.count}
+    codes = {codes_left: user.recovery_codes.unused.count, codes_outdated_since: user.recovery_codes_outdated_since}
+    view "account/show", locals: {user:, sessions:, current: current_session, **codes}
   end
 end

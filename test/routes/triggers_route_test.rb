@@ -105,6 +105,44 @@ class TriggersRouteTest < RouteTest
     assert_includes last_response.body, trigger.secret.masked
   end
 
+  test "only the owner turns a webhook's trusted input on; a maintainer can keep it or turn it off" do
+    sign_in_as users(:maintainer)
+    get "/triggers/#{linear.id}/edit"
+    assert_includes last_response.body, %(<input type="radio" name="trusted_input" value="1" disabled>)
+    assert_includes last_response.body, "Solo quien tiene el rol Administración puede elegir Confiable."
+
+    params = {"name" => linear.name, "package_id" => linear.package_id, "trusted_input" => "1", "_method" => "patch"}
+    post "/triggers/#{linear.id}", params, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "Solo quien tiene el rol Administración puede marcar como confiable lo que llega."
+    refute linear.reload.trusted_input
+
+    post "/triggers", {"kind" => "webhook", "name" => "gh-trusted", "package_id" => packages(:support_triage).id, "verifier" => "github", "trusted_input" => "1"}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    refute Trigger.exists?(name: "gh-trusted")
+
+    linear.update_columns(trusted_input: true)
+    get "/triggers/#{linear.id}/edit"
+    refute_includes last_response.body, %(value="1" disabled), "a trusted trigger's maintainer may keep it trusted"
+    post "/triggers/#{linear.id}", params.merge("name" => "linear-kept"), SAME_ORIGIN
+    assert linear.reload.trusted_input
+    other = Package.create!(name: "payments-agent", active_version: package_versions(:triage_150))
+    post "/triggers/#{linear.id}", params.merge("name" => "linear-kept", "package_id" => other.id), SAME_ORIGIN
+    assert_equal 422, last_response.status, "a trusted webhook moved to another agent needs the owner too"
+    assert_equal packages(:support_triage).id, linear.reload.package_id
+
+    post "/triggers/#{linear.id}", params.merge("trusted_input" => "0"), SAME_ORIGIN
+    refute linear.reload.trusted_input
+  end
+
+  test "the owner turns a webhook's trusted input on" do
+    sign_in_as users(:owner)
+    post "/triggers/#{linear.id}", {"name" => linear.name, "package_id" => linear.package_id, "trusted_input" => "1", "_method" => "patch"}, SAME_ORIGIN
+
+    assert linear.reload.trusted_input
+    assert_equal ["trusted_input"], AuditEvent.where(action: "trigger.updated").last.data["changed"]
+  end
+
   test "replacing a secret records secret replaced and shows a generated one once" do
     trigger = Trigger.create_from({"kind" => "webhook", "name" => "colmena-push", "package_id" => packages(:support_triage).id, "verifier" => "colmena"}, by: users(:owner))
     old = trigger.secret.value

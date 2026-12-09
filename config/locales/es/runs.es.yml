@@ -110,6 +110,7 @@ es:
       download_file: "Descargar %{name}"
       preview: "Vista previa"
       preview_cut: "Se muestran los primeros 64 KB"
+      viewer_note: "Estos archivos guardan los datos reales que la ejecución oculta, así que solo los abre quien puede ejecutar agentes."
       ended: "Guardados por una ejecución que terminó así; estos archivos se conservan, pero no se envían."
       still_going: "La ejecución sigue en curso; pueden llegar más archivos."
       empty:

@@ -75,4 +75,17 @@ class TokenBridgeTest < ColmenaTest
 
     assert_equal [[:in, 0], [:out, 0], [:in, 1], [:out, 1]], order
   end
+
+  test "a worker past the per-window cap gets an error until the window moves on" do
+    connect!(@server, access_expires_at: 10.minutes.from_now)
+    now = 0.0
+    broker = Runtime::TokenBroker.new(transport: FakeOAuth.new, clock: -> { now })
+    ask = -> { broker.answer({"request_id" => "e" * 32, "server" => "linear"}, version_id: @version.id) }
+
+    Runtime::TokenBroker::RATE.times { assert_equal "at-0", ask.call["access_token"] }
+    assert_equal "mcp linear: too many token requests", ask.call["error"]
+
+    now += Runtime::TokenBroker::WINDOW + 1
+    assert_equal "at-0", ask.call["access_token"]
+  end
 end

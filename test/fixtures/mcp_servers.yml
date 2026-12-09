@@ -10,5 +10,6 @@ files:
   name: "files"
   transport: "stdio"
   command: "npx -y @modelcontextprotocol/server-filesystem /srv/data"
+  command_digest: <%= TokenDigestible.digest("npx -y @modelcontextprotocol/server-filesystem /srv/data") %>
   auth_kind: "none"
   created_by: maintainer

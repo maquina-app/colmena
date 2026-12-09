@@ -263,6 +263,23 @@ class PipelineTest < ColmenaTest
     assert_equal "Fixed release.", packages(:support_triage).reload.description
   end
 
+  test "a declined version that never ran gives up its number; one that ran keeps it" do
+    declined = upload
+    pipeline(declined, manifest: FakeCell.manifest(version: "1.6.0")).call
+    declined.reload.update_columns(declined_at: Time.current, declined_by_id: users(:owner).id)
+
+    fixed = upload
+    assert_equal "needs_review", pipeline(fixed, manifest: FakeCell.manifest(version: "1.6.0", description: "Fixed release.")).call
+    assert_equal [packages(:support_triage), "1.6.0"], [fixed.reload.package, fixed.version]
+    assert_equal [nil, nil], [declined.reload.package, declined.version]
+
+    fixed.update_columns(declined_at: Time.current, declined_by_id: users(:owner).id, activated_at: 1.day.ago)
+    again = upload
+    assert_equal "rejected", pipeline(again, manifest: FakeCell.manifest(version: "1.6.0")).call
+    assert again.findings.exists?(category: "version_conflict")
+    assert_equal "1.6.0", fixed.reload.version
+  end
+
   test "new capabilities since the active version are findings" do
     version = upload
 

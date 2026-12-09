@@ -19,7 +19,7 @@ App.hash_branch("team") do |r|
   # are ignored, as the runs filters do.
   r.get "audit" do
     authorize! :read
-    page = [r.params["page"].to_s.to_i, 1].max
+    page = [Colmena.integer_param(r.params["page"], digits: 6) || 1, 1].max
     people = User.active.owners_first.to_a
     area = r.params["area"] if AuditEvent::AREAS.key?(r.params["area"])
     actor = people.find { it.id.to_s == r.params["actor"].to_s }

@@ -21,11 +21,20 @@ module AuthHelper
 
   def current_user = current_session&.user
 
+  # For a long-lived response (Colmena::EventStream's alive:): re-reads the cookie's session on
+  # every call, so a stream ends once it is signed out, expires, or its person is removed or loses
+  # `action`.
+  def session_check(action = :read)
+    token = session["token"]
+    -> { Session.allows?(token, action) }
+  end
+
   def signed_in? = !current_user.nil?
 
   # Production reached without TLS: HSTS and upgrade-insecure-requests send every redirect after
   # a form to https://, and the browser drops the Secure session cookie, so no form can finish.
-  # Behind a proxy that ends TLS, Rack reads the scheme from X-Forwarded-Proto or Forwarded.
+  # Behind a proxy that ends TLS, Rack reads the scheme from X-Forwarded-Proto (never Forwarded:,
+  # Colmena::TrustedProxies).
   # Anyone can send that header, so this only ever refuses: it must never grant a permission,
   # set a cookie or pick a redirect. Tests set env["colmena.production"] (no header reaches it).
   def plain_http? = env.fetch("colmena.production") { Colmena.production? } && !request.ssl?

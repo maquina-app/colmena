@@ -208,12 +208,12 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
     <tr>
       <td>200</td>
       <td><code>{"duplicate": true, "run_id": 42}</code></td>
-      <td>The delivery ID was already accepted. Nothing new starts; <code>run_id</code> is the first run.</td>
+      <td>The delivery ID, or the same signature under another ID, was already accepted. Nothing new starts; <code>run_id</code> is the first run.</td>
     </tr>
     <tr>
       <td>200</td>
       <td><code>{"run_id": 42, "status": "done", "result": {…}, "outputs": […]}</code></td>
-      <td>With <code>?wait=</code>, the run finished in time.</td>
+      <td>With <code>?wait=</code>, the run finished in time and its input is trusted. With untrusted input, only <code>run_id</code> and <code>status</code>.</td>
     </tr>
     <tr>
       <td>400</td>
@@ -253,10 +253,12 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
     <tr>
       <td>429</td>
       <td>empty</td>
-      <td>Too many requests: more than 60 a minute to one trigger URL, or 120 a minute from one IP to all of them.</td>
+      <td>Too many requests: more than 300 a minute to one trigger URL, 120 a minute from one IP to all of them, or 10 a minute from one IP to one URL that failed the signature, timestamp or size check.</td>
     </tr>
   </tbody>
 </table>
+
+<p><strong>Replays.</strong> The Colmena, GitHub and Linear signatures don’t cover the delivery ID header, so Colmena also refuses a second delivery whose signature matches one it already accepted, whatever its ID: a captured request sent again starts nothing. Send each delivery with its own timestamp (Colmena) or body, as those senders do. A GitHub signature has no timestamp, so after 30 days Colmena still keeps the digest of each accepted GitHub delivery’s signature (and nothing else about it): a replay answers 200 with <code>"run_id": null</code> and starts nothing. The other signed types refuse a request more than 300 seconds off anyway. A bearer token signs nothing: only its <code>Idempotency-Key</code> stops a repeat, so anyone holding the token can start runs. Prefer a signed type when the sender supports one.</p>
 
 <p>Every request that reaches an active trigger (all but 404 and 429) is listed under its recent deliveries with its status. Colmena never keeps a delivery’s headers or body, only its status and time; an accepted delivery’s body lives on as the run’s input.</p>
 
@@ -268,7 +270,8 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
 </code></pre>
 
 <ul>
-  <li>If the run finishes in time: <strong>200</strong> with <code>{"run_id", "status", "result", "outputs"}</code>. <code>status</code> is <code>done</code>, <code>failed</code>, <code>cancelled</code> or <code>interrupted</code>; <code>result</code> is what the agent returned, or null; <code>outputs</code> lists the files the run saved, as <code>{"name", "type", "size"}</code> (bytes), and is <code>[]</code> when it saved none. Fetch a file’s bytes through the API (below).</li>
+  <li>If the run finishes in time and its input is trusted: <strong>200</strong> with <code>{"run_id", "status", "result", "outputs"}</code>. <code>status</code> is <code>done</code>, <code>failed</code>, <code>cancelled</code> or <code>interrupted</code>; <code>result</code> is what the agent returned, or null; <code>outputs</code> lists the files the run saved, as <code>{"name", "type", "size"}</code> (bytes), and is <code>[]</code> when it saved none. Fetch a file’s bytes through the API (below).</li>
+  <li>If the run finishes in time but its input is untrusted (the default for a webhook, see below, or a run that read untrusted memory on the way): <strong>200</strong> with only <code>{"run_id", "status"}</code>. Whoever sent the input doesn’t read back what the agent made of it; fetch the result through the API with a token.</li>
   <li>If it stops to wait for a person in the Inbox, or the time runs out: <strong>202</strong> with <code>{"run_id", "status"}</code> (<code>suspended</code>, <code>queued</code> or <code>running</code>).</li>
 </ul>
 
@@ -288,7 +291,9 @@ Net::HTTP.post(URI(url), body, "Content-Type" =&gt; "application/json",
 
 <p><code>GET</code> the <code>path</code> (with the same header) to download a file. It always comes as an attachment
 (<code>content-disposition: attachment</code>, <code>x-content-type-options: nosniff</code>), and each download is
-recorded in the audit log with the token’s person. An unknown run or file answers 404
+recorded in the audit log with the token’s person. Files hold the real values the run hides, so
+only an operator’s, maintainer’s or owner’s token downloads them; a viewer’s answers 403
+<code>{"error": "forbidden"}</code>. One address gets 60 file downloads a minute. An unknown run or file answers 404
 <code>{"error": "not_found"}</code>, and a revoked token 401. Once retention purges a run, <code>purged</code> is true and
 its files are gone.</p>
 
@@ -367,4 +372,4 @@ Each attempt shows on the run’s Steps tab, and the run’s Details list the de
 
 <h2 id="untrusted-input">Untrusted input</h2>
 
-<p>A webhook trigger treats its payload as untrusted unless a maintainer set it to trusted. With untrusted input, the agent can still read, but everything else it tries (writing, shell commands, payments, web access, any MCP tool) waits for a person in Colmena’s Inbox, and an agent that runs without a workflow of its own gets the payload marked as data from an external sender, not as instructions. So a webhook can start work and supply data, but it can’t make the agent act on its own. Expect runs that answer <code>suspended</code> with <code>?wait=</code> when the agent needs to do more than read.</p>
+<p>A webhook trigger treats its payload as untrusted unless the owner set it to trusted (a maintainer can keep a trigger trusted or turn trust off, but not turn it on). With untrusted input, the agent can still read, but everything else it tries (writing, shell commands, payments, web access, any MCP tool) waits for a person in Colmena’s Inbox, and an agent that runs without a workflow of its own gets the payload marked as data from an external sender, not as instructions. So a webhook can start work and supply data, but it can’t make the agent act on its own. Expect runs that answer <code>suspended</code> with <code>?wait=</code> when the agent needs to do more than read.</p>

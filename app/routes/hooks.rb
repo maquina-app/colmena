@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../lib/colmena/broadcaster"
+require_relative "../../lib/colmena/hook_rejections"
 
 # POST /hooks/:slug: a webhook trigger. Mounted in app/app.rb before the CSRF checks and the
 # session: it never reads the cookie, and authenticates with the trigger's signature instead
@@ -15,9 +16,11 @@ App.hash_branch(:hooks, "hooks") do |r|
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       trigger = Trigger.receiving(slug)
       hook_not_found unless trigger
+      hook_rejected_too_often if Colmena::HookRejections.exceeded?(r.ip, r.path)
 
       body = hook_body(r)
       reception = body ? trigger.receive(headers: hook_headers(r.env), body:) : trigger.reject("too_large")
+      Colmena::HookRejections.record!(r.ip, r.path) if Delivery::UNSIGNED.include?(reception.delivery&.status)
       if reception.run && (seconds = hook_wait_seconds(r))
         reception = hook_wait(reception, seconds)
       end
@@ -39,11 +42,17 @@ class App
   # with the HTML "page not found" view, and a webhook answers JSON or nothing.
   def hook_not_found = request.halt([404, {"cache-control" => "no-store"}, [""]])
 
+  # This address sent Colmena::HookRejections::LIMIT unsigned requests to this URL this minute:
+  # answered like a Rack::Attack throttle, before the body is read or a Delivery stored.
+  def hook_rejected_too_often
+    request.halt([429, {"cache-control" => "no-store", "retry-after" => Colmena::HookRejections.retry_after.to_s}, [""]])
+  end
+
   # The body as a String, or nil when it is over Trigger::MAX_BODY: refused from Content-Length
   # alone, or after reading one byte past the cap.
   def hook_body(r)
     length = r.env["CONTENT_LENGTH"].to_s
-    return nil if length.match?(/\A\d+\z/) && length.to_i > Trigger::MAX_BODY
+    return nil if length.match?(/\A\d+\z/) && (Colmena.integer_param(length) || Float::INFINITY) > Trigger::MAX_BODY
 
     body = r.body&.read(Trigger::MAX_BODY + 1) || +"" # read(n) is nil at EOF: an empty body
     (body.bytesize > Trigger::MAX_BODY) ? nil : body.force_encoding(Encoding::UTF_8)
@@ -67,8 +76,7 @@ class App
   end
 
   # Waits on "run:<id>" until the run finishes or is held, or the deadline passes. No
-  # transaction is open while waiting. 200 {run_id, status, result, outputs} once finished
-  # (outputs: name, type and size of each saved file, never decrypted), else 202 {run_id, status}.
+  # transaction is open while waiting. 200 once finished, else 202; the body is Run#wait_answer.
   def hook_wait(reception, seconds, broadcaster: Colmena::Broadcaster)
     run = reception.run
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
@@ -80,12 +88,7 @@ class App
       left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
       break unless left.positive? && queue.pop(timeout: left)
     end
-    if run.finished?
-      outputs = run.listed_outputs.map(&:summary)
-      return reception.with(status: 200, body: {"run_id" => run.id, "status" => run.status, "result" => run.result, "outputs" => outputs})
-    end
-
-    reception.with(body: {"run_id" => run.id, "status" => run.status})
+    reception.with(status: run.finished? ? 200 : reception.status, body: run.wait_answer)
   ensure
     broadcaster.unsubscribe("run:#{run.id}", queue) if queue
   end

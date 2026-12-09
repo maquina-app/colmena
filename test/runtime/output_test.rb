@@ -50,7 +50,8 @@ class OutputTest < ColmenaTest
     assert_equal ["report.html", "text/html", html.bytesize, html], [output.name, output.content_type, output.byte_size, output.content.b]
     event = run.events.find_by(kind: "output_saved")
     assert_equal({"name" => "report.html", "byte_size" => html.bytesize, "replaced" => false}, event.data)
-    assert_includes @log.string, "event=output.saved run_id=#{run.id} output_name=report.html bytes=#{html.bytesize}"
+    assert_includes @log.string, "event=output.saved run_id=#{run.id} bytes=#{html.bytesize}"
+    refute_includes @log.string, "report.html"
     refute_includes @log.string, "Refunds"
 
     assert_equal({"ok" => true}, upload(conn, run, "report.html", "short", type: "text/plain"))

@@ -109,13 +109,13 @@ class MemoryToolsTest < Minitest::Test
       assert_equal({"key" => "greeting", "saved" => true}, Colmena::Remember.new.call(key: "greeting", value: "hola"))
       assert_equal({"key" => "greeting", "forgotten" => true}, Colmena::Forget.new.call(key: "greeting"))
       assert_equal({"error" => "value must be a string"}, Colmena::Remember.new.call(key: "greeting", value: {"a" => 1}))
+      ["", "  \n\t", "\u00A0\u3000"].each { assert_match(/must not be blank/, Colmena::Remember.new.call(key: "greeting", value: it)["error"]) }
       assert_match(/memory keys are 1 to 64/, Colmena::Remember.new.call(key: "Bad Key", value: "x")["error"])
       assert_match(/over 16384/, Colmena::Remember.new.call(key: "big", value: "x" * 16_383)["error"])
       assert_match(/memory is full/, Colmena::Remember.new.call(key: "full", value: "x")["error"])
     end
 
     assert_equal %w[get get keys put delete put], sent.requests.map { it["op"] }, "no line for a non-string value or a bad key"
-    assert_equal true, sent.requests.find { it["op"] == "keys" }["taint"]
   end
 
   def test_unavailable_memory_still_fails_the_call
@@ -125,16 +125,20 @@ class MemoryToolsTest < Minitest::Test
     assert_raises(Colmena::MemoryUnavailable) { run.within { Colmena::Recall.new.call(key: "k") } }
   end
 
-  def test_package_code_listing_never_asks_to_taint
+  def test_a_refused_untrusted_forget_comes_back_to_the_model
+    host { {"error" => "untrusted"} }
+    run = Colmena::Worker::Run.new("run_untrusted_forget", outbox: Colmena::Worker::Outbox.new)
+
+    assert_match(/a trusted run saved this key/, run.within { Colmena::Forget.new.call(key: "alpha") }["error"])
+  end
+
+  def test_package_code_listing_taints_like_the_tool
     sent = host { {"keys" => ["k"], "trusted" => false} }
     run = Colmena::Worker::Run.new("run_code_keys", outbox: Colmena::Worker::Outbox.new)
 
-    run.within { Colmena.memory.keys }
+    assert_equal ["k"], run.within { Colmena.memory.keys(taint: false) }
     assert_equal %w[type request_id run_id op], sent.requests.last.keys
-
-    run.within { Colmena.memory.keys(taint: true) }
-    assert_equal true, sent.requests.last["taint"]
-    refute run.trusted?, "the host's trusted: false on a tainting listing taints the run"
+    refute run.trusted?, "the host's trusted: false on any listing taints the run"
   end
 
   def test_a_remember_on_untrusted_input_holds_with_real_values_and_a_decline_saves_nothing

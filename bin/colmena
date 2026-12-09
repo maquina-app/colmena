@@ -79,6 +79,9 @@ if ARGV == ["rotate-key"]
     exit 1
   end
   puts "Re-encrypted #{count} rows. Remove COLMENA_PREVIOUS_KEY and redeploy."
+  puts "Under the new key these stop working: every session (everyone signs in again), API tokens,"
+  puts "invitation and password reset links, and recovery codes. Issue new tokens and links; each"
+  puts "person generates new recovery codes on their Account page, which asks them to."
   exit 0
 end
 

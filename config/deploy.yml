@@ -6,6 +6,11 @@ servers:
   web:
     hosts:
       - 203.0.113.10
+    # Processes and threads the whole container may hold: the backstop for a fork bomb in package
+    # code (mxc can't count a sandbox's processes on Linux; workers also get RLIMIT_NPROC, 512,
+    # under their own uid: Workers::Launch::MAX_PROCESSES).
+    options:
+      pids-limit: 1024
 
 proxy:
   ssl: true
@@ -24,6 +29,10 @@ env:
     COLMENA_DB: /colmena/storage/colmena.sqlite3
     COLMENA_HOSTS: colmena.example.com
     COLMENA_MAIL_FROM: colmena@colmena.example.com
+    # The network kamal-proxy reaches the app from: only it may name the client in X-Forwarded-For.
+    # Placeholder: confirm with `docker network inspect kamal` on the server (deploy guide,
+    # "Client addresses"). Unset, every client shares the proxy's address in per-IP limits.
+    COLMENA_TRUSTED_PROXIES: 172.18.0.0/16
     # Nightly archives (03:00 owner time, the last 7 kept): database and packages, never the key.
     COLMENA_BACKUPS: /colmena/backups
     # Set when the litestream accessory below is enabled, so Doctor reports it.
@@ -38,7 +47,7 @@ volumes:
   - colmena_storage:/colmena/storage
   - colmena_backups:/colmena/backups
 
-# No `options:` with security-opt, cap-add or devices on purpose: package intake runs in an mxc
+# No other `options:` (security-opt, cap-add, devices) on purpose: package intake runs in an mxc
 # sandbox on Landlock under Docker's default seccomp profile (needs Landlock in a Linux 6.7+ host kernel;
 # check with `bin/colmena doctor` in the container). Landlock stops TCP but not UDP: accepted, since
 # packages are the team's own agents (README); Bubblewrap would close UDP but needs seccomp

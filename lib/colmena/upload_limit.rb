@@ -33,7 +33,7 @@ module Colmena
 
     def too_large?(env)
       length = env["CONTENT_LENGTH"].to_s
-      !length.match?(/\A\d+\z/) || length.to_i > MAX_BYTES
+      (Colmena.integer_param(length) || Float::INFINITY) > MAX_BYTES
     end
 
     def multipart?(env) = env["CONTENT_TYPE"].to_s.match?(MULTIPART)

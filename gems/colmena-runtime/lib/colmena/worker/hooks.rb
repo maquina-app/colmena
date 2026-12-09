@@ -63,9 +63,39 @@ module Colmena
         end
       end
 
-      # The gate of every agent built during a run, live on the run's trust: the declared gate while
-      # run.trusted?, an UntrustedPermissions over it once the run is untrusted (from its execute,
-      # or tainted mid-run by Run#taint!). nexo_ai 0.17 resolves an agent's permissions once, when
+      # A trusted run's gate: the package's declared gate, except that a :pay call always waits on a
+      # person, whatever the package declared (the Inbox promises "Payments always need a person").
+      # Nexo's :auto and :read_only let :pay through, and a Permissions can list it in allow:, so
+      # :pay gets its own :approve answer here, decided from the run's decisions (a person's answer,
+      # or a standing approval someone recorded): undecided holds, declined refuses.
+      class PayHeld < Nexo::Permissions
+        def initialize(declared, decisions:)
+          super(mode: :approve, allow: [], decisions:)
+          @declared = declared
+        end
+
+        def mode = @declared.mode
+
+        def decisions = @declared.decisions
+
+        def authorize!(capability, detail = nil) = (capability == :pay) ? super : @declared.authorize!(capability, detail)
+
+        def needs_approval?(capability, detail = nil, args = nil) = capability == :pay || @declared.needs_approval?(capability, detail, args)
+
+        def decision_for(capability, detail = nil, args = nil) = (capability == :pay) ? super : @declared.decision_for(capability, detail, args)
+
+        def always_allows?(capability) = capability != :pay && @declared.always_allows?(capability)
+
+        def never_allows?(capability) = @declared.never_allows?(capability)
+
+        def never_allows_mcp?(tool_name) = @declared.never_allows_mcp?(tool_name)
+
+        def authorize_mcp!(tool_name, args = {}) = @declared.authorize_mcp!(tool_name, args)
+      end
+
+      # The gate of every agent built during a run, live on the run's trust: the declared gate (with
+      # :pay held, PayHeld) while run.trusted?, an UntrustedPermissions over it once the run is
+      # untrusted (from its execute, or tainted mid-run by Run#taint!). nexo_ai 0.17 resolves an agent's permissions once, when
       # it is built (agent.rb:417), so a plain gate would keep trusting an agent already partway
       # through a prompt. The untrusted half is built on first use, with the run's decisions minus
       # the standing approvals the execute seeded. Forwards every gate method nexo_ai 0.17 calls.
@@ -89,12 +119,19 @@ module Colmena
         def on_decline=(hook)
           @on_decline = hook
           @declared.on_decline = hook
+          @trusted&.on_decline = hook
           @untrusted&.on_decline = hook
         end
 
         private
 
-        def current = @run.trusted? ? @declared : untrusted
+        def current = @run.trusted? ? trusted : untrusted
+
+        def trusted
+          @lock.synchronize do
+            @trusted ||= PayHeld.new(@declared, decisions: @given).tap { it.on_decline = @on_decline }
+          end
+        end
 
         def untrusted
           @lock.synchronize do

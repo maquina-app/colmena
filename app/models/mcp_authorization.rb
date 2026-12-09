@@ -34,10 +34,10 @@ class McpAuthorization < ActiveRecord::Base
 
   # GET /oauth/client.json: the Client ID Metadata Document Colmena signs in with, listing every
   # OAuth server's callback URL (RFC 7591 registration sends one server's alone). nil without an
-  # https public URL.
+  # https public URL. The document is public, so it names the product, never the team.
   def self.client_metadata(setting = Setting.current, servers: McpServer.oauth.order(:id))
     base = public_base(setting) or return
-    {"client_id" => "#{base}#{CLIENT_DOCUMENT}", "client_name" => setting.team_name.presence || "Colmena", "client_uri" => base,
+    {"client_id" => "#{base}#{CLIENT_DOCUMENT}", "client_name" => "Colmena", "client_uri" => base,
      "redirect_uris" => servers.ids.map { "#{base}#{CALLBACK}#{it}" }, "grant_types" => %w[authorization_code refresh_token],
      "response_types" => %w[code], "token_endpoint_auth_method" => "none"}
   end

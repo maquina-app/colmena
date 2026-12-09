@@ -49,6 +49,10 @@ class Session < ActiveRecord::Base
     nil
   end
 
+  # True while `token` is a live, verified session whose person may still do `action` (Policy):
+  # what a long-lived event stream re-checks.
+  def self.allows?(token, action) = Policy.can?(find_by_token(token)&.then { it.user if it.verified? }, action)
+
   def verified? = verified_at.present?
 
   def expired?(now = Time.current)

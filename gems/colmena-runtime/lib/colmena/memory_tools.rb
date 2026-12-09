@@ -8,7 +8,7 @@ module Colmena
   # {"error" => …} and the run goes on; MemoryUnavailable fails the run, as it does for code.
   # Intake reserves these four names and their capabilities (NexoPack::Manifest::BUILTIN_TOOLS).
   class MemoryTool < Tool
-    KEY_RULE = "Keys are 1 to 64 characters of a-z, 0-9, _ . and -, not only dots. " \
+    KEY_RULE = "Keys are 1 to 64 characters of a-z, 0-9, _ . and -, not only dots or digits. " \
       "Never put personal data (names, emails, phone numbers) in a key."
 
     # The model sees the short name ("recall"), not ruby_llm's derived "colmena--recall".
@@ -43,9 +43,8 @@ module Colmena
 
     description "Lists the keys saved in this agent's memory, sorted. #{KEY_RULE}"
 
-    # Unlike Colmena.memory.keys in code, listing for the model taints the run when an untrusted
-    # run saved one of the keys: the names reach the model.
-    def execute = remembering { {"keys" => Colmena.memory.keys(taint: true)} }
+    # Taints the run when an untrusted run saved one of the keys: the names reach the model.
+    def execute = remembering { {"keys" => Colmena.memory.keys} }
   end
 
   class Remember < MemoryTool
@@ -58,6 +57,8 @@ module Colmena
 
     def execute(key:, value:)
       return {"error" => "value must be a string"} unless value.is_a?(String)
+      # Nothing to remember, and a blank value in the Inbox looks like a mistake to approve.
+      return {"error" => "value must not be blank: use forget to delete a key"} if value.match?(/\A[[:space:]]*\z/)
 
       remembering do
         Colmena.memory.put(key, value)

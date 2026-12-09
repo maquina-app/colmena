@@ -34,7 +34,7 @@ class App
         intake_frames(version, steps: version.steps_to_show(message.is_a?(Hash) ? message[:step] : nil))
       end
     end
-    body = Colmena::EventStream.new("package_version:#{version.id}", snapshot:, update:)
+    body = Colmena::EventStream.new("package_version:#{version.id}", snapshot:, update:, alive: session_check)
     request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
   end
 

@@ -110,6 +110,7 @@ en:
       download_file: "Download %{name}"
       preview: "Preview"
       preview_cut: "Showing the first 64 KB"
+      viewer_note: "These files hold the real data the run hides, so only people who can run agents open them."
       ended: "Saved by a run that ended this way; these files are kept but not delivered."
       still_going: "The run is still going; more files may arrive."
       empty:

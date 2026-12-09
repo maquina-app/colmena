@@ -32,7 +32,7 @@ class PackageEventsTest < RouteTest
       frames << message
       [["frame #{message.inspect}"], message[:verdict].present?]
     end
-    body = Colmena::EventStream.new("package_version:#{version.id}", snapshot: -> { [["snapshot"], false] }, update:, broadcaster:, heartbeat: 1)
+    body = Colmena::EventStream.new("package_version:#{version.id}", snapshot: -> { [["snapshot"], false] }, update:, alive: -> { true }, broadcaster:, heartbeat: 1)
     out = StringIO.new
     reader = Thread.new { body.call(out) }
     sleep 0.05 until broadcaster.publish("package_version:#{version.id}", {step: "unpack", state: "run"}).positive?
@@ -47,12 +47,34 @@ class PackageEventsTest < RouteTest
 
   test "a stream closes at the end of its lifetime, verdict or not" do
     body = Colmena::EventStream.new("package_version:1", snapshot: -> { [["snapshot"], false] }, update: ->(_) { flunk("asked for an update") },
-      broadcaster: Colmena::Broadcaster.new, lifetime: 0)
+      alive: -> { true }, broadcaster: Colmena::Broadcaster.new, lifetime: 0)
     out = StringIO.new
     body.call(out)
 
     assert_equal "data: snapshot\n\n", out.string
     assert out.closed?
+  end
+
+  test "a stream closes once its session no longer checks out, busy or idle" do
+    broadcaster = Colmena::Broadcaster.new
+    checks = 0
+    idle = Colmena::EventStream.new("package_version:1", snapshot: -> { [["snapshot"], false] }, update: ->(_) { [[], false] },
+      alive: -> { (checks += 1) < 2 }, broadcaster:, heartbeat: 0.01)
+    out = StringIO.new
+    Thread.new { idle.call(out) }.join(2)
+    assert out.closed?
+    assert_equal 2, checks
+
+    asked = 0
+    busy = Colmena::EventStream.new("package_version:2", snapshot: -> { [[], false] }, update: ->(_) { [["frame"], false] },
+      alive: -> { (asked += 1) < 2 }, broadcaster:, heartbeat: 0.05)
+    out = StringIO.new
+    reader = Thread.new { busy.call(out) }
+    publisher = Thread.new { loop { broadcaster.publish("package_version:2", {step: "unpack"}) && sleep(0.005) } }
+    reader.join(2)
+    publisher.kill
+    assert out.closed?, "a steady stream of messages still re-checks the session"
+    assert_equal 2, asked
   end
 
   test "intake page renders the steps and the stream source while checking" do

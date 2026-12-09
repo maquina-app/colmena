@@ -10,6 +10,7 @@ class DoctorTest < ColmenaTest
   BootProbe = Struct.new(:confinement)
   Confinement = Struct.new(:supported, :backend)
   WorkersProbe = Struct.new(:availability, :unconfigured)
+  Seen = Struct.new(:untrusted, :forwarded_at)
   RUNTIME_TEXT = /\ARuby #{Regexp.escape(RUBY_VERSION)}, Falcon \d+\.\d+\.\d+, SQLite 3\.\d+\.\d+ \(WAL\)\z/
 
   def setup
@@ -219,6 +220,31 @@ class DoctorTest < ColmenaTest
     assert_equal :fail, shell_row({supported: false, backend: "landlock"}, platform: "x86_64-linux").state
   end
 
+  test "on Linux the kernel is to do before 6.12, which lets Landlock scope signals" do
+    kernel = ->(release, platform: "x86_64-linux") { Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], boot_probe: BootProbe.new(nil), platform:, kernel: release).checks.find { it.key == :kernel } }
+
+    old = kernel.call("6.8.0-1017-azure")
+    assert_equal :todo, old.state
+    assert_match(/Linux 6\.8 is older than 6\.12: .*Upgrade the host kernel/, I18n.with_locale(:en) { old.text })
+    assert_match(/Actualiza el kernel/, I18n.with_locale(:es) { old.text })
+    assert_equal :ok, kernel.call("6.12.3").state
+    assert_equal :ok, kernel.call("7.0.0").state
+    assert_nil kernel.call("6.8.0", platform: "arm64-darwin25"), "macOS has no Landlock"
+    assert_nil Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], platform: "x86_64-linux", kernel: "6.8").checks.find { it.key == :kernel }, "only beside the sandbox checks"
+  end
+
+  test "a proxy the trusted-proxy setting misses is to do; one it covers is ok" do
+    row = ->(seen) { Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], proxies: seen).checks.find { it.key == :proxies } }
+
+    missed = row.call(Seen.new(Colmena::TrustedProxies::Untrusted.new(peer: "172.19.0.2", at: Time.now), Time.now))
+    assert_equal :todo, missed.state
+    assert_match(/\ARequests from 172\.19\.0\.2 .*COLMENA_TRUSTED_PROXIES doesn't include that address/, I18n.with_locale(:en) { missed.text })
+    assert_match(/Agrega la red del proxy/, I18n.with_locale(:es) { missed.text })
+    assert_equal :ok, row.call(Seen.new(nil, Time.now)).state
+    assert_nil row.call(Seen.new(nil, nil)), "no request came through a proxy"
+    assert_nil row.call(nil), "bin/colmena serves no requests"
+  end
+
   test "page is served in every environment, behind the diagnose policy" do
     assert Colmena::Doctor.page_enabled?
   end
@@ -226,20 +252,20 @@ class DoctorTest < ColmenaTest
   private
 
   def sandbox_check(availability)
-    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.last
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.reject { it.key == :kernel }.last
   end
 
   def workers_check(availability, unconfigured: [], server_command: nil)
     Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: WorkersProbe.new(availability, unconfigured), with_reason: true,
-      server_command:).checks.last
+      server_command:).checks.reject { it.key == :kernel }.last
   end
 
   def boot_check(boot_probe)
-    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], boot_probe:).checks.last
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], boot_probe:).checks.reject { it.key == :kernel }.last
   end
 
   def backups_check(backups, now:, env: ENV_OK)
-    Colmena::Doctor.new(env:, connection_pool: @pool, views: [], backups:, now:).checks.last
+    Colmena::Doctor.new(env:, connection_pool: @pool, views: [], backups:, now:).checks.reject { it.key == :kernel }.last
   end
 
   def isolated(isolation: [], shell: nil, with_reason: false, platform: "x86_64-linux")

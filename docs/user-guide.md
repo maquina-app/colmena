@@ -23,7 +23,7 @@ Until anything has run, the home page shows the owner and maintainers the **firs
 Then, in **Team and settings → Instance**:
 
 - Set the **public URL** (for example `https://colmena.example.com`). It is used in webhook URLs and invitation links, and OAuth MCP servers need it to be https.
-- Pick the default language and how long run history is kept (90 days, 1 year, or always).
+- Pick the default language and how long run history is kept (90 days, 1 year, or always). A new instance keeps it 1 year; choose "always" only if you need it, since old run content can hold personal data.
 - Save a copy of `COLMENA_KEY` outside the server (ask whoever deployed it) and tick "I've saved a copy of COLMENA_KEY". Doctor shows a to do until someone does.
 
 ## Team and roles
@@ -63,6 +63,8 @@ Other tabs:
 ## Model providers
 
 **Connections → Model providers**, owner only. "Add provider" asks for a provider type, an optional name, an API key, a base URL and a default model.
+
+Every run's input, tool results and output go to the provider. Use an account with zero data retention and no training on your data (most providers offer this for business or API accounts), or a local model.
 
 **Test and save** sends one request, `GET <base URL>/models`, with the key, and saves only if the provider answers 2xx. A 401 or 403 is "The provider refused this key"; any other status, or no answer, is an error on the base URL. That is all it checks: it doesn't try the default model, and a provider whose model list answers without checking the key passes with any key.
 
@@ -164,7 +166,7 @@ The agent's **Overview** shows a version waiting to activate, and each row on **
 - **Steps**: model calls, tools used, holds and decisions.
 - **Conversation**: the messages, with personal data shown as placeholders (`<EMAIL_1>`).
 - **Input and result**.
-- **Files**: the files the run saved (reports, exports), with their type and size. Everyone on the team can download them; a download always saves the file rather than opening it in Colmena, and each one is recorded in the audit log. Text files (plain text, JSON, XML, CSV and the like) also show a preview of their first 64 KB. A run keeps its files whatever its ending, until the retention period deletes them with the rest of its content. Agents save files only when their package declares `capabilities.outputs`.
+- **Files**: the files the run saved (reports, exports), with their type and size. Operators, maintainers and the owner can download them and see their previews, since they hold the real values the run hides; viewers see only names, types and sizes. A download always saves the file rather than opening it in Colmena, and each one is recorded in the audit log. Text files (plain text, JSON, XML, CSV and the like) also show a preview of their first 64 KB. A run keeps its files whatever its ending, until the retention period deletes them with the rest of its content. Agents save files only when their package declares `capabilities.outputs`.
 
 The side panel shows the version, duration, model and provider, tokens, cost, permissions, sandbox and decisions.
 
@@ -223,7 +225,7 @@ A webhook trigger has a URL, `<public URL>/hooks/<id>` (the address you opened C
 
 The trigger page shows **How to call it**: the headers each check expects, a curl example for Colmena and bearer, and the recent deliveries with their status. "Replace" makes a new secret (the old one stops working at once) or saves a newly pasted one. The details for senders are in [Webhooks](webhooks.md).
 
-**Trust.** Webhook input is **untrusted** by default, and that is the recommended setting. With untrusted input, writing, shell commands, payments, web access and every MCP tool ask a person in the Inbox, even tools that are always approved, and the payload reaches the model as data, never as instructions. **Trusted** uses the agent's own permissions; choose it only for senders you control.
+**Trust.** Webhook input is **untrusted** by default, and that is the recommended setting. With untrusted input, writing, shell commands, payments, web access and every MCP tool ask a person in the Inbox, even tools that are always approved, and the payload reaches the model as data, never as instructions. **Trusted** uses the agent's own permissions; choose it only for senders you control. Only the owner can turn trust on; a maintainer can keep a trusted trigger as it is or make it untrusted.
 
 **Run now** on a webhook trigger replays the newest accepted delivery's payload, with the trust the trigger has now.
 

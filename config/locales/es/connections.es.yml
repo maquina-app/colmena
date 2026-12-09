@@ -51,6 +51,7 @@ es:
       replace_key: "Reemplazar llave"
       test_and_save: "Probar y guardar"
       edit_key_hint: "Solo hace falta si cambias la dirección de la URL base; la llave guardada no se envía a ningún lugar nuevo."
+      key_hint: "Mejor una cuenta sin retención de datos y que no entrene con ellos: la entrada y la salida de cada ejecución van a este proveedor."
       label_hint: "Opcional. Si lo dejas vacío, usa el nombre del proveedor."
       default_model: "Modelo predeterminado: %{model}"
       base_url_hint: "Opcional, salvo para OpenAI-compatible. Incluye la versión, como /v1. Ollama Cloud: https://ollama.com/v1 con una llave."

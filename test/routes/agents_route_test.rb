@@ -205,7 +205,7 @@ class AgentsRouteTest < RouteTest
       assert_includes last_response.body, text
     end
     assert_nil package_versions(:triage_150).reload.acknowledgement
-    assert_equal 2, AuditEvent.where(action: "package.acknowledgement_refused", actor: maintainer).count
+    assert_equal 1, AuditEvent.where(action: "package.acknowledgement_refused", actor: maintainer).count, "the repeat within a minute isn't recorded"
   end
 
   test "an owner approves a maintainer's upload" do
@@ -289,7 +289,7 @@ class AgentsRouteTest < RouteTest
       assert_includes last_response.body, %(<option value="#{provider_configs(:openai).id}" selected>OpenAI</option>), "the kept provider, not the one sent"
     end
     assert_empty package_versions(:triage_150).bindings
-    assert_equal 2, AuditEvent.where(action: "package.binding_refused").count
+    assert_equal 1, AuditEvent.where(action: "package.binding_refused").count, "the repeat within a minute isn't recorded"
   end
 
   test "a maintainer saves connections and keeps the owner's provider, as a copy" do
@@ -364,7 +364,7 @@ class AgentsRouteTest < RouteTest
       follow_redirect!
       assert_includes last_response.body, text
     end
-    assert_equal 2, AuditEvent.where(action: "package.activation_refused").count
+    assert_equal 1, AuditEvent.where(action: "package.activation_refused").count, "the repeat within a minute isn't recorded"
   end
 
   private

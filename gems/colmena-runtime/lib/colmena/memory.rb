@@ -8,9 +8,9 @@ module Colmena
   # thrown away. Reading a value an untrusted (webhook) run saved makes this run untrusted before
   # the value comes back (Worker::Run#taint!).
   class Memory
-    # 1 to 64 of a-z, 0-9, _ . -, and not only dots: "." and ".." are path steps in a URL, so
-    # the host's key page and Delete couldn't reach them.
-    KEY = /\A(?!\.+\z)[a-z0-9_.-]{1,64}\z/
+    # 1 to 64 of a-z, 0-9, _ . -, not only digits (a phone number) and not only dots: "." and
+    # ".." are path steps in a URL, so the host's key page and Delete couldn't reach them.
+    KEY = /\A(?!\.+\z)(?!\d+\z)[a-z0-9_.-]{1,64}\z/
     MAX_VALUE_BYTES = 16_384
 
     def initialize(run, timeout: Host::TIMEOUT)
@@ -47,11 +47,10 @@ module Colmena
       nil
     end
 
-    # Every key, sorted. `taint: true` (the memory_keys tool, whose names reach the model) asks the
-    # host to make this run untrusted when an untrusted run saved any of them; package code's own
-    # listing never taints.
-    def keys(taint: false)
-      reply = taint ? ask("keys", taint: true) : ask("keys")
+    # Every key, sorted. When an untrusted run saved any of them the host makes this run untrusted
+    # first: a key name is text that run chose. (The old `taint:` keyword is accepted and ignored.)
+    def keys(**)
+      reply = ask("keys")
       @run.taint! if reply["trusted"] == false
       Array(reply["keys"]).grep(String).sort
     end
@@ -68,6 +67,7 @@ module Colmena
       when nil then reply
       when "memory_full" then raise MemoryFull, "memory is full: at most 200 keys and 1 MB per agent"
       when "invalid" then raise ArgumentError, "memory refused the #{op}: check the key and the value's size"
+      when "untrusted" then raise ArgumentError, "memory refused the #{op}: a trusted run saved this key, and this run is untrusted"
       else raise MemoryUnavailable, "memory unavailable"
       end
     end
@@ -78,7 +78,7 @@ module Colmena
     end
 
     def check_key!(key)
-      raise ArgumentError, "memory keys are 1 to 64 of a-z, 0-9, _ . - and not only dots" unless key.is_a?(String) && key.match?(KEY)
+      raise ArgumentError, "memory keys are 1 to 64 of a-z, 0-9, _ . - and not only dots or digits" unless key.is_a?(String) && key.match?(KEY)
     end
 
     # Strict: an object that isn't JSON (a Time, a Struct) raises rather than becoming its to_s.

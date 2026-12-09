@@ -58,7 +58,7 @@ App.hash_branch("agents") do |r|
       end
 
       r.is String do |key|
-        next unless AgentMemory.valid_key?(key)
+        next unless AgentMemory.stored_key?(key)
 
         # GET /agents/:name/memory/:key: the one page that decrypts a value. Values may hold
         # personal data a model saved, so the same roles that can delete them.

@@ -20,14 +20,21 @@ class PasswordReset < ActiveRecord::Base
   # The plaintext token, only on the instance that created it.
   attr_reader :token
 
+  # Channels whose live link the forgot email never replaces: anyone who knows the address could
+  # otherwise void the link the owner just handed over.
+  KEPT_FROM_EMAIL = %w[owner cli].freeze
+
   # Replaces any older link for user with a new one and records password.reset_issued (by is nil
-  # for the email and the CLI). Returns the row; #token holds the plaintext for the link.
+  # for the email and the CLI). Returns the row; #token holds the plaintext for the link. Nil, and
+  # nothing changes, when the email asks while an owner or CLI link is still usable.
   def self.issue!(user:, by:, via:)
     raise ArgumentError, "unknown reset channel: #{via.inspect}" unless VIA.include?(via)
 
     transaction do
+      next if via == "email" && usable.exists?(user:, via: KEPT_FROM_EMAIL)
+
       where(user:).delete_all
-      create!(user:).tap do
+      create!(user:, via:).tap do
         AuditEvent.record!(actor: by, action: "password.reset_issued", subject: user, data: {via:})
       end
     end

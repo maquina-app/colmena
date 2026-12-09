@@ -24,6 +24,14 @@ class RunTest < ColmenaTest
     assert_equal({held: run.id}, notifications.pop(timeout: 0))
   end
 
+  test "a 4 MB before is ignored without converting it" do
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    filtered = Run.filtered(before: "9" * 4_000_000)
+
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 0.5
+    assert_equal Run.count, filtered.count
+  end
+
   test "pending hold is the last held event of a suspended run" do
     run = runs(:held_reply)
     later = run.events.create!(kind: "held", payload: {"tool" => "x"}, occurred_at: Time.current)
@@ -106,6 +114,19 @@ class RunTest < ColmenaTest
     refute_includes raw["payload"], "maria@example.com"
     refute_includes raw["result"], "EMAIL_1"
     assert_equal({"reply" => "<EMAIL_1>"}, run.reload.result)
+  end
+
+  test "a webhook's wait answer carries the result only on trusted input" do
+    trusted = start
+    Run.claim(trusted.id, broadcaster: @broadcaster)
+    assert_equal({"run_id" => trusted.id, "status" => "running"}, trusted.reload.wait_answer)
+    trusted.finish!("done", result: {"reply" => "hola"}, broadcaster: @broadcaster)
+    assert_equal({"run_id" => trusted.id, "status" => "done", "result" => {"reply" => "hola"}, "outputs" => []}, trusted.reload.wait_answer)
+
+    untrusted = Run.start!(version: @version, payload: {}, started_by: nil, source: "webhook", trigger: triggers(:linear_issues), trusted_input: false, broadcaster: @broadcaster)
+    Run.claim(untrusted.id, broadcaster: @broadcaster)
+    untrusted.reload.finish!("done", result: {"reply" => "secreto"}, broadcaster: @broadcaster)
+    assert_equal({"run_id" => untrusted.id, "status" => "done"}, untrusted.reload.wait_answer)
   end
 
   test "summary counts failed and interrupted and sums cost" do

@@ -28,6 +28,11 @@ class AgentMemoryTest < ColmenaTest
     assert_includes manifest, "BUILTIN_TOOLS = #{AgentMemory::TOOLS.inspect}.freeze"
   end
 
+  test "the key rule is colmena-runtime's, which checks it before a request leaves the worker" do
+    memory = Colmena.root.join("gems/colmena-runtime/lib/colmena/memory.rb").read
+    assert_includes memory, "KEY = #{AgentMemory::KEY.inspect}"
+  end
+
   test "a done run applies its puts and deletes in the finish transaction" do
     package = @version.package
     AgentMemory.create!(package:, key: "stale", value: "x", byte_size: 3)
@@ -147,6 +152,9 @@ class AgentMemoryTest < ColmenaTest
     refute AgentMemory.new(package: @version.package, key: "Bad Key", value: 1, byte_size: 1).valid?
     [".", "..", "..."].each { refute AgentMemory.valid_key?(it), it }
     assert AgentMemory.valid_key?("customer.42")
+    ["5512345678", "42"].each { refute AgentMemory.valid_key?(it), it }
+    assert AgentMemory.stored_key?("5512345678"), "one saved before the rule can still be read and deleted"
+    refute AgentMemory.stored_key?("..")
     refute AgentMemory.new(package: @version.package, key: "big", value: "x" * 16_384, byte_size: 16_386).valid?
     assert_nil AgentMemory.byte_size_of(Float::NAN)
   end

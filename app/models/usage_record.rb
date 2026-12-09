@@ -22,13 +22,16 @@ class UsageRecord < ActiveRecord::Base
       cost_micros: micros(usage["cost"]), recorded_at: Time.current)
   end
 
-  # "0.0042" → 4200. Anything that isn't a non-negative number is no price.
-  def self.micros(cost)
-    return if cost.nil?
+  # A cost as the worker sends it (Worker::Run.cost writes "0.0000096"): plain digits, bounded.
+  # Checked before BigDecimal, which would turn "1e99999999" into a huge Integer and stall the
+  # reactor; JSON's 1e400 arrives as Infinity, whose to_s doesn't match either.
+  COST = /\A\d{1,9}(?:\.\d{1,12})?\z/
 
-    value = (BigDecimal(cost.to_s) * Run::MICROS).round
-    value.negative? ? nil : value
-  rescue ArgumentError, TypeError
+  # "0.0042" → 4200. Anything that isn't a plain non-negative number is no price.
+  def self.micros(cost)
+    text = cost.to_s
+    (BigDecimal(text) * Run::MICROS).round if text.match?(COST)
+  rescue ArgumentError, TypeError, FloatDomainError
     nil
   end
 

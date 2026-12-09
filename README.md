@@ -133,6 +133,7 @@ A signed-in person sees their own language (set at setup or when they accept an 
 | `COLMENA_KEY` | yes | 64 hex characters. Encrypts secrets, keys and run content (AES-256-GCM) and keys the digests of sessions, API tokens, invitations and recovery codes. Keep a copy in a password manager: a backup without it can't be decrypted |
 | `COLMENA_SESSION_SECRET` | yes | At least 64 bytes. Signs and encrypts the session cookie |
 | `COLMENA_HOSTS` | in production | Comma-separated host names the app answers on. Boot refuses to start without it in production; elsewhere it defaults to `localhost`, `127.0.0.1` and `[::1]` |
+| `COLMENA_TRUSTED_PROXIES` | behind a proxy | Comma-separated CIDRs of the proxies allowed to name the client in `X-Forwarded-For`, default loopback (`127.0.0.0/8`, `::1`). Every per-IP limit and the sessions list use that client address (see the [deploy guide](docs/deploy-guide.md#client-addresses)) |
 | `COLMENA_PREVIOUS_KEY` | no | The old `COLMENA_KEY`, only while rotating keys (see the [deploy guide](docs/deploy-guide.md#rotating-colmena_key)) |
 | `COLMENA_DB` | no | SQLite path, default `storage/colmena.sqlite3` |
 | `COLMENA_PACKAGES` | no | Where uploaded packages are stored, default `storage/packages` |

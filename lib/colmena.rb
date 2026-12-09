@@ -1,11 +1,21 @@
 # frozen_string_literal: true
 
+require "ipaddr"
+
 module Colmena
   RUBY_REQUIREMENT = Gem::Requirement.new(">= 4.0", "< 4.2")
   KEY_FORMAT = /\A\h{64}\z/
   MIN_SESSION_SECRET_BYTES = 64
 
   class BootError < StandardError; end
+
+  # A non-negative Integer from request text (a param, a header), or nil. Bounded first: `to_i` on
+  # an unbounded digit string costs seconds on the one reactor (4 MB took ~2.6 s), and Rack also
+  # merges a GET's urlencoded body into params.
+  def self.integer_param(value, digits: 18)
+    value = value.to_s
+    value.to_i if value.match?(/\A\d{1,#{digits}}\z/)
+  end
 
   def self.root = @root ||= Pathname(__dir__).parent
 
@@ -34,6 +44,16 @@ module Colmena
     (hosts.empty? && !production?(env)) ? LOCAL_HOSTS : hosts
   end
 
+  LOOPBACK_PROXIES = %w[127.0.0.0/8 ::1/128].freeze
+
+  # Networks whose peers may name the client in X-Forwarded-For (COLMENA_TRUSTED_PROXIES,
+  # comma-separated CIDRs or addresses). Unset means loopback only: a tunnel or proxy on the same
+  # host. Raises IPAddr::InvalidAddressError on an entry that isn't one.
+  def self.trusted_proxies(env = ENV)
+    entries = env["COLMENA_TRUSTED_PROXIES"].to_s.split(",").map(&:strip).reject(&:empty?)
+    (entries.empty? ? LOOPBACK_PROXIES : entries).map { IPAddr.new(it) }
+  end
+
   # Refuses to boot on an unsupported Ruby or without the instance secrets.
   def self.check_boot!(ruby_version: RUBY_VERSION, env: ENV)
     unless supported_ruby?(ruby_version)
@@ -55,5 +75,12 @@ module Colmena
     if hosts(env).empty?
       raise BootError, "COLMENA_HOSTS must list the host names this instance answers on (comma-separated)."
     end
+
+    begin
+      trusted_proxies(env)
+    rescue IPAddr::InvalidAddressError
+      raise BootError, "COLMENA_TRUSTED_PROXIES must be comma-separated addresses or CIDRs (172.18.0.0/16)."
+    end
+    nil
   end
 end

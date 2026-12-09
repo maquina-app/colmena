@@ -25,10 +25,16 @@ class PackageVersion < ActiveRecord::Base
   VERSION_FORMAT = /\A\d{1,9}\.\d{1,9}\.\d{1,9}(?:[-+][0-9A-Za-z.-]{1,40})?\z/
   TOOL_CAPABILITIES = %w[read write shell pay].freeze
   PER_PAGE = 50
+  # Intake runs one version at a time, so each person may queue this many an hour (uploads and
+  # rechecks), and one version is checked again at most once per RECHECK_COOLDOWN.
+  INTAKES_PER_HOUR = 20
+  RECHECK_COOLDOWN = 10.minutes
   # A decline's reason, as typed.
   MAX_DECLINE_REASON = 500
   # Run limits when nexo.yml's `limits` leaves one out (seconds, runs at once, USD or none).
   DEFAULT_LIMITS = {"timeout" => 600, "concurrency" => 1, "max_cost_usd" => nil}.freeze
+  # The largest per-run cost cap a manifest may set, in dollars.
+  MAX_COST_USD = 1_000_000
   # A JSON schema file larger than this isn't read.
   MAX_SCHEMA_BYTES = 256 * 1024
   # A schema's `pattern` runs in the web reactor against up to 64 KB of input: bounded.
@@ -87,6 +93,8 @@ class PackageVersion < ActiveRecord::Base
   has_many :findings, dependent: :delete_all
   has_many :bindings, class_name: "PackageBinding", dependent: :delete_all
   has_one :acknowledgement, class_name: "WarningAcknowledgement", dependent: :delete
+  # People who uploaded these exact bytes again (#receive!): uploaders too, see #uploaded_by?.
+  has_many :co_uploaders, class_name: "PackageUploader", dependent: :delete_all
   # The second person who declined it instead (#decline!); no foreign key, as users stay.
   belongs_to :declined_by, class_name: "User", optional: true
   # Typed by a person, like an Inbox decline's reason.
@@ -113,16 +121,23 @@ class PackageVersion < ActiveRecord::Base
   # Why the last #acknowledge! was refused: :own_upload or :not_needed.
   attr_reader :acknowledgement_refusal
 
+  # True when the last #recheck! was refused because this version was checked again within
+  # RECHECK_COOLDOWN.
+  attr_reader :recheck_too_soon
+
   # Where stored packages live (COLMENA_PACKAGES, else storage/packages).
   def self.storage = Pathname(ENV.fetch("COLMENA_PACKAGES") { Colmena.root.join("storage/packages").to_s })
 
   # POST /packages, POST /api/packages: streams `io` to storage/packages/<sha256>.nexo and records
   # the version as uploaded (package.uploaded). The same bytes again return the existing version
-  # (#previously_new_record? false), back to uploaded when its intake never finished (#recheck!).
+  # (#previously_new_record? false), back to uploaded when its intake never finished (#recheck!);
+  # `by` becomes one of its uploaders, and a decline is lifted only when the first uploader or an
+  # owner sends the file again (#undo_decline!).
   # An empty file, one without the zstd magic or one over the limit comes back unsaved, with the
   # error on :package.
   def self.receive!(io:, by:)
     version = new(uploaded_by: by)
+    return version.refuse(:too_many_uploads, count: INTAKES_PER_HOUR) if intakes_spent?(by)
     head = io.read(MAGIC.bytesize).to_s.b
     return version.refuse(:empty_package) if head.empty?
     return version.refuse(:not_a_package) unless head == MAGIC
@@ -133,20 +148,24 @@ class PackageVersion < ActiveRecord::Base
 
     version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
     existing = find_by(digest: version.digest)
-    if existing
-      existing.undo_decline!(by:, upload: true) if existing.declined?
-      return existing.tap { it.recheck!(by:) }
-    end
+    return existing.uploaded_again!(by) if existing
 
     transaction do
       version.save!
       AuditEvent.record!(actor: by, action: "package.uploaded", subject: version)
     end
     version
-  rescue ActiveRecord::RecordNotUnique # the same bytes uploaded twice at once
-    find_by!(digest: version.digest)
+  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => error # the same bytes uploaded twice at once
+    raise unless error.is_a?(ActiveRecord::RecordNotUnique) || version.errors.of_kind?(:digest, :taken)
+
+    find_by!(digest: version.digest).uploaded_again!(by)
   ensure
     FileUtils.rm_f(stored[:partial]) if stored
+  end
+
+  # True once `by` queued INTAKES_PER_HOUR intakes (uploads and rechecks) in the last hour.
+  def self.intakes_spent?(by, now: Time.current)
+    AuditEvent.where(actor: by, action: %w[package.uploaded package.rechecked], created_at: (now - 1.hour)..).count >= INTAKES_PER_HOUR
   end
 
   # Copies io in chunks to a partial file while hashing it, then moves it to its digest's name.
@@ -202,6 +221,10 @@ class PackageVersion < ActiveRecord::Base
     self
   end
 
+  # The HTTP status an unsaved upload answers: 413 over the size limit, 429 over the hourly
+  # intakes, else 422.
+  def refusal_status = {package_too_large: 413, too_many_uploads: 429}.fetch(errors.details[:package].first&.dig(:error), 422)
+
   def path = self.class.storage.join("#{digest}.nexo")
 
   # Where installed runtimes live (COLMENA_RUNTIMES, else storage/runtimes): <digest>/app holds
@@ -211,12 +234,13 @@ class PackageVersion < ActiveRecord::Base
   def runtime_path = self.class.runtimes.join(digest)
 
   # nexo.yml's limits over DEFAULT_LIMITS: a positive integer timeout and concurrency, and a
-  # positive max_cost_usd or none. Anything else keeps the default.
+  # positive max_cost_usd up to MAX_COST_USD or none. Anything else keeps the default: an
+  # unbounded cap (YAML .inf, a million-digit integer) would stall BigDecimal on the reactor.
   def limits
     given = (manifest.is_a?(Hash) && manifest["limits"].is_a?(Hash)) ? manifest["limits"] : {}
     DEFAULT_LIMITS.to_h do |key, default|
       value = given[key]
-      valid = (key == "max_cost_usd") ? (value.is_a?(Numeric) && value.positive?) : (value.is_a?(Integer) && value.positive?)
+      valid = (key == "max_cost_usd") ? (value.is_a?(Numeric) && value.positive? && value <= MAX_COST_USD) : (value.is_a?(Integer) && value.positive?)
       [key, valid ? value : default]
     end
   end
@@ -416,18 +440,47 @@ class PackageVersion < ActiveRecord::Base
     needs_review? || (ready? && diff_against(package.active_version).additions?)
   end
 
-  def uploaded_by?(user) = user&.id == uploaded_by_id
+  # `user` uploaded these bytes, first or again (co_uploaders): never the second person.
+  def uploaded_by?(user) = user.present? && (user.id == uploaded_by_id || co_uploaders.exists?(user_id: user.id))
 
-  # Approved by its own uploader: only allowed when no other owner or maintainer could.
-  def self_approved? = acknowledgement.present? && acknowledgement.user_id == uploaded_by_id
+  def uploader_ids = [uploaded_by_id, *co_uploaders.pluck(:user_id)]
 
-  # `user` may approve: the version waits for a second person and `user` isn't its uploader,
-  # unless `user` is the owner and no other active owner or maintainer exists (recorded as
-  # self-approved). The role check stays with Policy (:manage_packages).
+  # Approved by one of its uploaders: only allowed when no other owner or maintainer could. An
+  # upload of the same bytes after the approval doesn't make it one.
+  def self_approved?
+    return false unless (approver = acknowledgement&.user_id)
+
+    approver == uploaded_by_id || co_uploaders.where(user_id: approver, created_at: ..acknowledgement.created_at).exists?
+  end
+
+  # `user` may approve: the version waits for a second person and `user` isn't one of its
+  # uploaders, unless `user` is the owner and no other active owner or maintainer exists
+  # (recorded as self-approved). The role check stays with Policy (:manage_packages).
   def approvable_by?(user)
     return false unless user && needs_second_person? && acknowledgement.nil? && !declined?
 
-    !uploaded_by?(user) || (user.owner? && !User.approvers.where.not(id: uploaded_by_id).exists?)
+    !uploaded_by?(user) || (user.owner? && !User.approvers.where.not(id: uploader_ids).exists?)
+  end
+
+  # The same bytes sent again by `by` (#receive!): `by` becomes an uploader, a decline is
+  # lifted when they may (#undo_decline!) and an unfinished intake runs again (#recheck!).
+  def uploaded_again!(by)
+    add_uploader!(by)
+    undo_decline!(by:, upload: true) if declined?
+    tap { recheck!(by:) }
+  end
+
+  # The same bytes sent again by `by` (#receive!): records them as an uploader, with a
+  # package.uploaded event, the first time. The first uploader isn't recorded twice.
+  def add_uploader!(by)
+    return if by.nil? || uploaded_by?(by)
+
+    transaction do
+      co_uploaders.create!(user: by)
+      AuditEvent.record!(actor: by, action: "package.uploaded", subject: self, data: {again: true})
+    end
+  rescue ActiveRecord::RecordNotUnique # the same person's two uploads at once
+    nil
   end
 
   # Why this version can't be activated (:blocked, :checking, :active, :declined,
@@ -462,6 +515,10 @@ class PackageVersion < ActiveRecord::Base
   # A second person said no (#decline!): it never activates. Its status stays intake's verdict.
   def declined? = declined_at.present?
 
+  # Gives its version number to a new upload of other bytes (Intake::Pipeline#identify): rejected,
+  # or declined before it ever ran, so a fixed package keeps its number.
+  def number_releasable? = rejected? || (declined? && activated_at.nil?)
+
   # POST /agents/:name/declines: `by` declines this version instead of approving it, under the
   # same rule (#approvable_by?), with an optional reason (encrypted) and a package.declined event.
   # Checked and claimed inside the transaction (BEGIN IMMEDIATE), so an approval and a decline at
@@ -485,11 +542,12 @@ class PackageVersion < ActiveRecord::Base
   end
 
   # DELETE /agents/:name/declines: the owner takes a decline back; or, with upload: true, the
-  # same file was uploaded again (#receive!), which asks for a review once more. The version waits
-  # for a second person again. True with a package.decline_undone event; false, changing nothing,
-  # when it isn't declined or `by` isn't the owner.
+  # same file was uploaded again (#receive!) by its first uploader or an owner, which asks for a
+  # review once more. Anyone else's upload leaves the decline standing: it isn't theirs to lift.
+  # The version waits for a second person again. True with a package.decline_undone event; false,
+  # changing nothing, when it isn't declined or `by` may not lift it.
   def undo_decline!(by:, upload: false)
-    return false if !declined? || !(upload || by&.owner?)
+    return false if !declined? || !(by&.owner? || (upload && by&.id == uploaded_by_id))
 
     undone = transaction do
       next false unless self.class.where(id:).where.not(declined_at: nil).update_all(declined_at: nil, declined_by_id: nil, decline_reason: nil, updated_at: Time.current) == 1
@@ -507,7 +565,12 @@ class PackageVersion < ActiveRecord::Base
   # UPDATE; a version rejected for what it contains stays rejected. True when queued, with its
   # audit event (package.rechecked by `by`, naming the categories that rejected it).
   def recheck!(by:)
+    @recheck_too_soon = false
     return false unless recheckable?
+    if rechecked_since?(RECHECK_COOLDOWN.ago)
+      @recheck_too_soon = true
+      return false
+    end
 
     reasons = findings.blocking.distinct.pluck(:category).sort
     return false unless self.class.where(id:, status: "rejected").update_all(status: "uploaded", updated_at: Time.current) == 1
@@ -643,6 +706,8 @@ class PackageVersion < ActiveRecord::Base
 
   # The saved bindings with their targets, by [kind, requirement].
   def saved_bindings = bindings.includes(:target).index_by { [it.kind, it.requirement] }
+
+  def rechecked_since?(time) = AuditEvent.where(action: "package.rechecked", subject: self, created_at: time..).exists?
 
   # Rejected only because intake didn't finish, or for what the host couldn't do (#recheck!).
   def recheckable?

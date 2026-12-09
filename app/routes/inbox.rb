@@ -50,7 +50,7 @@ class App
   def inbox_refresh_events
     refresh = %(<turbo-stream action="refresh"></turbo-stream>)
     body = Colmena::EventStream.new("inbox", snapshot: -> { [[], false] }, update: ->(message) { [message ? [refresh] : [], false] },
-      throttle: RUNS_REFRESH_EVERY)
+      alive: session_check, throttle: RUNS_REFRESH_EVERY)
     request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
   end
 
@@ -62,7 +62,7 @@ class App
         [%w[inbox-count inbox-count-mobile inbox-count-bar].map { turbo_stream("replace", it, render("layouts/_inbox_count", locals: {count:, id: it})) }, false]
       end
     end
-    body = Colmena::EventStream.new("inbox", snapshot: frame, update: ->(_message) { frame.call })
+    body = Colmena::EventStream.new("inbox", snapshot: frame, update: ->(_message) { frame.call }, alive: session_check)
     request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
   end
 

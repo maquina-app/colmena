@@ -77,7 +77,7 @@ class ColmenaTest < Minitest::Test
   # A fresh instance: no users, no settings, nothing they made. Children first (foreign keys).
   def empty_instance!
     Package.update_all(active_version_id: nil)
-    [AuditEvent, Delivery, Trigger, PackageBinding, Finding, WarningAcknowledgement, PackageVersion, Package, ProviderConfig, McpServer,
+    [AuditEvent, Delivery, Trigger, PackageBinding, Finding, WarningAcknowledgement, PackageUploader, PackageVersion, Package, ProviderConfig, McpServer,
       Secret, RecoveryCode, ApiToken, Session, Invitation, User, Setting].each(&:delete_all)
   end
 
@@ -102,10 +102,12 @@ class RouteTest < ColmenaTest
 
   def app = APP
 
-  # The throttle store is process-wide: without a reset, repeated sign-ins hit 429.
+  # The throttle store is process-wide: without a reset, repeated sign-ins hit 429. So is what
+  # TrustedProxies saw (Doctor's proxies row): a forwarded request in one test shows in another.
   def before_setup
     super
     Rack::Attack.reset!
+    Colmena::TrustedProxies.forget!
   end
 
   # The real flow: password, then the current TOTP code. The user's last used step is cleared

@@ -6,7 +6,7 @@
 <% errors = trigger.errors %>
 <% editing = trigger.persisted? %>
 <%# After a 422 the first field with an error takes the focus. %>
-<% first_error = %i[name package cron time_zone input secret_value delivery_url].find { errors[it].any? } %>
+<% first_error = %i[name package cron time_zone input secret_value trusted_input delivery_url].find { errors[it].any? } %>
 <% action = editing ? "/triggers/#{trigger.id}" : "/triggers" %>
 <form id="trigger-form" method="post" action="<%= action %>" data-triggers-part="form" data-controller="trigger-form" data-trigger-form-pasted-value="<%= Trigger::PASTED.to_json %>">
   <%== csrf_tag(action, editing ? "PATCH" : "POST") %>
@@ -156,18 +156,26 @@
         <p data-field-part="hint" data-trigger-form-target="generated"<% if pasted %> hidden<% end %>><%= t("triggers.form.secret_generated_hint") %></p>
       <% end %>
 
-      <fieldset data-triggers-part="trust">
+      <%# Only the owner turns trusted input on; anyone else keeps it as saved or turns it off. %>
+      <% error = errors[:trusted_input].first %>
+      <% locked = !can?(:trust_webhook_input) && !(editing && trigger.trusted_input_was) %>
+      <fieldset data-triggers-part="trust"<% if locked || error %> aria-describedby="trigger-trust-note"<% end %>>
         <legend data-team-part="field-label"><%= t("triggers.form.trust") %></legend>
         <% chosen = trigger.webhook? && trigger.trusted_input %>
         <% [false, true].each do |trusted| %>
           <% key = trusted ? "trusted" : "untrusted" %>
           <label data-triggers-part="choice">
-            <input type="radio" name="trusted_input" value="<%= trusted ? "1" : "0" %>"<% if chosen == trusted %> checked<% end %>>
+            <input type="radio" name="trusted_input" value="<%= trusted ? "1" : "0" %>"<% if chosen == trusted %> checked<% end %><% if trusted && locked %> disabled<% end %><% if trusted && first_error == :trusted_input %> autofocus aria-invalid="true"<% end %>>
             <span>
               <span><%= t("triggers.form.trust_options.#{key}") %></span>
               <span data-field-part="hint"><%= t("triggers.form.trust_options.#{key}_hint") %></span>
             </span>
           </label>
+        <% end %>
+        <% if error %>
+          <p data-field-part="error" id="trigger-trust-note"><%= error %></p>
+        <% elsif locked %>
+          <p data-field-part="hint" id="trigger-trust-note"><%= t("triggers.form.trust_owner_only") %></p>
         <% end %>
       </fieldset>
     </fieldset>

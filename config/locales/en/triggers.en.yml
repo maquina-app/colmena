@@ -176,6 +176,7 @@ en:
       generate_secret: "Make a new one"
       save_secret: "Save secret"
       trust: "How much to trust the payload"
+      trust_owner_only: "Only the owner can choose Trusted."
       trust_options:
         untrusted: "Untrusted (recommended)"
         untrusted_hint: "Writing, shell, payments and web access ask a person. The payload reaches the model as data, never as instructions."

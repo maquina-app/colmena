@@ -126,7 +126,8 @@ class Run < ActiveRecord::Base
     runs = runs.where(status:) if STATUSES.include?(status)
     runs = runs.where(source:) if SOURCES.include?(source)
     runs = runs.where(package_id: Package.where(name: agent.to_s).select(:id)) if agent.present?
-    runs = runs.where(id: ...before.to_i) if before.to_s.match?(/\A\d+\z/)
+    before = Colmena.integer_param(before)
+    runs = runs.where(id: ...before) if before
     runs
   end
 
@@ -187,6 +188,17 @@ class Run < ActiveRecord::Base
 
   # The run's files without their content; none once purged.
   def listed_outputs = purged? ? RunOutput.none : outputs.listed
+
+  # What a webhook's ?wait answers: {run_id, status}, plus the result and each saved file's name,
+  # type and size (never its bytes) once finished on trusted input. A run on untrusted input (a
+  # webhook's default, or one tainted on the way) never hands what the agent made of the input
+  # back to whoever sent it.
+  def wait_answer
+    answer = {"run_id" => id, "status" => status}
+    return answer unless finished? && trusted_input
+
+    answer.merge("result" => result, "outputs" => listed_outputs.map(&:summary))
+  end
 
   # Seconds from start to finish, nil while unfinished or never started.
   def duration = (finished_at && started_at) ? (finished_at - started_at) : nil
@@ -313,7 +325,7 @@ class Run < ActiveRecord::Base
     now = Time.current
     @memory_dropped = nil
     finished = transaction do
-      next false unless self.class.where(id:, status: IN_WORKER).update_all(status:, finished_at: now, updated_at: now) == 1
+      next false unless (status = finish_row(status, now))
 
       reload
       update!(result:, error_message: error.presence&.to_s&.slice(0, 2000))
@@ -335,6 +347,16 @@ class Run < ActiveRecord::Base
     broadcaster.publish("notifications", {run_failed: id}) if FAILURES.include?(status)
     broadcaster.publish("deliveries", {run_id: id}) if finished == :delivering
     true
+  end
+
+  # Moves the row out of IN_WORKER in one conditional UPDATE; answers the status it got, or nil
+  # when the run had already finished. A done from a run being cancelled (a user, a timeout or
+  # max_cost asked first) lands as cancelled, so its memory writes and output delivery never happen.
+  private def finish_row(status, now)
+    moved = ->(from, to) { self.class.where(id:, status: from).update_all(status: to, finished_at: now, updated_at: now) == 1 }
+    return "cancelled" if status == "done" && moved.call("cancelling", "cancelled")
+
+    status if moved.call(IN_WORKER, status)
   end
 
   # GET /runs/:id/outputs/:name and the API's: the saved file named `name`, with a

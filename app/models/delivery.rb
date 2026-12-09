@@ -6,6 +6,9 @@ class Delivery < ActiveRecord::Base
   STATUSES = %w[accepted duplicate bad_signature expired too_large invalid_body invalid_delivery_id schema_mismatch no_active_version].freeze
   HTTP_STATUS = {"accepted" => 202, "duplicate" => 200, "bad_signature" => 401, "expired" => 401, "too_large" => 413,
                  "invalid_body" => 400, "invalid_delivery_id" => 400, "schema_mismatch" => 422, "no_active_version" => 409}.freeze
+  # Rejections of a request that didn't prove it knows the trigger's secret: what
+  # Colmena::HookRejections counts per address.
+  UNSIGNED = %w[bad_signature expired too_large].freeze
   # The JSON a rejection answers; the rest answer an empty body.
   ERROR_BODY = {"invalid_body" => {"error" => "invalid_body"}, "invalid_delivery_id" => {"error" => "invalid_delivery_id"},
                 "no_active_version" => {"error" => "no_active_version"}}.freeze
@@ -29,11 +32,17 @@ class Delivery < ActiveRecord::Base
   end
 
   # Rejected and duplicate rows after REJECTED_DAYS, accepted ones after ACCEPTED_DAYS except
-  # each trigger's newest accepted row (Run now replays it). Returns how many were deleted.
+  # each trigger's newest accepted row (Run now replays it). A signature with no timestamp
+  # (Trigger::Verifier::UNTIMED) never expires, so those rows keep only their signature_digest:
+  # a captured request replayed later is still a duplicate, and the sender id is free again.
+  # Returns how many were deleted.
   def self.prune!(now: Time.current)
     newest = accepted.group(:trigger_id).select("MAX(id)")
+    stale = accepted.where(received_at: ...(now - ACCEPTED_DAYS.days)).where.not(id: newest)
+    kept = stale.where.not(signature_digest: nil).where(trigger_id: Trigger.where(verifier: Trigger::Verifier::UNTIMED).select(:id))
+    kept.where.not(delivery_id: nil).update_all(delivery_id: nil, run_id: nil)
     where.not(status: "accepted").where(received_at: ...(now - REJECTED_DAYS.days)).delete_all +
-      accepted.where(received_at: ...(now - ACCEPTED_DAYS.days)).where.not(id: newest).delete_all
+      stale.where.not(id: kept.select(:id)).delete_all
   end
 
   # Each trigger's newest delivery, by trigger id (one indexed query for the list).

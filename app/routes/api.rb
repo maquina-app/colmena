@@ -11,27 +11,32 @@ App.hash_branch(:api, "me") do |r|
 end
 
 # POST /api/packages: nexo-pack push (maintainer or owner token), multipart field `package`.
-# 201 {url, id, status} (also for bytes already uploaded), 403, 413, 422 {error, findings: []}.
+# 201 {url, id, status} (also for bytes already uploaded), 403, 413, 422 {error, findings: []}, 429
+# {error} over the hourly intakes or when the same bytes were checked again minutes ago.
 App.hash_branch(:api, "packages") do |r|
   r.post true do
     r.halt [403, {"content-type" => "application/json"}, [%({"error":"forbidden"})]] unless Policy.can?(api_user, :manage_packages)
 
     file = r.params["package"]
     version = (file.is_a?(Hash) && file[:tempfile]) ? PackageVersion.receive!(io: file[:tempfile], by: api_user) : PackageVersion.new.refuse(:empty_package)
+    if version.recheck_too_soon
+      response.status = 429
+      next {error: I18n.with_locale(api_user.locale) { I18n.t("agents.notices.recheck_too_soon", minutes: PackageVersion::RECHECK_COOLDOWN.in_minutes.to_i) }}
+    end
     if version.persisted?
       Runtime::IntakeRunner.wake! if version.uploaded?
       response.status = 201
       next {url: "#{secret_base_url}/package_versions/#{version.id}", id: version.id, status: version.status}
     end
 
-    response.status = (version.errors.details[:package].any? { it[:error] == :package_too_large }) ? 413 : 422
+    response.status = version.refusal_status
     {error: I18n.with_locale(api_user.locale) { version.errors[:package].first }, findings: []}
   end
 end
 
 # GET /api/runs/:id: a run's status, result and saved files (any role's token).
 # GET /api/runs/:id/outputs/:name: one file, as the run page sends it (attachment, nosniff),
-# audited with the token's user. Unknown runs and names answer 404 {"error":"not_found"}.
+# audited with the token's user; an operator's token or above, else 403. Unknown runs and names answer 404 {"error":"not_found"}.
 App.hash_branch(:api, "runs") do |r|
   api_error(403, "forbidden") unless Policy.can?(api_user, :read)
 
@@ -45,6 +50,7 @@ App.hash_branch(:api, "runs") do |r|
     end
 
     r.get("outputs", String) do |name|
+      api_error(403, "forbidden") unless Policy.can?(api_user, :download_outputs)
       output = run.download_output!(name, by: api_user) or api_error(404, "not_found")
       send_output(output)
     end

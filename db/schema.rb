@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000072) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -73,10 +73,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
     t.string "status", null: false
     t.integer "run_id"
     t.datetime "received_at", null: false
+    t.string "signature_digest"
     t.index ["received_at"], name: "index_deliveries_on_received_at"
     t.index ["run_id"], name: "index_deliveries_on_run_id"
     t.index ["trigger_id", "delivery_id"], name: "index_deliveries_on_trigger_id_and_delivery_id", unique: true
     t.index ["trigger_id", "id"], name: "index_deliveries_on_trigger_id_and_id"
+    t.index ["trigger_id", "signature_digest"], name: "index_deliveries_on_trigger_id_and_signature_digest", unique: true
   end
 
   create_table "findings", force: :cascade do |t|
@@ -159,6 +161,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
     t.integer "approved_stdio_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "command_digest"
     t.index ["approved_stdio_by_id"], name: "index_mcp_servers_on_approved_stdio_by_id"
     t.index ["created_by_id"], name: "index_mcp_servers_on_created_by_id"
     t.index ["name"], name: "index_mcp_servers_on_name", unique: true
@@ -223,6 +226,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
     t.index ["target_type", "target_id"], name: "index_package_bindings_on_target"
   end
 
+  create_table "package_uploaders", force: :cascade do |t|
+    t.integer "package_version_id", null: false
+    t.integer "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["package_version_id", "user_id"], name: "index_package_uploaders_on_package_version_id_and_user_id", unique: true
+    t.index ["user_id"], name: "index_package_uploaders_on_user_id"
+  end
+
   create_table "package_versions", force: :cascade do |t|
     t.integer "package_id"
     t.string "version"
@@ -264,6 +276,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
     t.datetime "claimed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "via"
     t.index ["expires_at"], name: "index_password_resets_on_expires_at"
     t.index ["token_digest"], name: "index_password_resets_on_token_digest", unique: true
     t.index ["user_id"], name: "index_password_resets_on_user_id", unique: true
@@ -527,6 +540,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
   add_foreign_key "package_bindings", "package_bindings", column: "copied_from_id", on_delete: :nullify
   add_foreign_key "package_bindings", "package_versions"
   add_foreign_key "package_bindings", "users", column: "bound_by_id"
+  add_foreign_key "package_uploaders", "package_versions"
+  add_foreign_key "package_uploaders", "users"
   add_foreign_key "package_versions", "packages"
   add_foreign_key "package_versions", "users", column: "uploaded_by_id"
   add_foreign_key "packages", "package_versions", column: "active_version_id"

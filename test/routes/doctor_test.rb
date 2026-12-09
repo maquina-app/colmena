@@ -18,12 +18,30 @@ class DoctorRouteTest < RouteTest
       assert_includes last_response.body, %(data-component="trace")
       assert_includes last_response.body, %(<span class="sr-only">#{I18n.t("components.trace.states.todo", locale:)}:</span>), "the state is a word, not only a dot's color"
       # Plus shell commands (no worker pinged), the active version's isolation and backups.
-      assert_equal 11, last_response.body.scan(%(data-trace-part="dot")).size
+      # The kernel row shows only on Linux.
+      assert_equal(RUBY_PLATFORM.include?("linux") ? 12 : 11, last_response.body.scan(%(data-trace-part="dot")).size)
       assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.shell.todo", locale:))
       assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.isolation.pending", name: "support-triage", version: "1.4.0", locale:))
       # The intake runner never starts in tests: its boot probe hasn't run, and nothing probes per request.
       assert_includes last_response.body, CGI.escapeHTML(I18n.t("doctor.checks.sandbox.todo", locale:))
     end
+  end
+
+  test "a request forwarded by a proxy the setting misses is a to do, in es and en" do
+    maintainer = users(:maintainer)
+    sign_in_as maintainer
+    get "/up", {}, {"REMOTE_ADDR" => "172.19.0.2", "HTTP_X_FORWARDED_FOR" => "198.51.100.77"}
+
+    {"es" => "Agrega la red del proxy", "en" => "Add the proxy's network"}.each do |locale, advice|
+      maintainer.update_column(:locale, locale)
+      get "/doctor"
+
+      assert_includes last_response.body, CGI.escapeHTML(advice)
+      assert_includes last_response.body, "172.19.0.2"
+      refute_includes last_response.body, "198.51.100.77", "never the client's address"
+    end
+  ensure
+    Colmena::TrustedProxies.forget!
   end
 
   test "an operator gets 403" do

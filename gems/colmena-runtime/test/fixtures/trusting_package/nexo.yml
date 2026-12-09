@@ -7,3 +7,4 @@ runtime:
 entry: agent.rb
 capabilities:
   write: [archive_note]
+  pay: [charge_card]

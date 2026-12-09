@@ -29,11 +29,12 @@ App.hash_branch("runs") do |r|
     r.get("input") { view "runs/input", locals: {run:} }
     r.get("outputs") do
       outputs = run.listed_outputs.to_a
-      view "runs/outputs", locals: {run:, outputs:, previews: RunOutput.previews(outputs)}
+      view "runs/outputs", locals: {run:, outputs:, previews: can?(:download_outputs) ? RunOutput.previews(outputs) : {}}
     end
 
-    # GET /runs/:id/outputs/:name: the file, always as an attachment (every role reads it).
+    # GET /runs/:id/outputs/:name: the file, always as an attachment (operator and up).
     r.get("outputs", String) do |name|
+      authorize! :download_outputs
       output = run.download_output!(name, by: current_user)
       send_output(output) if output
     end
@@ -117,14 +118,14 @@ class App
   def runs_refresh_events
     refresh = %(<turbo-stream action="refresh"></turbo-stream>)
     body = Colmena::EventStream.new("runs", snapshot: -> { [[], false] }, update: ->(message) { [message ? [refresh] : [], false] },
-      throttle: RUNS_REFRESH_EVERY)
+      alive: session_check, throttle: RUNS_REFRESH_EVERY)
     request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
   end
 
   def run_events(run, after:)
     locale = I18n.locale
     zone = Time.zone
-    last = after.to_s.match?(/\A\d+\z/) ? after.to_i : 0
+    last = Colmena.integer_param(after) || 0
     frames = lambda do
       I18n.with_locale(locale) do
         Time.use_zone(zone) do
@@ -135,7 +136,7 @@ class App
         end
       end
     end
-    body = Colmena::EventStream.new("run:#{run.id}", snapshot: frames, update: ->(_message) { frames.call })
+    body = Colmena::EventStream.new("run:#{run.id}", snapshot: frames, update: ->(_message) { frames.call }, alive: session_check)
     request.halt [200, {"content-type" => "text/event-stream", "cache-control" => "no-store", "x-accel-buffering" => "no"}, body]
   end
 

@@ -75,6 +75,16 @@ class DecisionTest < ColmenaTest
     end
   end
 
+  test "a 4 MB held event id is refused as already decided without converting it" do
+    run = runs(:held_reply)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_raises(Decision::AlreadyDecided) do
+      Decision.record!(run:, user: users(:operator), kind: "approve", held_event_id: "9" * 4_000_000, broadcaster: @broadcaster)
+    end
+
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 0.5
+  end
+
   test "the kind must match what the run waits for" do
     assert_raises(ActiveRecord::RecordInvalid) { decide(runs(:held_reply), "answer", answer: "x") }
     assert_raises(ActiveRecord::RecordInvalid) { decide(runs(:question_digest), "approve") }

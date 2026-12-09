@@ -24,6 +24,39 @@ class LimitsTest < ColmenaTest
     assert_equal 6000, run.cost_micros
   end
 
+  test "an unbounded max cost in the manifest means no cap" do
+    version = package_versions(:triage_140)
+    [Float::INFINITY, 10**400, 1_000_001, -1, "5"].each do |cap|
+      version.update_column(:manifest, version.manifest.merge("limits" => {"max_cost_usd" => cap}))
+      assert_nil version.limits["max_cost_usd"], cap.inspect
+    end
+    version.update_column(:manifest, version.manifest.merge("limits" => {"max_cost_usd" => 1_000_000}))
+    assert_equal 1_000_000, version.limits["max_cost_usd"]
+  end
+
+  test "a run past the line cap fails and the worker is told to stop" do
+    broadcaster = Colmena::Broadcaster.new
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)
+    Run.claim(run.id, broadcaster:)
+    socket = StringIO.new
+    connection = Runtime::WorkerConnection.new(socket, version_id: run.package_version_id, broadcaster:, max_lines: 4)
+    inbox = connection.instance_variable_get(:@inboxes)[run.id] = Thread::Queue.new
+    event = {"type" => "event", "run_id" => run.id, "kind" => "tool", "payload" => {"tool" => "search"}}
+
+    connection.handle({"type" => "message", "run_id" => run.id, "position" => 0, "role" => "user", "content" => "hi"})
+    2.times { connection.handle(event) }
+    assert_equal "running", run.reload.status, "the started event counts too: 4 lines, at the cap"
+
+    connection.handle(event)
+    connection.handle(event)
+
+    assert_equal "failed", run.reload.status
+    assert_match(/\Atoo_many_lines: .*more than 4 /, run.error_message)
+    assert_equal 3, run.events.where(kind: "tool").count + run.messages.count
+    assert_equal :result, inbox.pop(timeout: 0), "the waiting execute ends"
+    assert_equal({"type" => "cancel", "run_id" => run.id}, JSON.parse(socket.string.lines.last))
+  end
+
   test "a worker can't report host-only events or another version's runs" do
     broadcaster = Colmena::Broadcaster.new
     run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:operator), broadcaster:)

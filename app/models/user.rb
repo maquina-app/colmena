@@ -135,7 +135,8 @@ class User < ActiveRecord::Base
   # The owner's role never changes, and nobody becomes owner.
   def role_assignable?(new_role) = !owner? && !deactivated? && INVITABLE_ROLES.include?(new_role.to_s)
 
-  # PATCH /users/:id. Records user.role_changed with the old and new role.
+  # PATCH /users/:id. Records user.role_changed with the old and new role. A role that may not
+  # keep API tokens (Policy :manage_api_tokens) revokes the live ones, each as api_token.revoked.
   def change_role!(new_role, by:)
     raise RoleLocked unless role_assignable?(new_role)
     return if role == new_role.to_s
@@ -144,6 +145,7 @@ class User < ActiveRecord::Base
       from = role
       update!(role: new_role)
       AuditEvent.record!(actor: by, action: "user.role_changed", subject: self, data: {from:, to: role})
+      api_tokens.active.each { it.revoke!(by:) } unless Policy::RULES.fetch(:manage_api_tokens).include?(role)
     end
   end
 
@@ -180,6 +182,13 @@ class User < ActiveRecord::Base
         totp_secret: nil, totp_enabled_at: nil, totp_last_used_step: nil, deactivated_at: now)
       AuditEvent.record!(actor: by, action: "user.deactivated", subject: self)
     end
+  end
+
+  # When the instance's key rotated after this person's unused recovery codes were made, or nil.
+  # Codes are stored as an HMAC under COLMENA_KEY, so they stopped working then (/account says so).
+  def recovery_codes_outdated_since
+    rotated = AuditEvent.where(action: "key.rotated").maximum(:created_at) or return
+    rotated if recovery_codes.unused.where(created_at: ...rotated).exists?
   end
 
   # POST /account/recovery_codes. Replaces the recovery codes with new ones behind the current

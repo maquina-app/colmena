@@ -48,6 +48,24 @@ class UserTest < ColmenaTest
     assert_raises(User::RoleLocked) { users(:viewer).change_role!("owner", by: owner) }
   end
 
+  test "a demotion below maintainer revokes the person's API tokens, each audited" do
+    maintainer = users(:maintainer)
+    token = api_tokens(:ci_push)
+    revoked_before = maintainer.api_tokens.create!(name: "old", revoked_at: 1.day.ago)
+
+    maintainer.change_role!("operator", by: users(:owner))
+
+    assert token.reload.revoked?
+    assert_equal [token], AuditEvent.where(action: "api_token.revoked").map(&:subject)
+    assert_equal users(:owner), AuditEvent.find_by(action: "api_token.revoked").actor
+    assert_in_delta 1.day.ago, revoked_before.reload.revoked_at, 5, "an already revoked token is left alone"
+    assert_nil ApiToken.authenticate(CI_PUSH_TOKEN)
+
+    other = maintainer.api_tokens.create!(name: "later")
+    maintainer.change_role!("maintainer", by: users(:owner))
+    refute other.reload.revoked?, "a promotion revokes nothing"
+  end
+
   test "a TOTP code works once" do
     viewer = users(:viewer)
     code = ROTP::TOTP.new(viewer.totp_secret).now

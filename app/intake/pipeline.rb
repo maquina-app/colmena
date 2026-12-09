@@ -72,8 +72,8 @@ module Intake
 
     # Names the version from its manifest: its package (created on first sight), number and
     # manifest. The same number with other bytes is a conflict and the version stays unnamed,
-    # unless the one holding the number was rejected: that one gives it up, so a fixed package
-    # keeps its number.
+    # unless the one holding the number was rejected, or declined and never activated: that one
+    # gives it up, so a fixed package keeps its number.
     def identify(manifest)
       name = manifest["name"]
       number = manifest["version"]
@@ -85,7 +85,7 @@ module Intake
 
       package = Package.find_or_create_by!(name:)
       holder = package.versions.where(version: number).where.not(id: @version.id).first
-      return conflict(number) if holder && !holder.rejected?
+      return conflict(number) if holder && !holder.number_releasable?
 
       PackageVersion.transaction do
         holder&.update!(package: nil, version: nil)

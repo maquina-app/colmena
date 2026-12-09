@@ -96,7 +96,7 @@ module Runtime
       return {"error" => "too_large", "limit" => outcome} unless output
 
       run.record_event!("output_saved", {"name" => name, "byte_size" => size, "replaced" => outcome}, broadcaster: @broadcaster)
-      @log.info("output.saved", run_id: run.id, output_name: name, bytes: size)
+      @log.info("output.saved", run_id: run.id, bytes: size) # the name is the package's choice: never logged
       {"ok" => true}
     end
 

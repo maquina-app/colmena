@@ -3,6 +3,7 @@
 require "rack/attack"
 require "active_support/cache"
 require "digest"
+require_relative "../lib/colmena/hook_rejections"
 
 # One process owns everything, so an in-memory store is enough.
 Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
@@ -91,16 +92,26 @@ Rack::Attack.throttle("packages/ip", limit: 30, period: 3600) do |request|
   request.ip if request.post? && PACKAGE_UPLOAD_PATHS.include?(request.path)
 end
 
-# Webhooks, decided from the path only (never the body): 60 a minute per trigger URL, 120 a
-# minute per IP across them.
+# Webhooks, decided from the path only (never the body): 300 a minute per trigger URL, 120 a
+# minute per IP across them. Unsigned requests have a tighter limit per IP and URL, kept by the
+# route once it knows (Colmena::HookRejections). The URL's budget skips an address already past
+# that limit (the route answers it 429), so a few junk senders can't use up the URL's.
 HOOK_PATH = %r{\A/hooks/[^/]+\z}
 
-Rack::Attack.throttle("hooks/slug", limit: 60, period: 60) do |request|
-  request.path if request.path.match?(HOOK_PATH)
+Rack::Attack.throttle("hooks/slug", limit: 300, period: 60) do |request|
+  request.path if request.path.match?(HOOK_PATH) && !Colmena::HookRejections.exceeded?(request.ip, request.path)
 end
 
 Rack::Attack.throttle("hooks/ip", limit: 120, period: 60) do |request|
   request.ip if request.path.match?(HOOK_PATH)
+end
+
+# Saved run files, in the app and the API: each download decrypts up to 2 MiB and writes an audit
+# event. 60 a minute per IP. Polling GET /api/runs/:id counts only against requests/ip.
+DOWNLOAD_PATH = %r{\A/(api/)?runs/\d+/outputs/[^/]+\z}
+
+Rack::Attack.throttle("downloads/ip", limit: 60, period: 60) do |request|
+  request.ip if request.get? && request.path.match?(DOWNLOAD_PATH)
 end
 
 Rack::Attack.throttled_response_retry_after_header = true

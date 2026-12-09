@@ -121,6 +121,95 @@ class HooksTest < RouteTest
     assert_equal 401, last_response.status
   end
 
+  test "a captured delivery replayed under a new delivery id starts nothing" do
+    now = Time.current.to_i
+    colmena = webhook("colmena")
+    body = %({"ticket":7})
+    signed = {"HTTP_X_COLMENA_TIMESTAMP" => now.to_s, "HTTP_X_COLMENA_SIGNATURE" => "v1=#{hmac(colmena.revealed_secret, "#{now}.#{body}")}"}
+    post "/hooks/#{colmena.slug}", body, signed.merge("HTTP_X_COLMENA_DELIVERY" => "c-1")
+    first = json["run_id"]
+    assert_no_difference -> { Run.count } do
+      post "/hooks/#{colmena.slug}", body, signed.merge("HTTP_X_COLMENA_DELIVERY" => "c-2")
+    end
+    assert_equal [200, {"duplicate" => true, "run_id" => first}], [last_response.status, json]
+
+    github = webhook("github")
+    headers = {"HTTP_X_HUB_SIGNATURE_256" => "sha256=#{hmac(github.revealed_secret, body)}"}
+    post "/hooks/#{github.slug}", body, headers.merge("HTTP_X_GITHUB_DELIVERY" => "g-1")
+    assert_no_difference -> { Run.count } do
+      post "/hooks/#{github.slug}", body, headers.merge("HTTP_X_GITHUB_DELIVERY" => "g-2")
+    end
+    assert_equal 200, last_response.status
+
+    captured = linear_body
+    post_linear(captured)
+    assert_no_difference -> { Run.count } do
+      post_linear(captured, delivery: "d-2")
+    end
+    assert_equal 200, last_response.status
+    assert_equal %w[duplicate accepted], linear.deliveries.pluck(:status)
+    refute_includes linear.deliveries.pluck(:signature_digest).compact.join, hmac(LINEAR_SECRET, captured), "a digest, not the signature"
+  end
+
+  test "a captured GitHub delivery still replays as a duplicate after accepted deliveries are pruned" do
+    github = webhook("github")
+    sign = ->(body, id) { {"HTTP_X_HUB_SIGNATURE_256" => "sha256=#{hmac(github.revealed_secret, body)}", "HTTP_X_GITHUB_DELIVERY" => id} }
+    captured = %({"n":1})
+    post "/hooks/#{github.slug}", captured, sign.call(captured, "g-1")
+    post "/hooks/#{github.slug}", %({"n":2}), sign.call(%({"n":2}), "g-2") # the trigger's newest accepted, kept anyway
+    assert_equal 202, last_response.status
+
+    Delivery.prune!(now: 31.days.from_now)
+    assert_nil github.deliveries.accepted.find_by(delivery_id: "g-1"), "the sender id is let go"
+
+    assert_no_difference -> { Run.count } do
+      post "/hooks/#{github.slug}", captured, sign.call(captured, "g-3")
+    end
+    assert_equal 200, last_response.status
+    assert json["duplicate"]
+
+    assert_difference -> { Run.count }, 1, "the sender id is free for a new body" do
+      post "/hooks/#{github.slug}", %({"n":3}), sign.call(%({"n":3}), "g-1")
+    end
+  end
+
+  test "ten unsigned requests from one address lock that address out of that URL for the minute, not the real sender" do
+    Rack::Attack.reset!
+    freeze_time # one counting window throughout
+    10.times { post_linear(secret: "wrong", delivery: "junk") }
+    assert_equal 401, last_response.status
+
+    assert_no_difference -> { linear.deliveries.count } do
+      post_linear(secret: "wrong")
+      assert_equal 429, last_response.status
+      assert last_response.headers["retry-after"].to_i.positive?
+      post_linear
+      assert_equal 429, last_response.status, "from the same address, even signed"
+    end
+
+    post "/hooks/#{linear.slug}", (body = linear_body), {"REMOTE_ADDR" => "198.51.100.9", "CONTENT_TYPE" => "application/json",
+      "HTTP_LINEAR_SIGNATURE" => hmac(LINEAR_SECRET, body), "HTTP_LINEAR_DELIVERY" => "real-1"}
+    assert_equal 202, last_response.status, "the real sender's address isn't counted"
+  ensure
+    Rack::Attack.reset!
+  end
+
+  test "requests from addresses already locked out don't use up the URL's budget" do
+    Rack::Attack.reset!
+    freeze_time # one counting window throughout
+    junk = linear_body
+    %w[203.0.113.1 203.0.113.2 203.0.113.3].each do |ip|
+      110.times { post "/hooks/#{linear.slug}", junk, {"REMOTE_ADDR" => ip, "CONTENT_TYPE" => "application/json", "HTTP_LINEAR_SIGNATURE" => "bad"} }
+      assert_equal 429, last_response.status
+    end
+
+    post "/hooks/#{linear.slug}", (body = linear_body), {"REMOTE_ADDR" => "198.51.100.9", "CONTENT_TYPE" => "application/json",
+      "HTTP_LINEAR_SIGNATURE" => hmac(LINEAR_SECRET, body), "HTTP_LINEAR_DELIVERY" => "real-1"}
+    assert_equal 202, last_response.status, "330 junk requests from three addresses, but only 30 counted against the URL"
+  ensure
+    Rack::Attack.reset!
+  end
+
   test "a signed request without a delivery id is invalid_delivery_id" do
     github = webhook("github")
     body = %({"a":1})

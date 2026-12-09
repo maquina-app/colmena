@@ -126,18 +126,38 @@ class RackAttackTest < RouteTest
     assert_equal 429, last_response.status
   end
 
+  test "a peer outside COLMENA_TRUSTED_PROXIES can't name another client to step around a limit" do
+    10.times do |i|
+      sign_in("user#{i}@example.com", ip: "172.18.0.2", forged: {"HTTP_FORWARDED" => "for=198.51.100.#{i}", "HTTP_X_FORWARDED_FOR" => "203.0.113.#{i}"})
+    end
+    refute_equal 429, last_response.status
+
+    sign_in("user10@example.com", ip: "172.18.0.2", forged: {"HTTP_FORWARDED" => "for=198.51.100.99", "HTTP_X_FORWARDED_FOR" => "203.0.113.99"})
+    assert_equal 429, last_response.status
+    keys = Rack::Attack.cache.store.instance_variable_get(:@data).keys
+    assert keys.any? { it.include?("logins/ip:172.18.0.2") }
+    refute keys.any? { it.match?(/198\.51\.100|203\.0\.113/) }
+  end
+
+  test "a trusted proxy's X-Forwarded-For names the client the throttle counts" do
+    sign_in("maria@example.com", ip: "127.0.0.1", forged: {"HTTP_X_FORWARDED_FOR" => "203.0.113.50"})
+
+    keys = Rack::Attack.cache.store.instance_variable_get(:@data).keys
+    assert keys.any? { it.include?("logins/ip:203.0.113.50") }
+  end
+
   private
 
   def forgot(email, ip: "198.51.100.7")
     post "/password/reset", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin"}
   end
 
-  def sign_in(email, ip: "198.51.100.7")
-    post "/session", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin"}
+  def sign_in(email, ip: "198.51.100.7", forged: {})
+    post "/session", {"email_address" => email}, {"REMOTE_ADDR" => ip, "HTTP_SEC_FETCH_SITE" => "same-origin", **forged}
   end
 
-  test "the 61st post to one webhook in a minute is throttled" do
-    60.times { |i| post "/hooks/lin-0000000000", "{}", "REMOTE_ADDR" => "198.51.100.#{i}" }
+  test "the 301st post to one webhook in a minute is throttled" do
+    300.times { |i| post "/hooks/lin-0000000000", "{}", "REMOTE_ADDR" => "198.51.#{i / 100}.#{i % 100}" }
     refute_equal 429, last_response.status
 
     post "/hooks/lin-0000000000", "{}", "REMOTE_ADDR" => "198.51.100.200"
@@ -146,6 +166,19 @@ class RackAttackTest < RouteTest
 
     post "/hooks/brr-0000000000", "{}", "REMOTE_ADDR" => "198.51.100.201"
     assert_equal 404, last_response.status, "another slug has its own budget"
+  end
+
+  test "one address gets 60 downloads a minute, in the app and the API" do
+    30.times { |i| get "/runs/#{i + 1}/outputs/report.html" }
+    30.times { |i| get "/api/runs/#{i + 1}/outputs/report.html" }
+    refute_equal 429, last_response.status
+
+    get "/api/runs/1/outputs/report.html"
+    assert_equal 429, last_response.status
+    get "/runs/1/outputs"
+    refute_equal 429, last_response.status, "the Outputs tab itself isn't a download"
+    get "/api/runs/1"
+    refute_equal 429, last_response.status, "polling a run's status isn't a download"
   end
 
   test "one address gets 120 webhook posts a minute across slugs" do

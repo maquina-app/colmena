@@ -7,8 +7,8 @@ class PasswordResetTest < ColmenaTest
 
   test "issue! replaces an older link, stores only the digest and records who and how" do
     pia = users(:operator)
-    first = PasswordReset.issue!(user: pia, by: users(:owner), via: "owner")
-    second = PasswordReset.issue!(user: pia, by: nil, via: "email")
+    first = PasswordReset.issue!(user: pia, by: nil, via: "email")
+    second = PasswordReset.issue!(user: pia, by: users(:owner), via: "owner")
 
     assert_match(/\Acol_pwr_\w{24}\z/, second.token)
     assert_equal [second.id], PasswordReset.where(user: pia).pluck(:id)
@@ -17,11 +17,28 @@ class PasswordResetTest < ColmenaTest
     refute PasswordReset.column_names.any? { PasswordReset.where(it => second.token).exists? }
     assert_in_delta 60.minutes.from_now, second.expires_at, 2
 
-    owner_event, email_event = AuditEvent.where(action: "password.reset_issued").order(:id).last(2)
+    email_event, owner_event = AuditEvent.where(action: "password.reset_issued").order(:id).last(2)
     assert_equal [users(:owner), pia, {"via" => "owner"}], [owner_event.actor, owner_event.subject, owner_event.data]
     assert_equal [nil, pia, {"via" => "email"}], [email_event.actor, email_event.subject, email_event.data]
     assert_equal "Se generó un enlace para restablecer la contraseña de Olga Operator", email_event.sentence
     assert_equal "Ana Owner generó un enlace para restablecer la contraseña de Olga Operator", owner_event.sentence
+  end
+
+  test "the forgot email never replaces a usable link the owner or the CLI issued" do
+    pia = users(:operator)
+    %w[owner cli].each do |via|
+      kept = PasswordReset.issue!(user: pia, by: (users(:owner) if via == "owner"), via:)
+
+      assert_nil PasswordReset.issue!(user: pia, by: nil, via: "email"), via
+      assert_equal [kept.id], PasswordReset.where(user: pia).pluck(:id), via
+      assert_equal via, kept.reload.via
+    end
+    assert_equal 2, AuditEvent.where(action: "password.reset_issued").count
+
+    PasswordReset.where(user: pia).update_all(expires_at: 1.minute.ago)
+    assert PasswordReset.issue!(user: pia, by: nil, via: "email"), "an expired link is replaced"
+    email = PasswordReset.issue!(user: pia, by: nil, via: "email")
+    assert_equal [email.id], PasswordReset.where(user: pia).pluck(:id), "an email link is replaced by the next"
   end
 
   test "find_usable is nil for an unknown, expired, claimed or removed person's link" do

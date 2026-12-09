@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "active_record"
+require "etc"
 require "i18n"
 require "sqlite3"
 require_relative "herb_template"
@@ -40,6 +41,9 @@ module Colmena
     EXPECTED_PRAGMAS = {journal_mode: "wal", foreign_keys: 1, synchronous: 1}.freeze
     MIN_BUSY_TIMEOUT = 5_000
     BACKUP_MAX_AGE = 26 * 3600 # a nightly backup, plus slack
+    # Landlock ABI 6: from this Linux release a sandbox can't signal processes outside it or reach
+    # abstract unix sockets (LANDLOCK_SCOPE_SIGNAL, LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET).
+    LANDLOCK_SCOPES = Gem::Version.new("6.12")
 
     # A sandbox's reason and remediation as sentences: mxc's own strings end without a period.
     def self.explain(availability)
@@ -62,11 +66,14 @@ module Colmena
     # supervisors probed) and #unconfigured (versions whose worker can't be configured);
     # with_reason: show the availability's reason (bin/colmena only: it can name server paths).
     # backups: the backups directory (Colmena::Backup.directory) to report on; nil leaves it out.
+    # proxies: what the server saw of its proxies (Colmena::TrustedProxies, /doctor only: the CLI
+    # serves no requests); nil leaves the check out.
     # server_command: how to run this doctor with the server's identity and capabilities (bin/colmena
     # only). Given, workers that fail only for this process's missing capabilities are to do and
     # name it; the server itself, missing them, still fails.
     def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
-      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, server_command: nil, now: Time.now, platform: RUBY_PLATFORM)
+      sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, server_command: nil, now: Time.now, platform: RUBY_PLATFORM,
+      kernel: Etc.uname[:release], proxies: nil)
       @env = env
       @connection_pool = connection_pool
       @views = views
@@ -78,9 +85,11 @@ module Colmena
       @server_command = server_command
       @now = now
       @platform = platform
+      @kernel = kernel
+      @proxies = proxies
     end
 
-    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, *isolation, backups].compact
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, kernel, *isolation, backups, proxies].compact
 
     private
 
@@ -194,6 +203,17 @@ module Colmena
       check(:shell, found[:supported], backend: found[:backend].to_s, detail:)
     end
 
+    # Linux only, beside the sandbox checks: a kernel older than LANDLOCK_SCOPES is to do, since a
+    # worker could signal another process of the same user (another version's worker: they share
+    # one uid) or reach an abstract unix socket. Upgrading the host kernel closes both.
+    def kernel
+      return if [@sandbox, @boot_probe, @workers].none? || !@platform.include?("linux")
+
+      release = @kernel.to_s[/\A\d+\.\d+/] or return
+      state = (Gem::Version.new(release) < LANDLOCK_SCOPES) ? :todo : :ok
+      Check.new(key: :kernel, state:, params: {release:, minimum: LANDLOCK_SCOPES.to_s})
+    end
+
     # One line per active version: how its agent runs (always a process, confined by mxc on the
     # backend the workers' probe proved; to do until it has).
     def isolation
@@ -205,6 +225,19 @@ module Colmena
       versions.sort_by(&:name).map do |found|
         params = {name: found.name, version: found.version, backend: found.backend.to_s}
         Check.new(key: :isolation, state: found.backend.to_s.empty? ? :todo : :ok, params:)
+      end
+    end
+
+    # To do once a private peer COLMENA_TRUSTED_PROXIES misses forwarded a request: every client
+    # then shares that proxy's address, and one stranger's failed sign-ins lock everyone out. Ok
+    # once a trusted proxy forwarded one; left out when no request came through a proxy.
+    def proxies
+      return unless @proxies
+
+      if (found = @proxies.untrusted)
+        Check.new(key: :proxies, state: :todo, params: {peer: found.peer, time: found.at})
+      elsif @proxies.forwarded_at
+        Check.new(key: :proxies, state: :ok, params: {})
       end
     end
 
