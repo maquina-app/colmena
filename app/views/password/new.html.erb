@@ -1,5 +1,5 @@
 <%# GET /password/reset/new. Locals: email (true when the server can email a link; otherwise the
-    person is told to ask the owner). %>
+    person is told to ask an owner, and whoever runs the server how to make the link). %>
 <h1><%= t("password.new.title") %></h1>
 <% if email %>
   <p data-auth-part="lede"><%= t("password.new.lede") %></p>
@@ -15,5 +15,6 @@
   </form>
 <% else %>
   <p data-auth-part="lede"><%= t("password.new.ask_owner") %></p>
+  <%== render("password/_server_hint") %>
 <% end %>
 <p data-auth-part="foot"><a href="/session/new"><%= t("password.new.back") %></a></p>

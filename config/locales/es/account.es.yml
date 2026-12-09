@@ -25,7 +25,7 @@ es:
       lede: "Escribe tu correo y te enviaremos un enlace para crear una nueva."
       email_address: "Correo"
       submit: "Envíame un enlace"
-      ask_owner: "Pide un enlace para restablecerla a quien es dueño de tu equipo. Lo encuentra en Equipo y ajustes → Personas."
+      ask_owner: "Pide un enlace para restablecerla a quien tiene el rol Administración en tu equipo: lo crea en Equipo → Personas."
       back: "Volver a entrar"
     sent: "Si ese correo es de alguien del equipo, le enviamos un enlace. Sirve durante 60 minutos."
     edit:
@@ -38,8 +38,14 @@ es:
       submit: "Guardar contraseña"
     done: "Listo. Entra con tu contraseña nueva y el código de tu app de autenticación."
     gone:
-      title: "Este enlace ya no sirve."
-      body: "Pide uno nuevo a quien es dueño de tu equipo."
+      title: "Este enlace ya no sirve"
+      body: "Pide uno nuevo a quien tiene el rol Administración en tu equipo."
+      body_email: "Cada enlace sirve una vez, durante 60 minutos."
+      ask_again: "Pedir otro enlace"
+    server_hint:
+      before: "¿Administras el servidor? Ejecuta"
+      email: "<tu correo>"
+      after: "y abre el enlace que imprime."
     mail:
       subject: "Restablece tu contraseña de %{team}"
       body: |

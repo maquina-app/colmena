@@ -25,7 +25,7 @@ en:
       lede: "Enter your email and we'll send you a link to set a new one."
       email_address: "Email"
       submit: "Email me a link"
-      ask_owner: "Ask your team's owner for a reset link. They'll find it in Team and settings → People."
+      ask_owner: "Ask someone with the Owner role on your team for a reset link: they create it in Team → People."
       back: "Back to sign-in"
     sent: "If that address belongs to someone on the team, we've emailed them a link. It works for 60 minutes."
     edit:
@@ -38,8 +38,14 @@ en:
       submit: "Set password"
     done: "Password set. Sign in with it and your authenticator code."
     gone:
-      title: "This link no longer works."
-      body: "Ask your team's owner for a new one."
+      title: "This link no longer works"
+      body: "Ask someone with the Owner role on your team for a new one."
+      body_email: "Each link works once, for 60 minutes."
+      ask_again: "Ask for another link"
+    server_hint:
+      before: "Run this server? Run"
+      email: "<your email>"
+      after: "and open the link it prints."
     mail:
       subject: "Reset your %{team} password"
       body: |
