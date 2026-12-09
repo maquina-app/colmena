@@ -6,15 +6,14 @@ require_relative "token_broker"
 
 module Runtime
   # Answers one worker connection's `memory` lines (Colmena.memory in package code):
-  # {"type" => "memory", "request_id", "run_id", "op" => get|keys|put|delete, "key", "value",
-  # "taint"} ("taint" only on keys, from the memory_keys tool).
+  # {"type" => "memory", "request_id", "run_id", "op" => get|keys|put|delete, "key", "value"}.
   # The agent is always the connection's version's package, never a field of the message; the run
   # must be one this connection holds, and the version must declare capabilities.memory.
   #
   # Puts and deletes are staged per run (AgentMemory::Staged, in the hash the connection passes)
   # and only reach agent_memories when the run finishes done (Run#finish!). A put stages the
   # entry with the run's trusted_input as the database says it; a get of an untrusted entry by a
-  # trusted run taints it (Run#taint!), and so does a tainting keys listing that names one. Logs carry ids, key names, sizes and counts, never values.
+  # trusted run taints it (Run#taint!), and so does a keys listing that names one. Logs carry ids, key names, sizes and counts, never values.
   # Answered inline in the read loop: at most MAX_KEYS rows per query, plaintext columns only.
   class MemoryBroker
     OPS = %w[get keys put delete].freeze
@@ -45,16 +44,12 @@ module Runtime
       op = message["op"]
       key = message["key"]
       return {"error" => "invalid"} unless OPS.include?(op)
-      if op == "keys"
-        return keys(staged[run_id]) unless message["taint"] == true
-      else
-        return {"error" => "invalid"} unless AgentMemory.valid_key?(key)
-      end
+      return {"error" => "invalid"} unless op == "keys" || AgentMemory.valid_key?(key)
 
       # A run whose result already came (its memory line raced the result) is no longer here.
       run = Run.find_by(id: run_id, package_version_id: @version_id, status: Run::IN_WORKER) or return refuse(run_id, "unclaimed")
       case op
-      when "keys" then tainting_keys(run, staged[run_id])
+      when "keys" then keys(run, staged[run_id])
       when "get" then get(run, key, staged[run_id])
       when "put" then put(run, key, message["value"], staged[run_id] ||= AgentMemory::Staged.new)
       else delete(key, staged[run_id] ||= AgentMemory::Staged.new)
@@ -68,13 +63,11 @@ module Runtime
       {"ok" => true}
     end
 
-    def keys(writes) = {"keys" => listed(AgentMemory.where(package_id:).pluck(:key).index_with(true), writes).keys.sort}
-
-    # The memory_keys tool's listing (`"taint" => true`): its names reach the model, so a listed
-    # key an untrusted run saved (committed, or staged by this run) taints a trusted run, as a get
-    # does, and the reply says so. Reads trust flags, never values. A worker can only ask to lower
-    # a run's trust, never to raise it.
-    def tainting_keys(run, writes)
+    # Every listing, from package code or the memory_keys tool: a key name is text an untrusted run
+    # chose, and package code can hand it to the model, so a listed key an untrusted run saved
+    # (committed, or staged by this run) taints a trusted run, as a get does, and the reply says so.
+    # Reads trust flags, never values.
+    def keys(run, writes)
       trust = listed(AgentMemory.where(package_id:).pluck(:key, :trusted).to_h, writes)
       untrusted = trust.reject { |_, trusted| trusted }.keys.min
       return {"keys" => trust.keys.sort} unless untrusted

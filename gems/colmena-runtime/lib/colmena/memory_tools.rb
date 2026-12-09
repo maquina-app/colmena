@@ -43,9 +43,8 @@ module Colmena
 
     description "Lists the keys saved in this agent's memory, sorted. #{KEY_RULE}"
 
-    # Unlike Colmena.memory.keys in code, listing for the model taints the run when an untrusted
-    # run saved one of the keys: the names reach the model.
-    def execute = remembering { {"keys" => Colmena.memory.keys(taint: true)} }
+    # Taints the run when an untrusted run saved one of the keys: the names reach the model.
+    def execute = remembering { {"keys" => Colmena.memory.keys} }
   end
 
   class Remember < MemoryTool

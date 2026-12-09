@@ -115,7 +115,6 @@ class MemoryToolsTest < Minitest::Test
     end
 
     assert_equal %w[get get keys put delete put], sent.requests.map { it["op"] }, "no line for a non-string value or a bad key"
-    assert_equal true, sent.requests.find { it["op"] == "keys" }["taint"]
   end
 
   def test_unavailable_memory_still_fails_the_call
@@ -125,16 +124,13 @@ class MemoryToolsTest < Minitest::Test
     assert_raises(Colmena::MemoryUnavailable) { run.within { Colmena::Recall.new.call(key: "k") } }
   end
 
-  def test_package_code_listing_never_asks_to_taint
+  def test_package_code_listing_taints_like_the_tool
     sent = host { {"keys" => ["k"], "trusted" => false} }
     run = Colmena::Worker::Run.new("run_code_keys", outbox: Colmena::Worker::Outbox.new)
 
-    run.within { Colmena.memory.keys }
+    assert_equal ["k"], run.within { Colmena.memory.keys(taint: false) }
     assert_equal %w[type request_id run_id op], sent.requests.last.keys
-
-    run.within { Colmena.memory.keys(taint: true) }
-    assert_equal true, sent.requests.last["taint"]
-    refute run.trusted?, "the host's trusted: false on a tainting listing taints the run"
+    refute run.trusted?, "the host's trusted: false on any listing taints the run"
   end
 
   def test_a_remember_on_untrusted_input_holds_with_real_values_and_a_decline_saves_nothing

@@ -47,11 +47,10 @@ module Colmena
       nil
     end
 
-    # Every key, sorted. `taint: true` (the memory_keys tool, whose names reach the model) asks the
-    # host to make this run untrusted when an untrusted run saved any of them; package code's own
-    # listing never taints.
-    def keys(taint: false)
-      reply = taint ? ask("keys", taint: true) : ask("keys")
+    # Every key, sorted. When an untrusted run saved any of them the host makes this run untrusted
+    # first: a key name is text that run chose. (The old `taint:` keyword is accepted and ignored.)
+    def keys(**)
+      reply = ask("keys")
       @run.taint! if reply["trusted"] == false
       Array(reply["keys"]).grep(String).sort
     end
