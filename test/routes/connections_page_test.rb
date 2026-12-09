@@ -38,6 +38,23 @@ class ConnectionsPageTest < RouteTest
     end
   end
 
+  test "delete asks first and names the agents that can't run without it" do
+    sign_in_as users(:owner)
+    config = provider_configs(:openai)
+    get "/connections"
+    assert_includes last_response.body, %(command="show-modal" commandfor="provider-#{config.id}-delete")
+    assert_includes last_response.body, "¿Eliminar OpenAI?"
+    assert_includes last_response.body, "Lo usa support-triage: no podrá ejecutarse hasta que le asignes otro"
+    assert_includes last_response.body, %(<form method="post" action="/providers/#{config.id}" data-agents-part="inline">)
+
+    get "/connections/mcp"
+    assert_includes last_response.body, "¿Eliminar files?"
+    assert_includes last_response.body, "Ningún agente lo usa."
+    get "/connections/secrets"
+    assert_includes last_response.body, "¿Eliminar slack-bot?"
+    assert_includes last_response.body, "Lo usa support-triage"
+  end
+
   test "empty tabs keep the add action" do
     [ProviderConfig, McpServer, Trigger].each(&:delete_all)
     Secret.delete_all

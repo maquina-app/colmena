@@ -1,4 +1,5 @@
-<%# Locals: providers, failed (the ProviderConfig or ModelPrice with errors after a 422, or nil), open (dialog id). %>
+<%# Locals: providers, failed (the ProviderConfig or ModelPrice with errors after a 422, or nil), open (dialog id),
+    agents (PackageBinding.agent_names). %>
 <% owner = can?(:manage_providers) %>
 <% error = ->(record, attribute) { record&.errors&.[](attribute)&.first } %>
 <% failed_price = failed if failed.is_a?(ModelPrice) %>
@@ -33,7 +34,7 @@
               <% if secret %>
                 <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="provider-<%= config.id %>-key"><%= t("connections.providers.replace_key") %></button>
               <% end %>
-              <%== render("connections/_delete", locals: {path: "/providers/#{config.id}"}) %>
+              <%== render("connections/_delete", locals: {path: "/providers/#{config.id}", id: "provider-#{config.id}-delete", name: config.label, kind: "provider", agents: agents.fetch(config.id, [])}) %>
             </div>
           <% end %>
         </td>
@@ -97,7 +98,7 @@
                 <span data-row-list-part="title" data-mono="true"><%= price.model %></span>
                 <span data-row-list-part="sub"><%= model_price_line(price) %></span>
               </td>
-              <td data-row-list-part="end"><%== render("connections/_delete", locals: {path: "#{path}/prices/#{price.id}"}) %></td>
+              <td data-row-list-part="end"><%== render("connections/_delete_price", locals: {path: "#{path}/prices/#{price.id}"}) %></td>
             <% end %>
             <%== render("components/row_list/row", locals: {body: cells}) %>
           <% end %>

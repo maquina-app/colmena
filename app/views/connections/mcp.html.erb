@@ -1,4 +1,4 @@
-<%# Locals: servers, failed (the record with errors after a 422, or nil), open (dialog id). %>
+<%# Locals: servers, failed (the record with errors after a 422, or nil), open (dialog id), agents (PackageBinding.agent_names). %>
 <% owner = can?(:approve_stdio) %>
 <% manage = can?(:manage_connections) %>
 <% oauth_ready = McpAuthorization.public_base.present? %>
@@ -46,7 +46,7 @@
             <% end %>
             <% if manage %>
               <button type="button" data-component="button" data-variant="ghost" data-size="sm" command="show-modal" commandfor="mcp-<%= server.id %>-edit"><%= t("connections.edit") %></button>
-              <%== render("connections/_delete", locals: {path: "/mcp_servers/#{server.id}"}) %>
+              <%== render("connections/_delete", locals: {path: "/mcp_servers/#{server.id}", id: "mcp-#{server.id}-delete", name: server.name, kind: "mcp", agents: agents.fetch(server.id, [])}) %>
             <% end %>
           </div>
         </td>

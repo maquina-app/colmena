@@ -26,18 +26,18 @@ class App
   def connections_providers_page(failed: nil, open: nil, status: 200)
     response.status = status
     providers = ProviderConfig.includes(:created_by, :model_prices, secret: :saved_by).order(:created_at).limit(ProviderConfig::PER_PAGE)
-    view "connections/providers", locals: {providers:, failed:, open:}
+    view "connections/providers", locals: {providers:, failed:, open:, agents: PackageBinding.agent_names(providers.to_a)}
   end
 
   def connections_mcp_page(failed: nil, open: nil, status: 200)
     response.status = status
     servers = McpServer.includes(:created_by, :secret, connection: :connected_by).order(:created_at).limit(McpServer::PER_PAGE)
-    view "connections/mcp", locals: {servers:, failed:, open:}
+    view "connections/mcp", locals: {servers:, failed:, open:, agents: PackageBinding.agent_names(servers.to_a)}
   end
 
   def connections_secrets_page(failed: nil, open: nil, status: 200)
     response.status = status
     secrets = Secret.package.includes(:saved_by).order(:name).limit(Secret::PER_PAGE)
-    view "connections/secrets", locals: {secrets:, failed:, open:}
+    view "connections/secrets", locals: {secrets:, failed:, open:, agents: PackageBinding.agent_names(secrets.to_a)}
   end
 end

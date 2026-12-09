@@ -5,6 +5,16 @@ es:
     never: "Nunca"
     edit: "Editar"
     delete: "Eliminar"
+    delete_confirm:
+      title: "¿Eliminar %{name}?"
+      keep: "Conservar"
+      provider: "Se borran el proveedor, sus precios y su llave cifrada. La llave no se puede recuperar: para volver a usarla hay que escribirla de nuevo."
+      mcp: "Se borran el servidor y su token o su sesión de OAuth. No se puede deshacer."
+      secret: "Se borra el valor cifrado. No se puede recuperar: para volver a usarlo hay que escribirlo de nuevo."
+      used_by:
+        one: "Lo usa %{agents}: no podrá ejecutarse hasta que le asignes otro, y sus ejecuciones en curso se interrumpen."
+        other: "Lo usan %{agents}: no podrán ejecutarse hasta que les asignes otro, y sus ejecuciones en curso se interrumpen."
+      unused: "Ningún agente lo usa."
     optional: "Opcional."
     tabs:
       providers: "Proveedores de modelos"

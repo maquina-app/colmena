@@ -1,0 +1,6 @@
+<%# A price's Delete: one click, since the prices dialog reopens with its values ready to save again. Locals: path. %>
+<form method="post" action="<%= path %>">
+  <%== csrf_tag(path, "DELETE") %>
+  <input type="hidden" name="_method" value="delete">
+  <%== render("components/button", locals: {label: t("connections.delete"), variant: "ghost", size: "sm", type: "submit"}) %>
+</form>
