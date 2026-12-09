@@ -56,6 +56,8 @@ es:
       empty_title: "Aún no hay proveedores"
       empty_body: "Agrega los proveedores de modelos que tus agentes usan con las llaves de tu equipo."
     prices:
+      removed: "Se quitó el precio de %{model}. Para deshacerlo, guárdalo: el formulario tiene sus precios."
+      edit_label: "Editar el precio de %{model}"
       button: "Precios"
       title: "Precios de %{name}"
       intro: "Lo que paga tu equipo, en USD por millón de tokens. Un precio vacío usa la lista de precios integrada de Colmena, que no tiene precio para los modelos en Ollama: sus llamadas dicen “Sin precio” hasta que pongas uno."

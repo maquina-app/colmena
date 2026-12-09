@@ -56,6 +56,8 @@ en:
       empty_title: "No providers yet"
       empty_body: "Add the model providers your agents call with your team's keys."
     prices:
+      removed: "The price for %{model} was removed. To undo it, save it: the form has its prices."
+      edit_label: "Edit the price for %{model}"
       button: "Prices"
       title: "Prices for %{name}"
       intro: "What your team pays, in USD per million tokens. A price left blank uses Colmena's built-in price list, which has none for models on Ollama: their calls show “No price” until you set one."
