@@ -82,6 +82,7 @@ class Trigger < ActiveRecord::Base
   validates :name, format: {with: NAME_FORMAT}, allow_blank: true
   # Standalone ActiveRecord does not require a belongs_to: an unknown agent is a form error.
   validates :package, presence: true
+  validate :package_runnable, if: -> { new_record? || will_save_change_to_package_id? }
   validates :kind, inclusion: {in: KINDS}
   validates :overlap, inclusion: {in: OVERLAPS}
   validates :time_zone, inclusion: {in: ->(_) { User::TIME_ZONES }}, if: :schedule?
@@ -421,6 +422,11 @@ class Trigger < ActiveRecord::Base
 
   def schedule_next_fire
     self.next_fire_at = next_after(Time.current) if self.class.valid_cron?(cron)
+  end
+
+  # The form offers only agents with an active version; a hand-made request must not do more.
+  def package_runnable
+    errors.add(:package, :agent_not_runnable) if package && !package.runnable?
   end
 
   def cron_is_valid

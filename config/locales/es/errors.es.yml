@@ -52,3 +52,4 @@ es:
       one_owner: "Un registro de uso pertenece a una ejecución o a una versión de paquete."
       owner_only: "Solo quien tiene el rol Administración elige el proveedor del modelo."
       invalid_cron: "No es un horario válido. Son cinco campos: minuto (0–59), hora (0–23), día (1–31), mes (1–12) y día de la semana (0–6, 0 es domingo)."
+      agent_not_runnable: "Ese agente no tiene versión activa. Activa una en su página primero."

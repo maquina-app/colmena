@@ -133,4 +133,23 @@ class TriggerTest < ColmenaTest
     assert daily.update_from({"name" => "daily-refunds", "package_id" => daily.package_id, "cron" => "0 10 * * *", "time_zone" => "America/Mexico_City", "input" => %({"a": 1}), "overlap" => "skip"}, by: users(:maintainer))
     assert_equal %w[cron input], AuditEvent.last.data["changed"].sort
   end
+
+  test "a trigger can't be created for, or moved to, an agent with no active version" do
+    idle = Package.create!(name: "idle-agent")
+
+    trigger = Trigger.create_from({"kind" => "webhook", "name" => "idle-hook", "package_id" => idle.id, "verifier" => "colmena"}, by: users(:maintainer))
+    refute trigger.persisted?
+    assert_equal [:agent_not_runnable], trigger.errors.details[:package].map { it[:error] }
+
+    schedule = daily
+    refute schedule.update_from({"name" => schedule.name, "package_id" => idle.id, "cron" => schedule.cron, "time_zone" => schedule.time_zone, "overlap" => "skip"}, by: users(:maintainer))
+    assert_equal ["Ese agente no tiene versión activa. Activa una en su página primero."], schedule.errors[:package]
+  end
+
+  test "a trigger whose agent lost its active version can still be edited" do
+    schedule = daily
+    schedule.package.update_column(:active_version_id, nil)
+
+    assert schedule.update_from({"name" => "daily-renamed", "package_id" => schedule.package_id, "cron" => schedule.cron, "time_zone" => schedule.time_zone, "overlap" => "skip"}, by: users(:maintainer))
+  end
 end
