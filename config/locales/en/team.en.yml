@@ -41,7 +41,7 @@ en:
       remove_short: "Remove"
       remove_for: "Remove %{name} from the team"
       remove_title: "Remove %{name}?"
-      remove_body: "Their personal data is erased, their sessions are closed and their API tokens are revoked, so whatever uses them stops getting in. Their history stays. This can't be undone: to come back they need a new invitation."
+      remove_body: "Their personal data is erased, their sessions are closed and their API tokens and the invitations they sent that are still pending are revoked, so whatever uses them stops getting in. Their history stays. This can't be undone: to come back they need a new invitation."
       invitation_expires:
         one: "Invitation expires in 1 day"
         other: "Invitation expires in %{count} days"
@@ -206,7 +206,6 @@ en:
     show:
       title: "Join %{team}"
       lede: "%{inviter} invited you as %{role}. Create your account to sign in."
-      lede_unnamed: "You were invited as %{role}. Create your account to sign in."
       email: "Email"
       name: "Name"
       password: "Password"

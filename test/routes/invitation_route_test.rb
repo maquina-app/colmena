@@ -46,12 +46,12 @@ class InvitationRouteTest < RouteTest
     assert_nil invitations(:pending).reload.accepted_user
   end
 
-  test "an invitation from a removed member still works without naming them" do
-    invitation = invitations(:pending)
-    invitation.invited_by.update_columns(name: nil, deactivated_at: Time.current)
+  test "a link from a member who was removed stops working" do
+    inviter = users(:maintainer)
+    invitations(:pending).update_column(:invited_by_id, inviter.id)
+    inviter.deactivate!(by: users(:owner))
     get "/invitations/#{ColmenaTest::PENDING_INVITATION_TOKEN}"
-    assert_equal 200, last_response.status
-    assert_includes last_response.body, "Te invitaron con el rol"
+    assert_equal 404, last_response.status
   end
 
   test "an expired token gives 404" do

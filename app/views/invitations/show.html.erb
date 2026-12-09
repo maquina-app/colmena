@@ -2,13 +2,8 @@
     new account; errors after a 422). %>
 <% errors = user.errors %>
 <h1><%= t("invitations.show.title", team: team_name) %></h1>
-<% role = t("team.roles.#{invitation.role}").downcase %>
-<%# A removed member's name is erased: their invitation still works, without naming them. %>
-<% if invitation.invited_by.nil? || invitation.invited_by.deactivated? %>
-  <p data-auth-part="lede"><%= t("invitations.show.lede_unnamed", role:) %></p>
-<% else %>
-  <p data-auth-part="lede"><%= t("invitations.show.lede", inviter: invitation.invited_by.display_name, role:) %></p>
-<% end %>
+<%# Removing a member revokes the invitations they sent, so the inviter is always on the team. %>
+<p data-auth-part="lede"><%= t("invitations.show.lede", inviter: invitation.invited_by.display_name, role: t("team.roles.#{invitation.role}").downcase) %></p>
 <p data-invitation-part="role"><%= t("team.role_descriptions.#{invitation.role}") %></p>
 
 <form method="post" action="/invitations/<%= token %>" data-auth-part="form">

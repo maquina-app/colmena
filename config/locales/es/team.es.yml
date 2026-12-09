@@ -41,7 +41,7 @@ es:
       remove_short: "Quitar"
       remove_for: "Quitar a %{name} del equipo"
       remove_title: "¿Quitar a %{name}?"
-      remove_body: "Se borran sus datos personales, se cierran sus sesiones y se revocan sus tokens de API, así que lo que los use deja de entrar. Su historial se conserva. No se puede deshacer: para que vuelva hace falta una invitación nueva."
+      remove_body: "Se borran sus datos personales, se cierran sus sesiones y se revocan sus tokens de API y las invitaciones que envió y siguen pendientes, así que lo que los use deja de entrar. Su historial se conserva. No se puede deshacer: para que vuelva hace falta una invitación nueva."
       invitation_expires:
         one: "La invitación vence en 1 día"
         other: "La invitación vence en %{count} días"
@@ -206,7 +206,6 @@ es:
     show:
       title: "Únete a %{team}"
       lede: "%{inviter} te invitó con el rol %{role}. Crea tu cuenta para entrar."
-      lede_unnamed: "Te invitaron con el rol %{role}. Crea tu cuenta para entrar."
       email: "Correo"
       name: "Nombre"
       password: "Contraseña"

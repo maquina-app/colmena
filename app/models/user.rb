@@ -158,7 +158,8 @@ class User < ActiveRecord::Base
     data
   end
 
-  # DELETE /users/:id. Erases personal data, ends sessions, revokes tokens; the row stays.
+  # DELETE /users/:id. Erases personal data, ends sessions, revokes tokens and the invitations they
+  # sent that are still pending (a link from someone no longer on the team); the row stays.
   def deactivate!(by:)
     raise NotRemovable unless removable_by?(by)
 
@@ -168,6 +169,7 @@ class User < ActiveRecord::Base
       recovery_codes.delete_all
       PasswordReset.where(user: self).delete_all
       api_tokens.where(revoked_at: nil).update_all(revoked_at: now, updated_at: now)
+      Invitation.pending.where(invited_by: self).update_all(revoked_at: now, updated_at: now)
       accepted_invitations.each do |invitation|
         invitation.email_address = self.class.redacted_email(invitation.email_address)
         invitation.save!(validate: false)
