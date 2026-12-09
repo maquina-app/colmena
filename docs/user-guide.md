@@ -41,7 +41,9 @@ The owner can change a role, export a person's data as JSON, or remove a person.
 
 ### Passwords
 
-**Change your password** from the account menu (your initials, top right) → **Your account**. Type your current password and the new one twice (at least 12 characters). Every other browser signed in as you is signed out; this one stays signed in. A wrong current password counts as a failed sign-in.
+**Change your password** from the account menu (your initials, top right) → **Your account**. Type your current password and the new one twice (at least 12 characters). Every other browser signed in as you is signed out; this one stays signed in. After five wrong current passwords, this browser is signed out too, so a stolen session can't keep guessing.
+
+**Your account** also lists **Sessions**, the browsers signed in as you (browser, IP address, last seen, "This browser"): sign out any other one, or all the others at once. **Two-step sign-in** shows how many recovery codes you have left; **Generate new codes** asks for your password, replaces them, and shows the 10 new ones once.
 
 **Forgot your password?** Nobody is removed and invited again. There are three ways back in, and none of them changes two-step sign-in: after setting a new password you still enter the code from your authenticator app (or a recovery code).
 
