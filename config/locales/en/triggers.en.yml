@@ -58,6 +58,7 @@ en:
     preview:
       next: "Next: %{times}."
       both_zones: "%{there} (%{here} your time)"
+      paused: "Paused: it won't run until you resume it."
     calling:
       title: "How to call it"
       lede:
@@ -137,6 +138,7 @@ en:
       agent_inactive: "%{name} (no active version)"
       agent_none: "No agent has an active version yet: activate one under Agents first."
       starts: "Starts"
+      kind_fixed: "can't be changed"
       kinds:
         schedule: "On a schedule"
         webhook: "From a webhook"

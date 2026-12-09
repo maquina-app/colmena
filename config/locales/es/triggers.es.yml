@@ -58,6 +58,7 @@ es:
     preview:
       next: "Siguientes: %{times}."
       both_zones: "%{there} (%{here} tu hora)"
+      paused: "En pausa: no se ejecuta hasta que lo reanudes."
     calling:
       title: "Cómo llamarlo"
       lede:
@@ -137,6 +138,7 @@ es:
       agent_inactive: "%{name} (sin versión activa)"
       agent_none: "Ningún agente tiene una versión activa todavía: activa una en Agentes primero."
       starts: "Se activa"
+      kind_fixed: "no se puede cambiar"
       kinds:
         schedule: "Con un horario"
         webhook: "Con un webhook"

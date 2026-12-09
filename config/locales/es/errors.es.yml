@@ -47,4 +47,4 @@ es:
       not_a_number: "Escribe un número, por ejemplo 0.30."
       one_owner: "Un registro de uso pertenece a una ejecución o a una versión de paquete."
       owner_only: "Solo la persona Propietaria elige el proveedor del modelo."
-      invalid_cron: "Escribe cinco campos: minuto, hora, día, mes y día de la semana."
+      invalid_cron: "No es un horario válido. Son cinco campos: minuto (0–59), hora (0–23), día (1–31), mes (1–12) y día de la semana (0–6, 0 es domingo)."

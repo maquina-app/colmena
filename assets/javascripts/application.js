@@ -33,6 +33,13 @@ document.addEventListener("turbo:load", () => {
   })
 })
 
+// A form re-rendered with errors (a 422) marks its first wrong field autofocus. Turbo renders that
+// response in place and leaves the focus on the button that sent it, so move it there.
+document.addEventListener("turbo:render", () => {
+  const field = document.querySelector("[autofocus][aria-invalid='true']")
+  if (field && document.activeElement !== field) field.focus()
+})
+
 // A refresh morph leaves an element marked data-refresh="keep" as it is (the Inbox's decision pane,
 // so a reason being typed survives), unless the incoming copy is marked "replace" (a refused
 // decision showing its errors). An element by another id is replaced as usual.
