@@ -60,7 +60,6 @@ en:
     edit:
       title: "Set a new password for %{email}"
       lede: "Then sign in with it and your authenticator code, as usual."
-      email_address: "Email"
       password: "New password"
       password_hint: "At least 12 characters."
       password_confirmation: "Repeat the new password"

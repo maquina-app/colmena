@@ -60,7 +60,6 @@ es:
     edit:
       title: "Crea una contraseña nueva para %{email}"
       lede: "Después entra con ella y con el código de tu app de autenticación, como siempre."
-      email_address: "Correo"
       password: "Contraseña nueva"
       password_hint: "Al menos 12 caracteres."
       password_confirmation: "Repite la contraseña nueva"

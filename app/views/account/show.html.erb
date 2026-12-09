@@ -68,13 +68,13 @@
 
       <% error = errors[:password].first %>
       <% control = capture_erb do %>
-        <input data-component="input" id="account-password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="<%= error ? "account-password-hint account-password-error" : "account-password-hint" %>"<% if error %> aria-invalid="true"<% end %><% if first_error == :password %> autofocus<% end %>>
+        <input data-component="input" id="account-password" name="password" type="password" required maxlength="72" autocomplete="new-password" aria-describedby="<%= error ? "account-password-hint account-password-error" : "account-password-hint" %>"<% if error %> aria-invalid="true"<% end %><% if first_error == :password %> autofocus<% end %>>
       <% end %>
       <%== render("components/field", locals: {label: t("account.show.password"), id: "account-password", body: control, hint: t("account.show.password_hint"), error:}) %>
 
       <% error = errors[:password_confirmation].first %>
       <% control = capture_erb do %>
-        <input data-component="input" id="account-password-confirmation" name="password_confirmation" type="password" required minlength="12" maxlength="72" autocomplete="new-password"<% if error %> aria-invalid="true" aria-describedby="account-password-confirmation-error"<% end %><% if first_error == :password_confirmation %> autofocus<% end %>>
+        <input data-component="input" id="account-password-confirmation" name="password_confirmation" type="password" required maxlength="72" autocomplete="new-password"<% if error %> aria-invalid="true" aria-describedby="account-password-confirmation-error"<% end %><% if first_error == :password_confirmation %> autofocus<% end %>>
       <% end %>
       <%== render("components/field", locals: {label: t("account.show.password_confirmation"), id: "account-password-confirmation", body: control, error:}) %>
 

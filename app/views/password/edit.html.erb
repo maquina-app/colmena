@@ -5,20 +5,18 @@
 <p data-auth-part="lede"><%= t("password.edit.lede") %></p>
 <form method="post" action="/password/reset/<%= token %>" data-auth-part="form">
   <%== csrf_tag("/password/reset/#{token}") %>
-  <% control = capture_erb do %>
-    <input data-component="input" id="reset-email" name="username" type="email" readonly autocomplete="username" value="<%= user.email_address %>">
-  <% end %>
-  <%== render("components/field", locals: {label: t("password.edit.email_address"), id: "reset-email", body: control}) %>
+  <%# The heading names the account; this field is only for password managers. %>
+  <input type="email" name="username" autocomplete="username" value="<%= user.email_address %>" hidden>
 
   <% error = errors[:password].first %>
   <% control = capture_erb do %>
-    <input data-component="input" id="reset-password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password"<% unless errors[:password_confirmation].any? && errors[:password].empty? %> autofocus<% end %> aria-describedby="<%= error ? "reset-password-hint reset-password-error" : "reset-password-hint" %>"<% if error %> aria-invalid="true"<% end %>>
+    <input data-component="input" id="reset-password" name="password" type="password" required maxlength="72" autocomplete="new-password"<% unless errors[:password_confirmation].any? && errors[:password].empty? %> autofocus<% end %> aria-describedby="<%= error ? "reset-password-hint reset-password-error" : "reset-password-hint" %>"<% if error %> aria-invalid="true"<% end %>>
   <% end %>
   <%== render("components/field", locals: {label: t("password.edit.password"), id: "reset-password", body: control, hint: t("password.edit.password_hint"), error:}) %>
 
   <% error = errors[:password_confirmation].first %>
   <% control = capture_erb do %>
-    <input data-component="input" id="reset-password-confirmation" name="password_confirmation" type="password" required minlength="12" maxlength="72" autocomplete="new-password"<% if error %> aria-invalid="true" aria-describedby="reset-password-confirmation-error" autofocus<% end %>>
+    <input data-component="input" id="reset-password-confirmation" name="password_confirmation" type="password" required maxlength="72" autocomplete="new-password"<% if error %> aria-invalid="true" aria-describedby="reset-password-confirmation-error" autofocus<% end %>>
   <% end %>
   <%== render("components/field", locals: {label: t("password.edit.password_confirmation"), id: "reset-password-confirmation", body: control, error:}) %>
 
