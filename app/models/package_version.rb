@@ -445,8 +445,13 @@ class PackageVersion < ActiveRecord::Base
 
   def uploader_ids = [uploaded_by_id, *co_uploaders.pluck(:user_id)]
 
-  # Approved by one of its uploaders: only allowed when no other owner or maintainer could.
-  def self_approved? = acknowledgement.present? && uploaded_by?(acknowledgement.user)
+  # Approved by one of its uploaders: only allowed when no other owner or maintainer could. An
+  # upload of the same bytes after the approval doesn't make it one.
+  def self_approved?
+    return false unless (approver = acknowledgement&.user_id)
+
+    approver == uploaded_by_id || co_uploaders.where(user_id: approver, created_at: ..acknowledgement.created_at).exists?
+  end
 
   # `user` may approve: the version waits for a second person and `user` isn't one of its
   # uploaders, unless `user` is the owner and no other active owner or maintainer exists

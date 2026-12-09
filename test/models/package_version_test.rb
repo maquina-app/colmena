@@ -153,6 +153,19 @@ class PackageVersionTest < ColmenaTest
     assert version.uploaded_by?(users(:maintainer)), "so they can't approve it"
   end
 
+  test "approving, then uploading the same bytes again, isn't a self-approval" do
+    body = ZSTD + "approved-then-uploaded"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    version.update_columns(package_id: packages(:support_triage).id, version: "1.6.0", status: "needs_review")
+    assert version.acknowledge!(by: users(:owner))
+    refute version.self_approved?
+
+    travel 1.minute
+    PackageVersion.receive!(io: StringIO.new(body), by: users(:owner))
+    assert version.reload.uploaded_by?(users(:owner))
+    refute version.self_approved?, "the upload came after the approval"
+  end
+
   test "someone else's upload of a declined file leaves the decline standing" do
     body = ZSTD + "declined-by-owner"
     version = PackageVersion.receive!(io: StringIO.new(body), by: users(:operator))
