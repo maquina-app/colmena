@@ -172,6 +172,22 @@ class HooksTest < RouteTest
     Rack::Attack.reset!
   end
 
+  test "requests from addresses already locked out don't use up the URL's budget" do
+    Rack::Attack.reset!
+    freeze_time # one counting window throughout
+    junk = linear_body
+    %w[203.0.113.1 203.0.113.2 203.0.113.3].each do |ip|
+      110.times { post "/hooks/#{linear.slug}", junk, {"REMOTE_ADDR" => ip, "CONTENT_TYPE" => "application/json", "HTTP_LINEAR_SIGNATURE" => "bad"} }
+      assert_equal 429, last_response.status
+    end
+
+    post "/hooks/#{linear.slug}", (body = linear_body), {"REMOTE_ADDR" => "198.51.100.9", "CONTENT_TYPE" => "application/json",
+      "HTTP_LINEAR_SIGNATURE" => hmac(LINEAR_SECRET, body), "HTTP_LINEAR_DELIVERY" => "real-1"}
+    assert_equal 202, last_response.status, "330 junk requests from three addresses, but only 30 counted against the URL"
+  ensure
+    Rack::Attack.reset!
+  end
+
   test "a signed request without a delivery id is invalid_delivery_id" do
     github = webhook("github")
     body = %({"a":1})

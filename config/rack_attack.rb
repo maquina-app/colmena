@@ -3,6 +3,7 @@
 require "rack/attack"
 require "active_support/cache"
 require "digest"
+require_relative "../lib/colmena/hook_rejections"
 
 # One process owns everything, so an in-memory store is enough.
 Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
@@ -93,11 +94,12 @@ end
 
 # Webhooks, decided from the path only (never the body): 300 a minute per trigger URL, 120 a
 # minute per IP across them. Unsigned requests have a tighter limit per IP and URL, kept by the
-# route once it knows (Colmena::HookRejections), so junk from one address can't use up the URL's.
+# route once it knows (Colmena::HookRejections). The URL's budget skips an address already past
+# that limit (the route answers it 429), so a few junk senders can't use up the URL's.
 HOOK_PATH = %r{\A/hooks/[^/]+\z}
 
 Rack::Attack.throttle("hooks/slug", limit: 300, period: 60) do |request|
-  request.path if request.path.match?(HOOK_PATH)
+  request.path if request.path.match?(HOOK_PATH) && !Colmena::HookRejections.exceeded?(request.ip, request.path)
 end
 
 Rack::Attack.throttle("hooks/ip", limit: 120, period: 60) do |request|
