@@ -70,7 +70,7 @@ en:
       revoke_title: "Revoke %{name}?"
       revoke_body: "Whatever uses this token, such as CI running nexo-pack push, stops getting in. This can't be undone: you'll need a new token."
       keep: "Keep it"
-      secret_title: "Copy this token now. It won't be shown again."
+      secret_title: "Copy this token now: it won't be shown again. For nexo-pack push, put it in the COLMENA_TOKEN variable."
       secret_label: "Token"
       empty_title: "No tokens yet"
       empty_body: "A token lets nexo-pack push upload packages from your CI. It acts with your role."
@@ -189,6 +189,7 @@ en:
       save: "Save settings"
       key_backup:
         title: "Key backup"
+        why: "Without COLMENA_KEY the saved keys, tokens and secrets can't be read, and database backups don't include it. Keep a copy off this server."
         confirm: "I've saved a copy of COLMENA_KEY"
         confirmed: "Backup confirmed by %{name}, %{date}"
     notices:

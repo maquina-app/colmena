@@ -38,6 +38,7 @@ en:
       hidden_characters: "Remove the invisible or control characters."
       retype_for_new_address: "Type the key again to send it to a new address."
       private_address: "This address points inside your network; Colmena only connects to public servers."
+      full_url: "Type the full address, like https://colmena.example.com."
       name_format: "Use lowercase letters, numbers and dashes, with no spaces; start with a letter or a number."
       public_https: "Use a public https:// address, like https://mcp.example.com/mcp."
       empty_package: "The file is empty."

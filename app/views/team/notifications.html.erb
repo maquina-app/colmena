@@ -45,9 +45,9 @@
       </div>
     <% else %>
       <% control = capture_erb do %>
-        <input data-component="input" data-mono="true" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>"<% if error %> aria-invalid="true" aria-describedby="<%= id %>-error"<% end %>>
+        <input data-component="input" data-mono="true" id="<%= id %>" name="<%= channel %>_webhook_url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="<%= t("notifications.page.placeholder.#{channel}") %>"<% if error %> aria-invalid="true" aria-describedby="<%= id %>-hint <%= id %>-error"<% end %>>
       <% end %>
-      <%== render("components/field", locals: {label: t("notifications.page.webhook.#{channel}"), id:, body: control, error:}) %>
+      <%== render("components/field", locals: {label: t("notifications.page.webhook.#{channel}"), id:, body: control, hint: (t("notifications.page.paste_again") if error), error:}) %>
     <% end %>
   <% end %>
 
@@ -80,3 +80,4 @@
   </form>
   <button type="submit" form="notification-settings" data-component="button" data-variant="primary"><%= t("notifications.page.save") %></button>
 </div>
+<p data-field-part="hint" id="notify-test-hint"><%= t("notifications.page.test_hint") %></p>

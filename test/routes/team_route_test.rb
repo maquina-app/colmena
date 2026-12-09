@@ -53,8 +53,10 @@ class TeamRouteTest < RouteTest
   end
 
   test "a role is saved with Guardar, not on change, and removal says what it can't undo" do
+    users(:owner).update_column(:created_at, 1.day.from_now)
     sign_in_as users(:owner)
     get "/team"
+    assert_operator last_response.body.index("Ana Owner"), :<, last_response.body.index("Mario Maintainer"), "the owner comes first"
     operator = users(:operator)
     assert_includes last_response.body, %(data-controller="role-change" data-role-change-saved-value="operator" data-action="turbo:morph@document->role-change#sync")
     assert_includes last_response.body, %(aria-label="Guardar el rol de Olga Operator">Guardar</button>)
@@ -62,6 +64,14 @@ class TeamRouteTest < RouteTest
     assert_includes last_response.body, "se revocan sus tokens de API"
     assert_includes last_response.body, "No se puede deshacer"
     assert_includes last_response.body, %(action="/users/#{operator.id}")
+  end
+
+  test "instance settings name the public URL's form, and say why the key backup matters" do
+    sign_in_as users(:owner)
+    patch "/settings", {"team_name" => "Equipo Maquina", "default_locale" => "es", "public_url" => "colmena"}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, "Escribe la dirección completa, como https://colmena.example.com."
+    assert_includes last_response.body, "los respaldos de la base de datos no la incluyen"
   end
 
   test "a maintainer sees their tokens but can't revoke another's" do
@@ -93,7 +103,7 @@ class TeamRouteTest < RouteTest
 
     token = last_response.body[/col_pat_\w{24}/]
     assert_equal users(:maintainer), ApiToken.authenticate(token).user
-    assert_includes last_response.body, "Copia este token ahora."
+    assert_includes last_response.body, "Copia este token ahora: no se volverá a mostrar. Para nexo-pack push, ponlo en la variable COLMENA_TOKEN."
   end
 
   test "the owner role can't be changed, other roles can" do
