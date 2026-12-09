@@ -62,7 +62,7 @@ class TriggerPagesTest < RouteTest
     users(:maintainer).update_column(:runs_seen_at, 1.hour.ago)
     seen = users(:maintainer).reload.runs_seen_at
     get "/runs?trigger=daily-refunds"
-    assert_equal seen, users(:maintainer).reload.runs_seen_at, "one trigger's runs don't clear the top bar's count"
+    assert_equal seen, users(:maintainer).reload.runs_seen_at, "one trigger's runs mark only the failures they show, never the whole count"
     assert_includes last_response.body, "Solo del disparador daily-refunds"
     assert_includes last_response.body, %(<a href="/runs">Ver todas</a>)
     assert_includes last_response.body, %(<input type="hidden" name="trigger" value="daily-refunds">)

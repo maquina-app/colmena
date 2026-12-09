@@ -8,13 +8,10 @@ App.hash_branch("runs") do |r|
   authorize! :read
 
   # GET /runs?status=&agent=&source=&trigger=<name>&before=<id>: newest first, Run::PER_PAGE a page.
-  # GET /runs also clears the top bar's failure count: the person has seen the list. Not on Turbo's
-  # hover prefetch (X-Sec-Purpose), which would clear it before anyone looked, nor on one trigger's
-  # runs, which show only that trigger's failures.
-  r.get(true) do
-    current_user.saw_runs! unless r.env["HTTP_X_SEC_PURPOSE"] == "prefetch" || r.params["trigger"].present?
-    runs_index(r.params)
-  end
+  # It also lowers the top bar's failure count: the first page of the whole list clears it, a
+  # filtered list or a later page only the failures it shows. Not on Turbo's hover prefetch
+  # (X-Sec-Purpose), which would clear it before anyone looked.
+  r.get(true) { runs_index(r.params, mark_seen: !prefetch?) }
 
   # GET /runs/events: one <turbo-stream action="refresh"> per "runs" publish, at most every 2 s.
   r.get("events") { runs_refresh_events }
@@ -24,7 +21,11 @@ App.hash_branch("runs") do |r|
     next unless run
 
     # GET /runs/:id (Steps), /runs/:id/conversation, /runs/:id/input, /runs/:id/outputs.
-    r.get(true) { view "runs/show", locals: {run:, events: run.recent_events} }
+    # Opening a failed or interrupted run takes it off the top bar's count.
+    r.get(true) do
+      current_user.saw_failures!([run]) if run.failure? && !prefetch?
+      view "runs/show", locals: {run:, events: run.recent_events}
+    end
     r.get("conversation") { view "runs/conversation", locals: {run:} }
     r.get("input") { view "runs/input", locals: {run:} }
     r.get("outputs") do
@@ -85,12 +86,19 @@ class App
 
   private
 
-  def runs_index(params)
+  # Turbo's hover prefetch, which isn't a visit: application.js stops it for these pages, and the
+  # header covers any that slips through.
+  def prefetch? = request.env["HTTP_X_SEC_PURPOSE"] == "prefetch"
+
+  def runs_index(params, mark_seen: false)
     filters = {status: params["status"].to_s.presence, agent: params["agent"].to_s.presence, source: params["source"].to_s.presence,
                trigger: params["trigger"].to_s.then { (it.size <= Trigger::MAX_NAME && it.match?(Trigger::NAME_FORMAT)) ? it : nil }}
     scope = Run.filtered(**filters)
     runs = scope.filtered(before: params["before"]).newest_first.limit(Run::PER_PAGE)
       .includes(:package_version, :started_by, :package, :trigger).to_a
+    if mark_seen
+      (filters.values.none? && params["before"].blank?) ? current_user.saw_runs! : current_user.saw_failures!(runs)
+    end
     view "runs/index", locals: {runs:, filters:, page: runs_page(scope, runs), summary: Run.summary, unpriced: Run.unpriced_ids(runs),
                                 failed_tools: RunEvent.failed_tools(runs.select(&:done?).map(&:id)),
                                 packages: Package.order(:name).limit(Package::PER_PAGE).pluck(:name)}

@@ -259,4 +259,21 @@ class UserTest < ColmenaTest
     assert Session.exists?(other.id)
     refute AuditEvent.exists?(action: "password.changed")
   end
+
+  test "a failure stops counting after two weeks, and the runs seen one by one are forgotten with it" do
+    viewer = users(:viewer)
+    viewer.update_columns(runs_seen_at: nil, created_at: 30.days.ago)
+    old, recent, done = [["failed", 15.days.ago], ["interrupted", 1.day.ago], ["done", 1.hour.ago]].map do |status, finished_at|
+      Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner)).tap { it.update_columns(status:, finished_at:) }
+    end
+    assert_equal 1, viewer.unseen_failures_count, "15 days old is past the window"
+
+    SeenFailure.create!(user: viewer, run: old)
+    viewer.saw_failures!([recent, done])
+    assert_equal 0, viewer.unseen_failures_count
+    assert_equal [recent.id], viewer.seen_failures.pluck(:run_id), "a done run isn't a failure; the old row is pruned"
+
+    viewer.saw_failures!([recent])
+    assert_equal 1, viewer.seen_failures.count, "already seen, nothing written"
+  end
 end

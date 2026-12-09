@@ -23,13 +23,42 @@ class WorkerRunTest < Minitest::Test
     assert_equal({"type" => "result", "run_id" => "run_cancel", "status" => "cancelled", "result" => nil, "error" => nil}, lines.last)
   end
 
-  def test_failure_reports_the_class_only
+  def test_failure_reports_the_class_and_its_redacted_message
     stub_request(:post, RESPONSES).to_return(status: 500, body: %({"error":{"message":"ana@example.com broke it"}}))
 
     lines = execute({}, run_id: "run_fail")
 
     assert_equal "failed", lines.last["status"]
-    assert_match(/\ARubyLLM::\w+Error\z/, lines.last["error"])
+    assert_match(/\ARubyLLM::\w+Error: <EMAIL_1> broke it\z/, lines.last["error"])
+  end
+
+  Failed = Class.new(StandardError)
+  Outbox = Struct.new(:lines) do
+    def write(line) = lines << line
+  end
+
+  def test_a_failure_message_becomes_one_short_line_or_just_the_class
+    key = "ghp_#{"a" * 36}"
+    errors = [Failed.new("/notifications answered HTTP 401"), Failed.new("token #{key}\n\trejected"), Failed.new(""), Failed.new, Failed.new("y" * 500)].map do |error|
+      outbox = Outbox.new([])
+      Colmena::Worker::Run.new("run_x", outbox:).fail(error)
+      outbox.lines.last[:error]
+    end
+
+    assert_equal ["WorkerRunTest::Failed: /notifications answered HTTP 401", "WorkerRunTest::Failed: token <API_KEY_1> rejected",
+      "WorkerRunTest::Failed", "WorkerRunTest::Failed"], errors.first(4)
+    assert_equal "WorkerRunTest::Failed: #{"y" * 200}", errors.last
+  end
+
+  def test_a_failure_message_never_carries_a_bound_credential_or_format_characters
+    saved = Colmena::Runtime.settings
+    Colmena::Runtime.settings = Colmena::Worker::Configuration.settings(CONFIGURE.merge("secrets" => {"DB_PASSWORD" => "hunter2-db"}))
+    outbox = Outbox.new([])
+    Colmena::Worker::Run.new("run_x", outbox:).fail(Failed.new("crm-token-123 and postgres://app:hunter2-db@db rejected\u202Egnp.exe\u200B"))
+
+    assert_equal "WorkerRunTest::Failed: [secret] and postgres://app:[secret]@db rejected gnp.exe", outbox.lines.last[:error]
+  ensure
+    Colmena::Runtime.settings = saved
   end
 
   def test_cost_is_a_decimal_string

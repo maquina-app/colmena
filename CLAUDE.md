@@ -58,7 +58,7 @@ They are skills, not agent types: as a `subagent_type` they fail with "Agent typ
 - Every screen ships in light and dark and in es and en. Semantic utilities only; palette steps live in `application.css`.
 - **Herb's `SecurityValidator` is fatal at boot**: ERB in an attribute name or an unquoted value is a boot error. Quote every attribute value.
 - **Tailwind compiles only class names written out in full**: never interpolate one from an ERB variable.
-- Turbo 8 prefetches a link on hover with `X-Sec-Purpose: prefetch`, so a GET with a side effect (`GET /runs` clearing the top bar's failure count) must skip that header or hovering triggers it.
+- Turbo 8 prefetches a link on hover with `X-Sec-Purpose: prefetch` and shows that response on a click within 10 s, so the real visit never reaches the server: a GET with a side effect (`/runs` and `/runs/:id` marking failures seen) skips that header *and* is excluded in `application.js`'s `turbo:before-prefetch` listener.
 - Turbo renders a 422 form response by morphing, which never honours `autofocus`: `application.js` focuses `[autofocus][aria-invalid='true']` on `turbo:render`. A `loading="lazy"` turbo-frame with no height never intersects and never loads (`#cron-preview` keeps its `min-height`).
 - A refresh morph strips a modal `<dialog>`'s `open` without `close()`, leaving it hidden in the top layer and the page inert: `application.js` closes `dialog:modal` on `turbo:before-render`, so open dialogs only with `command="show-modal"` or `showModal()`.
 - A 422 morph keeps Stimulus controllers connected (no `connect()`) and undoes their DOM changes: resync on `turbo:morph@document`. Stimulus `JSON.parse`s every action param (a model named `1e3` arrives as 1000), so pass strings inside one JSON object param.

@@ -140,14 +140,21 @@ class OutputTest < ColmenaTest
     assert_equal({}, conn.instance_variable_get(:@output_broker).instance_variable_get(:@uploads))
   end
 
-  test "a failure's error is kept only in the worker's own shapes; free text is stored as failed" do
+  test "a failure's error is kept only in the worker's own shapes; free text or several lines are stored as failed" do
     conn = connection
     {"Nexo::Workflow::failed" => "Nexo::Workflow::failed", "not_configured: ArgumentError" => "not_configured: ArgumentError",
      "mcp linear: sign-in expired" => "mcp linear: sign-in expired", "invalid_payload" => "invalid_payload",
-     "Customer laura@example.com said: refund 1,250 MXN" => "failed", "mcp linear: <b>gotcha</b>" => "failed"}.each do |sent, kept|
+     "Customer laura@example.com said: refund 1,250 MXN" => "failed", "mcp linear: <b>gotcha</b>" => "failed",
+     "Pkg::Github::Failed: /notifications answered HTTP 401" => "Pkg::Github::Failed: /notifications answered HTTP 401",
+     "Pkg::Failed: first line\nsecond line" => "failed", "Pkg::Failed: #{"x" * 201}" => "failed", "Pkg::Failed: " => "failed", "Pkg::Failed: ok\u202Etxt.exe" => "failed"}.each do |sent, kept|
       run = claimed_run(conn)
       conn.handle({"type" => "result", "run_id" => run.id.to_s, "status" => "failed", "error" => sent})
       assert_equal kept, run.reload.error_message, sent
     end
+  end
+
+  test "a failure message's cap is the worker's SUMMARY" do
+    worker = Colmena.root.join("gems/colmena-runtime/lib/colmena/worker/run.rb").read
+    assert_includes worker, "SUMMARY = #{Runtime::WorkerConnection::ERROR_MESSAGE}\n"
   end
 end

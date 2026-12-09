@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000010) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000020) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -392,6 +392,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000010) do
     t.index ["set_by_id"], name: "index_secrets_on_set_by_id"
   end
 
+  create_table "seen_failures", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "run_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["run_id"], name: "index_seen_failures_on_run_id"
+    t.index ["user_id", "run_id"], name: "index_seen_failures_on_user_id_and_run_id", unique: true
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "token_digest", null: false
@@ -561,6 +569,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000010) do
   add_foreign_key "runs", "users", column: "cancel_requested_by_id"
   add_foreign_key "runs", "users", column: "started_by_id"
   add_foreign_key "secrets", "users", column: "set_by_id"
+  add_foreign_key "seen_failures", "runs", on_delete: :cascade
+  add_foreign_key "seen_failures", "users", on_delete: :cascade
   add_foreign_key "sessions", "users"
   add_foreign_key "settings", "provider_configs", column: "llm_review_provider_config_id", on_delete: :nullify
   add_foreign_key "settings", "users", column: "key_backup_confirmed_by_id"

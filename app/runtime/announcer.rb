@@ -74,7 +74,7 @@ module Runtime
     # Hands a run that failed or was interrupted to the failure notifier, which sends it only when
     # Avisos asks and it starts its agent's failing streak (Run#announce_failure?). True when handed.
     def run_failed(run_id)
-      run = Run.where(status: Run::FAILURES).includes(:package, :trigger).find_by(id: run_id) or return false
+      run = Run.failures.includes(:package, :trigger).find_by(id: run_id) or return false
       @failure_notifier.call(run)
       true
     end
