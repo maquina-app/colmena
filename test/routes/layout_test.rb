@@ -121,4 +121,25 @@ class LayoutTest < RouteTest
     get "/runs"
     refute_includes last_response.body, "espera tu aprobación", "a declined version waits for nobody"
   end
+
+  test "Ejecuciones counts the runs that failed since the person last opened it, in chile, and opening it clears it" do
+    viewer = users(:viewer)
+    viewer.update_column(:runs_seen_at, 1.hour.ago)
+    2.times do |i|
+      run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+      run.update_columns(status: %w[failed interrupted][i], finished_at: Time.current)
+    end
+    done = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    done.update_columns(status: "done", finished_at: Time.current)
+
+    sign_in_as viewer
+    get "/agents"
+    signal = %(<span data-layout-part="count" class="text-destructive"><span aria-hidden="true">2</span><span class="sr-only">2 runs failed since your last visit</span></span>)
+    assert_match %r{/runs" aria-current="false">Runs\s*#{Regexp.escape(signal)}\s*</a>}, last_response.body
+
+    get "/runs"
+    refute_includes last_response.body, "since your last visit", "the list itself shows them"
+    get "/agents"
+    refute_includes last_response.body, "since your last visit"
+  end
 end

@@ -116,6 +116,13 @@ class User < ActiveRecord::Base
   # "AO" for "Ana Owner": the avatar's initials.
   def initials = display_name.split.map { it[0] }.first(2).join.upcase
 
+  # The runs that failed or were interrupted since this person last opened Ejecuciones (or since
+  # they joined): the top bar's count after it.
+  def unseen_failures_count = Run.where(status: %w[failed interrupted]).where("finished_at > ?", runs_seen_at || created_at).count
+
+  # GET /runs: what the top bar's failure count counts from.
+  def saw_runs! = update_column(:runs_seen_at, Time.current)
+
   # The owner's role never changes, and nobody becomes owner.
   def role_assignable?(new_role) = !owner? && !deactivated? && INVITABLE_ROLES.include?(new_role.to_s)
 

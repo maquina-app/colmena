@@ -22,7 +22,8 @@ module NavigationHelper
 
   # What a top-bar entry other than Bandeja (its count streams) says needs looking at, as
   # [count, tone, spoken label], once a request: versions the person could approve after Agentes
-  # (rosa, a person is needed). Nil when there's nothing.
+  # (rosa, a person is needed), runs that failed since they last opened Ejecuciones (chile).
+  # Nil when there's nothing.
   def nav_signal(key)
     @nav_signals ||= nav_signals
     @nav_signals[key]
@@ -35,6 +36,9 @@ module NavigationHelper
     return {} unless user
 
     signals = {}
+    if (count = user.unseen_failures_count).positive?
+      signals["runs"] = [count, "destructive", t("layout.failures_count", count:)]
+    end
     if can?(:manage_packages) && (count = PackageVersion.approvable_count(user)).positive?
       signals["agents"] = [count, "attention", t("layout.approvals_count", count:)]
     end
