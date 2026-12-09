@@ -94,6 +94,14 @@ class HomeTest < RouteTest
     end
   end
 
+  test "an agent waiting for its first approval can't be run yet, and the step says so" do
+    Package.update_all(active_version_id: nil)
+    sign_in_as users(:owner)
+    get "/"
+    assert_includes last_response.body, "Su primera versión espera aprobación"
+    refute_includes last_response.body, %(data-variant="primary">Ejecutar agente</a>)
+  end
+
   test "the first steps go once anything has run" do
     sign_in_as users(:owner)
     Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))

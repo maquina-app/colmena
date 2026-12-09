@@ -33,6 +33,8 @@
               <%== render("components/status", locals: {variant: "done", label: t("home.first.done")}) %>
             <% elsif !step.allowed %>
               <span data-muted="true"><%= t("home.first.owner_does_it") %></span>
+            <% elsif step.blocked %>
+              <a href="/agents"><%= t("home.first.waits_for_approval") %></a>
             <% else %>
               <%== render("components/button", locals: {label: t("home.first.#{step.key}.action"), variant: (step.equal?(next_step) ? "primary" : "outline"), href: step.href}) %>
             <% end %>

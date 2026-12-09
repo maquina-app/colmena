@@ -16,7 +16,7 @@ en:
       forgot: "Forgot your password?"
     totp:
       title: "Enter your code"
-      lede: "The 6 digits your authenticator app shows for “%{entry}”."
+      lede: "The 6 digits your authenticator app shows for Colmena."
       submit: "Sign in"
       lost_phone: "Lost your phone?"
       use_recovery: "Use a recovery code"

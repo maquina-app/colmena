@@ -279,13 +279,14 @@ class User < ActiveRecord::Base
   end
 
   # Uses an unused recovery code and records two_factor.recovery_code_used with the count left.
+  # The count left (0 is a success too), or false.
   def use_recovery_code!(code)
     transaction do
       next false unless RecoveryCode.redeem(self, code)
 
-      AuditEvent.record!(actor: self, action: "two_factor.recovery_code_used", subject: self,
-        data: {remaining: recovery_codes.unused.count})
-      true
+      remaining = recovery_codes.unused.count
+      AuditEvent.record!(actor: self, action: "two_factor.recovery_code_used", subject: self, data: {remaining:})
+      remaining
     end
   end
 

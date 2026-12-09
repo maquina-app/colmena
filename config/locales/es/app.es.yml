@@ -21,6 +21,7 @@ es:
       title: "Primeros pasos"
       done: "Listo"
       owner_does_it: "Lo hace quien tiene el rol Administración."
+      waits_for_approval: "Su primera versión espera aprobación"
       guide_before: "¿Dudas en algún paso?"
       guide_link: "Lee la guía"
       guide_after: "."

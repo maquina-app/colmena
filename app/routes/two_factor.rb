@@ -40,7 +40,7 @@ App.hash_branch(:public, "two_factor") do |r|
       next enrollment.call(error: t("two_factor.new.locked"))
     end
 
-    codes = user.enable_two_factor!(r.params["code"], secret:)
+    codes = user.enable_two_factor!(r.POST["code"], secret:)
     if codes
       user.reset_failed_sign_ins!
       start_session!(user, verified: true)

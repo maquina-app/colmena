@@ -20,6 +20,7 @@ en:
       title: "First steps"
       done: "Done"
       owner_does_it: "Someone with the owner role does this."
+      waits_for_approval: "Its first version waits for approval"
       guide_before: "Stuck on a step?"
       guide_link: "Read the guide"
       guide_after: "."

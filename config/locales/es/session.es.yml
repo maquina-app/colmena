@@ -16,7 +16,7 @@ es:
       forgot: "¿Olvidaste tu contraseña?"
     totp:
       title: "Escribe tu código"
-      lede: "Los 6 dígitos que muestra tu app de autenticación en «%{entry}»."
+      lede: "Los 6 dígitos que muestra tu app de autenticación para Colmena."
       submit: "Entrar"
       lost_phone: "¿Perdiste tu teléfono?"
       use_recovery: "Usa un código de recuperación"

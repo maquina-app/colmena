@@ -3,11 +3,12 @@
 <h1><%= t("two_factor.recovery_codes.title") %></h1>
 <p data-auth-part="lede"><%= t("two_factor.recovery_codes.lede") %></p>
 <%
-  # The download is built here, not fetched: the codes exist only in this response.
+  # The download's text, turned into a file in the browser when clicked: the codes exist only in
+  # this response, and a data: URL would keep them in the browser's download history.
   file = ([t("two_factor.recovery_codes.file_title", team: team_name, email: current_user.email_address),
     t("two_factor.recovery_codes.file_note"), ""] + codes).join("\n") + "\n"
 %>
-<div data-controller="clipboard recovery-codes" data-clipboard-copied-label-value="<%= t("two_factor.recovery_codes.copied") %>">
+<div data-controller="clipboard recovery-codes" data-clipboard-copied-label-value="<%= t("two_factor.recovery_codes.copied") %>" data-recovery-codes-file-value="<%= file %>" data-recovery-codes-name-value="<%= t("two_factor.recovery_codes.file_name") %>">
   <ul data-auth-part="codes" data-clipboard-target="source" aria-label="<%= t("two_factor.recovery_codes.list") %>">
     <% codes.each do |code| %>
       <li><%= code %></li>
@@ -16,7 +17,7 @@
   <div data-auth-part="actions">
     <div data-auth-part="save">
       <%== render("components/button", locals: {label: t("two_factor.recovery_codes.copy_all"), variant: "outline", size: "lg", action: "clipboard#copy recovery-codes#saved"}) %>
-      <%== render("components/button", locals: {label: t("two_factor.recovery_codes.download"), variant: "outline", size: "lg", action: "recovery-codes#saved", href: "data:text/plain;charset=utf-8,#{ERB::Util.url_encode(file)}", download: t("two_factor.recovery_codes.file_name")}) %>
+      <span data-recovery-codes-target="download" hidden><%== render("components/button", locals: {label: t("two_factor.recovery_codes.download"), variant: "outline", size: "lg", action: "recovery-codes#download", href: "#", download: true}) %></span>
     </div>
     <span data-recovery-codes-target="done" data-action="click->recovery-codes#guard"><%== render("components/button", locals: {label: t("two_factor.recovery_codes.done"), variant: "primary", size: "lg", href: back}) %></span>
     <p data-auth-part="note" id="recovery-codes-hint" data-recovery-codes-target="hint" hidden><%= t("two_factor.recovery_codes.save_first") %></p>
