@@ -52,4 +52,13 @@ document.addEventListener("turbo:before-morph-element", (event) => {
   if (event.target.dataset?.refresh && incoming?.dataset?.refresh === "keep") event.preventDefault()
 })
 
+// Opening the runs list or a run marks failures seen (User#saw_runs!, #saw_failures!). Turbo
+// prefetches a link on hover and then shows that response on click, so the server never sees a
+// real visit: don't prefetch those pages.
+const MARKS_SEEN = /^\/runs(\/\d+)?$/
+document.addEventListener("turbo:before-prefetch", (event) => {
+  const url = new URL(event.target.href, location.href)
+  if (url.origin === location.origin && MARKS_SEEN.test(url.pathname)) event.preventDefault()
+})
+
 window.Stimulus = application
