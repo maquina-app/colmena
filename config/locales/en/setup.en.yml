@@ -3,7 +3,7 @@ en:
     title: "Set up this instance"
     lede: "You'll be the owner. Accounts, keys and run history stay on this server."
     token: "Setup token"
-    token_hint: "Printed in the server log on first boot."
+    token_hint: "It's in the server log, on the line that starts with “Colmena setup”. Each start prints a new one: use the latest."
     team_name: "Team name"
     name: "Your name"
     email_address: "Email"

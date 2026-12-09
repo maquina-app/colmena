@@ -7,40 +7,43 @@
   password_error = user.errors[:password].first
   locale_error = user.errors[:locale].first
   time_zone_error = user.errors[:time_zone].first
+  # The field the cursor starts in: the token on a blank form, else the first one with an error
+  # (application.js focuses it after Turbo's 422 morph).
+  focus = user.errors.empty? ? :setup_token : %i[setup_token team_name name email_address password locale time_zone].find { user.errors[it].any? }
 %>
 <h1><%= t("setup.title") %></h1>
 <p data-auth-part="lede"><%= t("setup.lede") %></p>
 <form method="post" action="/setup" data-auth-part="form">
   <%== csrf_tag("/setup") %>
   <% token = capture_erb do %>
-    <input data-component="input" data-variant="mono" id="token" name="token" type="text" required maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="<%= token_error ? "token-hint token-error" : "token-hint" %>"<% if token_error %> aria-invalid="true"<% end %>>
+    <input data-component="input" data-variant="mono" id="token" name="token" type="text" required maxlength="64" autocomplete="off" spellcheck="false" value="<%= user.setup_token %>"<% if focus == :setup_token %> autofocus<% end %> aria-describedby="<%= token_error ? "token-hint token-error" : "token-hint" %>"<% if token_error %> aria-invalid="true"<% end %>>
   <% end %>
   <%== render("components/field", locals: {label: t("setup.token"), id: "token", body: token, hint: t("setup.token_hint"), error: token_error}) %>
 
   <% team = capture_erb do %>
-    <input data-component="input" id="team_name" name="team_name" type="text" required maxlength="80" autocomplete="organization" value="<%= team_name %>"<% if team_error %> aria-invalid="true" aria-describedby="team_name-error"<% end %>>
+    <input data-component="input" id="team_name" name="team_name" type="text" required maxlength="80" autocomplete="organization" value="<%= team_name %>"<% if focus == :team_name %> autofocus<% end %><% if team_error %> aria-invalid="true" aria-describedby="team_name-error"<% end %>>
   <% end %>
   <%== render("components/field", locals: {label: t("setup.team_name"), id: "team_name", body: team, error: team_error}) %>
 
   <div data-auth-part="grid">
     <% name = capture_erb do %>
-      <input data-component="input" id="name" name="name" type="text" required maxlength="80" autocomplete="name" value="<%= user.name %>"<% if name_error %> aria-invalid="true" aria-describedby="name-error"<% end %>>
+      <input data-component="input" id="name" name="name" type="text" required maxlength="80" autocomplete="name" value="<%= user.name %>"<% if focus == :name %> autofocus<% end %><% if name_error %> aria-invalid="true" aria-describedby="name-error"<% end %>>
     <% end %>
     <%== render("components/field", locals: {label: t("setup.name"), id: "name", body: name, error: name_error}) %>
     <% email = capture_erb do %>
-      <input data-component="input" id="email_address" name="email_address" type="email" required maxlength="254" autocomplete="email" value="<%= user.email_address %>"<% if email_error %> aria-invalid="true" aria-describedby="email_address-error"<% end %>>
+      <input data-component="input" id="email_address" name="email_address" type="email" required maxlength="254" autocomplete="email" value="<%= user.email_address %>"<% if focus == :email_address %> autofocus<% end %><% if email_error %> aria-invalid="true" aria-describedby="email_address-error"<% end %>>
     <% end %>
     <%== render("components/field", locals: {label: t("setup.email_address"), id: "email_address", body: email, error: email_error}) %>
   </div>
 
   <% password = capture_erb do %>
-    <input data-component="input" id="password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="<%= password_error ? "password-hint password-error" : "password-hint" %>"<% if password_error %> aria-invalid="true"<% end %>>
+    <input data-component="input" id="password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password"<% if focus == :password %> autofocus<% end %> aria-describedby="<%= password_error ? "password-hint password-error" : "password-hint" %>"<% if password_error %> aria-invalid="true"<% end %>>
   <% end %>
   <%== render("components/field", locals: {label: t("setup.password"), id: "password", body: password, hint: t("setup.password_hint"), error: password_error}) %>
 
   <div data-auth-part="grid">
     <% locale = capture_erb do %>
-      <select data-component="select" required id="locale" name="locale"<% if locale_error %> aria-invalid="true" aria-describedby="locale-error"<% end %>>
+      <select data-component="select" required id="locale" name="locale"<% if focus == :locale %> autofocus<% end %><% if locale_error %> aria-invalid="true" aria-describedby="locale-error"<% end %>>
         <% User::LOCALES.each do |code| %>
           <option value="<%= code %>"<% if code == user.locale %> selected<% end %>><%= t("setup.locales.#{code}") %></option>
         <% end %>
@@ -48,7 +51,7 @@
     <% end %>
     <%== render("components/field", locals: {label: t("setup.locale"), id: "locale", body: locale, error: locale_error}) %>
     <% time_zone = capture_erb do %>
-      <select data-component="select" required id="time_zone" name="time_zone" data-controller="time-zone" data-time-zone-guess-value="<%= user.errors.empty? %>"<% if time_zone_error %> aria-invalid="true" aria-describedby="time_zone-error"<% end %>>
+      <select data-component="select" required id="time_zone" name="time_zone" data-controller="time-zone" data-time-zone-guess-value="<%= user.errors.empty? %>"<% if focus == :time_zone %> autofocus<% end %><% if time_zone_error %> aria-invalid="true" aria-describedby="time_zone-error"<% end %>>
         <% User::TIME_ZONES.each do |zone| %>
           <option value="<%= zone %>"<% if zone == user.time_zone %> selected<% end %>><%= time_zone_label(zone) %></option>
         <% end %>

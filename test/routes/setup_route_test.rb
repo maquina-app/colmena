@@ -38,12 +38,27 @@ class SetupRouteTest < RouteTest
     assert_equal 1, User.count
   end
 
+  test "a token pasted with spaces or a line break around it still claims the instance" do
+    post "/setup", owner_params(token: "  #{TOKEN}\n"), SAME_ORIGIN
+
+    assert last_response.redirect?
+    assert_equal 1, User.count
+  end
+
+  test "after a 422 the cursor starts in the first field with an error" do
+    post "/setup", owner_params(password: "short"), SAME_ORIGIN
+
+    assert_equal 422, last_response.status
+    assert_equal 1, last_response.body.scan("autofocus").size
+    assert_match %r{id="password"[^>]*autofocus}, last_response.body
+  end
+
   test "a wrong token gives 422 and creates no user" do
     post "/setup", owner_params(token: "cst_wrong"), SAME_ORIGIN.merge("HTTP_ACCEPT_LANGUAGE" => "es")
 
     assert_equal 422, last_response.status
-    assert_match %r{id="token"[^>]*aria-invalid="true"}, last_response.body
-    assert_includes last_response.body, %(<p data-field-part="error" id="token-error">El token no coincide con el del log del servidor.</p>)
+    assert_match %r{id="token"[^>]*value="cst_wrong"[^>]*autofocus[^>]*aria-invalid="true"}, last_response.body, "kept, so it can be checked, and focused"
+    assert_includes last_response.body, %(<p data-field-part="error" id="token-error">No coincide con el último token del log. Si el servidor se reinició, imprimió uno nuevo.</p>)
     refute User.exists?
     refute Setting.exists?
   end

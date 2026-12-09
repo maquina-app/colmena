@@ -74,6 +74,7 @@ class User < ActiveRecord::Base
   # setup.completed. Returns the user: persisted on success, otherwise unsaved with errors
   # (:setup_token for a wrong setup token, :team_name for the team name).
   def self.claim_instance!(token:, team_name:, name:, email_address:, password:, locale:, time_zone:)
+    token = token.to_s.strip # a copy from a terminal often carries a space or a line break
     setting = Setting.new(team_name:, default_locale: locale)
     user = new(role: "owner", name:, email_address:, password:, locale:, time_zone: time_zone.presence || DEFAULT_TIME_ZONE,
       setup_token: token)

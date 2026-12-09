@@ -29,7 +29,7 @@ en:
       confirmation: "Doesn't match."
       wrong_password: "Isn't your current password."
       wrong_code: "That code isn't valid. Check your phone's clock."
-      setup_token_mismatch: "The token doesn't match the one in the server log."
+      setup_token_mismatch: "That isn't the latest token in the log. If the server restarted, it printed a new one."
       already_on_team: "That person is already on the team."
       already_invited: "There's already a pending invitation for that email: revoke it in the list to create another."
       present: "Leave it empty."

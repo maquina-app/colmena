@@ -3,7 +3,7 @@ es:
     title: "Configura esta instancia"
     lede: "Tendrás el rol Administración. Las cuentas, las llaves y el historial se quedan en este servidor."
     token: "Token de configuración"
-    token_hint: "Aparece en el log del servidor al primer arranque."
+    token_hint: "Está en el log del servidor, en la línea que empieza con «Colmena setup». Cada arranque imprime uno nuevo: usa el último."
     team_name: "Nombre del equipo"
     name: "Tu nombre"
     email_address: "Correo"
