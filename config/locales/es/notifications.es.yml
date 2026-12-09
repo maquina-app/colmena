@@ -24,7 +24,7 @@ es:
       test_failed: "No se pudo enviar a: %{channels}"
       nothing_enabled: "Activa al menos un canal para enviar un aviso de prueba."
     page:
-      intro: "Dónde avisa Colmena al equipo que una ejecución necesita a alguien. Los mensajes llevan a la Bandeja y nunca incluyen argumentos ni secretos."
+      intro: "Dónde avisa Colmena al equipo que una ejecución necesita a alguien o que algo dejó de funcionar. Los mensajes llevan a la página que lo muestra y nunca incluyen argumentos ni secretos."
       email: "Correo, por el servidor SMTP configurado"
       smtp_missing: "Configura COLMENA_SMTP_URL en el servidor"
       webhook:

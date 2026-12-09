@@ -24,7 +24,7 @@ en:
       test_failed: "Couldn't send to: %{channels}"
       nothing_enabled: "Turn on at least one channel to send a test."
     page:
-      intro: "Where Colmena tells the team a run needs a person. Messages link to the Inbox and never include tool arguments or secrets."
+      intro: "Where Colmena tells the team a run needs a person or something stopped working. Messages link to the page that shows it and never include tool arguments or secrets."
       email: "Email, through the configured SMTP server"
       smtp_missing: "Set COLMENA_SMTP_URL on the server"
       webhook:
