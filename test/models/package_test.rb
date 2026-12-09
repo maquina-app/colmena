@@ -66,8 +66,10 @@ class PackageTest < ColmenaTest
     assert_equal package_versions(:triage_150), package.default_version
 
     package.update!(active_version: nil)
-    assert_equal %w[running needs_review], package.status
-    package_versions(:triage_150).update!(status: "rejected")
+    assert_equal %w[waiting needs_review], package.status, "rosa: a person must review it"
+    package_versions(:triage_150).update!(declined_at: Time.current)
+    assert_equal %w[failed declined], package.status
+    package_versions(:triage_150).update!(declined_at: nil, status: "rejected")
     assert_equal %w[failed rejected], package.status
   end
 end

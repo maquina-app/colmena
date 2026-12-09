@@ -1,4 +1,5 @@
 <%# Locals: package, version (the active one, else the default; nil only for an empty package),
+    last_run (its newest Run, or nil),
     run_input and run_error (optional: the Run now dialog after a 422). %>
 <%== render("agents/_head", locals: {package:, current: "overview", run_input: locals[:run_input], run_error: locals[:run_error]}) %>
 
@@ -8,13 +9,10 @@
   <section data-agents-part="pending" aria-labelledby="pending-title">
     <h2 id="pending-title"><%= t("agents.overview.pending") %></h2>
     <% variant, label = version_checks(pending) %>
-    <% cells = capture_erb do %>
-      <td data-mono="true" data-row-list-part="title"><%= pending.version %></td>
-      <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
-      <td data-row-list-part="end"><%== render("agents/_activation", locals: {package:, version: pending, variant: package.active_version ? "outline" : "primary"}) %></td>
-    <% end %>
-    <% columns = %w[version checks].map { {label: t("agents.versions.columns.#{it}")} } + [{label: "", end: true}] %>
-    <%== render("components/row_list", locals: {columns:, body: render("components/row_list/row", locals: {body: cells})}) %>
+    <div data-agents-part="pending-row">
+      <p><span data-mono="true" data-agents-part="version"><%= pending.version %></span> <%== render("components/status", locals: {variant:, label:}) %></p>
+      <%== render("agents/_activation", locals: {package:, version: pending, variant: package.active_version ? "outline" : "primary"}) %>
+    </div>
     <%== render("agents/_activate_dialog", locals: {package:, version: pending}) %>
   </section>
 <% end %>
@@ -23,32 +21,7 @@
   <section aria-labelledby="can-title">
     <h2 id="can-title"><%= t("agents.overview.title") %></h2>
     <% if version %>
-      <p data-agents-part="note"><%= version.reflection ? t("agents.overview.reflected") : t("agents.overview.declared") %></p>
-      <% rows = capability_rows(version) %>
-      <% if rows.any? %>
-        <% body = capture_erb do %>
-          <% rows.each do |tool, word, *gates| %>
-            <% cells = capture_erb do %>
-              <td data-mono="true" data-row-list-part="lead"><%= tool %></td>
-              <td><%= word %></td>
-              <% gates.zip(%w[trusted untrusted]).each do |gate, column| %>
-                <% label = t("agents.overview.columns.#{column}") %>
-                <% if gate == "asks" %>
-                  <td class="font-medium" data-label="<%= label %>"><%= gate_word(gate) %></td>
-                <% elsif gate == "never" %>
-                  <td data-label="<%= label %>"><%= gate_word(gate) %></td>
-                <% else %>
-                  <td class="text-muted-foreground" data-label="<%= label %>"><%= gate_word(gate) %></td>
-                <% end %>
-              <% end %>
-            <% end %>
-            <%== render("components/row_list/row", locals: {body: cells}) %>
-          <% end %>
-        <% end %>
-        <%== render("components/row_list", locals: {columns: %w[tool capability trusted untrusted].map { {label: t("agents.overview.columns.#{it}")} }, body:, stack: true}) %>
-      <% else %>
-        <p data-agents-part="note"><%= t("agents.overview.nothing") %></p>
-      <% end %>
+      <%== render("agents/_capabilities", locals: {version:}) %>
     <% end %>
     <% approvals = package.standing_approvals.includes(:created_by).to_a %>
     <% if approvals.any? %>
@@ -77,8 +50,19 @@
   <aside data-agents-part="aside">
     <% facts = capture_erb do %>
       <%== render("components/facts/item", locals: {term: t("agents.overview.facts.active_version"), value: package.active_version&.version || t("agents.overview.facts.none")}) %>
+      <% last = capture_erb do %>
+        <% if (run = locals[:last_run]) %>
+          <% run_variant, run_label = run_status(run) %>
+          <a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a>
+          <%== render("components/status", locals: {variant: run_variant, label: run_label}) %>
+          <span data-agents-part="fact-sub"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time> · <a href="/runs?agent=<%= Rack::Utils.escape(package.name) %>"><%= t("agents.overview.all_runs") %></a></span>
+        <% else %>
+          <%= t("agents.never") %>
+        <% end %>
+      <% end %>
+      <%== render("components/facts/item", locals: {term: t("agents.overview.facts.last_run"), body: last}) %>
       <% if version %>
-        <%== render("components/facts/item", locals: {term: t("agents.overview.facts.uploaded_by"), value: t("agents.overview.uploaded", name: version.uploaded_by.display_name, date: format_time(version.created_at))}) %>
+        <%== render("components/facts/item", locals: {term: t("agents.overview.facts.uploaded_by"), value: t("agents.overview.uploaded", version: version.version, name: version.uploaded_by.display_name, date: format_time(version.created_at))}) %>
       <% end %>
     <% end %>
     <%== render("components/facts", locals: {body: facts}) %>

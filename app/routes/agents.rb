@@ -8,7 +8,7 @@ App.hash_branch("agents") do |r|
   # GET /agents.
   r.get(true) do
     packages = Package.includes(active_version: :package).order(:name).limit(Package::PER_PAGE).to_a
-    view "agents/index", locals: {packages:, starts: Trigger.kinds_by_package(packages)}
+    view "agents/index", locals: {packages:, starts: Trigger.kinds_by_package(packages), last_runs: Run.latest_by_package(packages.map(&:id))}
   end
 
   # GET /agents/new: the upload page.
@@ -22,12 +22,14 @@ App.hash_branch("agents") do |r|
     next unless package
 
     # GET /agents/:name: Overview.
-    r.get(true) { view "agents/overview", locals: {package:, version: package.active_version || package.default_version} }
+    r.get(true) do
+      view "agents/overview", locals: {package:, version: package.active_version || package.default_version, last_run: package.latest_run}
+    end
 
     # GET /agents/:name/versions.
     r.get("versions") do
       versions = package.versions.includes(:uploaded_by, :acknowledgement, package: :active_version).newest_first.limit(PackageVersion::PER_PAGE)
-      view "agents/versions", locals: {package:, versions:}
+      view "agents/versions", locals: {package:, versions:, activate: r.params["activate"].to_s}
     end
 
     # GET /agents/:name/{findings,manifest,connections}?version=X.Y.Z.
@@ -115,11 +117,33 @@ App.hash_branch("agents") do |r|
         r.redirect agent_path(package, "findings", version:)
       end
 
-      flash["notice"] = if version.acknowledge!(by: current_user) then t("agents.notices.acknowledged")
-      elsif version.acknowledgement_refusal == :own_upload then t("agents.notices.own_upload_refused", version: version.version)
-      else t("agents.notices.acknowledgement_refused")
+      unless version.acknowledge!(by: current_user)
+        flash["notice"] = (version.acknowledgement_refusal == :own_upload) ? t("agents.notices.own_upload_refused", version: version.version) : t("agents.notices.acknowledgement_refused")
+        r.redirect agent_path(package, "versions")
+      end
+
+      # Approved: the Versions tab opens its Activate dialog when nothing else blocks it.
+      flash["notice"] = t("agents.notices.acknowledged", version: version.version)
+      r.redirect version.activatable? ? "#{agent_path(package, "versions")}?activate=#{Rack::Utils.escape(version.version)}" : agent_path(package, "versions")
+    end
+
+    # POST /agents/:name/declines with an optional reason: the second person says no instead.
+    # The same people as approve (PackageVersion#approvable_by?); a declined version never activates.
+    r.post "declines" do
+      next unless (version = managed_version(package))
+
+      flash["notice"] = if version.decline!(by: current_user, reason: r.params["reason"]) then t("agents.notices.declined", version: version.version)
+      else t("agents.notices.decline_refused", version: version.version)
       end
       r.redirect agent_path(package, "versions")
+    end
+
+    # DELETE /agents/:name/declines: the owner takes a decline back (PackageVersion#undo_decline!).
+    r.delete "declines" do
+      next unless (version = managed_version(package))
+
+      flash["notice"] = version.undo_decline!(by: current_user) ? t("agents.notices.decline_undone", version: version.version) : t("agents.notices.decline_not_undone")
+      r.redirect agent_path(package, "findings", version:)
     end
 
     # PATCH /agents/:name/bindings with provider_config_id, model, mcp[<name>], secrets[<NAME>].
@@ -152,9 +176,11 @@ end
 class App
   private
 
+  # ?agent=<name> (from an agent's "Subir versión") keeps that agent in the crumbs and the title.
   def agents_new_page(error: nil, status: 200)
     response.status = status
-    view "agents/new", locals: {error:}
+    agent = request.params["agent"].then { Package.valid_name?(it) ? Package.find_by(name: it) : nil }
+    view "agents/new", locals: {error:, agent:}
   end
 
   def agent_connections_page(package, version, status: 200)

@@ -23,6 +23,16 @@ const closeModals = () => document.querySelectorAll("dialog:modal").forEach((dia
 document.addEventListener("turbo:before-render", closeModals)
 document.addEventListener("turbo:before-cache", closeModals)
 
+// A dialog the server renders open as a modal (data-dialog-open="modal": Activate right after an
+// approval) comes up again with showModal(), so it gets the backdrop, focus and Esc.
+document.addEventListener("turbo:load", () => {
+  document.querySelectorAll('dialog[data-dialog-open="modal"][open]').forEach((dialog) => {
+    if (dialog.matches(":modal")) return
+    dialog.close()
+    dialog.showModal()
+  })
+})
+
 // A refresh morph leaves an element marked data-refresh="keep" as it is (the Inbox's decision pane,
 // so a reason being typed survives), unless the incoming copy is marked "replace" (a refused
 // decision showing its errors). An element by another id is replaced as usual.

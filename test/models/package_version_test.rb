@@ -41,6 +41,79 @@ class PackageVersionTest < ColmenaTest
     end
   end
 
+  test "a second person declines a version instead: it never activates, its status stays intake's" do
+    version = package_versions(:triage_150)
+    version.bind!(bound_params, by: users(:owner))
+    refute version.decline!(by: users(:maintainer), reason: "no"), "its uploader can't decline it"
+    refute version.reload.declined?
+
+    assert_difference -> { AuditEvent.where(action: "package.declined").count }, 1 do
+      assert version.decline!(by: users(:owner), reason: "  Pide pagar sin límite.  ")
+    end
+    version.reload
+    assert_equal "Pide pagar sin límite.", version.decline_reason
+    assert_equal users(:owner), version.declined_by
+    assert_equal "needs_review", version.status
+    assert_equal :declined, version.blocker
+    refute version.awaiting_activation?
+    refute version.approvable_by?(users(:owner))
+    refute version.acknowledge!(by: users(:owner)), "a declined version can't be approved after"
+    refute version.decline!(by: users(:owner)), "nor declined twice"
+    refute packages(:support_triage).activate!(version, by: users(:owner))
+    assert_includes AuditEvent.where(action: "package.declined").last.detail, "Pide pagar sin límite."
+  end
+
+  test "a decline's reason is encrypted, a refused decline is audited, and an approval after one is refused" do
+    version = package_versions(:triage_150)
+    assert_difference -> { AuditEvent.where(action: "package.decline_refused").count }, 1 do
+      refute version.decline!(by: users(:maintainer))
+    end
+    assert_equal({"reason" => "own_upload"}, AuditEvent.where(action: "package.decline_refused").last.data)
+
+    stale = PackageVersion.find(version.id) # an approver who loaded it before the decline landed
+    assert version.decline!(by: users(:owner), reason: "secreto")
+    raw = PackageVersion.connection.select_value("SELECT decline_reason FROM package_versions WHERE id = #{version.id}")
+    refute_includes raw, "secreto"
+
+    assert stale.approvable_by?(users(:owner)), "its in-memory copy still looks undecided"
+    refute stale.acknowledge!(by: users(:owner)), "the decline wins inside the approval's transaction"
+    assert_nil version.reload.acknowledgement
+  end
+
+  test "only the owner takes a decline back, and the version waits for a second person again" do
+    version = package_versions(:triage_150)
+    assert version.decline!(by: users(:owner), reason: "no")
+    refute version.undo_decline!(by: users(:maintainer))
+    assert version.reload.declined?
+
+    assert_difference -> { AuditEvent.where(action: "package.decline_undone").count }, 1 do
+      assert version.undo_decline!(by: users(:owner))
+    end
+    refute version.declined?
+    assert_nil version.decline_reason
+    assert_equal :needs_second_person, version.blocker
+    refute version.undo_decline!(by: users(:owner)), "nothing to take back"
+  end
+
+  test "uploading a declined version's file again puts it back in review" do
+    body = ZSTD + "declined"
+    version = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    version.update_columns(package_id: packages(:support_triage).id, version: "1.6.0", status: "needs_review",
+      declined_at: Time.current, declined_by_id: users(:owner).id)
+
+    again = PackageVersion.receive!(io: StringIO.new(body), by: users(:maintainer))
+    assert_equal version, again
+    assert again.reopened
+    refute again.declined?
+    assert AuditEvent.where(action: "package.decline_undone").last.data["uploaded_again"]
+  end
+
+  test "a decline keeps at most MAX_DECLINE_REASON characters" do
+    version = package_versions(:triage_150)
+    assert version.decline!(by: users(:owner), reason: "x" * 600)
+    assert_equal PackageVersion::MAX_DECLINE_REASON, version.reload.decline_reason.size
+  end
+
   test "a ready version that adds a capability needs a second person; one that adds nothing doesn't" do
     version = package_versions(:triage_150)
     version.update!(status: "ready")

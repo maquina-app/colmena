@@ -28,10 +28,10 @@ class AgentMemoryRouteTest < RouteTest
       assert_includes body, "customer_note", role
       assert_includes body, "1.2 KB", role
       assert_includes body, "10 B", role
-      assert_includes body, "from a webhook", role
+      assert_includes body, "From a webhook", role
       assert_includes body, "a deleted run", role
       assert_includes body, %(href="/runs/#{@run.id}"), role
-      assert_match %r{Memory <span data-tabs-part="count">2</span>}, body, role
+      assert_match %r{Memory <span data-tabs-part="count" aria-hidden="true">2</span>}, body, role
       refute_includes body, "Laura", "the list never shows a value (#{role})"
       manager = %i[owner maintainer].include?(role)
       assert_equal manager, body.include?(%(href="/agents/support-triage/memory/customer_note")), role
@@ -124,8 +124,8 @@ class AgentMemoryRouteTest < RouteTest
     AgentMemory.delete_all
     owner = users(:owner)
     sign_in_as owner
-    {"es" => ["Este agente todavía no recuerda nada", "Memoria <span data-tabs-part=\"count\">0</span>"],
-     "en" => ["This agent hasn&#39;t remembered anything yet", "Memory <span data-tabs-part=\"count\">0</span>"]}.each do |locale, texts|
+    {"es" => ["Este agente todavía no recuerda nada", "Memoria <span data-tabs-part=\"count\" aria-hidden=\"true\">0</span><span class=\"sr-only\">, 0 claves</span>"],
+     "en" => ["This agent hasn&#39;t remembered anything yet", "Memory <span data-tabs-part=\"count\" aria-hidden=\"true\">0</span><span class=\"sr-only\">, 0 keys</span>"]}.each do |locale, texts|
       owner.update_column(:locale, locale)
       get "/agents/support-triage/memory"
       assert_equal 200, last_response.status
@@ -138,13 +138,16 @@ class AgentMemoryRouteTest < RouteTest
   test "the list and key page render in es and en" do
     owner = users(:owner)
     sign_in_as owner
-    {"es" => ["Guardada por", "de un webhook", "una ejecución borrada", "Vaciar memoria", "Actualizada"],
-     "en" => ["Saved by", "from a webhook", "a deleted run", "Clear memory", "Updated"]}.each do |locale, (saved_by, untrusted, deleted, clear, updated)|
+    {"es" => ["Guardada por", "De un webhook", "una ejecución borrada", "Vaciar memoria", "Actualizada"],
+     "en" => ["Saved by", "From a webhook", "a deleted run", "Clear memory", "Updated"]}.each do |locale, (saved_by, untrusted, deleted, clear, updated)|
       owner.update_column(:locale, locale)
       get "/agents/support-triage/memory"
       [saved_by, untrusted, deleted, clear].each { assert_includes last_response.body, it, locale }
       get "/agents/support-triage/memory/cursor"
       [saved_by, updated].each { assert_includes last_response.body, it, locale }
+      refute_includes last_response.body, I18n.t("agents.memory.untrusted_note", locale:), "a trusted entry needs no note"
+      get "/agents/support-triage/memory/customer_note"
+      assert_includes last_response.body, I18n.t("agents.memory.untrusted_note", locale:).gsub("'", "&#39;"), locale
     end
   end
 end

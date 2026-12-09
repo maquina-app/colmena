@@ -15,14 +15,17 @@ module AgentsHelper
   end
 
   # The tab items for components/tabs; Connections only for those who bind. Findings and Memory
-  # carry a muted count.
+  # carry a muted count, read out as "3 hallazgos".
   def agent_tabs(package, current, version: nil, findings_count: nil, memory_count: nil)
     TABS.filter_map do |tab|
       next if tab == "connections" && !can?(:manage_packages)
 
       item = {label: t("agents.tabs.#{tab}"), href: agent_path(package, tab, version: VERSIONED_TABS.include?(tab) ? version : nil), current: tab == current}
-      item[:count] = findings_count if tab == "findings" && findings_count
-      item[:count] = memory_count if tab == "memory" && memory_count
+      count = {"findings" => findings_count, "memory" => memory_count}[tab]
+      if count
+        item[:count] = count
+        item[:count_label] = t("agents.tabs.counts.#{tab}", count:)
+      end
       item
     end
   end
@@ -48,18 +51,19 @@ module AgentsHelper
     [variant, t("agents.intake.status.#{version.status}")]
   end
 
-  # [variant, label] for the Versions tab's Checks column.
+  # [variant, label] for the Versions tab's Checks column: rosa while a person must review it.
   def version_checks(version)
     if version.active? then ["done", t("agents.versions.checks.active")]
     elsif version.retired? then ["off", t("agents.versions.checks.retired")]
     elsif version.rejected? then ["failed", t("agents.versions.checks.rejected")]
+    elsif version.declined? then ["failed", t("agents.versions.checks.declined")]
     elsif version.self_approved? then ["done", t("agents.versions.checks.self_approved")]
     elsif version.acknowledgement then ["done", t("agents.versions.checks.acknowledged")]
-    elsif version.ready? && version.needs_second_person? then ["running", t("agents.versions.checks.awaits_approval")]
+    elsif version.ready? && version.needs_second_person? then ["waiting", t("agents.versions.checks.awaits_approval")]
     elsif version.ready? then ["done", t("agents.versions.checks.ready")]
     elsif version.needs_review?
       count = version.findings.warnings.count
-      ["running", count.positive? ? t("agents.versions.checks.warnings", count:) : t("agents.versions.checks.review")]
+      ["waiting", count.positive? ? t("agents.versions.checks.warnings", count:) : t("agents.versions.checks.review")]
     else ["running", t("agents.versions.checks.checking")]
     end
   end
@@ -104,6 +108,11 @@ module AgentsHelper
 
     list = (needs.size > 1) ? "#{needs[0..-2].join(", ")} #{t("agents.changes.and")} #{needs.last}" : needs.first
     t("agents.connections.needs", list:)
+  end
+
+  # Why a saved binding no longer passes (PackageVersion#broken_bindings), as a field error.
+  def binding_problem(problem)
+    %i[gone missing].include?(problem) ? t("agents.connections.broken.#{problem}") : t("errors.messages.#{problem}")
   end
 
   # nexo.yml as stored (parsed at intake), re-serialised for the Manifest tab.

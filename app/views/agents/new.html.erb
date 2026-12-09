@@ -1,15 +1,20 @@
-<%# Locals: error (the file's error after a 422/413, or nil). %>
+<%# Locals: error (the file's error after a 422/413, or nil), agent (the Package a "Subir versión"
+    came from, or nil). %>
+<% agent = locals[:agent] %>
 <div data-layout-part="narrow">
-  <p data-page-part="crumbs"><a href="/agents"><%= t("agents.title") %></a> / <span><%= t("agents.new.crumb") %></span></p>
+  <p data-page-part="crumbs"><a href="/agents"><%= t("agents.title") %></a> / <% if agent %><a href="<%= agent_path(agent) %>"><%= agent.name %></a> / <% end %><span><%= t(agent ? "agents.new.version_crumb" : "agents.new.crumb") %></span></p>
   <div data-page-part="head">
     <div>
-      <h1><%= t("agents.new.title") %></h1>
-      <p data-page-part="lede"><%= t("agents.new.lede") %></p>
+      <h1><%= agent ? t("agents.new.version_title", name: agent.name) : t("agents.new.title") %></h1>
+      <p data-page-part="lede"><%= agent ? t("agents.new.version_lede", name: agent.name) : t("agents.new.lede") %></p>
     </div>
   </div>
 
   <form method="post" action="/packages" enctype="multipart/form-data" data-controller="dropzone">
     <%== csrf_tag("/packages") %>
+    <% if agent %>
+      <input type="hidden" name="agent" value="<%= agent.name %>">
+    <% end %>
     <label data-component="dropzone" data-dropzone-target="zone" data-action="dragover->dropzone#over dragenter->dropzone#over dragleave->dropzone#leave drop->dropzone#drop"<% if error %> data-invalid="true"<% end %>>
       <input type="file" name="package" accept=".nexo" required data-dropzone-part="input" data-dropzone-target="input" data-action="change->dropzone#submit"<% if error %> aria-invalid="true" aria-describedby="package-error"<% end %>>
       <strong><%= t("agents.new.drop") %></strong>

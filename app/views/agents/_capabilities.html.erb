@@ -1,0 +1,36 @@
+<%# What a version can do: one row per tool, MCP tool and web host, with its gate under trusted and
+    untrusted input. Locals: version, against (optional: the version to compare with; a row it
+    doesn't have reads "Nueva en <version>"). %>
+<% against = locals[:against] %>
+<% added = against ? version.added_tool_names(against) : [] %>
+<p data-agents-part="note"><%= version.reflection ? t("agents.overview.reflected") : t("agents.overview.declared") %></p>
+<% rows = capability_rows(version) %>
+<% if rows.any? %>
+  <% body = capture_erb do %>
+    <% rows.each do |tool, word, *gates| %>
+      <% cells = capture_erb do %>
+        <td data-row-list-part="lead">
+          <span data-mono="true"><%= tool %></span>
+          <% if added.include?(tool) %>
+            <span data-agents-part="new"><%= t("agents.overview.new_in", version: version.version) %></span>
+          <% end %>
+        </td>
+        <td><%= word %></td>
+        <% gates.zip(%w[trusted untrusted]).each do |gate, column| %>
+          <% label = t("agents.overview.columns.#{column}") %>
+          <% if gate == "asks" %>
+            <td class="font-medium" data-label="<%= label %>"><%= gate_word(gate) %></td>
+          <% elsif gate == "never" %>
+            <td data-label="<%= label %>"><%= gate_word(gate) %></td>
+          <% else %>
+            <td class="text-muted-foreground" data-label="<%= label %>"><%= gate_word(gate) %></td>
+          <% end %>
+        <% end %>
+      <% end %>
+      <%== render("components/row_list/row", locals: {body: cells}) %>
+    <% end %>
+  <% end %>
+  <%== render("components/row_list", locals: {columns: %w[tool capability trusted untrusted].map { {label: t("agents.overview.columns.#{it}")} }, body:, stack: true}) %>
+<% else %>
+  <p data-agents-part="note"><%= t("agents.overview.nothing") %></p>
+<% end %>

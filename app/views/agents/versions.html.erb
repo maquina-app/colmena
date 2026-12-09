@@ -1,27 +1,22 @@
-<%# Locals: package, versions (newest first, at most PackageVersion::PER_PAGE). %>
+<%# Locals: package, versions (newest first, at most PackageVersion::PER_PAGE), activate (a version
+    number whose Activate dialog opens, as after its approval; "" for none). %>
 <%== render("agents/_head", locals: {package:, current: "versions"}) %>
 <% manage = can?(:manage_packages) %>
-<% path = "/agents/#{package.name}/active_version" %>
 
 <% rows = capture_erb do %>
   <% versions.each do |version| %>
     <% variant, label = version_checks(version) %>
     <% cells = capture_erb do %>
-      <td data-mono="true" data-row-list-part="title"><%= version.version %></td>
+      <td data-mono="true" data-row-list-part="lead"><a href="<%= agent_path(package, "findings", version:) %>" data-row-list-part="title"><%= version.version %></a></td>
       <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
-      <td data-muted="true"><%= t("agents.versions.uploaded", date: format_time(version.created_at), name: version.uploaded_by.display_name) %></td>
+      <td data-muted="true" data-label="<%= t("agents.versions.columns.uploaded") %>"><%= t("agents.versions.uploaded", date: format_time(version.created_at), name: version.uploaded_by.display_name) %></td>
       <% previous = version.previous_version %>
       <td><%= previous ? version.diff_against(previous).sentence : t("agents.changes.first") %></td>
       <td data-row-list-part="end">
         <% if version.active? %>
           <span data-muted="true"><%= t("agents.versions.in_use") %></span>
         <% elsif manage && version.retired? && version.activatable? %>
-          <form method="post" action="<%= path %>" data-agents-part="inline">
-            <%== csrf_tag(path, "PUT") %>
-            <input type="hidden" name="_method" value="put">
-            <input type="hidden" name="version" value="<%= version.version %>">
-            <%== render("components/button", locals: {label: t("agents.versions.roll_back"), variant: "outline", size: "sm", type: "submit"}) %>
-          </form>
+          <button type="button" data-component="button" data-variant="outline" data-size="sm" command="show-modal" commandfor="activate-<%= version.id %>-dialog"><%= t("agents.versions.roll_back") %></button>
         <% elsif manage %>
           <%== render("agents/_activation", locals: {package:, version:}) %>
         <% end %>
@@ -31,10 +26,10 @@
   <% end %>
 <% end %>
 <% columns = %w[version checks uploaded changes].map { {label: t("agents.versions.columns.#{it}")} } + [{label: "", end: true}] %>
-<%== render("components/row_list", locals: {columns:, body: rows}) %>
+<%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
 
 <% if manage %>
   <% versions.each do |version| %>
-    <%== render("agents/_activate_dialog", locals: {package:, version:}) %>
+    <%== render("agents/_activate_dialog", locals: {package:, version:, open: version.version == activate}) %>
   <% end %>
 <% end %>

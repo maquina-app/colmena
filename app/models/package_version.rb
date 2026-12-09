@@ -25,6 +25,8 @@ class PackageVersion < ActiveRecord::Base
   VERSION_FORMAT = /\A\d{1,9}\.\d{1,9}\.\d{1,9}(?:[-+][0-9A-Za-z.-]{1,40})?\z/
   TOOL_CAPABILITIES = %w[read write shell pay].freeze
   PER_PAGE = 50
+  # A decline's reason, as typed.
+  MAX_DECLINE_REASON = 500
   # Run limits when nexo.yml's `limits` leaves one out (seconds, runs at once, USD or none).
   DEFAULT_LIMITS = {"timeout" => 600, "concurrency" => 1, "max_cost_usd" => nil}.freeze
   # A JSON schema file larger than this isn't read.
@@ -85,6 +87,10 @@ class PackageVersion < ActiveRecord::Base
   has_many :findings, dependent: :delete_all
   has_many :bindings, class_name: "PackageBinding", dependent: :delete_all
   has_one :acknowledgement, class_name: "WarningAcknowledgement", dependent: :delete
+  # The second person who declined it instead (#decline!); no foreign key, as users stay.
+  belongs_to :declined_by, class_name: "User", optional: true
+  # Typed by a person, like an Inbox decline's reason.
+  encrypts :decline_reason
   has_many :runs, dependent: :restrict_with_exception
 
   enum :status, STATUSES.index_by(&:itself), validate: true
@@ -94,6 +100,9 @@ class PackageVersion < ActiveRecord::Base
   validates :version, format: {with: VERSION_FORMAT}, allow_nil: true
 
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
+
+  # True after #undo_decline! took a decline back in this request (the upload page says so).
+  attr_reader :reopened
 
   # The field → message map after a failed #bind!.
   attr_reader :binding_errors
@@ -124,7 +133,10 @@ class PackageVersion < ActiveRecord::Base
 
     version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
     existing = find_by(digest: version.digest)
-    return existing.tap { it.recheck!(by:) } if existing
+    if existing
+      existing.undo_decline!(by:, upload: true) if existing.declined?
+      return existing.tap { it.recheck!(by:) }
+    end
 
     transaction do
       version.save!
@@ -339,6 +351,14 @@ class PackageVersion < ActiveRecord::Base
     )
   end
 
+  # The tools, MCP tools ("server.tool") and hosts ("fetch host") this version reaches and `other`
+  # doesn't, named as the capability table names its rows.
+  def added_tool_names(other)
+    diff = diff_against(other)
+    servers = surface.mcp.slice(*diff.added_mcp).flat_map { |server, tools| tools.map { "#{server}.#{it}" } }
+    diff.added_capabilities.map(&:last) + servers + diff.added_mcp_tools.map { it.join(".") } + diff.added_hosts.map { "fetch #{it}" }
+  end
+
   # The steps this version shows: STEPS, plus review once it ran, or while it still may (checking
   # with the review on).
   def steps
@@ -364,10 +384,27 @@ class PackageVersion < ActiveRecord::Base
   # Model capability needs from nexo.yml (["tools", "structured_output"]), [] when absent.
   def model_needs = self.class.strings((manifest.is_a?(Hash) && manifest["model"].is_a?(Hash)) ? manifest["model"]["needs"] : nil)
 
+  # The saved bindings that no longer pass (a deleted target, a stdio server whose approval was
+  # cleared, an OAuth server nobody signed in to), by form field (PackageBinding#field), with why:
+  # :gone, :missing or the binding's error type (:stdio_not_approved, ...). An unbound requirement
+  # counts only for the active version: that is what keeps its worker from starting.
+  def broken_bindings
+    saved = saved_bindings
+    requirements.each_with_object({}) do |requirement, broken|
+      binding = saved[[requirement.kind, requirement.name]]
+      if binding.nil?
+        broken[PackageBinding.new(kind: requirement.kind, requirement: requirement.name).field] = :missing if active?
+      elsif binding.invalid?
+        type = (binding.errors.where(:target).first || binding.errors.first).type
+        broken[binding.field] = (type == :invalid) ? :gone : type
+      end
+    end
+  end
+
   # Every requirement has a saved binding whose target still exists and still fits (a stdio
   # server edited after binding loses its approval).
   def bindings_complete?
-    saved = bindings.includes(:target).index_by { [it.kind, it.requirement] }
+    saved = saved_bindings
     requirements.all? { |requirement| saved[[requirement.kind, requirement.name]]&.valid? }
   end
 
@@ -388,15 +425,16 @@ class PackageVersion < ActiveRecord::Base
   # unless `user` is the owner and no other active owner or maintainer exists (recorded as
   # self-approved). The role check stays with Policy (:manage_packages).
   def approvable_by?(user)
-    return false unless user && needs_second_person? && acknowledgement.nil?
+    return false unless user && needs_second_person? && acknowledgement.nil? && !declined?
 
     !uploaded_by?(user) || (user.owner? && !User.approvers.where.not(id: uploaded_by_id).exists?)
   end
 
-  # Why this version can't be activated (:blocked, :checking, :active, :needs_second_person,
-  # :missing_bindings), nil when it can.
+  # Why this version can't be activated (:blocked, :checking, :active, :declined,
+  # :needs_second_person, :missing_bindings), nil when it can.
   def blocker
     if package.nil? || rejected? then :blocked
+    elsif declined? then :declined
     elsif !finished? then :checking
     elsif active? then :active
     elsif needs_second_person? && acknowledgement.nil? then :needs_second_person
@@ -407,7 +445,49 @@ class PackageVersion < ActiveRecord::Base
   def activatable? = blocker.nil?
 
   # Checked and not rejected, and neither in use nor run before: what the Overview offers next.
-  def awaiting_activation? = finished? && !rejected? && !active? && !retired?
+  def awaiting_activation? = finished? && !rejected? && !declined? && !active? && !retired?
+
+  # A second person said no (#decline!): it never activates. Its status stays intake's verdict.
+  def declined? = declined_at.present?
+
+  # POST /agents/:name/declines: `by` declines this version instead of approving it, under the
+  # same rule (#approvable_by?), with an optional reason (encrypted) and a package.declined event.
+  # Checked and claimed inside the transaction (BEGIN IMMEDIATE), so an approval and a decline at
+  # once can't both land. False, changing nothing, when refused or already decided, with a
+  # package.decline_refused event.
+  def decline!(by:, reason: nil)
+    declined = transaction do
+      reload
+      next false unless approvable_by?(by)
+      next false unless self.class.where(id:, declined_at: nil).update_all(declined_at: Time.current, declined_by_id: by.id, updated_at: Time.current) == 1
+
+      reload.update!(decline_reason: reason.to_s.strip[0, MAX_DECLINE_REASON].presence)
+      AuditEvent.record!(actor: by, action: "package.declined", subject: self, data: {version:})
+      true
+    end
+    unless declined
+      refusal = (needs_second_person? && acknowledgement.nil? && !declined?) ? "own_upload" : "not_needed"
+      AuditEvent.record!(actor: by, action: "package.decline_refused", subject: self, data: {reason: refusal})
+    end
+    declined
+  end
+
+  # DELETE /agents/:name/declines: the owner takes a decline back; or, with upload: true, the
+  # same file was uploaded again (#receive!), which asks for a review once more. The version waits
+  # for a second person again. True with a package.decline_undone event; false, changing nothing,
+  # when it isn't declined or `by` isn't the owner.
+  def undo_decline!(by:, upload: false)
+    return false if !declined? || !(upload || by&.owner?)
+
+    undone = transaction do
+      next false unless self.class.where(id:).where.not(declined_at: nil).update_all(declined_at: nil, declined_by_id: nil, decline_reason: nil, updated_at: Time.current) == 1
+
+      AuditEvent.record!(actor: by, action: "package.decline_undone", subject: self, data: {version:, uploaded_again: upload})
+      true
+    end
+    reload
+    @reopened = undone
+  end
 
   # The same bytes uploaded again. A version whose intake didn't finish (it crashed, or the cell
   # was stopped or gave no answer), or that was rejected only for what the host couldn't do
@@ -440,11 +520,16 @@ class PackageVersion < ActiveRecord::Base
       return false
     end
 
-    transaction do
+    # A decline that landed meanwhile wins: checked inside the same immediate transaction.
+    acknowledged = transaction do
+      next false if self.class.where(id:).where.not(declined_at: nil).exists?
+
       create_acknowledgement!(user: by)
       AuditEvent.record!(actor: by, action: "package.warnings_acknowledged", subject: self, data: {self_approved: uploaded_by?(by)})
+      true
     end
-    true
+    @acknowledgement_refusal = :not_needed unless acknowledged
+    acknowledged
   rescue ActiveRecord::RecordNotUnique # approved by someone else at the same moment
     reload
     true
@@ -543,6 +628,9 @@ class PackageVersion < ActiveRecord::Base
   end
 
   private
+
+  # The saved bindings with their targets, by [kind, requirement].
+  def saved_bindings = bindings.includes(:target).index_by { [it.kind, it.requirement] }
 
   # Rejected only because intake didn't finish, or for what the host couldn't do (#recheck!).
   def recheckable?

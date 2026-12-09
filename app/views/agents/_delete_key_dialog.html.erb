@@ -1,0 +1,9 @@
+<%# The one confirmation the Memory tab's delete forms share (the confirm controller names the key
+    and sends the form that opened it). Render it inside the data-controller="confirm" element. %>
+<% body = capture_erb do %>
+  <p><span data-mono="true" data-confirm-target="name"></span> <%= t("agents.memory.delete_confirm.body") %></p>
+<% end %>
+<% footer = capture_erb do %>
+  <button type="button" data-component="button" data-variant="destructive" data-action="confirm#send"><%= t("agents.memory.delete_confirm.confirm") %></button>
+<% end %>
+<%== render("components/dialog", locals: {id: "delete-key-dialog", title: t("agents.memory.delete_confirm.title"), body:, footer:, close_label: t("agents.memory.delete_confirm.keep")}) %>

@@ -2,10 +2,11 @@
     After a 422, version.binding_errors holds the message for each field, or version.interruptions
     the runs a save waits to interrupt until it is sent again with confirm=1. %>
 <%== render("agents/_head", locals: {package:, current: "connections", version:}) %>
-<% errors = version.binding_errors || {} %>
+<%# A form sent back keeps its own errors; otherwise each binding that no longer passes is marked. %>
+<% errors = version.binding_errors || version.broken_bindings.transform_values { binding_problem(it) } %>
 <% bound = version.form_bindings %>
 <% interruptions = version.interruptions %>
-<% failed = (errors.any? || interruptions) ? request.params : nil %>
+<% failed = (version.binding_errors&.any? || interruptions) ? request.params : nil %>
 <%# Only the owner binds the provider: anyone else sees the one their save keeps, read-only. %>
 <% locked = !can?(:manage_providers) %>
 <% kept = version.kept_provider_binding if locked %>
@@ -18,7 +19,7 @@
    end %>
 <% path = "/agents/#{package.name}/bindings" %>
 
-<p data-agents-part="note"><%= t("agents.connections.lede") %> <%= t("agents.connections.version", version: version.version) %></p>
+<p data-agents-part="note"><%= t("agents.connections.lede") %></p>
 <% if providers.empty? %>
   <p data-agents-part="note" id="no-providers">
     <% if can?(:manage_providers) %>

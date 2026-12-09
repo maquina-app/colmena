@@ -45,6 +45,8 @@
 /* Light: the default, and what data-theme="light" forces. Hex values have no palette step. */
 :root {
   --background: #FFFFFF;
+  --raised: #FFFFFF;
+  --backdrop: rgb(10 12 14 / .45);
   --muted: #F6F7F8;
   --foreground: #1B1F24;
   --muted-foreground: var(--color-piedra-600);
@@ -69,6 +71,8 @@
    The two blocks must stay identical. */
 :root[data-theme="dark"] {
   --background: #0E1012;
+  --raised: #16191C;
+  --backdrop: rgb(0 0 0 / .7);
   --muted: #16191C;
   --foreground: #E7E9EC;
   --muted-foreground: var(--color-piedra-400);
@@ -92,6 +96,8 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     --background: #0E1012;
+    --raised: #16191C;
+    --backdrop: rgb(0 0 0 / .7);
     --muted: #16191C;
     --foreground: #E7E9EC;
     --muted-foreground: var(--color-piedra-400);
@@ -196,7 +202,13 @@
   [data-component="status"][data-variant="off"]::before { background: transparent; border: 1.5px solid currentColor; }
 
   /* ---------- Row list ---------- */
-  [data-row-list-part="scroll"] { overflow-x: auto; }
+  /* A list wider than its box scrolls sideways with the same soft edge as the tabs. */
+  [data-row-list-part="scroll"] {
+    overflow-x: auto;
+    background:
+      linear-gradient(to left, var(--background) 40%, transparent) right center / 32px 100% no-repeat local,
+      linear-gradient(to left, color-mix(in srgb, var(--foreground) 12%, transparent), transparent) right center / 14px 100% no-repeat scroll;
+  }
   [data-component="row_list"] { width: 100%; border-collapse: collapse; }
   [data-component="row_list"] th { text-align: left; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); padding: 8px 24px 8px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
   [data-component="row_list"] td { padding: 14px 24px 14px 0; border-bottom: 1px solid var(--border); vertical-align: baseline; }
@@ -281,8 +293,9 @@
   [data-empty-part="body"] { max-width: 44ch; margin: 0 auto 16px; }
 
   /* ---------- Dialog (native <dialog>; preflight zeroes its margin, so re-center it) ---------- */
-  [data-component="dialog"] { margin: auto; padding: 0; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-md); width: calc(100% - 40px); max-width: 460px; box-shadow: var(--shadow); }
-  [data-component="dialog"]::backdrop { background: rgb(10 12 14 / .45); }
+  [data-component="dialog"] { margin: auto; padding: 0; background: var(--raised); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-md); width: calc(100% - 40px); max-width: 460px; box-shadow: var(--shadow); }
+  /* A dialog sits on a raised surface over a backdrop that dims the page in both themes. */
+  [data-component="dialog"]::backdrop { background: var(--backdrop); }
   [data-dialog-part="body"] { padding: 20px 20px 4px; }
   [data-dialog-part="body"] p { color: var(--muted-foreground); margin-top: 6px; }
   [data-dialog-part="footer"] { padding: 16px 20px; display: flex; justify-content: flex-end; gap: 8px; }
@@ -587,6 +600,21 @@
   [data-agents-part="inline"] { display: inline; }
   [data-agents-part="pending"] { margin-bottom: 32px; }
   [data-agents-part="pending"] h2 { margin-bottom: 2px; }
+  [data-agents-part="pending-row"] { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  [data-agents-part="pending-row"] p { display: flex; gap: 12px; align-items: baseline; }
+  [data-agents-part="version"] { font-weight: 500; }
+  [data-agents-part="new"] { display: block; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--foreground); }
+  /* Rosa where a person is deciding on it: the findings page's approval. */
+  [data-agents-part="decide"] [data-agents-part="new"] { color: var(--attention); }
+  [data-agents-part="decide"] { margin-top: 32px; }
+  [data-agents-part="decide"] h2 { margin-bottom: 2px; }
+  [data-agents-part="decide-actions"] { display: flex; flex-wrap: wrap; gap: 8px; }
+  [data-agents-part="last-run"] { color: inherit; text-decoration: none; display: inline-flex; gap: 8px; align-items: baseline; }
+  [data-agents-part="last-run"] time { color: var(--muted-foreground); }
+  [data-agents-part="last-run"]:hover time { text-decoration: underline; }
+  [data-agents-part="fact-sub"] { display: block; color: var(--muted-foreground); }
+  [data-agents-part="version-line"] { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin: -12px 0 20px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-agents-part="version-line"] [data-agents-part="version"] { color: var(--foreground); }
   [data-agents-part="toolbar"] { display: flex; justify-content: flex-end; margin-bottom: 12px; }
   [data-agents-part="num"] { font-variant-numeric: tabular-nums; white-space: nowrap; }
   [data-agents-part="aside"] > form { display: block; margin-top: 20px; }
@@ -621,6 +649,12 @@
     [data-agents-part="split"],
     [data-agents-part="grid"] { grid-template-columns: minmax(0, 1fr); }
     [data-component="finding"] { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    /* Thumb-sized targets: a row's action, the decision's buttons and its checkbox line. */
+    [data-component="row_list"] [data-row-list-part="end"] [data-component="button"],
+    [data-agents-part="decide-actions"] [data-component="button"],
+    [data-agents-part="pending-row"] [data-component="button"] { min-height: 44px; }
+    [data-agents-part="choice"] { min-height: 44px; }
+    [data-agents-part="choice"] input { width: 20px; height: 20px; }
   }
 }
 

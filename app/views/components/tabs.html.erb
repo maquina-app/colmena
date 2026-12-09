@@ -1,11 +1,12 @@
-<%# Locals: items ([{label:, href:, current:, count: (optional, shown muted)}]), label (optional:
+<%# Locals: items ([{label:, href:, current:, count: (optional, shown muted), count_label: (optional:
+    what a screen reader hears for the count, e.g. "3 hallazgos")}]), label (optional:
     the landmark's name, default "Secciones"). %>
 <nav data-component="tabs" aria-label="<%= locals.fetch(:label) { t("components.tabs.label") } %>">
   <% items.each do |item| %>
     <% if item[:current] %>
-      <a href="<%= item[:href] %>" aria-current="page"><%= item[:label] %><% if item[:count] %> <span data-tabs-part="count"><%= item[:count] %></span><% end %></a>
+      <a href="<%= item[:href] %>" aria-current="page"><%= item[:label] %><% if item[:count_label] %> <span data-tabs-part="count" aria-hidden="true"><%= item[:count] %></span><span class="sr-only">, <%= item[:count_label] %></span><% elsif item[:count] %> <span data-tabs-part="count"><%= item[:count] %></span><% end %></a>
     <% else %>
-      <a href="<%= item[:href] %>"><%= item[:label] %><% if item[:count] %> <span data-tabs-part="count"><%= item[:count] %></span><% end %></a>
+      <a href="<%= item[:href] %>"><%= item[:label] %><% if item[:count_label] %> <span data-tabs-part="count" aria-hidden="true"><%= item[:count] %></span><span class="sr-only">, <%= item[:count_label] %></span><% elsif item[:count] %> <span data-tabs-part="count"><%= item[:count] %></span><% end %></a>
     <% end %>
   <% end %>
 </nav>

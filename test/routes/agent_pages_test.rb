@@ -7,7 +7,7 @@ class AgentPagesTest < RouteTest
     "/agents" => {"es" => "Agentes", "en" => "Agents"},
     "/agents/new" => {"es" => "Sube un paquete", "en" => "Upload a package"},
     "/agents/support-triage" => {"es" => "Lo que puede hacer", "en" => "What it can do"},
-    "/agents/support-triage/findings" => {"es" => "Seguir a activación", "en" => "Continue to activation"},
+    "/agents/support-triage/findings" => {"es" => "Aprobar 1.5.0", "en" => "Approve 1.5.0"},
     "/agents/support-triage/versions" => {"es" => "Volver a esta", "en" => "Roll back to this"},
     "/agents/support-triage/manifest" => {"es" => "nexo.yml de la versión 1.5.0", "en" => "nexo.yml of version 1.5.0"},
     "/agents/support-triage/connections" => {"es" => "Guardar conexiones", "en" => "Save connections"}
@@ -29,6 +29,75 @@ class AgentPagesTest < RouteTest
       get "/agents/#{package.name}"
       refute_includes last_response.body, word, "no stuck version: no warning"
     end
+  end
+
+  test "the list and the overview show each agent's newest run, in es and en" do
+    owner = users(:owner)
+    Run.start!(version: package_versions(:triage_140), payload: {}, started_by: owner)
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: owner)
+    sign_in_as owner
+    %w[es en].each do |locale|
+      owner.update_column(:locale, locale)
+      get "/agents"
+      assert_includes last_response.body, %(<a href="/runs/#{run.id}" data-agents-part="last-run">)
+      refute_includes last_response.body, ">#{I18n.t("agents.never", locale:)}</td>"
+      get "/agents/support-triage"
+      assert_includes last_response.body, %(<a href="/runs/#{run.id}" data-mono="true">#{run.label}</a>)
+      assert_includes last_response.body, %(href="/runs?agent=support-triage">#{I18n.t("agents.overview.all_runs", locale:)}</a>)
+    end
+  end
+
+  test "connections mark a binding that no longer passes; an operator is told who fixes a stuck agent" do
+    package = packages(:support_triage)
+    package_bindings(:triage_140_helpdesk).update_column(:target_id, 0)
+    sign_in_as users(:owner)
+    get "/agents/support-triage/connections?version=1.4.0"
+    assert_includes last_response.body, "Ya no existe o ya no sirve: elige otro."
+    assert_includes last_response.body, %(href="/agents/support-triage/connections?version=1.5.0">Ver la que espera, 1.5.0</a>)
+    get "/agents/support-triage/connections"
+    assert_includes last_response.body, %(href="/agents/support-triage/connections?version=1.4.0">Ver la activa, 1.4.0</a>)
+    refute_includes last_response.body, "Falta: sin esto", "an unbound requirement only counts for the active version"
+
+    sign_in_as users(:operator)
+    get "/agents/support-triage", {}, {"colmena.stuck_versions" => [package.active_version_id]}
+    assert_includes last_response.body, "Avisa a alguien con rol Propietaria o Mantenimiento"
+  end
+
+  test "Versions link each number to its findings" do
+    sign_in_as users(:viewer)
+    get "/agents/support-triage/versions"
+    assert_includes last_response.body, %(<a href="/agents/support-triage/findings?version=1.3.2" data-row-list-part="title">1.3.2</a>)
+  end
+
+  test "rolling back and deleting a memory key both ask first" do
+    sign_in_as users(:owner)
+    get "/agents/support-triage/versions"
+    id = package_versions(:triage_132).id
+    assert_includes last_response.body, %(command="show-modal" commandfor="activate-#{id}-dialog">Volver a esta</button>)
+    assert_match %r{id="activate-#{id}-dialog".*¿Volver a 1.3.2\?.*Volver a 1.3.2</button>}m, last_response.body
+
+    AgentMemory.create!(package: packages(:support_triage), key: "k", value: "v", byte_size: 1, trusted: true)
+    get "/agents/support-triage/memory"
+    assert_includes last_response.body, %(data-action="submit->confirm#ask" data-confirm-name-param="&quot;k&quot;"), "JSON-quoted: Stimulus parses params, so 1e3 would read 1000"
+    assert_includes last_response.body, %(id="delete-key-dialog")
+    get "/agents/support-triage/memory/k"
+    assert_includes last_response.body, %(id="delete-key-dialog")
+  end
+
+  test "Subir versión keeps the agent in the upload page's crumbs and title, in es and en" do
+    owner = users(:owner)
+    sign_in_as owner
+    get "/agents/support-triage"
+    assert_includes last_response.body, %(href="/agents/new?agent=support-triage")
+    {"es" => "Sube una versión de support-triage", "en" => "Upload a version of support-triage"}.each do |locale, title|
+      owner.update_column(:locale, locale)
+      get "/agents/new?agent=support-triage"
+      assert_includes last_response.body, title
+      assert_includes last_response.body, %(<a href="/agents/support-triage">support-triage</a>)
+      assert_includes last_response.body, %(<input type="hidden" name="agent" value="support-triage">)
+    end
+    get "/agents/new?agent=no-such-agent"
+    assert_includes last_response.body, "Upload a package"
   end
 
   test "findings render severity styles" do
@@ -155,7 +224,7 @@ class AgentPagesTest < RouteTest
     sign_in_as users(:viewer)
     get "/agents/support-triage/versions"
 
-    assert_includes last_response.body, %(data-variant="running">Awaits approval</span>)
+    assert_includes last_response.body, %(data-variant="waiting">Awaits approval</span>)
     refute_includes last_response.body, %(data-variant="done">Ready</span>)
   end
 
@@ -227,17 +296,17 @@ class AgentPagesTest < RouteTest
       get "/agents/support-triage"
       body = last_response.body
       assert_includes body, text[:trusted]
-      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
-      assert_match %r{linear.get_issue</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
+      assert_match %r{reply_to_ticket</span>\s*</td>\s*<td>[^<]+</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
+      assert_match %r{linear.get_issue</span>\s*</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
       get "/runs/#{run.id}"
       assert_includes last_response.body, "<dd>#{text[:approve]}</dd>"
 
       version.update_column(:reflection, read_only)
       get "/agents/support-triage"
       body = last_response.body
-      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td data-label="[^"]+">#{text[:never]}</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
-      assert_match %r{fetch docs.rutanorte.mx</td>\s*<td>Web</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
-      assert_match %r{search_tickets</td>\s*<td>[^<]+</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>}, body
+      assert_match %r{reply_to_ticket</span>\s*</td>\s*<td>[^<]+</td>\s*<td data-label="[^"]+">#{text[:never]}</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
+      assert_match %r{fetch docs.rutanorte.mx</span>\s*</td>\s*<td>Web</td>\s*<td data-label="[^"]+">#{text[:never]}</td>}, body
+      assert_match %r{search_tickets</span>\s*</td>\s*<td>[^<]+</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>}, body
       get "/runs/#{run.id}"
       assert_includes last_response.body, "<dd>#{text[:read_only]}</dd>"
       version.update_column(:reflection, approve)

@@ -82,6 +82,7 @@ es:
       carried_from: "Conexiones copiadas de %{version}, que pide las mismas"
       provider_copied: "Proveedor del modelo copiado de %{version}, como lo eligió la persona Propietaria"
       self_approved: "Autoaprobada: nadie más podía aprobar"
+      uploaded_again: "Al subir el mismo archivo otra vez"
       refusal_reasons:
         own_upload: "La subió esa persona; la aprueba otra persona con rol Propietaria o Mantenimiento"
         not_needed: "No necesitaba aprobación"
@@ -151,7 +152,10 @@ es:
           uploaded: "%{actor} subió el paquete %{subject}"
           rechecked: "%{actor} volvió a subir el paquete %{subject} para revisarlo otra vez"
           warnings_acknowledged: "%{actor} aprobó %{subject}"
+          declined: "%{actor} rechazó %{subject}"
+          decline_undone: "%{actor} deshizo el rechazo de %{subject}"
           acknowledgement_refused: "Se rechazó que %{actor} aprobara %{subject}"
+          decline_refused: "Se rechazó que %{actor} rechazara %{subject}"
           activation_refused: "Se rechazó que %{actor} activara %{subject}"
           binding_refused: "Se rechazó que %{actor} cambiara el proveedor del modelo de %{subject}"
           bindings_updated: "%{actor} cambió las conexiones de %{subject}"
