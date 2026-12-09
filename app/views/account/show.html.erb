@@ -124,9 +124,10 @@
 
   <section data-account-page-part="section" aria-labelledby="account-two-factor-title">
     <h2 id="account-two-factor-title"><%= t("account.two_factor.title") %></h2>
-    <p data-account-page-part="note"><%= t("account.two_factor.note", date: format_time(user.totp_enabled_at), count: codes_left) %></p>
     <% if codes_outdated_since %>
-      <p data-account-page-part="note" id="recovery-codes-outdated"><%= t("account.two_factor.codes_outdated", date: format_time(codes_outdated_since)) %></p>
+      <p data-account-page-part="note" id="recovery-codes-outdated"><%= t("account.two_factor.codes_outdated", date: format_time(user.totp_enabled_at), rotated: format_time(codes_outdated_since)) %></p>
+    <% else %>
+      <p data-account-page-part="note"><%= t("account.two_factor.note", date: format_time(user.totp_enabled_at), count: codes_left) %></p>
     <% end %>
     <div data-account-page-part="submit">
       <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="recovery-codes-dialog"><%= t("account.two_factor.regenerate") %></button>

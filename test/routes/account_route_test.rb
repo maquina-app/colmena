@@ -132,6 +132,7 @@ class AccountRouteTest < RouteTest
       olga.update_column(:locale, locale)
       get "/account"
       assert_includes last_response.body, text
+      refute_match(/recovery codes? left|códigos? de recuperación de 10|código de recuperación de 10/, last_response.body, "the count of void codes isn't shown")
     end
 
     RecoveryCode.generate_for!(olga)
