@@ -2,6 +2,9 @@ es:
   session:
     footer: "¿Aún sin cuenta? Pide una invitación a quien administra Colmena en tu equipo."
     too_many_attempts: "Demasiados intentos. Vuelve a escribir tu contraseña."
+    leave:
+      signed_in_as: "Entraste como %{email}."
+      sign_out: "Cerrar sesión"
     signed_out: "Cerraste sesión."
     new:
       title: "Entrar"

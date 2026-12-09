@@ -5,8 +5,11 @@
 #   GET  /session/totp   code step (?recovery=1) POST /session/totp   code or recovery code → verified session
 #   DELETE /session      sign out (also from an unverified session)
 App.hash_branch(:public, "session") do |r|
+  # A half-finished sign-in goes on where it stopped: signing in again would start a new session,
+  # and with it a new enrollment QR that a phone which already scanned the old one can't match.
   r.get "new" do
     r.redirect "/" if signed_in?
+    r.redirect unfinished_sign_in_path if unfinished_sign_in_path
 
     view "session/new", locals: {email_address: ""}, layout: "layouts/auth"
   end

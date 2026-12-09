@@ -27,4 +27,4 @@
     <p data-auth-part="note"><%= t("session.totp.lost_phone") %> <a href="/session/totp?recovery=1"><%= t("session.totp.use_recovery") %></a></p>
   </form>
 <% end %>
-<p data-auth-part="foot"><%= t("session.footer") %></p>
+<%== render("session/_leave") %>

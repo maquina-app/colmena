@@ -29,6 +29,29 @@ class TwoFactorRouteTest < RouteTest
     assert_includes last_response.body, %(value="#{secret}")
   end
 
+  test "leaving enrollment halfway comes back to the same qr, not a new sign-in" do
+    get "/two_factor/new"
+    secret = Session.sole.totp_secret
+
+    get "/"
+    assert_equal "/two_factor/new", URI(last_response.location).path
+    get "/session/new"
+    assert_equal "/two_factor/new", URI(last_response.location).path
+    follow_redirect!
+    assert_includes last_response.body, %(value="#{secret}")
+    assert_includes last_response.body, "Entraste como #{@user.email_address}."
+  end
+
+  test "enrollment can be left: sign out goes back to the password step" do
+    get "/two_factor/new"
+    post "/session", {"_method" => "delete"}, BROWSER
+
+    assert_equal "/session/new", URI(last_response.location).path
+    refute Session.exists?
+    get "/session/new"
+    assert_equal 200, last_response.status
+  end
+
   test "each browser enrolling gets its own secret, and the confirmed one is kept" do
     get "/two_factor/new"
     first = Session.sole

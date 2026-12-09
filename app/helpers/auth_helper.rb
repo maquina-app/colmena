@@ -40,9 +40,19 @@ module AuthHelper
     request.halt view("errors/forbidden")
   end
 
-  # Signed-out requests go to the sign-in page. Marks the session seen (at most once a minute).
+  # Where a half-finished sign-in picks up: the code step, or enrollment for someone without an
+  # authenticator yet (the same session, so the same QR). nil without an unverified session.
+  def unfinished_sign_in_path
+    pending = pending_session
+    return if pending.nil? || pending.verified?
+
+    pending.user.totp_enabled? ? "/session/totp" : "/two_factor/new"
+  end
+
+  # Signed-out requests go to the sign-in page, a half-finished sign-in back to its next step.
+  # Marks the session seen (at most once a minute).
   def require_user!
-    request.redirect(SIGN_IN_PATH) unless signed_in?
+    request.redirect(unfinished_sign_in_path || SIGN_IN_PATH) unless signed_in?
 
     current_session.touch_last_seen!
   end

@@ -413,6 +413,9 @@
   [data-auth-part="https"] [data-component="icon"] { flex: none; margin-top: 1px; color: var(--destructive); }
   [data-auth-part="note"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-auth-part="forgot"] { margin-top: 16px; font-size: 13px; line-height: 18px; }
+  /* "Entraste como …  Cerrar sesión": a quiet way out of the code step and enrollment. */
+  [data-auth-part="leave"] { margin-top: 40px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-auth-part="leave"] button { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   [data-auth-part="foot"] { margin-top: 40px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-component="input"][data-variant="mono"] { font-family: var(--font-mono); font-size: 13px; }
 

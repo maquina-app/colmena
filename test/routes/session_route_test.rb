@@ -18,7 +18,9 @@ class SessionRouteTest < RouteTest
     assert_equal "/session/totp", URI(last_response.location).path
     refute Session.sole.verified?
     get "/"
-    assert_equal "/session/new", URI(last_response.location).path, "an unverified session is signed out"
+    assert_equal "/session/totp", URI(last_response.location).path, "an unverified session goes back to its code step"
+    get "/session/new"
+    assert_equal "/session/totp", URI(last_response.location).path
 
     post "/session/totp", {"code" => current_code}, BROWSER
 

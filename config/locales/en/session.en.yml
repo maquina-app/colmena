@@ -2,6 +2,9 @@ en:
   session:
     footer: "No account yet? Ask the person who runs Colmena on your team for an invitation."
     too_many_attempts: "Too many attempts. Enter your password again."
+    leave:
+      signed_in_as: "Signed in as %{email}."
+      sign_out: "Sign out"
     signed_out: "You signed out."
     new:
       title: "Sign in"
