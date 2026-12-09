@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000060) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -73,10 +73,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
     t.string "status", null: false
     t.integer "run_id"
     t.datetime "received_at", null: false
+    t.string "signature_digest"
     t.index ["received_at"], name: "index_deliveries_on_received_at"
     t.index ["run_id"], name: "index_deliveries_on_run_id"
     t.index ["trigger_id", "delivery_id"], name: "index_deliveries_on_trigger_id_and_delivery_id", unique: true
     t.index ["trigger_id", "id"], name: "index_deliveries_on_trigger_id_and_id"
+    t.index ["trigger_id", "signature_digest"], name: "index_deliveries_on_trigger_id_and_signature_digest", unique: true
   end
 
   create_table "findings", force: :cascade do |t|

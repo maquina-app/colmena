@@ -111,8 +111,8 @@ Checks run in this order: size, signature, timestamp, body and delivery ID, acti
 | Status | Body | When |
 |---|---|---|
 | 202 | `{"run_id": 42}` | Accepted: a run was queued. |
-| 200 | `{"duplicate": true, "run_id": 42}` | The delivery ID was already accepted. Nothing new starts; `run_id` is the first run. |
-| 200 | `{"run_id": 42, "status": "done", "result": {…}, "outputs": […]}` | With `?wait=`, the run finished in time. |
+| 200 | `{"duplicate": true, "run_id": 42}` | The delivery ID, or the same signature under another ID, was already accepted. Nothing new starts; `run_id` is the first run. |
+| 200 | `{"run_id": 42, "status": "done", "result": {…}, "outputs": […]}` | With `?wait=`, the run finished in time and its input is trusted. With untrusted input, only `run_id` and `status`. |
 | 400 | `{"error": "invalid_body"}` | Not a JSON object in UTF-8. |
 | 400 | `{"error": "invalid_delivery_id"}` | The delivery ID is missing (where it's required) or invalid. |
 | 401 | empty | Bad signature or token, or the timestamp is too old or too far ahead. |
@@ -122,6 +122,8 @@ Checks run in this order: size, signature, timestamp, body and delivery ID, acti
 | 422 | `{"error": "schema", "pointer": "/text"}` | The body doesn't match the agent's input schema; `pointer` is the first place it breaks (`/` for the whole object). |
 | 429 | empty | Too many requests: more than 60 a minute to one trigger URL, or 120 a minute from one IP to all of them. |
 
+**Replays.** The Colmena, GitHub and Linear signatures don't cover the delivery ID header, so Colmena also refuses a second delivery whose signature matches one it already accepted, whatever its ID: a captured request sent again starts nothing. Send each delivery with its own timestamp (Colmena) or body, as those senders do. Colmena keeps an accepted delivery's record for 30 days, so a GitHub delivery, which has no timestamp, could be replayed after that. A bearer token signs nothing: only its `Idempotency-Key` stops a repeat, so anyone holding the token can start runs. Prefer a signed type when the sender supports one.
+
 Every request that reaches an active trigger (all but 404 and 429) is listed under its recent deliveries with its status. Colmena never keeps a delivery's headers or body, only its status and time; an accepted delivery's body lives on as the run's input.
 
 ## Waiting for the result
@@ -130,7 +132,8 @@ Add `?wait=N` to the URL (1 to 30 seconds; more counts as 30) to wait for the ru
 
     POST /hooks/col-1a2b3c4d5e?wait=20
 
-- If the run finishes in time: **200** with `{"run_id", "status", "result", "outputs"}`. `status` is `done`, `failed`, `cancelled` or `interrupted`; `result` is what the agent returned, or null; `outputs` lists the files the run saved, as `{"name", "type", "size"}` (bytes), and is `[]` when it saved none. Fetch a file's bytes through the API (below).
+- If the run finishes in time and its input is trusted: **200** with `{"run_id", "status", "result", "outputs"}`. `status` is `done`, `failed`, `cancelled` or `interrupted`; `result` is what the agent returned, or null; `outputs` lists the files the run saved, as `{"name", "type", "size"}` (bytes), and is `[]` when it saved none. Fetch a file's bytes through the API (below).
+- If the run finishes in time but its input is untrusted (the default for a webhook, see below, or a run that read untrusted memory on the way): **200** with only `{"run_id", "status"}`. Whoever sent the input doesn't read back what the agent made of it; fetch the result through the API with a token.
 - If it stops to wait for a person in the Inbox, or the time runs out: **202** with `{"run_id", "status"}` (`suspended`, `queued` or `running`).
 
 `wait` applies only to a newly accepted delivery. A duplicate answers at once.

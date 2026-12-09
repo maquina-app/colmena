@@ -12,14 +12,17 @@ class Trigger
   # `id`, read by Trigger#receive).
   module Verifier
     TOLERANCE = 300
-    Check = Data.define(:problem, :delivery_id)
+    # `signature_digest`: SHA-256 of the signature that matched, nil for bearer (nothing signed).
+    # The delivery id header is outside what colmena, github and linear sign, so a captured request
+    # replayed with a new id passes the signature: Trigger#receive deduplicates on this too.
+    Check = Data.define(:problem, :delivery_id, :signature_digest)
 
     def self.check(verifier, secret:, headers:, body:, now: Time.current)
-      return Check.new(problem: "bad_signature", delivery_id: nil) if secret.empty? || !VERIFIERS.include?(verifier)
+      return Check.new(problem: "bad_signature", delivery_id: nil, signature_digest: nil) if secret.empty? || !VERIFIERS.include?(verifier)
 
-      problem, timestamp, delivery_id = send(verifier, secret, headers, body)
+      problem, timestamp, delivery_id, signature = send(verifier, secret, headers, body)
       problem ||= "expired" if timestamp && (now.to_f - timestamp).abs > TOLERANCE
-      Check.new(problem:, delivery_id:)
+      Check.new(problem:, delivery_id:, signature_digest: (signature && !problem) ? OpenSSL::Digest::SHA256.hexdigest(signature) : nil)
     end
 
     # Also signs Colmena's own outgoing deliveries (OutputDelivery.signed_headers).
@@ -33,7 +36,7 @@ class Trigger
       signature = headers["x-colmena-signature"].to_s.delete_prefix("v1=")
       return ["bad_signature"] unless timestamp.match?(/\A\d{1,12}\z/) && match?(hmac(secret, "#{timestamp}.#{body}"), signature)
 
-      [nil, timestamp.to_i, headers["x-colmena-delivery"]]
+      [nil, timestamp.to_i, headers["x-colmena-delivery"], signature]
     end
 
     # X-Hub-Signature-256: sha256=<hex HMAC(secret, body)>. No timestamp.
@@ -41,7 +44,7 @@ class Trigger
       signature = headers["x-hub-signature-256"].to_s
       return ["bad_signature"] unless signature.start_with?("sha256=") && match?(hmac(secret, body), signature.delete_prefix("sha256="))
 
-      [nil, nil, headers["x-github-delivery"]]
+      [nil, nil, headers["x-github-delivery"], signature]
     end
 
     # Stripe-Signature: t=<unix>,v1=<hex HMAC(secret, "<t>.<body>")> (any v1 may match).
@@ -51,23 +54,24 @@ class Trigger
       return ["bad_signature"] unless timestamp.match?(/\A\d{1,12}\z/)
 
       expected = hmac(secret, "#{timestamp}.#{body}")
-      signed = pairs.select { it.first == "v1" }.map(&:last).count { match?(expected, it) }.positive?
-      signed ? [nil, timestamp.to_i, nil] : ["bad_signature"]
+      signed = pairs.select { it.first == "v1" }.map(&:last).find { match?(expected, it) }
+      signed ? [nil, timestamp.to_i, nil, signed] : ["bad_signature"]
     end
 
     # Linear-Signature: <hex HMAC(secret, body)>; the body's webhookTimestamp is in milliseconds.
     def self.linear(secret, headers, body)
-      return ["bad_signature"] unless match?(hmac(secret, body), headers["linear-signature"].to_s)
+      signature = headers["linear-signature"].to_s
+      return ["bad_signature"] unless match?(hmac(secret, body), signature)
 
       sent = begin
         JSON.parse(body)
       rescue JSON::ParserError, EncodingError
         nil # not JSON: the body check refuses it next
       end
-      return [nil, nil, headers["linear-delivery"]] unless sent.is_a?(Hash)
+      return [nil, nil, headers["linear-delivery"], signature] unless sent.is_a?(Hash)
 
       milliseconds = sent["webhookTimestamp"]
-      milliseconds.is_a?(Integer) ? [nil, milliseconds / 1000.0, headers["linear-delivery"]] : ["expired"]
+      milliseconds.is_a?(Integer) ? [nil, milliseconds / 1000.0, headers["linear-delivery"], signature] : ["expired"]
     end
 
     # Authorization: Bearer <secret>. No timestamp; Idempotency-Key is optional.

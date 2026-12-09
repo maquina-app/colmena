@@ -116,6 +116,19 @@ class RunTest < ColmenaTest
     assert_equal({"reply" => "<EMAIL_1>"}, run.reload.result)
   end
 
+  test "a webhook's wait answer carries the result only on trusted input" do
+    trusted = start
+    Run.claim(trusted.id, broadcaster: @broadcaster)
+    assert_equal({"run_id" => trusted.id, "status" => "running"}, trusted.reload.wait_answer)
+    trusted.finish!("done", result: {"reply" => "hola"}, broadcaster: @broadcaster)
+    assert_equal({"run_id" => trusted.id, "status" => "done", "result" => {"reply" => "hola"}, "outputs" => []}, trusted.reload.wait_answer)
+
+    untrusted = Run.start!(version: @version, payload: {}, started_by: nil, source: "webhook", trigger: triggers(:linear_issues), trusted_input: false, broadcaster: @broadcaster)
+    Run.claim(untrusted.id, broadcaster: @broadcaster)
+    untrusted.reload.finish!("done", result: {"reply" => "secreto"}, broadcaster: @broadcaster)
+    assert_equal({"run_id" => untrusted.id, "status" => "done"}, untrusted.reload.wait_answer)
+  end
+
   test "summary counts failed and interrupted and sums cost" do
     [["done", 4_000], ["failed", 1_000], ["interrupted", 0]].each do |status, cost|
       run = start

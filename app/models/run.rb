@@ -189,6 +189,17 @@ class Run < ActiveRecord::Base
   # The run's files without their content; none once purged.
   def listed_outputs = purged? ? RunOutput.none : outputs.listed
 
+  # What a webhook's ?wait answers: {run_id, status}, plus the result and each saved file's name,
+  # type and size (never its bytes) once finished on trusted input. A run on untrusted input (a
+  # webhook's default, or one tainted on the way) never hands what the agent made of the input
+  # back to whoever sent it.
+  def wait_answer
+    answer = {"run_id" => id, "status" => status}
+    return answer unless finished? && trusted_input
+
+    answer.merge("result" => result, "outputs" => listed_outputs.map(&:summary))
+  end
+
   # Seconds from start to finish, nil while unfinished or never started.
   def duration = (finished_at && started_at) ? (finished_at - started_at) : nil
 

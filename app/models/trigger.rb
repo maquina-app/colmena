@@ -366,7 +366,7 @@ class Trigger < ActiveRecord::Base
       return reject("schema_mismatch", now:, body: {"error" => "schema", "pointer" => pointer})
     end
 
-    accept(active, payload, delivery_id, now:, broadcaster:)
+    accept(active, payload, delivery_id, check.signature_digest, now:, broadcaster:)
   end
 
   # A rejected request: one body-less Delivery and the answer for its status.
@@ -377,18 +377,24 @@ class Trigger < ActiveRecord::Base
 
   private
 
-  def accept(active, payload, delivery_id, now:, broadcaster:)
-    original = delivery_id && deliveries.find_by(status: "accepted", delivery_id:)
+  # A duplicate is the same sender delivery id, or the same signature under a new id: a captured
+  # request replayed (the id header isn't signed). Bearer signs nothing, so only its id counts.
+  def accept(active, payload, delivery_id, signature_digest, now:, broadcaster:)
+    original = accepted_before(delivery_id, signature_digest)
     return duplicate(original, now:) if original
 
     delivery = transaction do
-      deliveries.create!(status: "accepted", delivery_id:, received_at: now).tap do |accepted|
+      deliveries.create!(status: "accepted", delivery_id:, signature_digest:, received_at: now).tap do |accepted|
         accepted.update!(run: Run.start!(version: active, payload:, started_by: nil, source: "webhook", trigger: self, trusted_input:, broadcaster:))
       end
     end
     Reception.new(status: 202, body: {"run_id" => delivery.run_id}, run: delivery.run, delivery:)
-  rescue ActiveRecord::RecordNotUnique # the same delivery id accepted by a concurrent request
-    duplicate(deliveries.find_by!(status: "accepted", delivery_id:), now:)
+  rescue ActiveRecord::RecordNotUnique # the same delivery id or signature accepted by a concurrent request
+    duplicate(accepted_before(delivery_id, signature_digest), now:)
+  end
+
+  def accepted_before(delivery_id, signature_digest)
+    (delivery_id && deliveries.accepted.find_by(delivery_id:)) || (signature_digest && deliveries.accepted.find_by(signature_digest:))
   end
 
   def duplicate(original, now:)
