@@ -39,7 +39,7 @@ en:
   two_factor:
     new:
       title: "Set up your authenticator app"
-      lede: "Scan the QR code with your authenticator app and enter the 6 digits it shows."
+      lede: "Scan the QR code with your authenticator app (or type the key further down) and enter the 6 digits it shows."
       qr: "QR code for your authenticator app"
       manual: "Can't scan it? Enter this key:"
       copy: "Copy"

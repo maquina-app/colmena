@@ -431,6 +431,8 @@
   [data-auth-part="qr"] svg { display: block; width: 100%; height: auto; }
   [data-auth-part="key"] { display: flex; flex-direction: column; gap: 6px; margin-bottom: 28px; }
   [data-auth-part="key"] > label { color: var(--muted-foreground); }
+  /* The typed-key fallback sits after the code boxes, so Tab reaches the boxes first. */
+  [data-auth-part="form"] + [data-auth-part="key"] { margin: 28px 0 0; padding-top: 20px; border-top: 1px solid var(--border); }
   /* The input never shrinks below the 32-character key: a long Copy label wraps under it instead of clipping it. */
   [data-auth-part="key-row"] { display: flex; flex-wrap: wrap; gap: 8px; }
   [data-auth-part="key-row"] [data-component="input"] { flex: 1 0 calc(39ch + 22px); }

@@ -39,7 +39,7 @@ es:
   two_factor:
     new:
       title: "Configura tu app de autenticación"
-      lede: "Escanea el código QR con tu app de autenticación y escribe los 6 dígitos que muestra."
+      lede: "Escanea el código QR con tu app de autenticación (o escribe la clave que está más abajo) y escribe los 6 dígitos que muestra."
       qr: "Código QR para tu app de autenticación"
       manual: "¿No puedes escanear? Escribe esta clave:"
       copy: "Copiar"

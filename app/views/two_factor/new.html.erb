@@ -5,13 +5,6 @@
 <figure data-auth-part="qr" role="img" aria-label="<%= t("two_factor.new.qr") %>">
   <%== qr %>
 </figure>
-<div data-auth-part="key" data-controller="clipboard" data-clipboard-copied-label-value="<%= t("two_factor.new.copied") %>" data-clipboard-text-value="<%= secret %>">
-  <label for="totp-key"><%= t("two_factor.new.manual") %></label>
-  <div data-auth-part="key-row">
-    <input data-component="input" data-variant="mono" data-clipboard-target="source" id="totp-key" type="text" readonly value="<%= secret.scan(/.{1,4}/).join(" ") %>" autocomplete="off" spellcheck="false">
-    <%== render("components/button", locals: {label: t("two_factor.new.copy"), variant: "outline", action: "clipboard#copy"}) %>
-  </div>
-</div>
 <form method="post" action="/two_factor" data-auth-part="form">
   <%== csrf_tag("/two_factor") %>
   <%== render("components/otp", locals: {error: locals[:error]}) %>
@@ -19,4 +12,11 @@
     <%== render("components/button", locals: {label: t("two_factor.new.submit"), variant: "primary", size: "lg", type: "submit"}) %>
   </div>
 </form>
+<div data-auth-part="key" data-controller="clipboard" data-clipboard-copied-label-value="<%= t("two_factor.new.copied") %>" data-clipboard-text-value="<%= secret %>">
+  <label for="totp-key"><%= t("two_factor.new.manual") %></label>
+  <div data-auth-part="key-row">
+    <input data-component="input" data-variant="mono" data-clipboard-target="source" id="totp-key" type="text" readonly value="<%= secret.scan(/.{1,4}/).join(" ") %>" autocomplete="off" spellcheck="false">
+    <%== render("components/button", locals: {label: t("two_factor.new.copy"), variant: "outline", action: "clipboard#copy"}) %>
+  </div>
+</div>
 <%== render("session/_leave") %>
