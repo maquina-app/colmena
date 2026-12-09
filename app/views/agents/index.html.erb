@@ -18,35 +18,35 @@
       <% shown = package.active_version || package.latest_version %>
       <% variant, key = package.status(stuck_version_ids) %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <a href="<%= agent_path(package) %>" data-row-list-part="title"><%= package.name %></a>
           <% if package.description.present? %>
             <span data-row-list-part="sub"><%= package.description %></span>
           <% end %>
         </td>
-        <td data-mono="true" data-agents-part="nowrap"><%= shown&.version %></td>
+        <td data-mono="true" data-agents-part="nowrap" data-label="<%= t("agents.columns.version") %>"><%= shown&.version %></td>
         <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label: t("agents.status.#{key}")}) %></td>
         <% kinds = starts.fetch(package.id, []) %>
         <% if kinds.any? %>
-          <td data-agents-part="nowrap"><%= package_starts(kinds) %></td>
+          <td data-agents-part="nowrap" data-label="<%= t("agents.columns.starts") %>"><%= package_starts(kinds) %></td>
         <% else %>
-          <td data-muted="true" data-agents-part="nowrap"><%= package_starts(kinds) %></td>
+          <td data-muted="true" data-agents-part="nowrap" data-label="<%= t("agents.columns.starts") %>"><%= package_starts(kinds) %></td>
         <% end %>
-        <td data-muted="true" data-agents-part="nowrap"><%= capability_words(shown) %></td>
+        <td data-muted="true" data-agents-part="nowrap" data-label="<%= t("agents.columns.can") %>"><%= capability_words(shown) %></td>
         <% if (run = last_runs[package.id]) %>
           <% run_variant, run_label = run_status(run) %>
-          <td data-row-list-part="end" data-agents-part="nowrap">
+          <td data-row-list-part="end" data-agents-part="nowrap" data-label="<%= t("agents.columns.last_run") %>">
             <a href="<%= run_path(run) %>" data-agents-part="last-run"><span data-component="status" data-variant="<%= run_variant %>"><span class="sr-only"><%= run_label %>, </span><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time" data-action="turbo:morph-element->relative-time#morphed"><%= format_time(run.created_at) %></time></span></a>
           </td>
         <% else %>
-          <td data-row-list-part="end" data-muted="true"><%= t("agents.never") %></td>
+          <td data-row-list-part="end" data-muted="true" data-label="<%= t("agents.columns.last_run") %>"><%= t("agents.never") %></td>
         <% end %>
       <% end %>
       <%== render("components/row_list/row", locals: {body: cells}) %>
     <% end %>
   <% end %>
   <% columns = %w[agent version status starts can].map { {label: t("agents.columns.#{it}")} } + [{label: t("agents.columns.last_run"), end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
 <% else %>
   <%== render("components/empty", locals: {title: t("agents.empty_title"), body: t("agents.empty_body")}) %>
 <% end %>

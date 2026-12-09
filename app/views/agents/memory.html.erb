@@ -18,16 +18,16 @@
     <% memories.each do |memory| %>
       <% variant, label = memory_trust(memory) %>
       <% cells = capture_erb do %>
-        <td data-row-list-part="title">
+        <td data-row-list-part="lead">
           <% if manage %>
-            <a href="<%= memory_path(package, memory.key) %>" data-mono="true"><%= memory.key %></a>
+            <a href="<%= memory_path(package, memory.key) %>" data-mono="true" data-row-list-part="title"><%= memory.key %></a>
           <% else %>
-            <span data-mono="true"><%= memory.key %></span>
+            <span data-mono="true" data-row-list-part="title"><%= memory.key %></span>
           <% end %>
         </td>
-        <td data-agents-part="num"><%= memory_size(memory.byte_size) %></td>
+        <td data-agents-part="num" data-label="<%= t("agents.memory.columns.size") %>"><%= memory_size(memory.byte_size) %></td>
         <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
-        <td data-agents-part="nowrap">
+        <td data-agents-part="nowrap" data-label="<%= t("agents.memory.columns.saved_by") %>">
           <% if memory.written_by_run %>
             <a href="<%= run_path(memory.written_by_run) %>" data-mono="true"><%= memory.written_by_run.label %></a>
           <% else %>
@@ -52,7 +52,7 @@
   <% columns = %w[key size trust saved_by].map { {label: t("agents.memory.columns.#{it}")} } %>
   <% columns << {label: "", end: true} if manage %>
   <div data-controller="confirm">
-    <%== render("components/row_list", locals: {columns:, body: rows}) %>
+    <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
     <% if manage %>
       <%== render("agents/_delete_key_dialog") %>
     <% end %>

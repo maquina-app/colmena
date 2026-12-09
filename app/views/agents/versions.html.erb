@@ -7,9 +7,9 @@
   <% versions.each do |version| %>
     <% variant, label = version_checks(version) %>
     <% cells = capture_erb do %>
-      <td data-mono="true" data-row-list-part="title"><a href="<%= agent_path(package, "findings", version:) %>"><%= version.version %></a></td>
+      <td data-mono="true" data-row-list-part="lead"><a href="<%= agent_path(package, "findings", version:) %>" data-row-list-part="title"><%= version.version %></a></td>
       <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
-      <td data-muted="true"><%= t("agents.versions.uploaded", date: format_time(version.created_at), name: version.uploaded_by.display_name) %></td>
+      <td data-muted="true" data-label="<%= t("agents.versions.columns.uploaded") %>"><%= t("agents.versions.uploaded", date: format_time(version.created_at), name: version.uploaded_by.display_name) %></td>
       <% previous = version.previous_version %>
       <td><%= previous ? version.diff_against(previous).sentence : t("agents.changes.first") %></td>
       <td data-row-list-part="end">
@@ -26,7 +26,7 @@
   <% end %>
 <% end %>
 <% columns = %w[version checks uploaded changes].map { {label: t("agents.versions.columns.#{it}")} } + [{label: "", end: true}] %>
-<%== render("components/row_list", locals: {columns:, body: rows}) %>
+<%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
 
 <% if manage %>
   <% versions.each do |version| %>

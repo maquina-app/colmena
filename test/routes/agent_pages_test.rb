@@ -66,7 +66,7 @@ class AgentPagesTest < RouteTest
   test "Versions link each number to its findings" do
     sign_in_as users(:viewer)
     get "/agents/support-triage/versions"
-    assert_includes last_response.body, %(<a href="/agents/support-triage/findings?version=1.3.2">1.3.2</a>)
+    assert_includes last_response.body, %(<a href="/agents/support-triage/findings?version=1.3.2" data-row-list-part="title">1.3.2</a>)
   end
 
   test "rolling back and deleting a memory key both ask first" do

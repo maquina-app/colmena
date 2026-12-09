@@ -196,7 +196,13 @@
   [data-component="status"][data-variant="off"]::before { background: transparent; border: 1.5px solid currentColor; }
 
   /* ---------- Row list ---------- */
-  [data-row-list-part="scroll"] { overflow-x: auto; }
+  /* A list wider than its box scrolls sideways with the same soft edge as the tabs. */
+  [data-row-list-part="scroll"] {
+    overflow-x: auto;
+    background:
+      linear-gradient(to left, var(--background) 40%, transparent) right center / 32px 100% no-repeat local,
+      linear-gradient(to left, color-mix(in srgb, var(--foreground) 12%, transparent), transparent) right center / 14px 100% no-repeat scroll;
+  }
   [data-component="row_list"] { width: 100%; border-collapse: collapse; }
   [data-component="row_list"] th { text-align: left; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); padding: 8px 24px 8px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
   [data-component="row_list"] td { padding: 14px 24px 14px 0; border-bottom: 1px solid var(--border); vertical-align: baseline; }
@@ -633,6 +639,12 @@
     [data-agents-part="split"],
     [data-agents-part="grid"] { grid-template-columns: minmax(0, 1fr); }
     [data-component="finding"] { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    /* Thumb-sized targets: a row's action, the decision's buttons and its checkbox line. */
+    [data-component="row_list"] [data-row-list-part="end"] [data-component="button"],
+    [data-agents-part="decide-actions"] [data-component="button"],
+    [data-agents-part="pending-row"] [data-component="button"] { min-height: 44px; }
+    [data-agents-part="choice"] { min-height: 44px; }
+    [data-agents-part="choice"] input { width: 20px; height: 20px; }
   }
 }
 
