@@ -59,6 +59,8 @@
   </div>
 
   <% if trigger.webhook? %>
-    <%== render("triggers/_deliveries", locals: {deliveries: trigger.recent_deliveries}) %>
+    <%== render("triggers/_deliveries", locals: {trigger:, deliveries: trigger.recent_deliveries}) %>
+  <% else %>
+    <%== render("triggers/_runs", locals: {trigger:}) %>
   <% end %>
 </div>

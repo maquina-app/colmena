@@ -662,6 +662,7 @@
 @layer components {
   [data-runs-part="filters"] { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
   [data-runs-part="filters"] [data-component="select"] { width: auto; min-width: 160px; }
+  [data-runs-part="scope"] { flex: 1 1 100%; display: flex; gap: 12px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
   [data-runs-part="num"] { font-variant-numeric: tabular-nums; }
   [data-runs-part="small"] { font-size: 12px; }
   [data-runs-part="muted"] { color: var(--muted-foreground); }
@@ -819,4 +820,7 @@
   [data-triggers-part="deliveries"] { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 18px; }
   [data-triggers-part="deliveries"] td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
   [data-triggers-part="deliveries"] tr:first-child td { border-top: 1px solid var(--border); }
-  [data-triggers-part="end"] { text-align: right; padding-right: 0; }}
+  [data-triggers-part="end"] { text-align: right; padding-right: 0; }
+  [data-triggers-part="more"] { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 18px; }
+  [data-triggers-part="status-link"] { text-decoration: none; }
+  [data-triggers-part="status-link"]:hover [data-component="status"] { text-decoration: underline; text-underline-offset: 3px; }}

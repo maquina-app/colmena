@@ -46,7 +46,13 @@
             —
           <% end %>
         </td>
-        <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+        <td data-agents-part="nowrap">
+          <% if trigger.failing? %>
+            <a href="<%= trigger_runs_path(trigger, status: "failed") %>" data-triggers-part="status-link"><%== render("components/status", locals: {variant:, label:}) %></a>
+          <% else %>
+            <%== render("components/status", locals: {variant:, label:}) %>
+          <% end %>
+        </td>
         <td data-row-list-part="end" data-agents-part="nowrap">
           <% if can?(:run) %>
             <form method="post" action="/triggers/<%= trigger.id %>/runs" data-agents-part="inline">

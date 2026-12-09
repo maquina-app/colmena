@@ -18,7 +18,9 @@ en:
     status:
       on_state: "On"
       paused: "Paused"
-      failing: "3 failures in a row"
+      failing:
+        one: "1 failure"
+        other: "%{count} failures in a row"
     when:
       webhook: "Webhook, %{signature}"
     signatures:
@@ -83,6 +85,11 @@ en:
       answers: "Answers"
       answers_text: "202 with the run ID; 200 for a repeated delivery; 401 for a bad signature or an old timestamp; 400 with invalid_body when the body isn't a JSON object, or invalid_delivery_id when the delivery ID is missing or invalid; 413 over 1 MB; 422 when the body doesn't match the input; 409 when the agent has no active version."
       example: "Example with curl"
+    runs:
+      title: "Recent runs"
+      none: "It hasn't started a run yet."
+      all: "See all its runs"
+      failed: "See the failed ones"
     deliveries:
       title: "Recent deliveries"
       none: "No deliveries yet."

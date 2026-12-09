@@ -30,17 +30,35 @@ class TriggerPagesTest < RouteTest
   end
 
   test "the list shows the human schedule, the hook path and status" do
-    triggers(:monday_digest).update_column(:consecutive_failures, 3)
+    triggers(:monday_digest).update_column(:consecutive_failures, 4)
     triggers(:daily_refunds).pause!(by: users(:owner))
     sign_in_as users(:viewer)
     get "/triggers"
     body = last_response.body
     assert_includes body, "Every day at 09:00"
     assert_includes body, "/hooks/lin-7f3a9c01d2"
-    assert_includes body, "3 failures in a row"
+    assert_includes body, "4 failures in a row", "the real count"
+    assert_includes body, %(href="/runs?trigger=monday-digest&amp;status=failed"), "a failing status leads to its failed runs"
     assert_includes body, "Paused"
     assert_includes body, "Times are Europe/Madrid"
     assert_includes body, %(href="/triggers")
+  end
+
+  test "a schedule's page lists its recent runs and links to all of them on Runs, filtered" do
+    daily = triggers(:daily_refunds)
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: nil, source: "schedule", trigger: daily)
+    other = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    sign_in_as users(:maintainer)
+    get "/triggers/#{daily.id}/edit"
+    assert_includes last_response.body, "Ejecuciones recientes"
+    assert_includes last_response.body, run.label
+    assert_includes last_response.body, %(href="/runs?trigger=daily-refunds">Ver todas sus ejecuciones)
+
+    get "/runs?trigger=daily-refunds"
+    assert_includes last_response.body, "Solo del disparador daily-refunds"
+    assert_includes last_response.body, %(<input type="hidden" name="trigger" value="daily-refunds">)
+    assert_includes last_response.body, %(href="/runs/#{run.id}")
+    refute_includes last_response.body, %(href="/runs/#{other.id}")
   end
 
   test "an empty list" do

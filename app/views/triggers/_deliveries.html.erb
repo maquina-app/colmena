@@ -1,4 +1,4 @@
-<%# A webhook's side panel. Locals: deliveries (newest first, at most Trigger::DELIVERIES_SHOWN, with runs). %>
+<%# A webhook's side panel. Locals: trigger, deliveries (newest first, at most Trigger::DELIVERIES_SHOWN, with runs). %>
 <aside data-triggers-part="aside">
   <h2 id="trigger-deliveries-title"><%= t("triggers.deliveries.title") %></h2>
   <% if deliveries.any? %>
@@ -33,4 +33,6 @@
     </table>
   <% else %>
     <p data-runs-part="muted"><%= t("triggers.deliveries.none") %></p>
-  <% end %></aside>
+  <% end %>
+  <%== render("triggers/_runs_links", locals: {trigger:}) %>
+</aside>

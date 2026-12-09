@@ -78,6 +78,8 @@ es:
         any_status: "Cualquier estado"
         any_agent: "Todos los agentes"
         any_source: "Cualquier origen"
+        trigger_only: "Solo del disparador %{name}"
+        all_triggers: "Ver todas"
         apply: "Filtrar"
       sources:
         schedule: "Horarios"

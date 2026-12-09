@@ -82,8 +82,11 @@ module TriggersHelper
   # [variant, label] for components/status.
   def trigger_status(trigger)
     variant, key = trigger.status
-    [variant, t("triggers.status.#{key}")]
+    [variant, t("triggers.status.#{key}", count: trigger.consecutive_failures)]
   end
+
+  # /runs showing only this trigger's runs (failed ones, when it is failing).
+  def trigger_runs_path(trigger, status: nil) = "/runs?#{Rack::Utils.build_query({trigger: trigger.name, status:}.compact)}"
 
   # [variant (nil: a muted word), label] for a delivery in the panel.
   def delivery_status(delivery) = [delivery.variant, t("triggers.deliveries.statuses.#{delivery.status}")]

@@ -1,0 +1,7 @@
+<%# Under a side panel: every run of the trigger on /runs, and its failed ones while it fails. Locals: trigger. %>
+<p data-triggers-part="more">
+  <a href="<%= trigger_runs_path(trigger) %>"><%= t("triggers.runs.all") %></a>
+  <% if trigger.failing? %>
+    <a href="<%= trigger_runs_path(trigger, status: "failed") %>"><%= t("triggers.runs.failed") %></a>
+  <% end %>
+</p>

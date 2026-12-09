@@ -18,7 +18,9 @@ es:
     status:
       on_state: "Activo"
       paused: "En pausa"
-      failing: "3 fallas seguidas"
+      failing:
+        one: "1 falla"
+        other: "%{count} fallas seguidas"
     when:
       webhook: "Webhook, %{signature}"
     signatures:
@@ -83,6 +85,11 @@ es:
       answers: "Respuestas"
       answers_text: "202 con el ID de la ejecución; 200 para una entrega repetida; 401 por firma inválida o timestamp viejo; 400 con invalid_body si el cuerpo no es un objeto JSON, o invalid_delivery_id si falta el ID de entrega o es inválido; 413 si pasa de 1 MB; 422 si el cuerpo no coincide con la entrada; 409 si el agente no tiene versión activa."
       example: "Ejemplo con curl"
+    runs:
+      title: "Ejecuciones recientes"
+      none: "Todavía no ha iniciado ninguna ejecución."
+      all: "Ver todas sus ejecuciones"
+      failed: "Ver las que fallaron"
     deliveries:
       title: "Entregas recientes"
       none: "Aún no llega ninguna entrega."

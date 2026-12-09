@@ -36,6 +36,8 @@ class Trigger < ActiveRecord::Base
   FAILING_AT = 3
   PER_PAGE = 50
   DELIVERIES_SHOWN = 20
+  # Runs in an edit page's "Recent runs".
+  RUNS_SHOWN = 5
   # A run of the trigger in one of these is still going: overlap "skip" starts nothing.
   BUSY = %w[queued running suspended cancelling].freeze
   # The editable fields recorded in trigger.updated's `changed` list.
@@ -332,6 +334,9 @@ class Trigger < ActiveRecord::Base
     run = deliveries.where(status: "accepted").where.not(run_id: nil).first&.run
     run unless run.nil? || run.purged?
   end
+
+  # The newest RUNS_SHOWN runs it started, for the edit page's side panel.
+  def recent_runs = runs.order(created_at: :desc, id: :desc).limit(RUNS_SHOWN)
 
   # The newest DELIVERIES_SHOWN deliveries with their runs.
   def recent_deliveries = deliveries.includes(:run).limit(DELIVERIES_SHOWN)

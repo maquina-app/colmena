@@ -1,0 +1,29 @@
+<%# A schedule's side panel: the runs it started. Locals: trigger. %>
+<aside data-triggers-part="aside">
+  <h2 id="trigger-runs-title"><%= t("triggers.runs.title") %></h2>
+  <% runs = trigger.recent_runs.to_a %>
+  <% if runs.any? %>
+    <table data-triggers-part="deliveries" aria-labelledby="trigger-runs-title">
+      <thead class="sr-only">
+        <tr>
+          <th scope="col"><%= t("triggers.deliveries.received") %></th>
+          <th scope="col"><%= t("triggers.deliveries.status") %></th>
+          <th scope="col"><%= t("triggers.deliveries.run") %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% runs.each do |run| %>
+          <% variant, label = run_status(run) %>
+          <tr>
+            <td data-runs-part="num" data-agents-part="nowrap"><%= format_time(run.created_at) %></td>
+            <td><%== render("components/status", locals: {variant:, label:}) %></td>
+            <td data-triggers-part="end"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p data-runs-part="muted"><%= t("triggers.runs.none") %></p>
+  <% end %>
+  <%== render("triggers/_runs_links", locals: {trigger:}) %>
+</aside>
