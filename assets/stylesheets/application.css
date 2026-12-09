@@ -460,7 +460,7 @@
     button[data-layout-part="avatar"] { width: 44px; height: 44px; }
     /* A page's actions and the tabs are thumb targets too. */
     [data-page-part="actions"] [data-component="button"] { min-height: 44px; }
-    [data-component="tabs"] { gap: 16px; }
+    [data-component="tabs"] { gap: 12px; }
     [data-component="tabs"] a { padding: 12px 0; }
     [data-layout-part="mobile-inbox"] { min-height: 44px; }
     #mobile-nav a,
@@ -682,6 +682,9 @@
     [data-team-part="more"] [data-component="button"],
     [data-team-part="foot"] [data-component="button"],
     [data-dialog-part="footer"] [data-component="button"] { min-height: 44px; }
+    /* Team: a person's role select (select[…]: its base rule comes later), and the stacked lists' empty cells take no line. */
+    select[data-team-part="role"] { height: 44px; }
+    [data-component="row_list"][data-stack] [data-team-part="empty-cell"] { display: none; }
   }
 }
 

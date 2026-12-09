@@ -17,11 +17,11 @@
     <% rows = capture_erb do %>
       <% users.each do |user| %>
         <% cells = capture_erb do %>
-          <td>
+          <td data-row-list-part="lead">
             <span data-row-list-part="title"><%= user.display_name %></span>
             <span data-row-list-part="sub"><%= user.email_address %></span>
           </td>
-          <td>
+          <td data-label="<%= t("team.people.columns.role") %>">
             <% if user.owner? %>
               <%= t("team.roles.owner") %>
             <% else %>
@@ -36,7 +36,7 @@
               </form>
             <% end %>
           </td>
-          <td data-muted="true" data-team-part="seen">
+          <td data-muted="true" data-team-part="seen" data-label="<%= t("team.people.columns.last_seen") %>">
             <% if user.last_seen_at %>
               <time datetime="<%= user.last_seen_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(user.last_seen_at) %></time>
             <% else %>
@@ -60,12 +60,12 @@
       <% end %>
       <% invitations.each do |pending| %>
         <% cells = capture_erb do %>
-          <td>
+          <td data-row-list-part="lead">
             <span data-row-list-part="title" data-muted="true"><%= pending.email_address %></span>
             <span data-row-list-part="sub"><%= t("team.people.invitation_expires", count: pending.expires_in_days) %></span>
           </td>
-          <td data-muted="true"><%= t("team.roles.#{pending.role}") %></td>
-          <td></td>
+          <td data-muted="true" data-label="<%= t("team.people.columns.role") %>"><%= t("team.roles.#{pending.role}") %></td>
+          <td data-team-part="empty-cell"></td>
           <td data-row-list-part="end">
             <form method="post" action="/invitations/<%= pending.id %>">
               <%== csrf_tag("/invitations/#{pending.id}", "DELETE") %>
@@ -78,7 +78,7 @@
       <% end %>
     <% end %>
     <% columns = [{label: t("team.people.columns.person")}, {label: t("team.people.columns.role")}, {label: t("team.people.columns.last_seen")}, {label: "", end: true}] %>
-    <%== render("components/row_list", locals: {columns:, body: rows}) %>
+    <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   </div>
 
   <aside data-team-part="aside">

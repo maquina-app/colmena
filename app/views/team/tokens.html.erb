@@ -13,12 +13,12 @@
   <% rows = capture_erb do %>
     <% api_tokens.each do |token| %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <span data-row-list-part="title"><%= token.name %></span>
           <span data-row-list-part="sub" data-mono="true"><%= token.token_hint %>…</span>
         </td>
-        <td data-muted="true"><%= t("team.tokens.acts_as", name: token.user.display_name, role: t("team.roles.#{token.user.role}").downcase) %></td>
-        <td data-muted="true">
+        <td data-muted="true" data-label="<%= t("team.tokens.columns.acts_as") %>"><%= t("team.tokens.acts_as", name: token.user.display_name, role: t("team.roles.#{token.user.role}").downcase) %></td>
+        <td data-muted="true" data-label="<%= t("team.tokens.columns.last_used") %>">
           <% if token.last_used_at %>
             <time datetime="<%= token.last_used_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(token.last_used_at) %></time>
           <% else %>
@@ -37,7 +37,7 @@
     <% end %>
   <% end %>
   <% columns = [{label: t("team.tokens.columns.name")}, {label: t("team.tokens.columns.acts_as")}, {label: t("team.tokens.columns.last_used")}, {label: "", end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
 <% else %>
   <%== render("components/empty", locals: {title: t("team.tokens.empty_title"), body: t("team.tokens.empty_body")}) %>
 <% end %>
