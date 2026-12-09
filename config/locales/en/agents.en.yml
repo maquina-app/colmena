@@ -81,6 +81,10 @@ en:
       deleted_run: "a deleted run"
       delete: "Delete"
       delete_key: "Delete %{key}"
+      delete_confirm:
+        title: "Delete this key?"
+        body: "is removed from the agent's memory. This can't be undone: the next run won't remember it."
+        confirm: "Delete"
       empty:
         title: "This agent hasn't remembered anything yet"
         body: "Packages that declare capabilities.memory keep small values between runs with Colmena.memory."
@@ -88,8 +92,8 @@ en:
         button: "Clear memory"
         title: "Clear %{name}'s memory?"
         body:
-          one: "Deletes its 1 key. Runs in progress may save keys again when they finish."
-          other: "Deletes all %{count} keys. Runs in progress may save keys again when they finish."
+          one: "Deletes its 1 key. This can't be undone. Runs in progress may save keys again when they finish."
+          other: "Deletes all %{count} keys. This can't be undone. Runs in progress may save keys again when they finish."
         keep: "Keep"
       notices:
         deleted: "Deleted “%{key}” from memory."
@@ -293,6 +297,9 @@ en:
       approve: "Review and approve"
       bind: "Set up connections"
       roll_back: "Roll back to this"
+      roll_back_title: "Roll back to %{version}?"
+      roll_back_body: "New runs will use %{version} instead of %{active}. Runs in progress finish on %{active}."
+      roll_back_confirm: "Roll back to %{version}"
       in_use: "In use"
       blockers:
         declined: "Declined"

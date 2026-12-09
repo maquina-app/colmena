@@ -38,7 +38,7 @@
         <% if manage %>
           <% path = memory_path(package, memory.key) %>
           <td data-row-list-part="end">
-            <form method="post" action="<%= path %>" data-agents-part="inline">
+            <form method="post" action="<%= path %>" data-agents-part="inline" data-action="submit->confirm#ask" data-confirm-name-param="<%= memory.key %>">
               <%== csrf_tag(path, "DELETE") %>
               <input type="hidden" name="_method" value="delete">
               <%== render("components/button", locals: {label: t("agents.memory.delete"), variant: "ghost", size: "sm", type: "submit", aria_label: t("agents.memory.delete_key", key: memory.key)}) %>
@@ -51,7 +51,12 @@
   <% end %>
   <% columns = %w[key size trust saved_by].map { {label: t("agents.memory.columns.#{it}")} } %>
   <% columns << {label: "", end: true} if manage %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <div data-controller="confirm">
+    <%== render("components/row_list", locals: {columns:, body: rows}) %>
+    <% if manage %>
+      <%== render("agents/_delete_key_dialog") %>
+    <% end %>
+  </div>
 
   <% if manage %>
     <% path = agent_path(package, "memory") %>

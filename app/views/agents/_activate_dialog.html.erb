@@ -1,18 +1,21 @@
-<%# The confirmation agents/_activation's Activate button opens; renders nothing unless the version
-    is activatable now. Locals: package, version, open (optional: rendered open, as after an approval). %>
-<% if version.activatable? && !version.retired? %>
+<%# The confirmation agents/_activation's Activate button, or Versions' "Volver a esta", opens;
+    renders nothing unless the version is activatable now. A version that ran before reads as a
+    rollback. Locals: package, version, open (optional: rendered open, as after an approval). %>
+<% if version.activatable? %>
   <% active = package.active_version %>
+  <% back = version.retired? %>
   <% path = "/agents/#{package.name}/active_version" %>
   <% body = capture_erb do %>
-    <p><%= active ? t("agents.versions.dialog_body", version: version.version, active: active.version) : t("agents.versions.dialog_body_first", version: version.version) %></p>
+    <% key = if back then "roll_back_body" elsif active then "dialog_body" else "dialog_body_first" end %>
+    <p><%= t("agents.versions.#{key}", version: version.version, active: active&.version) %></p>
   <% end %>
   <% footer = capture_erb do %>
     <form method="post" action="<%= path %>">
       <%== csrf_tag(path, "PUT") %>
       <input type="hidden" name="_method" value="put">
       <input type="hidden" name="version" value="<%= version.version %>">
-      <%== render("components/button", locals: {label: t("agents.versions.confirm", version: version.version), variant: "primary", type: "submit"}) %>
+      <%== render("components/button", locals: {label: t(back ? "agents.versions.roll_back_confirm" : "agents.versions.confirm", version: version.version), variant: "primary", type: "submit"}) %>
     </form>
   <% end %>
-  <%== render("components/dialog", locals: {id: "activate-#{version.id}-dialog", title: t("agents.versions.dialog_title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now"), open: locals[:open]}) %>
+  <%== render("components/dialog", locals: {id: "activate-#{version.id}-dialog", title: t(back ? "agents.versions.roll_back_title" : "agents.versions.dialog_title", version: version.version), body:, footer:, close_label: t("agents.versions.not_now"), open: locals[:open]}) %>
 <% end %>

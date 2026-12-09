@@ -27,11 +27,14 @@
     <%== render("components/facts", locals: {body: facts}) %>
     <% if can?(:manage_packages) %>
       <% path = memory_path(package, memory.key) %>
-      <form method="post" action="<%= path %>">
-        <%== csrf_tag(path, "DELETE") %>
-        <input type="hidden" name="_method" value="delete">
-        <%== render("components/button", locals: {label: t("agents.memory.delete"), variant: "destructive", size: "sm", type: "submit", aria_label: t("agents.memory.delete_key", key: memory.key)}) %>
-      </form>
+      <div data-controller="confirm">
+        <form method="post" action="<%= path %>" data-action="submit->confirm#ask" data-confirm-name-param="<%= memory.key %>">
+          <%== csrf_tag(path, "DELETE") %>
+          <input type="hidden" name="_method" value="delete">
+          <%== render("components/button", locals: {label: t("agents.memory.delete"), variant: "destructive", size: "sm", type: "submit", aria_label: t("agents.memory.delete_key", key: memory.key)}) %>
+        </form>
+        <%== render("agents/_delete_key_dialog") %>
+      </div>
     <% end %>
   </aside>
 </div>

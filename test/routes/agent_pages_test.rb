@@ -69,6 +69,21 @@ class AgentPagesTest < RouteTest
     assert_includes last_response.body, %(<a href="/agents/support-triage/findings?version=1.3.2">1.3.2</a>)
   end
 
+  test "rolling back and deleting a memory key both ask first" do
+    sign_in_as users(:owner)
+    get "/agents/support-triage/versions"
+    id = package_versions(:triage_132).id
+    assert_includes last_response.body, %(command="show-modal" commandfor="activate-#{id}-dialog">Volver a esta</button>)
+    assert_match %r{id="activate-#{id}-dialog".*¿Volver a 1.3.2\?.*Volver a 1.3.2</button>}m, last_response.body
+
+    AgentMemory.create!(package: packages(:support_triage), key: "k", value: "v", byte_size: 1, trusted: true)
+    get "/agents/support-triage/memory"
+    assert_includes last_response.body, %(data-action="submit->confirm#ask" data-confirm-name-param="k")
+    assert_includes last_response.body, %(id="delete-key-dialog")
+    get "/agents/support-triage/memory/k"
+    assert_includes last_response.body, %(id="delete-key-dialog")
+  end
+
   test "findings render severity styles" do
     sign_in_as users(:viewer)
     get "/agents/support-triage/findings"

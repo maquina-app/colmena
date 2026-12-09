@@ -81,6 +81,10 @@ es:
       deleted_run: "una ejecución borrada"
       delete: "Borrar"
       delete_key: "Borrar %{key}"
+      delete_confirm:
+        title: "¿Borrar esta clave?"
+        body: "se borra de la memoria del agente. No se puede deshacer: la siguiente ejecución ya no la recordará."
+        confirm: "Borrar"
       empty:
         title: "Este agente todavía no recuerda nada"
         body: "Los paquetes que declaran capabilities.memory guardan valores pequeños entre ejecuciones con Colmena.memory."
@@ -88,8 +92,8 @@ es:
         button: "Vaciar memoria"
         title: "¿Vaciar la memoria de %{name}?"
         body:
-          one: "Borra su única clave. Las ejecuciones en curso pueden volver a guardar claves al terminar."
-          other: "Borra las %{count} claves. Las ejecuciones en curso pueden volver a guardar claves al terminar."
+          one: "Borra su única clave. No se puede deshacer. Las ejecuciones en curso pueden volver a guardar claves al terminar."
+          other: "Borra las %{count} claves. No se puede deshacer. Las ejecuciones en curso pueden volver a guardar claves al terminar."
         keep: "Conservar"
       notices:
         deleted: "Se borró “%{key}” de la memoria."
@@ -293,6 +297,9 @@ es:
       approve: "Revisar y aprobar"
       bind: "Configurar conexiones"
       roll_back: "Volver a esta"
+      roll_back_title: "¿Volver a %{version}?"
+      roll_back_body: "Las ejecuciones nuevas usarán %{version} en lugar de %{active}. Las que están en curso terminan en %{active}."
+      roll_back_confirm: "Volver a %{version}"
       in_use: "En uso"
       blockers:
         declined: "No aprobada"
