@@ -42,6 +42,12 @@ module Workers
     # 256 open files, and umask 007: what the worker user writes (its bundle, tmp, socket) the
     # server's group can read and remove, and nobody else can.
     LIMITS = [RbConfig.ruby, "-e", "Process.setrlimit(:NOFILE, 256); File.umask(0o007); exec(*ARGV)"].freeze
+    # Processes and threads the worker user may hold at once, across every worker: a fork bomb in
+    # package code stops here (mxc can't count a sandbox's processes on Linux; the container's
+    # pids-limit in config/deploy.yml is the backstop). Only under the worker's own uid: RLIMIT_NPROC
+    # counts every process of the real uid, so on the server's user it would count the server's too.
+    MAX_PROCESSES = 512
+    SWITCHED_LIMITS = [RbConfig.ruby, "-e", "Process.setrlimit(:NPROC, #{MAX_PROCESSES}); #{LIMITS[2]}"].freeze
 
     # What the probe found: whether workers may start, on which backend, whether they run as the
     # worker user, and why not (operators only: it can name server paths). missing_caps: the only
@@ -167,11 +173,12 @@ module Workers
 
     private
 
-    # setpriv (when switching) → LIMITS → the command.
+    # setpriv (when switching) → LIMITS (SWITCHED_LIMITS when switching) → the command.
     def wrap(command)
       target = self.class.switch_target(self.class.user(@env))
-      switch = (target && target.first != ::Process.uid) ? [SETPRIV, "--reuid=#{target[0]}", "--regid=#{target[1]}", "--clear-groups", "--inh-caps=-all", "--"] : Intake::Cell::DROP_CAPS
-      [*switch, *LIMITS, *command]
+      return [*Intake::Cell::DROP_CAPS, *LIMITS, *command] unless target && target.first != ::Process.uid
+
+      [SETPRIV, "--reuid=#{target[0]}", "--regid=#{target[1]}", "--clear-groups", "--inh-caps=-all", "--", *SWITCHED_LIMITS, *command]
     end
 
     def confine(backend: :auto, timeout: nil)
