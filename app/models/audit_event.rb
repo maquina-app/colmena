@@ -41,6 +41,7 @@ class AuditEvent < ActiveRecord::Base
     package.rechecked
     package.warnings_acknowledged
     package.declined
+    package.decline_undone
     package.bindings_updated
     package.activated
     package.rolled_back
@@ -116,6 +117,7 @@ class AuditEvent < ActiveRecord::Base
     when "package.activated", "package.rolled_back" then values["from"] && I18n.t("team.audit.replaced_version", version: values["from"])
     when "package.bindings_updated" then bindings_detail(values)
     when "package.warnings_acknowledged" then (I18n.t("team.audit.self_approved") if values["self_approved"])
+    when "package.decline_undone" then (I18n.t("team.audit.uploaded_again") if values["uploaded_again"])
     when "package.declined" then (subject.is_a?(PackageVersion) && subject.decline_reason.present?) ? I18n.t("team.audit.quoted", text: subject.decline_reason) : nil
     when "package.acknowledgement_refused", "package.decline_refused", "package.binding_refused" then values["reason"] && I18n.t("team.audit.refusal_reasons.#{values["reason"]}")
     when "package.activation_refused" then values["reason"] && I18n.t("agents.versions.blockers.#{values["reason"]}")

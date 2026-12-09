@@ -101,6 +101,9 @@ class PackageVersion < ActiveRecord::Base
 
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 
+  # True after #undo_decline! took a decline back in this request (the upload page says so).
+  attr_reader :reopened
+
   # The field → message map after a failed #bind!.
   attr_reader :binding_errors
 
@@ -130,7 +133,10 @@ class PackageVersion < ActiveRecord::Base
 
     version.assign_attributes(digest: stored[:digest], byte_size: stored[:byte_size])
     existing = find_by(digest: version.digest)
-    return existing.tap { it.recheck!(by:) } if existing
+    if existing
+      existing.undo_decline!(by:, upload: true) if existing.declined?
+      return existing.tap { it.recheck!(by:) }
+    end
 
     transaction do
       version.save!
@@ -464,6 +470,23 @@ class PackageVersion < ActiveRecord::Base
       AuditEvent.record!(actor: by, action: "package.decline_refused", subject: self, data: {reason: refusal})
     end
     declined
+  end
+
+  # DELETE /agents/:name/declines: the owner takes a decline back; or, with upload: true, the
+  # same file was uploaded again (#receive!), which asks for a review once more. The version waits
+  # for a second person again. True with a package.decline_undone event; false, changing nothing,
+  # when it isn't declined or `by` isn't the owner.
+  def undo_decline!(by:, upload: false)
+    return false if !declined? || !(upload || by&.owner?)
+
+    undone = transaction do
+      next false unless self.class.where(id:).where.not(declined_at: nil).update_all(declined_at: nil, declined_by_id: nil, decline_reason: nil, updated_at: Time.current) == 1
+
+      AuditEvent.record!(actor: by, action: "package.decline_undone", subject: self, data: {version:, uploaded_again: upload})
+      true
+    end
+    reload
+    @reopened = undone
   end
 
   # The same bytes uploaded again. A version whose intake didn't finish (it crashed, or the cell

@@ -13,6 +13,7 @@ App.hash_branch("packages") do |r|
     version = PackageVersion.receive!(io: file[:tempfile], by: current_user)
     if version.persisted?
       if version.uploaded? then Runtime::IntakeRunner.wake!
+      elsif version.reopened then flash["notice"] = t("agents.notices.decline_undone", version: version.version)
       elsif !version.previously_new_record? then flash["notice"] = t("agents.notices.same_file")
       end
       r.redirect "/package_versions/#{version.id}"

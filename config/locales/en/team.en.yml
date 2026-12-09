@@ -82,6 +82,7 @@ en:
       carried_from: "Connections carried over from %{version}, which asks for the same ones"
       provider_copied: "Model provider copied from %{version}, as the owner chose it"
       self_approved: "Self-approved: no one else could approve"
+      uploaded_again: "By uploading the same file again"
       refusal_reasons:
         own_upload: "They uploaded it; another owner or maintainer approves it"
         not_needed: "It didn't need an approval"
@@ -152,6 +153,7 @@ en:
           rechecked: "%{actor} uploaded the package %{subject} again to check it once more"
           warnings_acknowledged: "%{actor} approved %{subject}"
           declined: "%{actor} declined %{subject}"
+          decline_undone: "%{actor} took back the decline of %{subject}"
           acknowledgement_refused: "%{actor} was refused approving %{subject}"
           decline_refused: "%{actor} was refused declining %{subject}"
           activation_refused: "%{actor} was refused activating %{subject}"

@@ -138,6 +138,14 @@ App.hash_branch("agents") do |r|
       r.redirect agent_path(package, "versions")
     end
 
+    # DELETE /agents/:name/declines: the owner takes a decline back (PackageVersion#undo_decline!).
+    r.delete "declines" do
+      next unless (version = managed_version(package))
+
+      flash["notice"] = version.undo_decline!(by: current_user) ? t("agents.notices.decline_undone", version: version.version) : t("agents.notices.decline_not_undone")
+      r.redirect agent_path(package, "findings", version:)
+    end
+
     # PATCH /agents/:name/bindings with provider_config_id, model, mcp[<name>], secrets[<NAME>].
     # A change that would interrupt runs in the version's worker re-renders the form with how
     # many, and saves only when sent again with confirm=1.

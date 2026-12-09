@@ -246,6 +246,24 @@ class AgentsRouteTest < RouteTest
     assert package_versions(:triage_150).reload.declined?
   end
 
+  test "the owner takes a decline back from Findings; a maintainer can't" do
+    package_versions(:triage_150).decline!(by: users(:owner))
+    sign_in_as users(:maintainer)
+    get "/agents/support-triage/findings"
+    assert_includes last_response.body, "sube el mismo archivo otra vez"
+    refute_includes last_response.body, "Deshacer el rechazo"
+    delete "/agents/support-triage/declines", {"version" => "1.5.0"}, SAME_ORIGIN
+    assert package_versions(:triage_150).reload.declined?
+
+    sign_in_as users(:owner)
+    get "/agents/support-triage/findings"
+    assert_includes last_response.body, "Deshacer el rechazo"
+    delete "/agents/support-triage/declines", {"version" => "1.5.0"}, SAME_ORIGIN
+    follow_redirect!
+    assert_includes last_response.body, "1.5.0 vuelve a esperar que otra persona la revise."
+    refute package_versions(:triage_150).reload.declined?
+  end
+
   test "the uploader and an operator can't decline" do
     sign_in_as users(:maintainer)
     post "/agents/support-triage/declines", {"version" => "1.5.0"}, SAME_ORIGIN

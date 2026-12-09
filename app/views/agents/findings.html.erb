@@ -18,7 +18,16 @@
 <% if (approval = version.acknowledgement) %>
   <p data-agents-part="note"><%= t(version.self_approved? ? "agents.findings.self_approved" : "agents.findings.acknowledged", name: approval.user.display_name, date: format_time(approval.created_at)) %></p>
 <% elsif version.declined? %>
-  <p data-agents-part="note"><%= t("agents.findings.declined", name: version.declined_by&.display_name || t("team.former_member"), date: format_time(version.declined_at)) %><% if version.decline_reason.present? %> <%= t("agents.findings.declined_reason", reason: version.decline_reason) %><% end %></p>
+  <p data-agents-part="note"><%= t("agents.findings.declined", name: version.declined_by&.display_name || t("team.former_member"), date: format_time(version.declined_at)) %><% if version.decline_reason.present? %> <%= t("agents.findings.declined_reason", reason: version.decline_reason) %><% end %> <%= t("agents.findings.declined_next") %></p>
+  <% if current_user&.owner? %>
+    <% path = "/agents/#{package.name}/declines" %>
+    <form method="post" action="<%= path %>">
+      <%== csrf_tag(path, "DELETE") %>
+      <input type="hidden" name="_method" value="delete">
+      <input type="hidden" name="version" value="<%= version.version %>">
+      <%== render("components/button", locals: {label: t("agents.findings.undo_decline"), variant: "outline", size: "sm", type: "submit"}) %>
+    </form>
+  <% end %>
 <% elsif version.needs_second_person? %>
   <% active = package.active_version %>
   <section data-agents-part="decide" aria-labelledby="decide-title">
