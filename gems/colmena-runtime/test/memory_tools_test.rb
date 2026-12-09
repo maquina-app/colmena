@@ -124,6 +124,13 @@ class MemoryToolsTest < Minitest::Test
     assert_raises(Colmena::MemoryUnavailable) { run.within { Colmena::Recall.new.call(key: "k") } }
   end
 
+  def test_a_refused_untrusted_forget_comes_back_to_the_model
+    host { {"error" => "untrusted"} }
+    run = Colmena::Worker::Run.new("run_untrusted_forget", outbox: Colmena::Worker::Outbox.new)
+
+    assert_match(/a trusted run saved this key/, run.within { Colmena::Forget.new.call(key: "alpha") }["error"])
+  end
+
   def test_package_code_listing_taints_like_the_tool
     sent = host { {"keys" => ["k"], "trusted" => false} }
     run = Colmena::Worker::Run.new("run_code_keys", outbox: Colmena::Worker::Outbox.new)

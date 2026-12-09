@@ -67,6 +67,7 @@ module Colmena
       when nil then reply
       when "memory_full" then raise MemoryFull, "memory is full: at most 200 keys and 1 MB per agent"
       when "invalid" then raise ArgumentError, "memory refused the #{op}: check the key and the value's size"
+      when "untrusted" then raise ArgumentError, "memory refused the #{op}: a trusted run saved this key, and this run is untrusted"
       else raise MemoryUnavailable, "memory unavailable"
       end
     end

@@ -209,6 +209,22 @@ class MemoryTest < ColmenaTest
     assert_empty webhook.events.where(kind: "memory_tainted"), "an untrusted run has nothing to lower"
   end
 
+  test "an untrusted run can't delete what a trusted run saved, only untrusted entries" do
+    conn = connection
+    AgentMemory.create!(package_id: @version.package_id, key: "alpha", value: "ours", byte_size: 6)
+    AgentMemory.create!(package_id: @version.package_id, key: "note", value: "theirs", byte_size: 8, trusted: false)
+    webhook = claimed_run(conn, trusted_input: false)
+
+    assert_equal({"error" => "untrusted"}, ask(conn, webhook, "delete", "alpha"))
+    assert_equal({"ok" => true}, ask(conn, webhook, "delete", "note"))
+    ask(conn, webhook, "put", "draft", "x")
+    assert_equal({"ok" => true}, ask(conn, webhook, "delete", "draft"), "its own staged put")
+    done(conn, webhook)
+
+    assert_equal ["alpha"], AgentMemory.pluck(:key)
+    assert_equal({"ok" => true}, ask(conn, claimed_run(conn), "delete", "alpha"), "a trusted run may")
+  end
+
   test "an approved remember is staged and saved only when the run finishes done" do
     conn = connection
     held = claimed_run(conn)

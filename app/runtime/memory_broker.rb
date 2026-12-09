@@ -52,14 +52,19 @@ module Runtime
       when "keys" then keys(run, staged[run_id])
       when "get" then get(run, key, staged[run_id])
       when "put" then put(run, key, message["value"], staged[run_id] ||= AgentMemory::Staged.new)
-      else delete(key, staged[run_id] ||= AgentMemory::Staged.new)
+      else delete(run, key, staged[run_id] ||= AgentMemory::Staged.new)
       end
     end
 
     # Staged only when there is something to delete (a committed entry or this run's own put), so
-    # a run's staging never outgrows the committed keys plus the puts the limits let through.
-    def delete(key, writes)
-      writes.delete(key) if writes[key] || AgentMemory.exists?(package_id:, key:)
+    # a run's staging never outgrows the committed keys plus the puts the limits let through. An
+    # untrusted run can't delete what a trusted run saved: a put would leave its own value marked
+    # untrusted, a delete would leave no trace.
+    def delete(run, key, writes)
+      committed = AgentMemory.where(package_id:, key:).pick(:trusted)
+      return {"error" => "untrusted"} if committed && !run.trusted_input
+
+      writes.delete(key) if writes[key] || !committed.nil?
       {"ok" => true}
     end
 
