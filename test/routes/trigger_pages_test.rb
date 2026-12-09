@@ -178,7 +178,9 @@ class TriggerPagesTest < RouteTest
     get "/triggers/#{colmena.id}/edit"
     body = last_response.body
     assert_includes body, "Cómo llamarlo"
-    %w[X-Colmena-Signature X-Colmena-Timestamp X-Colmena-Delivery ?wait=N].each { assert_includes body, "<dt>#{it}</dt>" }
+    %w[X-Colmena-Signature X-Colmena-Timestamp X-Colmena-Delivery ?wait=N].each { assert_includes body, %(<dt data-mono="true">#{it}</dt>) }
+    assert_includes body, "<dt>Respuestas</dt>", "a word, not code"
+    assert_includes body, "<li>413: pasa de 1 MB</li>"
     assert_includes body, "v1= y el HMAC-SHA256 en hexadecimal de «&lt;timestamp&gt;.&lt;cuerpo&gt;»"
     assert_includes body, "curl -X POST &#39;http://example.org/hooks/#{colmena.slug}&#39;"
     assert_includes body, "openssl dgst -sha256 -hmac"
@@ -192,7 +194,7 @@ class TriggerPagesTest < RouteTest
     assert_includes last_response.body, "body=&#39;{&quot;issue_id&quot;:&quot;…&quot;}&#39;"
 
     get "/triggers/#{triggers(:linear_issues).id}/edit"
-    assert_includes last_response.body, "<dt>Linear-Signature</dt>"
+    assert_includes last_response.body, %(<dt data-mono="true">Linear-Signature</dt>)
     refute_includes last_response.body, "curl"
 
     owner.update_column(:locale, "en")

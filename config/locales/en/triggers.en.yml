@@ -87,7 +87,14 @@ en:
       body_text: "A JSON object up to 1 MB that matches the agent's input."
       wait_text: "Optional, 1 to 30 seconds: answers 200 with the run's result if it finishes in time, else 202 with its status."
       answers: "Answers"
-      answers_text: "202 with the run ID; 200 for a repeated delivery; 401 for a bad signature or an old timestamp; 400 with invalid_body when the body isn't a JSON object, or invalid_delivery_id when the delivery ID is missing or invalid; 413 over 1 MB; 422 when the body doesn't match the input; 409 when the agent has no active version."
+      answers_list:
+        s202: "202: with the run ID"
+        s200: "200: a repeated delivery"
+        s401: "401: a bad signature or an old timestamp"
+        s400: "400: invalid_body when the body isn't a JSON object; invalid_delivery_id when the delivery ID is missing or invalid"
+        s413: "413: over 1 MB"
+        s422: "422: the body doesn't match the input"
+        s409: "409: the agent has no active version"
       example: "Example with curl"
     runs:
       title: "Recent runs"

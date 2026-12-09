@@ -5,11 +5,18 @@
   <p data-field-part="hint"><%= t("triggers.calling.lede.#{trigger.verifier}") %></p>
   <% rows = capture_erb do %>
     <% trigger_call_headers(trigger).each do |header, text| %>
-      <%== render("components/facts/item", locals: {term: header, value: text}) %>
+      <%== render("components/facts/item", locals: {term: header, value: text, mono: true}) %>
     <% end %>
     <%== render("components/facts/item", locals: {term: t("triggers.calling.body"), value: t("triggers.calling.body_text")}) %>
-    <%== render("components/facts/item", locals: {term: "?wait=N", value: t("triggers.calling.wait_text")}) %>
-    <%== render("components/facts/item", locals: {term: t("triggers.calling.answers"), value: t("triggers.calling.answers_text")}) %>
+    <%== render("components/facts/item", locals: {term: "?wait=N", value: t("triggers.calling.wait_text"), mono: true}) %>
+    <% answers = capture_erb do %>
+      <ul data-triggers-part="answers">
+        <% %w[s202 s200 s401 s400 s413 s422 s409].each do |key| %>
+          <li><%= t("triggers.calling.answers_list.#{key}") %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <%== render("components/facts/item", locals: {term: t("triggers.calling.answers"), body: answers}) %>
   <% end %>
   <%== render("components/facts", locals: {body: rows}) %>
   <% if (curl = trigger_curl(trigger)) %>

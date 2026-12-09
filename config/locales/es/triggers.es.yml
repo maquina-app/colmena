@@ -87,7 +87,14 @@ es:
       body_text: "Un objeto JSON de hasta 1 MB que coincida con la entrada del agente."
       wait_text: "Opcional, de 1 a 30 segundos: responde 200 con el resultado de la ejecución si termina a tiempo; si no, 202 con su estado."
       answers: "Respuestas"
-      answers_text: "202 con el ID de la ejecución; 200 para una entrega repetida; 401 por firma inválida o timestamp viejo; 400 con invalid_body si el cuerpo no es un objeto JSON, o invalid_delivery_id si falta el ID de entrega o es inválido; 413 si pasa de 1 MB; 422 si el cuerpo no coincide con la entrada; 409 si el agente no tiene versión activa."
+      answers_list:
+        s202: "202: con el ID de la ejecución"
+        s200: "200: una entrega repetida"
+        s401: "401: firma inválida o timestamp viejo"
+        s400: "400: invalid_body si el cuerpo no es un objeto JSON; invalid_delivery_id si falta el ID de entrega o es inválido"
+        s413: "413: pasa de 1 MB"
+        s422: "422: el cuerpo no coincide con la entrada"
+        s409: "409: el agente no tiene versión activa"
       example: "Ejemplo con curl"
     runs:
       title: "Ejecuciones recientes"

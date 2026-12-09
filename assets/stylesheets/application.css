@@ -256,7 +256,9 @@
   [data-component="field"] { display: flex; flex-direction: column; gap: 6px; }
   [data-component="field"] + [data-component="field"] { margin-top: 18px; }
   [data-component="field"] > label { font-weight: 500; }
-  [data-field-part="hint"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+  [data-field-part="hint"] { font-size: 13px; line-height: 18px; color: var(--muted-foreground); text-wrap: pretty; }
+  /* The browser's own placeholder grey reads 3.2:1 on white; the muted text color keeps 4.5:1. */
+  ::placeholder { color: var(--muted-foreground); opacity: 1; }
   [data-field-part="error"] { font-size: 13px; line-height: 18px; color: var(--destructive); }
   [data-component="input"],
   [data-component="select"],
@@ -817,8 +819,9 @@
   [data-triggers-part="calling"] h3 { margin: 8px 0 0; font-size: 13px; font-weight: 500; }
   [data-triggers-part="calling"] [data-component="facts"] { font-size: 13px; line-height: 18px; }
   @media (min-width: 821px) { [data-triggers-part="calling"] [data-component="facts"] { grid-template-columns: 180px minmax(0, 1fr); } }
-  [data-triggers-part="calling"] dt { font-family: var(--font-mono); color: var(--foreground); overflow-wrap: anywhere; }
+  [data-triggers-part="calling"] dt { color: var(--foreground); overflow-wrap: anywhere; }
   [data-triggers-part="calling"] [data-agents-part="code"] { font-size: 12px; }
+  [data-triggers-part="answers"] { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
 
   [data-triggers-part="foot"] { margin-top: 28px; max-width: 680px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   [data-triggers-part="save"] { margin-left: auto; }
