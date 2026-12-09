@@ -51,7 +51,7 @@ class PasswordResetRouteTest < RouteTest
 
     post "/password/reset/#{reset.token}", SET.merge("password" => "x" * 20, "password_confirmation" => "x" * 20), SAME_ORIGIN
     assert_equal 404, last_response.status
-    assert_includes last_response.body, "Este enlace ya no sirve."
+    assert_includes last_response.body, "Este enlace ya no sirve"
     get "/password/reset/#{reset.token}"
     assert_equal 404, last_response.status
     assert pia.reload.authenticate_password(NEW_PASSWORD)
@@ -62,7 +62,8 @@ class PasswordResetRouteTest < RouteTest
     travel 61.minutes do
       get "/password/reset/#{reset.token}"
       assert_equal 404, last_response.status
-      assert_includes last_response.body, "Pide uno nuevo a quien es dueño de tu equipo."
+      assert_includes last_response.body, "Pide uno nuevo a quien tiene el rol Administración en tu equipo."
+      assert_includes last_response.body, %(<code data-mono="true">bin/colmena reset-password &lt;tu correo&gt;</code>)
 
       post "/password/reset/#{reset.token}", SET, SAME_ORIGIN
       assert_equal 404, last_response.status
@@ -70,13 +71,13 @@ class PasswordResetRouteTest < RouteTest
 
     get "/password/reset/col_pwr_NotARealResetTokenAbcdefgh", {}, {"HTTP_ACCEPT_LANGUAGE" => "en"}
     assert_equal 404, last_response.status
-    assert_includes last_response.body, "Ask your team&#39;s owner for a new one."
+    assert_includes last_response.body, "Ask someone with the Owner role on your team for a new one."
 
     other = PasswordReset.issue!(user: users(:viewer), by: nil, via: "cli")
     users(:viewer).update_column(:deactivated_at, Time.current)
     get "/password/reset/#{other.token}", {}, {"HTTP_ACCEPT_LANGUAGE" => "en"}
     assert_equal 404, last_response.status
-    assert_includes last_response.body, "This link no longer works."
+    assert_includes last_response.body, "This link no longer works"
   end
 
   test "a short or mismatched password is a 422 and leaves the link usable" do
@@ -138,11 +139,12 @@ class PasswordResetRouteTest < RouteTest
 
   test "without email the forgot page says to ask the owner and the POST is a 404" do
     Setting.current.update_column(:public_url, PUBLIC_URL)
-    {"es" => "Lo encuentra en Equipo y ajustes → Personas.", "en" => "They&#39;ll find it in Team and settings → People."}.each do |locale, text|
+    {"es" => "lo crea en Equipo → Personas.", "en" => "they create it in Team → People."}.each do |locale, text|
       get "/password/reset/new", {}, {"HTTP_ACCEPT_LANGUAGE" => locale}
       assert_equal 200, last_response.status
       assert_includes last_response.body, text
       refute_includes last_response.body, %(name="email_address")
+      assert_includes last_response.body, "bin/colmena reset-password"
     end
 
     post "/password/reset", {"email_address" => "olga@example.com"}, SAME_ORIGIN
@@ -164,6 +166,18 @@ class PasswordResetRouteTest < RouteTest
       assert_includes last_response.body, text
       assert_includes last_response.body, %(name="email_address" type="email" required maxlength="254" autocomplete="username")
     end
+  end
+
+  test "with email an expired link offers another; without, it says who can make one" do
+    Setting.current.update_column(:public_url, PUBLIC_URL)
+    get "/password/reset/col_pwr_NotARealResetTokenAbcdefgh", {}, {"colmena.mailer" => @mailer}
+    assert_equal 404, last_response.status
+    assert_includes last_response.body, %(<a href="/password/reset/new">Pedir otro enlace</a>)
+    refute_includes last_response.body, "bin/colmena reset-password"
+
+    get "/password/reset/col_pwr_NotARealResetTokenAbcdefgh"
+    refute_includes last_response.body, "Pedir otro enlace"
+    assert_includes last_response.body, "bin/colmena reset-password"
   end
 
   test "the same answer for blank, unknown, removed and real addresses; one mail for the real one" do

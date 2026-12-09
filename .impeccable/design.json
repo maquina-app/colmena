@@ -175,7 +175,7 @@
       {
         "name": "toast-out",
         "value": "fades out after 2.4s",
-        "purpose": "Flash messages; stays put under prefers-reduced-motion."
+        "purpose": "Flash messages; under prefers-reduced-motion it goes after 6s without fading."
       }
     ],
     "breakpoints": [
@@ -313,7 +313,7 @@
       "Do read semantic variables (--foreground, --border, --attention) in components, and check every screen in light and dark, Spanish and English.",
       "Do set ids, tool names, cron expressions, arguments and secrets in the system monospace at 13px, and numbers in tabular-nums.",
       "Do let Spanish labels wrap; never truncate a button.",
-      "Do stop the running pulse and the toast's animation under prefers-reduced-motion."
+      "Do stop the running pulse under prefers-reduced-motion, and let the toast go after 6s without fading."
     ],
     "donts": [
       "Don't use rosa for anything except \"a person is needed\".",

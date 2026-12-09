@@ -11,7 +11,8 @@ App.hash_branch(:public, "two_factor") do |r|
     codes = flash["recovery_codes"]
     r.redirect "/" unless signed_in? && codes.is_a?(Array) && codes.any?
 
-    view "two_factor/recovery_codes", locals: {codes:}, layout: "layouts/auth", layout_opts: {locals: {no_cache: true}}
+    back = (flash["recovery_codes_back"] == "/account") ? "/account" : "/"
+    view "two_factor/recovery_codes", locals: {codes:, back:}, layout: "layouts/auth", layout_opts: {locals: {no_cache: true}}
   end
 
   pending = pending_session

@@ -284,7 +284,7 @@ The Inbox desk is where a person and an agent meet. A 380px queue column in Pape
 
 ### Dialog and toast
 - **Dialog:** a native `<dialog>`, paper, hairline border, 8px radius, max 460px, the Float shadow, footer actions right-aligned.
-- **Toast:** an ink rectangle with paper text (8px radius), centered at the bottom, fades after 2.4s, ignores clicks; on the Inbox desk it sits above the decision bar.
+- **Toast:** an ink rectangle with paper text (8px radius), at the bottom right (centered on a phone), beside the left-aligned content rather than over it; fades after 2.4s, ignores clicks; on the Inbox desk it sits above the decision bar.
 
 ## Do's and Don'ts
 
@@ -295,7 +295,7 @@ The Inbox desk is where a person and an agent meet. A 380px queue column in Pape
 - **Do** read semantic variables (`--foreground`, `--border`, `--attention`) in components, and check every screen in light and dark, Spanish and English.
 - **Do** set ids, tool names, cron expressions, arguments and secrets in the system monospace at 13px, and numbers in `tabular-nums`.
 - **Do** let Spanish labels wrap; never truncate a button.
-- **Do** stop the running pulse and the toast's animation under `prefers-reduced-motion`.
+- **Do** stop the running pulse under `prefers-reduced-motion`, and let the toast go after 6s without fading.
 
 ### Don't:
 - **Don't** use rosa for anything except "a person is needed".

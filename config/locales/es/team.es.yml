@@ -133,11 +133,13 @@ es:
         two_factor:
           enabled: "%{actor} activó el inicio de sesión en dos pasos"
           recovery_code_used: "%{actor} usó un código de recuperación"
+          recovery_codes_regenerated: "%{actor} generó códigos de recuperación nuevos"
         password:
           changed: "%{actor} cambió su contraseña"
           reset_issued: "%{actor} generó un enlace para restablecer la contraseña de %{subject}"
           reset_issued_unattended: "Se generó un enlace para restablecer la contraseña de %{subject}"
           reset: "%{actor} restableció su contraseña"
+          change_session_ended: "Se cerró una sesión de %{subject} tras %{count} contraseñas actuales incorrectas"
         invitation:
           created: "%{actor} invitó a %{subject} con el rol %{role}"
           revoked: "%{actor} revocó la invitación de %{subject}"

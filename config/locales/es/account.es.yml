@@ -12,6 +12,7 @@ es:
       preferences_submit: "Guardar"
       password_title: "Cambiar contraseña"
       password_note: "Se cerrará la sesión en los demás navegadores donde entraste."
+      password_retype: "Por seguridad, las tres contraseñas se borraron: escríbelas de nuevo."
       current_password: "Contraseña actual"
       password: "Contraseña nueva"
       password_hint: "Al menos 12 caracteres."
@@ -19,27 +20,61 @@ es:
       submit: "Cambiar contraseña"
     preferences_saved: "Guardamos tu idioma y zona horaria."
     password_changed: "Cambiaste tu contraseña. Se cerró la sesión en los demás navegadores."
+    password_tries_used_up: "Cerramos la sesión tras 5 contraseñas actuales incorrectas. Vuelve a entrar para cambiarla."
+    sessions:
+      title: "Sesiones"
+      note: "Los navegadores donde entraste. Una sesión vence a los 30 días o tras un tiempo sin usarla."
+      columns:
+        device: "Navegador"
+        ip: "Dirección IP"
+        last_seen: "Última vez"
+      unknown_device: "Navegador desconocido"
+      this_browser: "Este navegador"
+      end: "Cerrar"
+      end_for: "Cerrar la sesión en %{device}"
+      end_others: "Cerrar las demás sesiones"
+      ended: "Cerraste la sesión en ese navegador."
+      others_ended:
+        one: "Cerraste 1 sesión más."
+        other: "Cerraste %{count} sesiones más."
+    two_factor:
+      title: "Verificación en dos pasos"
+      note:
+        zero: "Activa desde %{date}. No te quedan códigos de recuperación: genera nuevos por si pierdes tu teléfono."
+        one: "Activa desde %{date}. Te queda 1 código de recuperación de 10."
+        other: "Activa desde %{date}. Te quedan %{count} códigos de recuperación de 10."
+      regenerate: "Generar códigos nuevos"
+      dialog_title: "¿Generar códigos de recuperación nuevos?"
+      dialog_body: "Los códigos que tienes dejan de servir y verás 10 nuevos una sola vez. Escribe tu contraseña y un código de tu app de autenticación para seguir."
+      code: "Código de tu app de autenticación"
+      regenerate_confirm: "Generar códigos"
+      cancel: "Cancelar"
   password:
     new:
       title: "¿Olvidaste tu contraseña?"
       lede: "Escribe tu correo y te enviaremos un enlace para crear una nueva."
       email_address: "Correo"
       submit: "Envíame un enlace"
-      ask_owner: "Pide un enlace para restablecerla a quien es dueño de tu equipo. Lo encuentra en Equipo y ajustes → Personas."
+      ask_owner: "Pide un enlace para restablecerla a quien tiene el rol Administración en tu equipo: lo crea en Equipo → Personas."
       back: "Volver a entrar"
     sent: "Si ese correo es de alguien del equipo, le enviamos un enlace. Sirve durante 60 minutos."
     edit:
       title: "Crea una contraseña nueva para %{email}"
       lede: "Después entra con ella y con el código de tu app de autenticación, como siempre."
-      email_address: "Correo"
       password: "Contraseña nueva"
       password_hint: "Al menos 12 caracteres."
       password_confirmation: "Repite la contraseña nueva"
       submit: "Guardar contraseña"
     done: "Listo. Entra con tu contraseña nueva y el código de tu app de autenticación."
     gone:
-      title: "Este enlace ya no sirve."
-      body: "Pide uno nuevo a quien es dueño de tu equipo."
+      title: "Este enlace ya no sirve"
+      body: "Pide uno nuevo a quien tiene el rol Administración en tu equipo."
+      body_email: "Cada enlace sirve una vez, durante 60 minutos."
+      ask_again: "Pedir otro enlace"
+    server_hint:
+      before: "¿Administras el servidor? Ejecuta"
+      email: "<tu correo>"
+      after: "y abre el enlace que imprime."
     mail:
       subject: "Restablece tu contraseña de %{team}"
       body: |

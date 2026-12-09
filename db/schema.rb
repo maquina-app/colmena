@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000042) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000043) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -390,6 +390,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000042) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "totp_secret"
+    t.integer "password_change_failures", default: 0, null: false
     t.index ["token_digest"], name: "index_sessions_on_token_digest", unique: true
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end

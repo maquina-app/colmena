@@ -1,5 +1,6 @@
-<%# GET /account. Locals: user (current_user; errors on current_password and password, or on locale
-    and time_zone, after a 422). %>
+<%# GET /account. Locals: user (current_user; errors on current_password and password, on
+    recovery_password, or on locale and time_zone, after a 422), sessions (signed-in ones, most
+    recent first), current (this browser's session), codes_left (unused recovery codes). %>
 <% errors = user.errors %>
 <% first_error = %i[current_password password password_confirmation].find { errors[it].any? } %>
 <div data-page-part="head">
@@ -51,6 +52,9 @@
   <section data-account-page-part="section" aria-labelledby="account-password-title">
     <h2 id="account-password-title"><%= t("account.show.password_title") %></h2>
     <p data-account-page-part="note"><%= t("account.show.password_note") %></p>
+    <% if first_error %>
+      <p data-account-page-part="retype" role="alert"><%= t("account.show.password_retype") %></p>
+    <% end %>
     <form method="post" action="/account/password">
       <%== csrf_tag("/account/password", "PATCH") %>
       <input type="hidden" name="_method" value="patch">
@@ -64,13 +68,13 @@
 
       <% error = errors[:password].first %>
       <% control = capture_erb do %>
-        <input data-component="input" id="account-password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="<%= error ? "account-password-hint account-password-error" : "account-password-hint" %>"<% if error %> aria-invalid="true"<% end %><% if first_error == :password %> autofocus<% end %>>
+        <input data-component="input" id="account-password" name="password" type="password" required maxlength="72" autocomplete="new-password" aria-describedby="<%= error ? "account-password-hint account-password-error" : "account-password-hint" %>"<% if error %> aria-invalid="true"<% end %><% if first_error == :password %> autofocus<% end %>>
       <% end %>
       <%== render("components/field", locals: {label: t("account.show.password"), id: "account-password", body: control, hint: t("account.show.password_hint"), error:}) %>
 
       <% error = errors[:password_confirmation].first %>
       <% control = capture_erb do %>
-        <input data-component="input" id="account-password-confirmation" name="password_confirmation" type="password" required minlength="12" maxlength="72" autocomplete="new-password"<% if error %> aria-invalid="true" aria-describedby="account-password-confirmation-error"<% end %><% if first_error == :password_confirmation %> autofocus<% end %>>
+        <input data-component="input" id="account-password-confirmation" name="password_confirmation" type="password" required maxlength="72" autocomplete="new-password"<% if error %> aria-invalid="true" aria-describedby="account-password-confirmation-error"<% end %><% if first_error == :password_confirmation %> autofocus<% end %>>
       <% end %>
       <%== render("components/field", locals: {label: t("account.show.password_confirmation"), id: "account-password-confirmation", body: control, error:}) %>
 
@@ -78,5 +82,72 @@
         <%== render("components/button", locals: {label: t("account.show.submit"), variant: "outline", type: "submit"}) %>
       </div>
     </form>
+  </section>
+  <section data-account-page-part="section" aria-labelledby="account-sessions-title">
+    <h2 id="account-sessions-title"><%= t("account.sessions.title") %></h2>
+    <p data-account-page-part="note"><%= t("account.sessions.note") %></p>
+    <% rows = capture_erb do %>
+      <% sessions.each do |session_row| %>
+        <% this = session_row.id == current.id %>
+        <tr>
+          <td data-row-list-part="lead">
+            <span data-row-list-part="title"><%= session_row.device || t("account.sessions.unknown_device") %></span>
+            <% if this %><span data-row-list-part="sub"><%= t("account.sessions.this_browser") %></span><% end %>
+          </td>
+          <td data-muted="true" data-mono="true" data-label="<%= t("account.sessions.columns.ip") %>"><%= session_row.ip %></td>
+          <td data-muted="true" data-label="<%= t("account.sessions.columns.last_seen") %>">
+            <time datetime="<%= session_row.last_seen_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(session_row.last_seen_at) %></time>
+          </td>
+          <td data-row-list-part="end">
+            <% unless this %>
+              <form method="post" action="/account/sessions/<%= session_row.id %>">
+                <%== csrf_tag("/account/sessions/#{session_row.id}", "DELETE") %>
+                <input type="hidden" name="_method" value="delete">
+                <button type="submit" data-component="button" data-variant="ghost" data-size="sm" aria-label="<%= t("account.sessions.end_for", device: session_row.device || t("account.sessions.unknown_device")) %>"><%= t("account.sessions.end") %></button>
+              </form>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    <% end %>
+    <% columns = [{label: t("account.sessions.columns.device")}, {label: t("account.sessions.columns.ip")}, {label: t("account.sessions.columns.last_seen")}, {label: "", end: true}] %>
+    <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
+    <% if sessions.size > 1 %>
+      <form method="post" action="/account/sessions" data-account-page-part="submit">
+        <%== csrf_tag("/account/sessions", "DELETE") %>
+        <input type="hidden" name="_method" value="delete">
+        <%== render("components/button", locals: {label: t("account.sessions.end_others"), variant: "outline", type: "submit"}) %>
+      </form>
+    <% end %>
+  </section>
+
+  <section data-account-page-part="section" aria-labelledby="account-two-factor-title">
+    <h2 id="account-two-factor-title"><%= t("account.two_factor.title") %></h2>
+    <p data-account-page-part="note"><%= t("account.two_factor.note", date: format_time(user.totp_enabled_at), count: codes_left) %></p>
+    <div data-account-page-part="submit">
+      <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="recovery-codes-dialog"><%= t("account.two_factor.regenerate") %></button>
+    </div>
+    <% error = errors[:recovery_password].first %>
+    <% reopen = error || errors[:recovery_code].any? %>
+    <% body = capture_erb do %>
+      <p><%= t("account.two_factor.dialog_body") %></p>
+      <form id="recovery-codes-form" method="post" action="/account/recovery_codes" data-account-page-part="dialog-form">
+        <%== csrf_tag("/account/recovery_codes") %>
+        <input type="text" name="username" autocomplete="username" value="<%= user.email_address %>" hidden>
+        <% control = capture_erb do %>
+          <input data-component="input" id="recovery-current-password" name="current_password" type="password" required maxlength="72" autocomplete="current-password"<% if error %> aria-invalid="true" aria-describedby="recovery-current-password-error"<% end %>>
+        <% end %>
+        <%== render("components/field", locals: {label: t("account.show.current_password"), id: "recovery-current-password", body: control, error:}) %>
+        <% code_error = errors[:recovery_code].first %>
+        <% control = capture_erb do %>
+          <input data-component="input" data-mono="true" id="recovery-code" name="code" type="text" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"<% if code_error %> aria-invalid="true" aria-describedby="recovery-code-error"<% end %>>
+        <% end %>
+        <%== render("components/field", locals: {label: t("account.two_factor.code"), id: "recovery-code", body: control, error: code_error}) %>
+      </form>
+    <% end %>
+    <% footer = capture_erb do %>
+      <button type="submit" form="recovery-codes-form" data-component="button" data-variant="outline"><%= t("account.two_factor.regenerate_confirm") %></button>
+    <% end %>
+    <%== render("components/dialog", locals: {id: "recovery-codes-dialog", title: t("account.two_factor.dialog_title"), body:, footer:, close_label: t("account.two_factor.cancel"), open: (:modal if reopen)}) %>
   </section>
 </div>

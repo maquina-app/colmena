@@ -15,6 +15,7 @@ class SensitiveColumnsTest < ColmenaTest
   EXEMPT = {
     "users.password_digest" => "bcrypt hash, not reversible",
     "sessions.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
+    "sessions.password_change_failures" => "a count of wrong current passwords, never the password",
     "invitations.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
     "api_tokens.token_digest" => "HMAC-SHA256 digest of the token, not reversible",
     "password_resets.token_digest" => "HMAC-SHA256 digest of the token, not reversible",

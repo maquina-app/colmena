@@ -12,11 +12,19 @@ class Session < ActiveRecord::Base
   PREFIX = "col_ses"
   UNVERIFIED_LIFETIME = 10.minutes
   MAX_LIFETIME = 30.days
+  # Wrong current passwords on /account before this session is signed out.
+  PASSWORD_CHANGE_TRIES = 5
+  # The account page's "device" column, read from the user agent: the first match of each list.
+  BROWSERS = [["Edg/", "Edge"], ["OPR/", "Opera"], ["Firefox/", "Firefox"], ["Chrome/", "Chrome"], ["Safari/", "Safari"]].freeze
+  PLATFORMS = [["iPhone", "iPhone"], ["iPad", "iPad"], ["Android", "Android"], ["Mac OS X", "macOS"], ["Windows", "Windows"], ["CrOS", "ChromeOS"], ["Linux", "Linux"]].freeze
   TOUCH_INTERVAL = 60.seconds
   MAX_SECOND_FACTOR_ATTEMPTS = 5
   USER_AGENT_LIMIT = 512
 
   belongs_to :user
+
+  # Signed in all the way (past the code step): the account page lists only these.
+  scope :signed_in, -> { where.not(verified_at: nil) }
 
   encrypts :ip
   encrypts :user_agent
@@ -64,6 +72,27 @@ class Session < ActiveRecord::Base
 
     update_column(:last_seen_at, now)
     user.update_column(:last_seen_at, now)
+  end
+
+  # A wrong current password (or authenticator code) on /account, counted on the database's value
+  # (rule 18). Only the PASSWORD_CHANGE_TRIES-th records password.change_session_ended, so racing
+  # requests alert once; the route then signs this session out, so a stolen cookie can't keep
+  # guessing. A successful change starts the count again (clear_wrong_current_passwords!).
+  def register_wrong_current_password!
+    count = count_up!(:password_change_failures)
+    return unless count == PASSWORD_CHANGE_TRIES
+
+    AuditEvent.record!(actor: nil, action: "password.change_session_ended", subject: user, data: {count:})
+  end
+
+  def password_change_tries_used_up? = password_change_failures >= PASSWORD_CHANGE_TRIES
+
+  def clear_wrong_current_passwords! = update_column(:password_change_failures, 0)
+
+  # "Firefox · macOS", or nil for a user agent neither list knows.
+  def device
+    agent = user_agent.to_s
+    [BROWSERS, PLATFORMS].filter_map { |list| list.find { |marker, _| agent.include?(marker) }&.last }.join(" · ").presence
   end
 
   # A wrong code on this session: counts against it and the user. The 5th deletes the session

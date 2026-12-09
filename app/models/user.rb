@@ -46,8 +46,9 @@ class User < ActiveRecord::Base
   # The setup token as typed on /setup (never stored), so the form can show its error.
   attr_accessor :setup_token
 
-  # Never stored: only so change_password! can put its error on the current-password field.
-  attr_reader :current_password
+  # Never stored: only so change_password! and regenerate_recovery_codes! can put their errors on
+  # their own current-password fields.
+  attr_reader :current_password, :recovery_password, :recovery_code
 
   # A removed user keeps no name, and its rewritten email may repeat.
   validates :name, presence: true, length: {maximum: 80}, unless: :deactivated?
@@ -180,23 +181,46 @@ class User < ActiveRecord::Base
     end
   end
 
-  # PATCH /account/password. A new password that is invalid only adds its errors (the current one
-  # isn't checked, so nothing counts as a failed sign-in). A wrong current password adds
-  # errors[:current_password] and counts as a failed sign-in. Otherwise saves the password, ends
-  # every other session (keep is the one making the change), deletes any reset link and records
-  # password.changed. The failure counters and the second factor stay as they were. True on success.
-  def change_password!(current:, password:, password_confirmation:, keep:)
-    current_ok = authenticate_password(current.to_s)
-    return false unless assign_new_password(password, password_confirmation)
-
-    unless current_ok
-      errors.add(:current_password, :wrong_password)
-      register_failed_sign_in!
-      return false
+  # POST /account/recovery_codes. Replaces the recovery codes with new ones behind the current
+  # password and a code from the authenticator: new codes get past the code step for good (rule
+  # 17), so a stolen cookie plus the password must not be enough to mint them. A wrong one counts
+  # against keep, as on the password change; the code is tried only after a right password. The
+  # new plaintext codes, shown once; nil with errors[:recovery_password] or errors[:recovery_code].
+  def regenerate_recovery_codes!(current:, code:, keep:)
+    if !authenticate_password(current.to_s)
+      errors.add(:recovery_password, :wrong_password)
+    elsif !verify_totp(code)
+      errors.add(:recovery_code, :wrong_code)
+    end
+    if errors.any?
+      keep.register_wrong_current_password!
+      return
     end
 
     transaction do
+      keep.clear_wrong_current_passwords!
+      RecoveryCode.generate_for!(self).tap { AuditEvent.record!(actor: self, action: "two_factor.recovery_codes_regenerated", subject: nil) }
+    end
+  end
+
+  # PATCH /account/password. Adds every error at once: a wrong current password and whatever is
+  # wrong with the new one. A wrong current password counts against keep (the session making the
+  # change, Session#register_wrong_current_password!), not as a failed sign-in: the person is
+  # already signed in, and their own typo shouldn't raise the sign-in alarm. Otherwise saves the
+  # password, ends every other session, deletes any reset link and records password.changed. The
+  # failure counters and the second factor stay as they were (rule 45). True on success.
+  def change_password!(current:, password:, password_confirmation:, keep:)
+    current_ok = authenticate_password(current.to_s)
+    new_ok = assign_new_password(password, password_confirmation)
+    unless current_ok
+      errors.add(:current_password, :wrong_password)
+      keep.register_wrong_current_password!
+    end
+    return false unless current_ok && new_ok
+
+    transaction do
       save!
+      keep.clear_wrong_current_passwords!
       sessions.where.not(id: keep.id).delete_all
       PasswordReset.where(user: self).delete_all
       AuditEvent.record!(actor: self, action: "password.changed", subject: nil)

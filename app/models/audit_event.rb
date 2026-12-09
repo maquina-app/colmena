@@ -9,9 +9,11 @@ class AuditEvent < ActiveRecord::Base
     sign_in.locked
     two_factor.enabled
     two_factor.recovery_code_used
+    two_factor.recovery_codes_regenerated
     password.changed
     password.reset_issued
     password.reset
+    password.change_session_ended
     invitation.created
     invitation.revoked
     invitation.accepted
@@ -67,7 +69,7 @@ class AuditEvent < ActiveRecord::Base
   # What went wrong: shown in chile. A revocation or a removal is a choice someone made, not a
   # failure, so it reads like every other entry.
   FAILURES = %w[
-    sign_in.failures sign_in.locked
+    sign_in.failures sign_in.locked password.change_session_ended
     package.acknowledgement_refused package.decline_refused package.activation_refused package.binding_refused
   ].freeze
   # What needs a person to act: shown in rosa.

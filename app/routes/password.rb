@@ -73,10 +73,13 @@ class App
   private
 
   # Email is offered only when the server can send it and links can be built from the public URL.
-  def password_email?(mailer, public_url) = mailer.configured? && public_url.present?
+  def password_email?(mailer = env.fetch("colmena.mailer") { Colmena::Mailer.default }, public_url = Setting.current&.public_url)
+    mailer.configured? && public_url.present?
+  end
 
+  # With email, the page offers a new link; without it, it says who can make one.
   def password_reset_gone
     response.status = 404
-    view "password/gone", layout: "layouts/auth"
+    view "password/gone", locals: {email: password_email?}, layout: "layouts/auth"
   end
 end
