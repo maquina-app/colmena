@@ -41,7 +41,7 @@
   <% end %>
   <%== render("components/field", locals: {label: t("setup.password"), id: "password", body: password, hint: (t("setup.password_hint") unless password_error), error: password_error}) %>
 
-  <div data-auth-part="grid">
+  <div data-auth-part="grid" data-variant="zone">
     <% locale = capture_erb do %>
       <select data-component="select" required id="locale" name="locale"<% if focus == :locale %> autofocus<% end %><% if locale_error %> aria-invalid="true" aria-describedby="locale-error"<% end %>>
         <% User::LOCALES.each do |code| %>

@@ -22,11 +22,12 @@ class TwoFactorRouteTest < RouteTest
     refute_includes last_response.body, "<?xml"
     assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
     secret = Session.sole.totp_secret
-    assert_includes last_response.body, %(value="#{secret}")
+    assert_includes last_response.body, %(data-clipboard-text-value="#{secret}")
+    assert_includes last_response.body, %(value="#{secret.scan(/.{4}/).join(" ")}"), "shown in groups of 4, copied whole"
     assert_nil @user.reload.totp_secret, "the user keeps a secret only once it is confirmed"
 
     get "/two_factor/new"
-    assert_includes last_response.body, %(value="#{secret}")
+    assert_includes last_response.body, %(data-clipboard-text-value="#{secret}")
   end
 
   test "leaving enrollment halfway comes back to the same qr, not a new sign-in" do
@@ -38,7 +39,7 @@ class TwoFactorRouteTest < RouteTest
     get "/session/new"
     assert_equal "/two_factor/new", URI(last_response.location).path
     follow_redirect!
-    assert_includes last_response.body, %(value="#{secret}")
+    assert_includes last_response.body, %(data-clipboard-text-value="#{secret}")
     assert_includes last_response.body, "Entraste como #{@user.email_address}."
   end
 

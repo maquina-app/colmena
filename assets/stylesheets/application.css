@@ -407,6 +407,8 @@
   [data-auth-part="form"] { display: flex; flex-direction: column; gap: 18px; }
   [data-auth-part="form"] [data-component="field"] { margin-top: 0; }
   [data-auth-part="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+  /* Language and time zone: the zone's "America/Mexico City · UTC−06:00" needs the room. */
+  [data-auth-part="grid"][data-variant="zone"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   [data-auth-part="submit"] { margin-top: 10px; }
   [data-auth-part="submit"] [data-component="button"] { width: 100%; }
   [data-auth-part="https"] { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 24px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; line-height: 18px; }
@@ -431,7 +433,7 @@
   [data-auth-part="key"] > label { color: var(--muted-foreground); }
   /* The input never shrinks below the 32-character key: a long Copy label wraps under it instead of clipping it. */
   [data-auth-part="key-row"] { display: flex; flex-wrap: wrap; gap: 8px; }
-  [data-auth-part="key-row"] [data-component="input"] { flex: 1 0 calc(32ch + 22px); }
+  [data-auth-part="key-row"] [data-component="input"] { flex: 1 0 calc(39ch + 22px); }
 
   /* Recovery codes: a two-column mono list in a bordered container. */
   [data-auth-part="codes"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin: 0 0 24px; padding: 16px 20px; list-style: none; font-family: var(--font-mono); font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); }
@@ -451,7 +453,7 @@
   [data-component="button"][aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
   @media (max-width: 480px) {
-    [data-auth-part="grid"] { grid-template-columns: 1fr; }
+    [data-auth-part="grid"], [data-auth-part="grid"][data-variant="zone"] { grid-template-columns: 1fr; }
   }
 
   /* Visibility by width: after the button rules so they win at equal specificity. */
@@ -719,6 +721,15 @@
     [data-account-page-part="page"] [data-component="input"],
     [data-account-page-part="page"] [data-component="select"] { height: 44px; }
     [data-account-page-part="page"] [data-component="button"] { min-height: 44px; }
+    /* Sign-in, setup and enrollment on a phone: 44px fields and buttons, and the small text links
+       reach 44px tall without moving the text around them. */
+    [data-layout-part="auth"] [data-component="input"]:not([data-otp-target]),
+    [data-layout-part="auth"] [data-component="select"] { height: 44px; }
+    [data-layout-part="auth"] [data-component="button"] { min-height: 44px; }
+    [data-auth-part="forgot"] a,
+    [data-auth-part="note"] a,
+    [data-auth-part="leave"] button,
+    [data-layout-part="made-by"] a { display: inline-block; padding-block: 13px; margin-block: -13px; }
     [data-component="row_list"][data-stack] [data-team-part="empty-cell"] { display: none; }
   }
 }
