@@ -4,6 +4,9 @@ es:
       approval: "%{agent} espera una decisión: quiere usar %{tool}"
       input: "%{agent} tiene una pregunta"
     trigger_failed: "El disparador `%{name}` falló %{failures} veces seguidas"
+    run_failed:
+      failed: "Una ejecución de `%{name}` falló (%{run})"
+      interrupted: "Una ejecución de `%{name}` se interrumpió (%{run})"
     delivery_failed: "Los últimos %{failures} envíos de archivos del disparador `%{name}` fallaron"
     mcp_expired: "Venció la sesión del servidor MCP `%{name}`: los agentes no pueden usarlo hasta que alguien vuelva a entrar"
     reminder: "Recordatorio: %{text}"
@@ -21,7 +24,7 @@ es:
       test_failed: "No se pudo enviar a: %{channels}"
       nothing_enabled: "Activa al menos un canal para enviar un aviso de prueba."
     page:
-      intro: "Dónde avisa Colmena al equipo que una ejecución necesita a alguien. Los mensajes llevan a la Bandeja y nunca incluyen argumentos ni secretos."
+      intro: "Dónde avisa Colmena al equipo que una ejecución necesita a alguien o que algo dejó de funcionar. Los mensajes llevan a la página que lo muestra y nunca incluyen argumentos ni secretos."
       email: "Correo, por el servidor SMTP configurado"
       smtp_missing: "Configura COLMENA_SMTP_URL en el servidor"
       webhook:
@@ -32,6 +35,8 @@ es:
         teams: "https://…webhook.office.com/…"
       replace: "Reemplazar"
       remove: "Quitar"
+      failures: "Avisar también cuando una ejecución falla"
+      failures_hint: "Con un enlace a la ejecución, sin su error ni sus datos. Una vez por agente: no vuelve a avisar de ese agente hasta que una ejecución suya termine bien."
       reminder: "Recordar si nadie decide en"
       reminders:
         minutes_30: "30 minutos"
@@ -48,3 +53,4 @@ es:
         slack_webhook_url: "webhook de Slack"
         teams_webhook_url: "webhook de Teams"
         reminder_minutes: "recordatorio"
+        notify_failures: "avisos de fallas"

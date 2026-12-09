@@ -19,4 +19,31 @@ module NavigationHelper
   end
 
   def current_path?(path) = request.path.start_with?(path)
+
+  # What a top-bar entry other than Bandeja (its count streams) says needs looking at, as
+  # [shown count, tone, spoken label], once a request: versions the person could approve after
+  # Agentes (:attention, a person is needed), runs that failed since they last opened Ejecuciones
+  # (:destructive, "99+" past User::UNSEEN_FAILURES_SHOWN). Nil when there's nothing. Unlike
+  # Bandeja's, these don't stream: they change on the next page.
+  def nav_signal(key)
+    @nav_signals ||= nav_signals
+    @nav_signals[key]
+  end
+
+  private
+
+  def nav_signals
+    user = current_user
+    return {} unless user
+
+    signals = {}
+    if (count = user.unseen_failures_count).positive?
+      shown = (count > User::UNSEEN_FAILURES_SHOWN) ? "#{User::UNSEEN_FAILURES_SHOWN}+" : count
+      signals["runs"] = [shown, :destructive, t("layout.failures_count", count: shown)]
+    end
+    if can?(:manage_packages) && (count = PackageVersion.approvable_count(user)).positive?
+      signals["agents"] = [count, :attention, t("layout.approvals_count", count:)]
+    end
+    signals
+  end
 end

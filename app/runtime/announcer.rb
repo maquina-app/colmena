@@ -11,7 +11,9 @@ module Runtime
   # hold is reminded once. A {trigger_failing:} (Run#finish!, a trigger's third failure in a row)
   # an {mcp_expired:} (McpConnection#expire!, an OAuth sign-in the server refused to refresh)
   # and a {delivery_failing:} (OutputDelivery, a trigger's third failed delivery in a row) are
-  # announced once. Errors are logged per iteration and the loops go on.
+  # announced once; a {run_failed:} (Run#finish!) goes to NotificationSetting#announce_run_failed,
+  # which decides whether it is sent. Errors are logged per iteration and the loops
+  # go on.
   class Announcer
     EVERY = 60
 
@@ -25,11 +27,13 @@ module Runtime
       notifier: ->(run, reminder:) { NotificationSetting.current.announce(run, reminder:) },
       trigger_notifier: ->(trigger) { NotificationSetting.current.announce_trigger(trigger) },
       mcp_notifier: ->(connection) { NotificationSetting.current.announce_mcp_expired(connection) },
-      delivery_notifier: ->(trigger) { NotificationSetting.current.announce_delivery_failing(trigger) })
+      delivery_notifier: ->(trigger) { NotificationSetting.current.announce_delivery_failing(trigger) },
+      failure_notifier: ->(run) { NotificationSetting.current.announce_run_failed(run) })
       @every = every
       @trigger_notifier = trigger_notifier
       @mcp_notifier = mcp_notifier
       @delivery_notifier = delivery_notifier
+      @failure_notifier = failure_notifier
       @broadcaster = broadcaster
       @log = log
       @notifier = notifier
@@ -67,6 +71,14 @@ module Runtime
       true
     end
 
+    # Hands a run that failed or was interrupted to the failure notifier, which sends it only when
+    # Avisos asks and it starts its agent's failing streak (Run#announce_failure?). True when handed.
+    def run_failed(run_id)
+      run = Run.where(status: Run::FAILURES).includes(:package, :trigger).find_by(id: run_id) or return false
+      @failure_notifier.call(run)
+      true
+    end
+
     # Announces an MCP server whose OAuth sign-in expired, while it still is. True when announced.
     def mcp_expired(connection_id)
       connection = McpConnection.where.not(expired_at: nil).find_by(id: connection_id) or return false
@@ -95,6 +107,7 @@ module Runtime
       trigger_failing(message[:trigger_failing]) if message[:trigger_failing]
       mcp_expired(message[:mcp_expired]) if message[:mcp_expired]
       delivery_failing(message[:delivery_failing]) if message[:delivery_failing]
+      run_failed(message[:run_failed]) if message[:run_failed]
     rescue => error
       @log.error("notify.failed", error_class: error.class.name)
     end

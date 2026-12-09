@@ -8,7 +8,12 @@ App.hash_branch("runs") do |r|
   authorize! :read
 
   # GET /runs?status=&agent=&source=&before=<id>: newest first, Run::PER_PAGE a page.
-  r.get(true) { runs_index(r.params) }
+  # GET /runs also clears the top bar's failure count: the person has seen the list. Not on Turbo's
+  # hover prefetch (X-Sec-Purpose), which would clear it before anyone looked.
+  r.get(true) do
+    current_user.saw_runs! unless r.env["HTTP_X_SEC_PURPOSE"] == "prefetch"
+    runs_index(r.params)
+  end
 
   # GET /runs/events: one <turbo-stream action="refresh"> per "runs" publish, at most every 2 s.
   r.get("events") { runs_refresh_events }

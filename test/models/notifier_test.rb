@@ -117,6 +117,22 @@ class NotifierTest < ColmenaTest
     assert_includes @log.string, "trigger_id=#{trigger.id}"
   end
 
+  test "a failed run is announced with a link to it, never its error" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    run.update_columns(status: "failed", finished_at: Time.current)
+    mails = []
+    row = setting(slack_webhook_url: "#{@http.url}/slack", email_enabled: true)
+    send = -> { row.announce_run_failed(run, http: Colmena::Webhook.new(public_only: false), mailer: Colmena::Mailer.new(delivery: Delivery.new(mails)), log: Colmena::Log.new(@log)) }
+    send.call
+    assert_empty @http.requests, "off unless Avisos asks"
+    row.update_column(:notify_failures, true)
+    send.call
+
+    assert_equal "Una ejecución de `support-triage` falló (run_#{run.id})\nhttps://colmena.example.com/runs/#{run.id}", JSON.parse(@http.requests.sole.body)["text"]
+    assert_equal 3, mails.size
+    assert_equal "A run of `support-triage` was interrupted (run_1)", I18n.with_locale(:en) { I18n.t("notifications.run_failed.interrupted", name: "support-triage", run: "run_1") }
+  end
+
   test "failing output deliveries are announced with a link to the trigger" do
     trigger = triggers(:daily_refunds)
     mails = []

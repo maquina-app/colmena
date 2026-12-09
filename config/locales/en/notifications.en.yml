@@ -4,6 +4,9 @@ en:
       approval: "%{agent} is waiting for a decision: it wants to use %{tool}"
       input: "%{agent} has a question"
     trigger_failed: "The trigger `%{name}` failed %{failures} times in a row"
+    run_failed:
+      failed: "A run of `%{name}` failed (%{run})"
+      interrupted: "A run of `%{name}` was interrupted (%{run})"
     delivery_failed: "The last %{failures} deliveries of the trigger `%{name}` failed"
     mcp_expired: "The sign-in for the MCP server `%{name}` expired: agents can't use it until someone signs in again"
     reminder: "Reminder: %{text}"
@@ -21,7 +24,7 @@ en:
       test_failed: "Couldn't send to: %{channels}"
       nothing_enabled: "Turn on at least one channel to send a test."
     page:
-      intro: "Where Colmena tells the team a run needs a person. Messages link to the Inbox and never include tool arguments or secrets."
+      intro: "Where Colmena tells the team a run needs a person or something stopped working. Messages link to the page that shows it and never include tool arguments or secrets."
       email: "Email, through the configured SMTP server"
       smtp_missing: "Set COLMENA_SMTP_URL on the server"
       webhook:
@@ -32,6 +35,8 @@ en:
         teams: "https://…webhook.office.com/…"
       replace: "Replace"
       remove: "Remove"
+      failures: "Also tell the team when a run fails"
+      failures_hint: "With a link to the run, never its error or data. Once per agent: that agent isn't announced again until one of its runs finishes cleanly."
       reminder: "Remind again if nobody decides within"
       reminders:
         minutes_30: "30 minutes"
@@ -48,3 +53,4 @@ en:
         slack_webhook_url: "Slack webhook"
         teams_webhook_url: "Teams webhook"
         reminder_minutes: "reminder"
+        notify_failures: "failure notices"

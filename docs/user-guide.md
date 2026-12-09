@@ -190,7 +190,9 @@ When an agent calls a tool that needs a person, its run waits in the **Inbox** w
 
 If someone else decided first, you see who. A run waits with no expiry until someone decides, it is cancelled, or its worker restarts.
 
-**Notifications** (Team → Notifications, owner): email to everyone who can decide (needs `COLMENA_SMTP_URL` on the server), a Slack webhook and a Microsoft Teams webhook (https, public addresses), and an optional reminder after 30 minutes or 2 hours. Messages name the agent and the tool and link to the Inbox; they never include the call's arguments or secrets. "Send test" tries each channel. The team is also notified when an MCP sign-in expires and when a trigger fails three times in a row.
+**Notifications** (Team → Notifications, owner): email to everyone who can decide (needs `COLMENA_SMTP_URL` on the server), a Slack webhook and a Microsoft Teams webhook (https, public addresses), and an optional reminder after 30 minutes or 2 hours. Messages name the agent and the tool and link to the Inbox; they never include the call's arguments or secrets. "Send test" tries each channel. The team is also notified when an MCP sign-in expires and when a trigger fails three times in a row. Turn on "Also tell the team when a run fails" to hear about every failed or interrupted run too: the message names the agent and the run and links to it, never its error or data. It comes once per agent: an agent that keeps failing isn't announced again until one of its runs finishes cleanly.
+
+The top bar also keeps count. After **Agents**, a rosa number counts the versions you could approve now: only each agent's newest upload, so an older one a newer upload replaced stops counting. After **Runs**, a red number counts the runs that failed since you last opened Runs; opening the list clears it.
 
 ## Triggers
 

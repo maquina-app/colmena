@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000040) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000042) do
   create_table "agent_memories", force: :cascade do |t|
     t.integer "package_id", null: false
     t.string "key", limit: 64, null: false
@@ -186,6 +186,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000040) do
     t.integer "updated_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "notify_failures", default: false, null: false
     t.check_constraint "id = 1", name: "notification_settings_single_row"
   end
 
@@ -485,6 +486,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000040) do
     t.datetime "updated_at", null: false
     t.integer "second_factor_failures", default: 0, null: false
     t.datetime "second_factor_locked_until"
+    t.datetime "runs_seen_at"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true, where: "deactivated_at IS NULL"
     t.index ["role"], name: "index_users_on_role_owner", unique: true, where: "role = 'owner'"
   end

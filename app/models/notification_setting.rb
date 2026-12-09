@@ -14,7 +14,7 @@ require_relative "../../lib/colmena/webhook"
 class NotificationSetting < ActiveRecord::Base
   CHANNELS = %w[slack teams].freeze
   REMINDERS = [30, 120].freeze
-  EDITABLE = %w[email_enabled slack_webhook_url teams_webhook_url reminder_minutes].freeze
+  EDITABLE = %w[email_enabled slack_webhook_url teams_webhook_url reminder_minutes notify_failures].freeze
   MAX_URL = 2048
   HIDDEN = /[\p{Cc}\p{Cf}]/
   # The package names its tools: nothing but a plain name reaches Slack, Teams or an email
@@ -56,6 +56,7 @@ class NotificationSetting < ActiveRecord::Base
     self.mailer = mailer
     params = params.to_h
     self.email_enabled = params["email_enabled"] == "1" if params.key?("email_enabled")
+    self.notify_failures = params["notify_failures"] == "1" if params.key?("notify_failures")
     self.reminder_minutes = params["reminder_minutes"].presence&.then { it.to_s.match?(/\A\d+\z/) ? it.to_i : -1 }
     CHANNELS.each do |channel|
       url = params["#{channel}_webhook_url"].to_s.strip
@@ -112,6 +113,25 @@ class NotificationSetting < ActiveRecord::Base
     enabled_channels.reject do |channel|
       status = deliver(channel, link, http:, mailer:, &text)
       log_delivery(log, channel, status, trigger_id: trigger.id)
+    end
+  end
+
+  # Tells the team `run` failed or was interrupted, when notify_failures is on and Run#announce_failure?
+  # agrees, on the same channels as a hold, with a link to the run. Names the agent and the run,
+  # never its error, input or output. Answers the channels that failed.
+  def announce_run_failed(run, http: Colmena::Webhook.new, mailer: Colmena::Mailer.default, log: Colmena::Log.new)
+    return [] unless notify_failures? && run.announce_failure?
+
+    base = Setting.current&.public_url
+    if base.blank?
+      log.info("notify.skipped", reason: "no_public_url", run_id: run.id)
+      return []
+    end
+
+    link = "#{base.delete_suffix("/")}/runs/#{run.id}"
+    enabled_channels.reject do |channel|
+      status = deliver(channel, link, http:, mailer:) { I18n.t("notifications.run_failed.#{run.status}", name: run.package.name, run: run.label) }
+      log_delivery(log, channel, status, run_id: run.id)
     end
   end
 

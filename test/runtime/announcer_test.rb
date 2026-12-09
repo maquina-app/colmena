@@ -50,6 +50,19 @@ class AnnouncerTest < ColmenaTest
     assert_equal [triggers(:daily_refunds).id], announced
   end
 
+  test "a failed run goes to the failure notifier" do
+    announced = []
+    announcer = Runtime::Announcer.new(failure_notifier: ->(run) { announced << run.id })
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    run.update_columns(status: "failed", finished_at: Time.current)
+
+    assert announcer.run_failed(run.id)
+    refute announcer.run_failed(0)
+    run.update_column(:status, "done")
+    refute announcer.run_failed(run.id)
+    assert_equal [run.id], announced
+  end
+
   test "a trigger whose deliveries keep failing is announced" do
     announced = []
     broadcaster = Colmena::Broadcaster.new

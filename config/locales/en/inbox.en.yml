@@ -80,6 +80,12 @@ en:
   layout:
     nav:
       inbox: "Inbox"
+    failures_count:
+      one: "1 run failed since your last visit"
+      other: "%{count} runs failed since your last visit"
+    approvals_count:
+      one: "1 version waits for your approval"
+      other: "%{count} versions wait for your approval"
     inbox_count:
       one: "1 waiting for you"
       other: "%{count} waiting for you"

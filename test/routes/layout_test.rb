@@ -102,4 +102,67 @@ class LayoutTest < RouteTest
     get "/runs"
     assert_includes last_response.body, %(<turbo-stream-source id="inbox-count-source" src="/inbox/count" data-turbo-permanent></turbo-stream-source>)
   end
+
+  test "Agentes counts the versions the signed-in person could approve, in rosa; nobody else sees it" do
+    signal = %(<span data-layout-part="count" class="text-attention"><span aria-hidden="true">1</span><span class="sr-only">1 versión espera tu aprobación</span></span>)
+    sign_in_as users(:owner)
+    get "/runs"
+    assert_match %r{/agents" aria-current="false">Agentes\s*#{Regexp.escape(signal)}\s*</a>}, last_response.body
+
+    sign_in_as users(:maintainer) # uploaded 1.5.0: it waits for someone else
+    get "/runs"
+    refute_includes last_response.body, "espera tu aprobación"
+    sign_in_as users(:operator)
+    get "/runs"
+    refute_includes last_response.body, "espera tu aprobación"
+
+    newer = package_versions(:triage_150).dup.tap { it.update!(version: "1.6.0", digest: "f" * 64, created_at: 1.minute.from_now, uploaded_by: users(:maintainer)) }
+    sign_in_as users(:owner)
+    get "/runs"
+    assert_includes last_response.body, "1 versión espera tu aprobación", "1.6.0 replaces 1.5.0: one ask, not two"
+
+    newer.decline!(by: users(:owner))
+    get "/runs"
+    refute_includes last_response.body, "espera tu aprobación", "a declined version waits for nobody, and 1.5.0 was replaced"
+  end
+
+  test "Ejecuciones counts the runs that failed since the person last opened it, in chile, and opening it clears it" do
+    viewer = users(:viewer)
+    viewer.update_column(:runs_seen_at, 1.hour.ago)
+    2.times do |i|
+      run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+      run.update_columns(status: %w[failed interrupted][i], finished_at: Time.current)
+    end
+    done = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    done.update_columns(status: "done", finished_at: Time.current)
+
+    sign_in_as viewer
+    get "/agents"
+    signal = %(<span data-layout-part="count" class="text-destructive"><span aria-hidden="true">2</span><span class="sr-only">2 runs failed since your last visit</span></span>)
+    assert_match %r{/runs" aria-current="false">Runs\s*#{Regexp.escape(signal)}\s*</a>}, last_response.body
+
+    get "/runs", {}, {"HTTP_X_SEC_PURPOSE" => "prefetch"}
+    get "/agents"
+    assert_includes last_response.body, "2 runs failed since your last visit", "Turbo's hover prefetch isn't a visit"
+
+    get "/runs"
+    refute_includes last_response.body, "since your last visit", "the list itself shows them"
+    get "/agents"
+    refute_includes last_response.body, "since your last visit"
+
+    seen = viewer.reload.runs_seen_at
+    get "/runs"
+    assert_equal seen, viewer.reload.runs_seen_at, "nothing unseen, nothing written"
+  end
+
+  test "past 99 unseen failures Ejecuciones says 99+" do
+    viewer = users(:viewer)
+    viewer.update_column(:runs_seen_at, 1.hour.ago)
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    rows = 100.times.map { run.attributes.except("id").merge("status" => "failed", "finished_at" => Time.current) }
+    Run.insert_all!(rows)
+    sign_in_as viewer
+    get "/agents"
+    assert_includes last_response.body, %(<span aria-hidden="true">99+</span><span class="sr-only">99+ runs failed since your last visit</span>)
+  end
 end

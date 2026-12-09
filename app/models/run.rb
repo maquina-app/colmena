@@ -16,6 +16,8 @@ class Run < ActiveRecord::Base
   # A worker holds these: a worker death interrupts them.
   IN_WORKER = %w[running cancelling suspended].freeze
   FINISHED = %w[done failed interrupted cancelled].freeze
+  # The finished statuses that count as a failure: the top bar's count, Avisos, a trigger's streak.
+  FAILURES = %w[failed interrupted].freeze
   CANCELLABLE = %w[queued running suspended].freeze
   RETRYABLE = %w[failed interrupted cancelled].freeze
   CANCEL_REASONS = %w[user timeout max_cost].freeze
@@ -69,7 +71,7 @@ class Run < ActiveRecord::Base
 
   scope :newest_first, -> { order(id: :desc) }
   # Failed and interrupted runs in the lede's window (SUMMARY_DAYS), newest first: home lists them.
-  scope :recent_failures, ->(now: Time.current) { where(status: %w[failed interrupted], created_at: (now - SUMMARY_DAYS.days)..).newest_first }
+  scope :recent_failures, ->(now: Time.current) { where(status: FAILURES, created_at: (now - SUMMARY_DAYS.days)..).newest_first }
   # The Inbox queue: held runs, newest hold first.
   scope :waiting, -> { where(status: "suspended").order(held_at: :desc, id: :desc) }
 
@@ -161,6 +163,18 @@ class Run < ActiveRecord::Base
 
   # "run_42".
   def label = "run_#{id}"
+
+  # Whether Avisos announces this failed run: the first of its agent's failing streak (no run of
+  # the agent failed since its last done run; runs finished together, as a dead worker's are, go by
+  # id), and not one its trigger's own FAILING_AT announcement already covers. So an agent that
+  # keeps failing says so once until a run of it finishes done.
+  def announce_failure?
+    return false if trigger && trigger.consecutive_failures >= Trigger::FAILING_AT
+
+    since = Run.where(package_id:, status: "done").where(finished_at: ..finished_at).maximum(:finished_at)
+    earlier = Run.where(package_id:, status: FAILURES).where("finished_at < :at OR (finished_at = :at AND id < :id)", at: finished_at, id:)
+    !(since ? earlier.where("finished_at > ?", since) : earlier).exists?
+  end
 
   def finished? = FINISHED.include?(status)
 
@@ -317,6 +331,7 @@ class Run < ActiveRecord::Base
     broadcaster.publish("runs", {run_id: id})
     broadcaster.publish("inbox", {finished: id})
     count_for_trigger(status, broadcaster:) if trigger_id
+    broadcaster.publish("notifications", {run_failed: id}) if FAILURES.include?(status)
     broadcaster.publish("deliveries", {run_id: id}) if finished == :delivering
     true
   end
@@ -357,7 +372,7 @@ class Run < ActiveRecord::Base
   # A trigger's failure streak: failed and interrupted add one (decided on the database's value,
   # so the threshold is announced once), done resets it, cancelled leaves it.
   def count_for_trigger(status, broadcaster:)
-    if %w[failed interrupted].include?(status)
+    if FAILURES.include?(status)
       failures = trigger&.count_up!(:consecutive_failures)
       broadcaster.publish("notifications", {trigger_failing: trigger_id}) if failures == Trigger::FAILING_AT
     elsif status == "done"
