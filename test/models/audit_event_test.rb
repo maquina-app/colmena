@@ -70,6 +70,10 @@ class AuditEventTest < ColmenaTest
     assert_equal :note, record.call("user.deactivated")
   end
 
+  test "every action belongs to exactly one audit log area" do
+    assert_equal AuditEvent::ACTIONS.sort, AuditEvent::AREAS.values.flatten.sort
+  end
+
   test "an unknown action raises" do
     assert_raises(ArgumentError) { AuditEvent.record!(actor: nil, action: "user.hacked", subject: nil) }
   end

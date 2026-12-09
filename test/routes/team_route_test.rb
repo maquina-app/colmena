@@ -75,6 +75,28 @@ class TeamRouteTest < RouteTest
     assert_includes last_response.body, "los respaldos de la base de datos no la incluyen"
   end
 
+  test "the audit log filters by area and person, and pages keep the filters" do
+    AuditEvent.record!(actor: users(:owner), action: "trigger.created", subject: nil)
+    AuditEvent.record!(actor: users(:maintainer), action: "trigger.paused", subject: nil)
+    AuditEvent.record!(actor: users(:owner), action: "api_token.revoked", subject: nil)
+    sign_in_as users(:operator)
+
+    get "/team/audit", {"area" => "triggers", "actor" => users(:owner).id.to_s}
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, %(<option value="triggers" selected>Disparadores</option>)
+    assert_includes last_response.body, %(<option value="#{users(:owner).id}" selected>Ana Owner</option>)
+    assert_includes last_response.body, "creó el disparador"
+    refute_includes last_response.body, "pausó el disparador"
+    refute_includes last_response.body, "revocó el token"
+
+    get "/team/audit", {"area" => "connections", "actor" => users(:viewer).id.to_s}
+    assert_includes last_response.body, "Nada con estos filtros"
+
+    get "/team/audit", {"area" => "nope", "actor" => "0"}
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "pausó el disparador"
+  end
+
   test "a maintainer sees their tokens but can't revoke another's" do
     owner_token = ApiToken.issue(user: users(:owner), name: "laptop-ana")
     sign_in_as users(:maintainer)

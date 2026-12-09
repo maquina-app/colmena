@@ -75,11 +75,23 @@ class AuditEvent < ActiveRecord::Base
   # Keys memory.cleared's detail lists before "and N more".
   KEYS_SHOWN = 20
   PER_PAGE = 50
+  # The audit log's "Área" filter: each area is the actions whose prefix it lists.
+  AREAS = {
+    "access" => %w[setup sign_in two_factor password],
+    "people" => %w[invitation user api_token],
+    "agents" => %w[package memory run],
+    "inbox" => %w[decision standing_approval],
+    "connections" => %w[secret provider mcp_server key],
+    "triggers" => %w[trigger],
+    "instance" => %w[settings notifications]
+  }.transform_values { |prefixes| ACTIONS.select { prefixes.include?(it.split(".").first) }.freeze }.freeze
 
   belongs_to :actor, class_name: "User", optional: true
   belongs_to :subject, polymorphic: true, optional: true
 
   validates :action, inclusion: {in: ACTIONS}
+
+  scope :in_area, ->(area) { where(action: AREAS.fetch(area)) }
 
   # Events this person did or that were done to them (their data export).
   scope :involving, ->(user) { where(actor: user).or(where(subject: user)) }

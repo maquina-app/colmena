@@ -79,6 +79,23 @@ en:
         hint: "So you recognize it later, for example where you'll use it."
     audit:
       older: "Older"
+      filtered_title: "Nothing matches these filters"
+      filtered_body: "Pick another area or person."
+      filters:
+        label: "Filter the audit log"
+        area: "Area"
+        any_area: "All areas"
+        actor: "Person"
+        anyone: "Anyone"
+        apply: "Filter"
+      areas:
+        access: "Sign-in"
+        people: "People and tokens"
+        agents: "Agents"
+        inbox: "Inbox"
+        connections: "Connections"
+        triggers: "Triggers"
+        instance: "Instance and notifications"
       empty_title: "Nothing here yet"
       empty_body: "Who changed what shows up here: invitations, roles, tokens and settings."
       remaining:

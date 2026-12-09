@@ -79,6 +79,23 @@ es:
         hint: "Para reconocerlo después, por ejemplo dónde lo usarás."
     audit:
       older: "Anteriores"
+      filtered_title: "Nada con estos filtros"
+      filtered_body: "Elige otra área u otra persona."
+      filters:
+        label: "Filtrar la bitácora"
+        area: "Área"
+        any_area: "Todas las áreas"
+        actor: "Persona"
+        anyone: "Cualquier persona"
+        apply: "Filtrar"
+      areas:
+        access: "Acceso"
+        people: "Personas y tokens"
+        agents: "Agentes"
+        inbox: "Bandeja"
+        connections: "Conexiones"
+        triggers: "Disparadores"
+        instance: "Instancia y avisos"
       empty_title: "Aún no hay movimientos"
       empty_body: "Aquí aparece quién cambió qué: invitaciones, roles, tokens y ajustes."
       remaining:
