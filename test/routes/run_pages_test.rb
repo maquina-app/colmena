@@ -160,6 +160,30 @@ class RunPagesTest < RouteTest
     assert_empty RunEvent.failed_tools([])
   end
 
+  test "a running run shows what it is doing now and how long so far; a held one shows a decider what the call would do" do
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    Run.claim(run.id)
+    run.reload.update_columns(started_at: 3.minutes.ago)
+    owner = users(:owner)
+    {"es" => ["Trabajando…", "3 min hasta ahora"], "en" => ["Working…", "3 min so far"]}.each do |locale, (working, so_far)|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/runs/#{run.id}"
+      body = last_response.body
+      assert_match %r{<div id="run-working">.*data-state="run".*#{working}}m, body, locale
+      assert_includes body, so_far, locale
+      assert_match %r{<dt>[^<]+</dt>\s*<dd>\s*<span data-runs-part="num">—</span>}, body, "no tokens yet reads —, not 0 and 0"
+    end
+
+    held = runs(:held_refund)
+    get "/runs/#{held.id}"
+    assert_includes last_response.body, "Move 1,250.00 MXN to Cafetería La Parroquia.", "the owner decides: the amount and who gets it"
+    refute_match %r{<div id="run-working">\s*<ol}, last_response.body, "a held run's step already says it waits"
+    sign_in_as users(:viewer)
+    get "/runs/#{held.id}"
+    refute_includes last_response.body, "1,250.00", "a viewer never sees the real values"
+  end
+
   test "event partials render each type" do
     run = finished_run
     users(:viewer).update_column(:locale, "en")
@@ -258,7 +282,7 @@ class RunPagesTest < RouteTest
     events = last_response.body.split("\n\n")
     actions = events.map { [it[/action="([^"]+)"/, 1], it[/target="([^"]+)"/, 1]] }
     assert_equal [%w[append run-events]] * 7 + [%w[replace run-status], %w[replace run-actions], %w[replace run-facts],
-      %w[remove run-source], ["refresh", nil]], actions
+      %w[replace run-working], %w[remove run-source], ["refresh", nil]], actions
     refute_includes last_response.body, %(id="run-event-#{started.id}"), "events up to `after` are not repeated"
   end
 

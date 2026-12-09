@@ -14,6 +14,7 @@
         <% end %>
       <% end %>
       <%== render("components/trace", locals: {body: steps, timed: true, id: "run-events"}) %>
+      <%== render("runs/_working", locals: {run:}) %>
       <% if events.empty? && run.finished? %>
         <p data-runs-part="muted"><%= t("runs.show.no_steps_finished") %></p>
       <% end %>

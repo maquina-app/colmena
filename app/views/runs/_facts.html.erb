@@ -2,7 +2,7 @@
 <aside id="run-facts" data-agents-part="aside">
   <h2 data-runs-part="aside-title"><%= t("runs.facts.title") %></h2>
   <% facts = capture_erb do %>
-    <%== render("components/facts/item", locals: {term: t("runs.facts.duration"), value: run_duration(run.duration)}) %>
+    <%== render("components/facts/item", locals: {term: t("runs.facts.duration"), value: run_duration_fact(run)}) %>
     <% model = capture_erb do %>
       <% if run.model %>
         <span data-mono="true"><%= run.model %></span> <span data-runs-part="muted"><%= t("runs.facts.via", provider: provider_name(run.provider)) %></span>
@@ -12,7 +12,7 @@
     <% end %>
     <%== render("components/facts/item", locals: {term: t("runs.facts.model"), body: model}) %>
     <% tokens = capture_erb do %>
-      <span data-runs-part="num"><%= t("runs.facts.tokens_value", input: delimited(run.input_tokens), output: delimited(run.output_tokens)) %></span>
+      <span data-runs-part="num"><%= run.total_tokens.zero? ? t("runs.facts.none") : t("runs.facts.tokens_value", input: delimited(run.input_tokens), output: delimited(run.output_tokens)) %></span>
     <% end %>
     <%== render("components/facts/item", locals: {term: t("runs.facts.tokens"), body: tokens}) %>
     <% cost = capture_erb do %>

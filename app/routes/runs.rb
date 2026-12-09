@@ -73,7 +73,7 @@ end
 
 class App
   # Targets every run frame replaces.
-  RUN_TARGETS = %w[run-status run-actions run-facts].freeze
+  RUN_TARGETS = %w[run-status run-actions run-facts run-working].freeze
   RUNS_REFRESH_EVERY = 2
 
   private

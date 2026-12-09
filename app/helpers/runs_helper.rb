@@ -115,6 +115,13 @@ module RunsHelper
   def delimited(number) = ActiveSupport::NumberHelper.number_to_delimited(number.to_i)
 
   # "42 s", "2 min 14 s", "1 h 3 min"; "—" for nil.
+  # The Duración fact: how long it took, or for a run still going, how long so far.
+  def run_duration_fact(run)
+    return run_duration(run.duration) if run.duration || run.started_at.nil?
+
+    t("runs.facts.so_far", duration: run_duration(Time.current - run.started_at))
+  end
+
   def run_duration(seconds)
     return "—" if seconds.nil?
 
@@ -212,7 +219,9 @@ module RunsHelper
   def run_event_line(event)
     data = event.data
     state = (event.kind == "held" && pending_hold?(event)) ? "wait" : event_state(event.kind, data)
-    [state, *event_words(event.kind, data), {"tool" => data["name"], "held" => data["tool"]}[event.kind].presence]
+    text, sub = event_words(event.kind, data)
+    sub = [held_effect(event), sub].compact.join(". ") if state == "wait"
+    [state, text, sub, {"tool" => data["name"], "held" => data["tool"]}[event.kind].presence]
   end
 
   # "HH:MM:SS" in the viewer's zone.
@@ -237,6 +246,10 @@ module RunsHelper
 
   # The trigger's name, or "(eliminado)" once it is gone (runs.trigger_id nullified).
   def run_trigger_name(run) = run.trigger&.name || t("runs.deleted_trigger")
+
+  # What a waiting hold would do, for someone who decides: "Mover 1,250.00 MXN a Cafetería La
+  # Parroquia". Real values, so nil for everyone else, and for a call with no amount or recipient.
+  def held_effect(event) = can?(:decide) ? effect_title(hold_effect(event)) : nil
 
   # Rosa only while the hold still waits: once decided, it is history.
   def pending_hold?(event) = event.run.suspended? && event.run.pending_hold&.id == event.id

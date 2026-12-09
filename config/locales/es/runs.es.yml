@@ -11,6 +11,10 @@ es:
       rate_limited: "Demasiadas llamadas"
       timeout: "Tiempo agotado"
       interrupted: "El proceso se detuvo"
+    working:
+      queued: "En cola: espera un proceso libre"
+      running: "Trabajando…"
+      cancelling: "Cancelando…"
     partial_failure:
       one: "1 herramienta falló: %{tools}"
       other: "%{count} herramientas fallaron: %{tools}"
@@ -176,6 +180,7 @@ es:
         failed: "Falló"
         dropped: "No se envió"
       none: "—"
+      so_far: "%{duration} hasta ahora"
     events:
       started: "Empezó en la versión %{version}"
       model_call: "Pensó el siguiente paso"

@@ -11,6 +11,10 @@ en:
       rate_limited: "Too many calls"
       timeout: "Timed out"
       interrupted: "The process stopped"
+    working:
+      queued: "Queued: waiting for a free process"
+      running: "Working…"
+      cancelling: "Cancelling…"
     partial_failure:
       one: "1 tool failed: %{tools}"
       other: "%{count} tools failed: %{tools}"
@@ -176,6 +180,7 @@ en:
         failed: "Failed"
         dropped: "Not sent"
       none: "—"
+      so_far: "%{duration} so far"
     events:
       started: "Started on version %{version}"
       model_call: "Thought about the next step"
