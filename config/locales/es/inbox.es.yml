@@ -80,6 +80,9 @@ es:
   layout:
     nav:
       inbox: "Bandeja"
+    approvals_count:
+      one: "1 versión espera tu aprobación"
+      other: "%{count} versiones esperan tu aprobación"
     inbox_count:
       one: "1 espera tu decisión"
       other: "%{count} esperan tu decisión"

@@ -80,6 +80,9 @@ en:
   layout:
     nav:
       inbox: "Inbox"
+    approvals_count:
+      one: "1 version waits for your approval"
+      other: "%{count} versions wait for your approval"
     inbox_count:
       one: "1 waiting for you"
       other: "%{count} waiting for you"

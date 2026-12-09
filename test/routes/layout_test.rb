@@ -102,4 +102,23 @@ class LayoutTest < RouteTest
     get "/runs"
     assert_includes last_response.body, %(<turbo-stream-source id="inbox-count-source" src="/inbox/count" data-turbo-permanent></turbo-stream-source>)
   end
+
+  test "Agentes counts the versions the signed-in person could approve, in rosa; nobody else sees it" do
+    signal = %(<span data-layout-part="count" class="text-attention"><span aria-hidden="true">1</span><span class="sr-only">1 versión espera tu aprobación</span></span>)
+    sign_in_as users(:owner)
+    get "/runs"
+    assert_match %r{/agents" aria-current="false">Agentes\s*#{Regexp.escape(signal)}\s*</a>}, last_response.body
+
+    sign_in_as users(:maintainer) # uploaded 1.5.0: it waits for someone else
+    get "/runs"
+    refute_includes last_response.body, "espera tu aprobación"
+    sign_in_as users(:operator)
+    get "/runs"
+    refute_includes last_response.body, "espera tu aprobación"
+
+    package_versions(:triage_150).decline!(by: users(:owner))
+    sign_in_as users(:owner)
+    get "/runs"
+    refute_includes last_response.body, "espera tu aprobación", "a declined version waits for nobody"
+  end
 end

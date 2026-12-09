@@ -1,0 +1,9 @@
+<%# A count after a top-bar entry (NavigationHelper#nav_signal), spoken in words. Locals: key. %>
+<% count, tone, label = nav_signal(key) %>
+<% if count %>
+  <% if tone == "attention" %>
+    <span data-layout-part="count" class="text-attention"><span aria-hidden="true"><%= count %></span><span class="sr-only"><%= label %></span></span>
+  <% else %>
+    <span data-layout-part="count" class="text-destructive"><span aria-hidden="true"><%= count %></span><span class="sr-only"><%= label %></span></span>
+  <% end %>
+<% end %>

@@ -444,6 +444,12 @@ class PackageVersion < ActiveRecord::Base
 
   def activatable? = blocker.nil?
 
+  # How many versions `user` could approve now (#approvable_by?): the Agentes count in the top bar.
+  def self.approvable_count(user)
+    where(activated_at: nil, declined_at: nil, status: %w[ready needs_review]).where.not(package_id: nil)
+      .where.missing(:acknowledgement).includes(:package).to_a.count { |version| version.approvable_by?(user) }
+  end
+
   # Checked and not rejected, and neither in use nor run before: what the Overview offers next.
   def awaiting_activation? = finished? && !rejected? && !declined? && !active? && !retired?
 
