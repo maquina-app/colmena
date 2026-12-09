@@ -54,6 +54,9 @@ en:
       kernel:
         ok: "Linux %{release}: Landlock also keeps agents from signalling other processes"
         todo: "Linux %{release} is older than %{minimum}: Landlock can't keep an agent from signalling other processes of its user (another agent's worker) or reaching abstract unix sockets. Upgrade the host kernel"
+      proxies:
+        ok: "Client addresses: requests come through a trusted proxy"
+        todo: "Requests from %{peer} (last %{time}) carry X-Forwarded-For, but COLMENA_TRUSTED_PROXIES doesn't include that address: every client shares it, so one person's failed sign-ins lock everyone out. Add the proxy's network (deploy guide, Client addresses) and restart"
       isolation:
         ok: "%{name} %{version}: process, mxc on %{backend}"
         pending: "%{name} %{version}: process, its sandbox not checked yet"

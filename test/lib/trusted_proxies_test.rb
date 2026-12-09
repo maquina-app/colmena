@@ -35,6 +35,25 @@ class TrustedProxiesTest < ColmenaTest
     assert_includes error.message, "COLMENA_TRUSTED_PROXIES"
   end
 
+  test "a forwarded request from a private peer the setting misses is noted, a public one is not" do
+    filter = Colmena::TrustedProxies.filter(Colmena.trusted_proxies({}))
+    observe = ->(env) { Colmena::TrustedProxies.observe(env, filter:, now: Time.at(0)) }
+
+    observe.call("REMOTE_ADDR" => "172.19.0.2")
+    observe.call("REMOTE_ADDR" => "198.51.100.7", "HTTP_X_FORWARDED_FOR" => "203.0.113.9")
+    observe.call("REMOTE_ADDR" => "not-an-address", "HTTP_X_FORWARDED_FOR" => "203.0.113.9")
+    assert_nil Colmena::TrustedProxies.untrusted, "no header, or a client sending it itself"
+    assert_nil Colmena::TrustedProxies.forwarded_at
+
+    observe.call("REMOTE_ADDR" => "127.0.0.1", "HTTP_X_FORWARDED_FOR" => "203.0.113.9")
+    assert_equal Time.at(0), Colmena::TrustedProxies.forwarded_at
+
+    observe.call("REMOTE_ADDR" => "::ffff:172.19.0.2", "HTTP_X_FORWARDED_FOR" => "203.0.113.9")
+    assert_equal Colmena::TrustedProxies::Untrusted.new(peer: "::ffff:172.19.0.2", at: Time.at(0)), Colmena::TrustedProxies.untrusted
+  ensure
+    Colmena::TrustedProxies.forget!
+  end
+
   private
 
   def ip(env) = Rack::Request.new(Rack::MockRequest.env_for("/", env)).ip

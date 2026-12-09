@@ -9,6 +9,7 @@ App.hash_branch("doctor") do |r|
   authorize! :diagnose
 
   r.get true do
-    view "doctor/show", locals: {checks: Colmena::Doctor.new(boot_probe: Runtime::IntakeRunner.default, workers: Runtime::Supervisors.default, backups: Colmena::Backup.directory).checks}
+    view "doctor/show", locals: {checks: Colmena::Doctor.new(boot_probe: Runtime::IntakeRunner.default, workers: Runtime::Supervisors.default, backups: Colmena::Backup.directory,
+      proxies: Colmena::TrustedProxies).checks}
   end
 end

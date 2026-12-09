@@ -71,7 +71,7 @@ Under Kamal, kamal-proxy runs in its own container and reaches the app over Dock
 
 `config/deploy.yml` ships `172.18.0.0/16`, a common value, as a placeholder. Trust only that network: any container on it can name any client. Keep other services off it, or list just the proxy's address.
 
-A wrong or missing value fails safe but blunt. Nobody can forge an address, but every person then shares the proxy's address, so ten failed sign-ins from anyone lock everyone out for three minutes. After the first deploy, sign in and check Account → Sessions: it should show your public address, not a `172.x` one. If it doesn't, also check that kamal-proxy sets `X-Forwarded-For` in your version: Colmena reads the last address in that header that isn't a trusted proxy.
+A wrong or missing value fails safe but blunt. Nobody can forge an address, but every person then shares the proxy's address, so ten failed sign-ins from anyone lock everyone out for three minutes. After the first deploy, sign in and check Account → Sessions: it should show your public address, not a `172.x` one. If it doesn't, also check that kamal-proxy sets `X-Forwarded-For` in your version: Colmena reads the last address in that header that isn't a trusted proxy. Doctor shows a to do, naming the proxy's address, once a request carrying `X-Forwarded-For` arrives from a private address the setting doesn't cover; it clears when the server restarts with that network added.
 
 If another proxy or load balancer sits in front of kamal-proxy, add its addresses too, or every client appears as that proxy. Boot refuses a value that isn't a list of addresses or CIDRs.
 

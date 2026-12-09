@@ -26,6 +26,23 @@ class DoctorRouteTest < RouteTest
     end
   end
 
+  test "a request forwarded by a proxy the setting misses is a to do, in es and en" do
+    maintainer = users(:maintainer)
+    sign_in_as maintainer
+    get "/up", {}, {"REMOTE_ADDR" => "172.19.0.2", "HTTP_X_FORWARDED_FOR" => "198.51.100.77"}
+
+    {"es" => "Agrega la red del proxy", "en" => "Add the proxy's network"}.each do |locale, advice|
+      maintainer.update_column(:locale, locale)
+      get "/doctor"
+
+      assert_includes last_response.body, CGI.escapeHTML(advice)
+      assert_includes last_response.body, "172.19.0.2"
+      refute_includes last_response.body, "198.51.100.77", "never the client's address"
+    end
+  ensure
+    Colmena::TrustedProxies.forget!
+  end
+
   test "an operator gets 403" do
     sign_in_as users(:operator)
     get "/doctor"

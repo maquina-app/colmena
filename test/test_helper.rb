@@ -102,10 +102,12 @@ class RouteTest < ColmenaTest
 
   def app = APP
 
-  # The throttle store is process-wide: without a reset, repeated sign-ins hit 429.
+  # The throttle store is process-wide: without a reset, repeated sign-ins hit 429. So is what
+  # TrustedProxies saw (Doctor's proxies row): a forwarded request in one test shows in another.
   def before_setup
     super
     Rack::Attack.reset!
+    Colmena::TrustedProxies.forget!
   end
 
   # The real flow: password, then the current TOTP code. The user's last used step is cleared

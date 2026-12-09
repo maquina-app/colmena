@@ -54,6 +54,9 @@ es:
       kernel:
         ok: "Linux %{release}: Landlock también impide que los agentes envíen señales a otros procesos"
         todo: "Linux %{release} es anterior a %{minimum}: Landlock no puede impedir que un agente envíe señales a otros procesos de su usuario (el proceso de otro agente) ni que use sockets unix abstractos. Actualiza el kernel del servidor"
+      proxies:
+        ok: "Direcciones de clientes: las solicitudes llegan por un proxy de confianza"
+        todo: "Las solicitudes desde %{peer} (la última %{time}) traen X-Forwarded-For, pero COLMENA_TRUSTED_PROXIES no incluye esa dirección: todos los clientes la comparten, así que los inicios de sesión fallidos de una persona bloquean a todos. Agrega la red del proxy (guía de despliegue, «Client addresses») y reinicia"
       isolation:
         ok: "%{name} %{version}: proceso, mxc en %{backend}"
         pending: "%{name} %{version}: proceso, su sandbox aún no se revisa"

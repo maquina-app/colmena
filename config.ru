@@ -5,6 +5,7 @@ require_relative "lib/colmena/request_log"
 require_relative "lib/colmena/security_headers"
 require_relative "lib/colmena/upload_limit"
 require_relative "lib/colmena/form_method"
+require_relative "lib/colmena/trusted_proxies"
 
 # Boot step 4: start runtime tasks. Falcon (`falcon host falcon.rb` and `falcon serve`)
 # parses this file inside the worker's reactor task, so each runtime task is its child and
@@ -23,6 +24,8 @@ if Async::Task.current?
 end
 
 use Colmena::SecurityHeaders
+# Notes a proxy that COLMENA_TRUSTED_PROXIES misses, for /doctor.
+use Colmena::TrustedProxies::Watch
 use Colmena::RequestLog
 # Unlinks the tempfiles Rack parses from an accepted upload once the response is sent.
 use Rack::TempfileReaper

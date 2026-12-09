@@ -66,12 +66,14 @@ module Colmena
     # supervisors probed) and #unconfigured (versions whose worker can't be configured);
     # with_reason: show the availability's reason (bin/colmena only: it can name server paths).
     # backups: the backups directory (Colmena::Backup.directory) to report on; nil leaves it out.
+    # proxies: what the server saw of its proxies (Colmena::TrustedProxies, /doctor only: the CLI
+    # serves no requests); nil leaves the check out.
     # server_command: how to run this doctor with the server's identity and capabilities (bin/colmena
     # only). Given, workers that fail only for this process's missing capabilities are to do and
     # name it; the server itself, missing them, still fails.
     def initialize(env: ENV, connection_pool: self.class.current_pool, views: Dir[Colmena.root.join("app/views/**/*.html.erb")],
       sandbox: nil, boot_probe: nil, workers: nil, with_reason: false, backups: nil, server_command: nil, now: Time.now, platform: RUBY_PLATFORM,
-      kernel: Etc.uname[:release])
+      kernel: Etc.uname[:release], proxies: nil)
       @env = env
       @connection_pool = connection_pool
       @views = views
@@ -84,9 +86,10 @@ module Colmena
       @now = now
       @platform = platform
       @kernel = kernel
+      @proxies = proxies
     end
 
-    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, kernel, *isolation, backups].compact
+    def checks = [runtime, key, session_secret, database, views, key_backup, previous_key, sandbox || confinement, workers, shell, kernel, *isolation, backups, proxies].compact
 
     private
 
@@ -222,6 +225,19 @@ module Colmena
       versions.sort_by(&:name).map do |found|
         params = {name: found.name, version: found.version, backend: found.backend.to_s}
         Check.new(key: :isolation, state: found.backend.to_s.empty? ? :todo : :ok, params:)
+      end
+    end
+
+    # To do once a private peer COLMENA_TRUSTED_PROXIES misses forwarded a request: every client
+    # then shares that proxy's address, and one stranger's failed sign-ins lock everyone out. Ok
+    # once a trusted proxy forwarded one; left out when no request came through a proxy.
+    def proxies
+      return unless @proxies
+
+      if (found = @proxies.untrusted)
+        Check.new(key: :proxies, state: :todo, params: {peer: found.peer, time: found.at})
+      elsif @proxies.forwarded_at
+        Check.new(key: :proxies, state: :ok, params: {})
       end
     end
 
