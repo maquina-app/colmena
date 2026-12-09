@@ -694,6 +694,10 @@
     [data-dialog-part="footer"] [data-component="button"] { min-height: 44px; }
     /* Team: a person's role select (select[…]: its base rule comes later), and the stacked lists' empty cells take no line. */
     select[data-team-part="role"] { height: 44px; }
+    /* Account: every field and button a thumb can hit. */
+    [data-account-page-part="page"] [data-component="input"],
+    [data-account-page-part="page"] [data-component="select"] { height: 44px; }
+    [data-account-page-part="page"] [data-component="button"] { min-height: 44px; }
     [data-component="row_list"][data-stack] [data-team-part="empty-cell"] { display: none; }
   }
 }
