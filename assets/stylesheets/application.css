@@ -828,6 +828,7 @@
   [data-triggers-part="deliveries"] td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
   [data-triggers-part="deliveries"] tr:first-child td { border-top: 1px solid var(--border); }
   [data-triggers-part="end"] { text-align: right; padding-right: 0; }
+  [data-triggers-part="aside"] > form { display: block; margin-top: 12px; }
   [data-triggers-part="more"] { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 18px; }
   [data-triggers-part="status-link"] { text-decoration: none; }
   [data-triggers-part="status-link"]:hover [data-component="status"] { text-decoration: underline; text-underline-offset: 3px; }}

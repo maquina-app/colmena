@@ -1,4 +1,5 @@
 <%# Under a side panel: every run of the trigger on /runs, and its failed ones while it fails. Locals: trigger. %>
+<%== render("triggers/_run_now", locals: {trigger:, variant: "outline"}) %>
 <p data-triggers-part="more">
   <a href="<%= trigger_runs_path(trigger) %>"><%= t("triggers.runs.all") %></a>
   <% if trigger.failing? %>

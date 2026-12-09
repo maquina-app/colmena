@@ -27,7 +27,7 @@
         </td>
         <td data-label="<%= t("triggers.columns.when") %>">
           <% if trigger.schedule? %>
-            <span><%= cron_words(trigger.cron) %></span>
+            <span><%= cron_words(trigger.cron) %><% if trigger.time_zone != Time.zone.tzinfo.name %> (<%= trigger.time_zone %>)<% end %></span>
             <span data-row-list-part="sub" data-mono="true"><%= trigger.cron %></span>
           <% else %>
             <span><%= trigger_verifier_words(trigger) %><% if trigger.trusted_input %> · <%= t("triggers.trusted") %><% end %></span>
@@ -56,12 +56,7 @@
           <% end %>
         </td>
         <td data-row-list-part="end" data-agents-part="nowrap">
-          <% if can?(:run) %>
-            <form method="post" action="/triggers/<%= trigger.id %>/runs" data-agents-part="inline">
-              <%== csrf_tag("/triggers/#{trigger.id}/runs") %>
-              <%== render("components/button", locals: {label: t("triggers.run_now"), variant: "ghost", size: "sm", type: "submit"}) %>
-            </form>
-          <% end %>
+          <%== render("triggers/_run_now", locals: {trigger:, variant: "ghost"}) %>
         </td>
       <% end %>
       <%== render("components/row_list/row", locals: {body: cells}) %>

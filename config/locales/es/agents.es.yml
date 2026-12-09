@@ -276,7 +276,7 @@ es:
         new_capability_read: "No estaba en %{from}. Está declarado como lectura, así que las ejecuciones por webhook lo usan sin preguntar a nadie."
         new_capability_memory: "No estaba en %{from}. Las ejecuciones pueden guardar valores para las siguientes; uno guardado por una ejecución de webhook hace que la siguiente que lo lea pregunte antes de actuar."
         undeclared_memory: "El código llama a Colmena.memory, pero capabilities.memory no es true en nexo.yml."
-        new_capability_outputs: "No estaba en %{from}. Las ejecuciones pueden guardar archivos que las personas descargan y que recibe la URL de \"Enviar archivos a\" de un disparador."
+        new_capability_outputs: "No estaba en %{from}. Las ejecuciones pueden guardar archivos que las personas descargan y que recibe la URL de \"Enviar resultados a\" de un disparador."
         undeclared_outputs: "El código llama a Colmena.output, pero capabilities.outputs no es true en nexo.yml."
         builtin_tool_capability_read: "%{tool} es la herramienta de memoria de Colmena. Declárala con capability: :read y anótala en capabilities.read."
         builtin_tool_capability_write: "%{tool} es la herramienta de memoria de Colmena. Declárala con capability: :write y anótala en capabilities.write, para que una persona revise lo que guarda."

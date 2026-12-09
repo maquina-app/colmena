@@ -66,6 +66,23 @@ class TriggerPagesTest < RouteTest
     refute_includes last_response.body, %(href="/runs/#{other.id}")
   end
 
+  test "Run now says replay on a webhook and waits for a delivery; a zone unlike yours is named" do
+    sign_in_as users(:operator)
+    get "/triggers"
+    body = last_response.body
+    refute_includes body, "/triggers/#{triggers(:linear_issues).id}/runs", "nothing to replay yet"
+    assert_includes body, "/triggers/#{triggers(:daily_refunds).id}/runs"
+
+    run = Run.start!(version: package_versions(:triage_140), payload: {"issue" => "LIN-1"}, started_by: nil, source: "webhook", trigger: triggers(:linear_issues))
+    triggers(:linear_issues).deliveries.create!(delivery_id: "d-1", status: "accepted", run:, received_at: Time.current)
+    triggers(:daily_refunds).update_column(:time_zone, "Asia/Tokyo")
+    get "/triggers"
+    body = last_response.body
+    assert_includes body, "/triggers/#{triggers(:linear_issues).id}/runs"
+    assert_includes body, "Repetir la última entrega"
+    assert_includes body, "Todos los días a las 09:00 (Asia/Tokyo)"
+  end
+
   test "an empty list" do
     Trigger.delete_all
     sign_in_as users(:viewer)

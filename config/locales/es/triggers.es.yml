@@ -4,6 +4,7 @@ es:
     lede: "Horarios y webhooks que inician ejecuciones. Cada uno pertenece a un agente y siempre usa su versión activa. Horas en %{zone}."
     new: "Nuevo disparador"
     run_now: "Ejecutar ahora"
+    replay: "Repetir la última entrega"
     trusted: "entrada confiable"
     empty_title: "Todavía no hay disparadores"
     empty_body: "Crea uno para iniciar un agente en un horario o cuando otro servicio llame a una URL."
@@ -118,7 +119,7 @@ es:
       delivery_secret_replaced: "Secreto de envío reemplazado."
       token_replaced: "Token bearer reemplazado."
       no_active_version: "El agente no tiene una versión activa: no se inició nada."
-      no_delivery: "Aún no llega ninguna entrega que repetir"
+      no_delivery: "Aún no llega ninguna entrega que repetir."
     fields:
       name: "Nombre"
       package_id: "Agente"
@@ -127,7 +128,7 @@ es:
       input: "Entrada"
       overlap: "Si sigue en curso"
       trusted_input: "Confianza"
-      delivery_url: "Enviar archivos a"
+      delivery_url: "Enviar resultados a"
     form:
       lede: "Inicia un agente en un horario o cuando otro servicio llame a una URL."
       name: "Nombre"
@@ -177,7 +178,7 @@ es:
       delete_title: "¿Eliminar %{name}?"
       delete_body: "Se borran el disparador, sus entregas y sus secretos. Las ejecuciones que inició se conservan."
       delivery:
-        title: "Enviar archivos a"
+        title: "Enviar resultados a"
         url: "URL"
         hint: "Colmena envía por POST el resultado y los archivos de cada ejecución que termina bien, firmados con el secreto de envío de este disparador."
         stored: "Envía a"
