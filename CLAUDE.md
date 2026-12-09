@@ -60,6 +60,7 @@ They are skills, not agent types: as a `subagent_type` they fail with "Agent typ
 - Turbo 8 prefetches a link on hover with `X-Sec-Purpose: prefetch`, so a GET with a side effect (`GET /runs` clearing the top bar's failure count) must skip that header or hovering triggers it.
 - Turbo renders a 422 form response by morphing, which never honours `autofocus`: `application.js` focuses `[autofocus][aria-invalid='true']` on `turbo:render`. A `loading="lazy"` turbo-frame with no height never intersects and never loads (`#cron-preview` keeps its `min-height`).
 - A refresh morph strips a modal `<dialog>`'s `open` without `close()`, leaving it hidden in the top layer and the page inert: `application.js` closes `dialog:modal` on `turbo:before-render`, so open dialogs only with `command="show-modal"` or `showModal()`.
+- A 422 morph keeps Stimulus controllers connected (no `connect()`) and undoes their DOM changes: resync on `turbo:morph@document`. Stimulus `JSON.parse`s every action param (a model named `1e3` arrives as 1000), so pass strings inside one JSON object param.
 - Every layout renders `<html lang="<%= I18n.locale %>">`: Turbo drops `lang` when the incoming page has none.
 - **I18n and `Time.zone` are fiber-local** (`isolation_level = :fiber`). Set them only inside the per-request `I18n.with_locale { Time.use_zone { … } }` wrapper, or locale leaks across requests on the reactor.
 - A locale key named `on`, `off`, `yes` or `no` parses as a YAML boolean and the parity test can't see it: name it `on_date` and so on.
