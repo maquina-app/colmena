@@ -1,6 +1,6 @@
-<%# "Saved by" and "Last used" cells. Locals: user, at, last_used_at. %>
-<td data-muted="true"><%= user.display_name %>, <%= format_time(at) %></td>
-<td data-muted="true">
+<%# "Saved by" and "Last used" cells, labelled for a stacked list. Locals: user, at, last_used_at. %>
+<td data-muted="true" data-label="<%= t("connections.columns.saved_by") %>"><%= user.display_name %>, <%= format_time(at) %></td>
+<td data-muted="true" data-label="<%= t("connections.columns.last_used") %>">
   <% if last_used_at %>
     <time datetime="<%= last_used_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(last_used_at) %></time>
   <% else %>

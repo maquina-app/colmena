@@ -453,9 +453,11 @@
     body { overflow-x: hidden; }
     /* A thumb needs 44px: icon buttons, the avatar and the phone links grow their hit area. */
     [data-component="button"][data-size="icon"] { width: 44px; height: 44px; }
-    [data-layout-part="avatar"] { width: 44px; height: 44px; }
+    /* button[…]: the base rule below comes later in the file and would win at equal weight. */
+    button[data-layout-part="avatar"] { width: 44px; height: 44px; }
     /* A page's actions and the tabs are thumb targets too. */
     [data-page-part="actions"] [data-component="button"] { min-height: 44px; }
+    [data-component="tabs"] { gap: 16px; }
     [data-component="tabs"] a { padding: 12px 0; }
     [data-layout-part="mobile-inbox"] { min-height: 44px; }
     #mobile-nav a,
@@ -669,6 +671,12 @@
     [data-triggers-part="foot"] [data-component="button"],
     [data-triggers-part="switch"] button { min-height: 44px; }
     [data-triggers-part="choice"] { min-height: 44px; }
+    /* Connections' forms and add buttons, and every dialog's footer, at thumb size. */
+    [data-team-part="dialog-form"] [data-component="input"],
+    [data-team-part="dialog-form"] [data-component="select"] { height: 44px; }
+    [data-team-part="more"] [data-component="button"],
+    [data-team-part="foot"] [data-component="button"],
+    [data-dialog-part="footer"] [data-component="button"] { min-height: 44px; }
   }
 }
 

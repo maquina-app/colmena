@@ -17,14 +17,14 @@
     <% providers.each do |config| %>
       <% secret = config.secret %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <span data-row-list-part="title"><%= config.label %></span>
           <span data-row-list-part="sub" data-mono="true"><%= config.effective_base_url %></span>
         </td>
         <% if secret %>
-          <td data-mono="true"><%= secret.masked %></td>
+          <td data-mono="true" data-label="<%= t("connections.columns.key") %>"><%= secret.masked %></td>
         <% else %>
-          <td data-muted="true"><%= t("connections.providers.no_key") %></td>
+          <td data-muted="true" data-label="<%= t("connections.columns.key") %>"><%= t("connections.providers.no_key") %></td>
         <% end %>
         <%== render("connections/_saved_by", locals: {user: secret&.saved_by || config.created_by, at: secret&.set_at || config.created_at, last_used_at: secret&.last_used_at}) %>
         <td data-row-list-part="end">
@@ -44,7 +44,7 @@
     <% end %>
   <% end %>
   <% columns = %w[provider key saved_by last_used].map { {label: t("connections.columns.#{it}")} } + [{label: "", end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   <% if owner %>
     <div data-team-part="more"><%== add_button %></div>
   <% end %>

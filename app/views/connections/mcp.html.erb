@@ -19,18 +19,18 @@
     <% servers.each do |server| %>
       <% variant, status_key = server.status %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <span data-row-list-part="title"><%= server.name %></span>
           <span data-row-list-part="sub" data-mono="true"><%= server.stdio? ? server.command : server.url %></span>
         </td>
         <% if server.stdio? %>
-          <td data-muted="true"><%= t("connections.mcp.access.stdio") %></td>
+          <td data-label="<%= t("connections.columns.access") %>" data-muted="true"><%= t("connections.mcp.access.stdio") %></td>
         <% elsif server.auth_kind == "bearer" %>
-          <td><%= t("connections.mcp.access.bearer") %> <span data-mono="true"><%= server.secret&.masked %></span></td>
+          <td data-label="<%= t("connections.columns.access") %>"><%= t("connections.mcp.access.bearer") %> <span data-mono="true"><%= server.secret&.masked %></span></td>
         <% elsif server.oauth? && server.connection %>
-          <td><%= t("connections.oauth.access_by", name: server.connection.connected_by.display_name) %></td>
+          <td data-label="<%= t("connections.columns.access") %>"><%= t("connections.oauth.access_by", name: server.connection.connected_by.display_name) %></td>
         <% else %>
-          <td data-muted="true"><%= t("connections.mcp.access.#{server.auth_kind}") %></td>
+          <td data-label="<%= t("connections.columns.access") %>" data-muted="true"><%= t("connections.mcp.access.#{server.auth_kind}") %></td>
         <% end %>
         <td><%== render("components/status", locals: {variant:, label: t("connections.mcp.status.#{status_key}")}) %></td>
         <td data-row-list-part="end">
@@ -55,7 +55,7 @@
     <% end %>
   <% end %>
   <% columns = %w[server access status].map { {label: t("connections.columns.#{it}")} } + [{label: "", end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   <% if manage %>
     <div data-team-part="more"><%== add_button %></div>
   <% end %>
