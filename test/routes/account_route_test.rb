@@ -71,6 +71,57 @@ class AccountRouteTest < RouteTest
     assert users(:operator).authenticate_password(PASSWORD)
   end
 
+  test "the account lists this person's browsers and signs out the others, one or all" do
+    olga = users(:operator)
+    sign_in_as olga
+    firefox, = Session.start!(user: olga, ip: "198.51.100.20", user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Gecko/20100101 Firefox/133.0", verified: true)
+    Session.start!(user: olga, ip: "198.51.100.21", user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1", verified: true)
+    Session.start!(user: olga, ip: "198.51.100.22", user_agent: "x", verified: false)
+    Session.start!(user: users(:viewer), ip: "198.51.100.23", user_agent: "Edg/1", verified: true)
+
+    get "/account"
+    assert_includes last_response.body, "Firefox · macOS"
+    assert_includes last_response.body, "Safari · iPhone"
+    assert_includes last_response.body, "Este navegador"
+    refute_includes last_response.body, "198.51.100.22", "a sign-in still at the code step isn't listed"
+    refute_includes last_response.body, "198.51.100.23", "another person's sessions aren't listed"
+
+    post "/account/sessions/#{firefox.id}", {"_method" => "delete"}, SAME_ORIGIN
+    assert last_response.redirect?
+    refute Session.exists?(firefox.id)
+
+    post "/account/sessions", {"_method" => "delete"}, SAME_ORIGIN
+    follow_redirect!
+    assert_equal 200, last_response.status, "this browser stays signed in"
+    assert_includes last_response.body, "Cerraste 2 sesiones más."
+    assert_equal 1, olga.sessions.count
+    assert_equal 1, users(:viewer).sessions.count
+  end
+
+  test "new recovery codes need the current password and show once" do
+    olga = users(:operator)
+    sign_in_as olga
+    old = olga.recovery_codes.pluck(:code_digest)
+    olga.recovery_codes.update_all(used_at: Time.current)
+    get "/account"
+    assert_includes last_response.body, "No te quedan códigos de recuperación"
+
+    post "/account/recovery_codes", {"current_password" => "not-my-password"}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, %(id="recovery-codes-dialog")
+    assert_includes last_response.body, %(open data-dialog-open="modal")
+    assert_includes last_response.body, %(id="recovery-current-password-error")
+    assert_equal old.sort, olga.recovery_codes.reload.pluck(:code_digest).sort
+
+    post "/account/recovery_codes", {"current_password" => PASSWORD}, SAME_ORIGIN
+    assert_equal "/two_factor/recovery_codes", URI(last_response.location).path
+    follow_redirect!
+    assert_equal 10, last_response.body.scan(/<li>[a-z2-7]{5}-[a-z2-7]{5}<\/li>/).size
+    assert_equal 10, olga.recovery_codes.reload.unused.count
+    assert_empty old & olga.recovery_codes.pluck(:code_digest)
+    assert AuditEvent.exists?(action: "two_factor.recovery_codes_regenerated", actor: olga)
+  end
+
   test "the fifth wrong current password signs this session out" do
     sign_in_as users(:operator)
     4.times { post "/account/password", CHANGE.merge("current_password" => "not-my-password"), SAME_ORIGIN }

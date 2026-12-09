@@ -133,6 +133,7 @@ en:
         two_factor:
           enabled: "%{actor} turned on two-step sign-in"
           recovery_code_used: "%{actor} used a recovery code"
+          recovery_codes_regenerated: "%{actor} generated new recovery codes"
         password:
           changed: "%{actor} changed their password"
           reset_issued: "%{actor} issued a password reset for %{subject}"

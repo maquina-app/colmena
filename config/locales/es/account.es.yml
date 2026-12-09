@@ -21,6 +21,33 @@ es:
     preferences_saved: "Guardamos tu idioma y zona horaria."
     password_changed: "Cambiaste tu contraseña. Se cerró la sesión en los demás navegadores."
     password_tries_used_up: "Cerramos la sesión tras 5 contraseñas actuales incorrectas. Vuelve a entrar para cambiarla."
+    sessions:
+      title: "Sesiones"
+      note: "Los navegadores donde entraste. Una sesión vence a los 30 días o tras un tiempo sin usarla."
+      columns:
+        device: "Navegador"
+        ip: "Dirección IP"
+        last_seen: "Última vez"
+      unknown_device: "Navegador desconocido"
+      this_browser: "Este navegador"
+      end: "Cerrar"
+      end_for: "Cerrar la sesión en %{device}"
+      end_others: "Cerrar las demás sesiones"
+      ended: "Cerraste la sesión en ese navegador."
+      others_ended:
+        one: "Cerraste 1 sesión más."
+        other: "Cerraste %{count} sesiones más."
+    two_factor:
+      title: "Verificación en dos pasos"
+      note:
+        zero: "Activa desde %{date}. No te quedan códigos de recuperación: genera nuevos por si pierdes tu teléfono."
+        one: "Activa desde %{date}. Te queda 1 código de recuperación de 10."
+        other: "Activa desde %{date}. Te quedan %{count} códigos de recuperación de 10."
+      regenerate: "Generar códigos nuevos"
+      dialog_title: "¿Generar códigos de recuperación nuevos?"
+      dialog_body: "Los códigos que tienes dejan de servir y verás 10 nuevos una sola vez. Escribe tu contraseña para seguir."
+      regenerate_confirm: "Generar códigos"
+      cancel: "Cancelar"
   password:
     new:
       title: "¿Olvidaste tu contraseña?"

@@ -9,6 +9,7 @@ class AuditEvent < ActiveRecord::Base
     sign_in.locked
     two_factor.enabled
     two_factor.recovery_code_used
+    two_factor.recovery_codes_regenerated
     password.changed
     password.reset_issued
     password.reset

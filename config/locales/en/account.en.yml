@@ -21,6 +21,33 @@ en:
     preferences_saved: "Saved your language and time zone."
     password_changed: "Password changed. Other browsers were signed out."
     password_tries_used_up: "We signed you out after 5 wrong current passwords. Sign in again to change it."
+    sessions:
+      title: "Sessions"
+      note: "The browsers you're signed in on. A session ends after 30 days or after a while unused."
+      columns:
+        device: "Browser"
+        ip: "IP address"
+        last_seen: "Last seen"
+      unknown_device: "Unknown browser"
+      this_browser: "This browser"
+      end: "Sign out"
+      end_for: "Sign out on %{device}"
+      end_others: "Sign out other sessions"
+      ended: "Signed out on that browser."
+      others_ended:
+        one: "Signed out 1 other session."
+        other: "Signed out %{count} other sessions."
+    two_factor:
+      title: "Two-step sign-in"
+      note:
+        zero: "On since %{date}. You have no recovery codes left: generate new ones in case you lose your phone."
+        one: "On since %{date}. You have 1 recovery code left of 10."
+        other: "On since %{date}. You have %{count} recovery codes left of 10."
+      regenerate: "Generate new codes"
+      dialog_title: "Generate new recovery codes?"
+      dialog_body: "The codes you have stop working and you'll see 10 new ones once. Enter your password to continue."
+      regenerate_confirm: "Generate codes"
+      cancel: "Cancel"
   password:
     new:
       title: "Forgot your password?"

@@ -14,6 +14,12 @@ class Session < ActiveRecord::Base
   MAX_LIFETIME = 30.days
   # Wrong current passwords on /account before this session is signed out.
   PASSWORD_CHANGE_TRIES = 5
+  # The account page's "device" column, read from the user agent: the first match of each list.
+  BROWSERS = [["Edg/", "Edge"], ["OPR/", "Opera"], ["Firefox/", "Firefox"], ["Chrome/", "Chrome"], ["Safari/", "Safari"]].freeze
+  PLATFORMS = [["iPhone", "iPhone"], ["iPad", "iPad"], ["Android", "Android"], ["Mac OS X", "macOS"], ["Windows", "Windows"], ["CrOS", "ChromeOS"], ["Linux", "Linux"]].freeze
+
+  # Signed in all the way (past the code step): the account page lists only these.
+  scope :signed_in, -> { where.not(verified_at: nil) }
   TOUCH_INTERVAL = 60.seconds
   MAX_SECOND_FACTOR_ATTEMPTS = 5
   USER_AGENT_LIMIT = 512
@@ -81,6 +87,12 @@ class Session < ActiveRecord::Base
   end
 
   def password_change_tries_used_up? = password_change_failures >= PASSWORD_CHANGE_TRIES
+
+  # "Firefox · macOS", or nil for a user agent neither list knows.
+  def device
+    agent = user_agent.to_s
+    [BROWSERS, PLATFORMS].filter_map { |list| list.find { |marker, _| agent.include?(marker) }&.last }.join(" · ").presence
+  end
 
   def register_failed_code!
     attempts = count_up!(:second_factor_attempts)

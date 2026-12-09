@@ -133,6 +133,7 @@ es:
         two_factor:
           enabled: "%{actor} activó el inicio de sesión en dos pasos"
           recovery_code_used: "%{actor} usó un código de recuperación"
+          recovery_codes_regenerated: "%{actor} generó códigos de recuperación nuevos"
         password:
           changed: "%{actor} cambió su contraseña"
           reset_issued: "%{actor} generó un enlace para restablecer la contraseña de %{subject}"

@@ -46,8 +46,9 @@ class User < ActiveRecord::Base
   # The setup token as typed on /setup (never stored), so the form can show its error.
   attr_accessor :setup_token
 
-  # Never stored: only so change_password! can put its error on the current-password field.
-  attr_reader :current_password
+  # Never stored: only so change_password! and regenerate_recovery_codes! can put their errors on
+  # their own current-password fields.
+  attr_reader :current_password, :recovery_password
 
   # A removed user keeps no name, and its rewritten email may repeat.
   validates :name, presence: true, length: {maximum: 80}, unless: :deactivated?
@@ -177,6 +178,21 @@ class User < ActiveRecord::Base
       update!(name: nil, email_address: self.class.redacted_email(email_address), password: SecureRandom.alphanumeric(64),
         totp_secret: nil, totp_enabled_at: nil, totp_last_used_step: nil, deactivated_at: now)
       AuditEvent.record!(actor: by, action: "user.deactivated", subject: self)
+    end
+  end
+
+  # POST /account/recovery_codes. Replaces the recovery codes with new ones behind the current
+  # password, which counts against keep when wrong, as on the password change. The new plaintext
+  # codes, shown once; nil with errors[:recovery_password].
+  def regenerate_recovery_codes!(current:, keep:)
+    unless authenticate_password(current.to_s)
+      errors.add(:recovery_password, :wrong_password)
+      keep.register_wrong_current_password!
+      return
+    end
+
+    transaction do
+      RecoveryCode.generate_for!(self).tap { AuditEvent.record!(actor: self, action: "two_factor.recovery_codes_regenerated", subject: nil) }
     end
   end
 

@@ -75,11 +75,13 @@ Rack::Attack.throttle("password_forgot/email", limit: 3, period: 3600) do |reque
   LOGIN_EMAIL.call(request) if password_forgot?(request)
 end
 
-# Changing your password checks the current one: 10 tries per 3 minutes per IP.
+# Changing your password and replacing your recovery codes check the current one: 10 tries per 3
+# minutes per IP, and five per session (Session::PASSWORD_CHANGE_TRIES).
 PASSWORD_CHANGE_PATH = "/account/password"
+RECOVERY_CODES_PATH = "/account/recovery_codes"
 
 Rack::Attack.throttle("password_changes/ip", limit: 10, period: 180) do |request|
-  request.ip if request.patch? && request.path == PASSWORD_CHANGE_PATH
+  request.ip if (request.patch? && request.path == PASSWORD_CHANGE_PATH) || (request.post? && request.path == RECOVERY_CODES_PATH)
 end
 
 # Package uploads (UI and API): 30 per hour per IP.

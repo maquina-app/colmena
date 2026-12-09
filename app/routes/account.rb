@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# /account: who you are, your language and time zone, and changing your password (every role).
+# /account: who you are, your language and time zone, your password, the browsers signed in as
+# you and your recovery codes (every role).
 App.hash_branch("account") do |r|
   authorize! :read
 
@@ -24,25 +25,63 @@ App.hash_branch("account") do |r|
     user = current_user
     changed = user.change_password!(current: r.params["current_password"].to_s, password: r.params["password"].to_s,
       password_confirmation: r.params["password_confirmation"].to_s, keep: current_session)
-    if !changed && current_session.password_change_tries_used_up?
-      end_session!
-      flash["notice"] = t("account.password_tries_used_up")
-      r.redirect AuthHelper::SIGN_IN_PATH
-    end
+    sign_out_after_wrong_passwords unless changed
     next account_page(user:, status: 422) unless changed
 
     flash["notice"] = t("account.password_changed")
     r.redirect "/account"
+  end
+
+  # POST /account/recovery_codes: new recovery codes behind the current password, shown once on
+  # the enrolment's codes page (the old ones stop working).
+  r.post "recovery_codes" do
+    user = current_user
+    codes = user.regenerate_recovery_codes!(current: r.POST["current_password"].to_s, keep: current_session)
+    unless codes
+      sign_out_after_wrong_passwords
+      next account_page(user:, status: 422)
+    end
+
+    flash["recovery_codes"] = codes
+    r.redirect "/two_factor/recovery_codes"
+  end
+
+  r.on "sessions" do
+    others = current_user.sessions.where.not(id: current_session.id)
+
+    # DELETE /account/sessions: signs out every other browser; this one stays.
+    r.delete true do
+      ended = others.delete_all
+      flash["notice"] = t("account.sessions.others_ended", count: ended)
+      r.redirect "/account"
+    end
+
+    # DELETE /account/sessions/:id: signs out one other browser (this one signs out from the menu).
+    r.delete Integer do |id|
+      others.where(id:).delete_all
+      flash["notice"] = t("account.sessions.ended")
+      r.redirect "/account"
+    end
   end
 end
 
 class App
   private
 
-  # The account page, also re-rendered with 422 by a refused password or preferences change (user
-  # carries its errors).
+  # The fifth wrong current password in a session (Session::PASSWORD_CHANGE_TRIES) signs it out.
+  def sign_out_after_wrong_passwords
+    return unless current_session.password_change_tries_used_up?
+
+    end_session!
+    flash["notice"] = t("account.password_tries_used_up")
+    request.redirect AuthHelper::SIGN_IN_PATH
+  end
+
+  # The account page, also re-rendered with 422 by a refused password, recovery-code or preferences
+  # change (user carries its errors).
   def account_page(user: current_user, status: 200)
     response.status = status
-    view "account/show", locals: {user:}
+    sessions = user.sessions.signed_in.order(last_seen_at: :desc).to_a
+    view "account/show", locals: {user:, sessions:, current: current_session, codes_left: user.recovery_codes.unused.count}
   end
 end
