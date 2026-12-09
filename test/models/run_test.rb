@@ -24,6 +24,14 @@ class RunTest < ColmenaTest
     assert_equal({held: run.id}, notifications.pop(timeout: 0))
   end
 
+  test "a 4 MB before is ignored without converting it" do
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    filtered = Run.filtered(before: "9" * 4_000_000)
+
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 0.5
+    assert_equal Run.count, filtered.count
+  end
+
   test "pending hold is the last held event of a suspended run" do
     run = runs(:held_reply)
     later = run.events.create!(kind: "held", payload: {"tool" => "x"}, occurred_at: Time.current)

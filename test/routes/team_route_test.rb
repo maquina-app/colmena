@@ -95,6 +95,10 @@ class TeamRouteTest < RouteTest
     get "/team/audit", {"area" => "nope", "actor" => "0"}
     assert_equal 200, last_response.status
     assert_includes last_response.body, "pausó el disparador"
+
+    get "/team/audit", {"page" => "9" * 30}
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "pausó el disparador", "a page number past six digits is the first page"
   end
 
   test "a maintainer sees their tokens but can't revoke another's" do

@@ -43,7 +43,7 @@ class App
   # alone, or after reading one byte past the cap.
   def hook_body(r)
     length = r.env["CONTENT_LENGTH"].to_s
-    return nil if length.match?(/\A\d+\z/) && length.to_i > Trigger::MAX_BODY
+    return nil if length.match?(/\A\d+\z/) && (Colmena.integer_param(length) || Float::INFINITY) > Trigger::MAX_BODY
 
     body = r.body&.read(Trigger::MAX_BODY + 1) || +"" # read(n) is nil at EOF: an empty body
     (body.bytesize > Trigger::MAX_BODY) ? nil : body.force_encoding(Encoding::UTF_8)

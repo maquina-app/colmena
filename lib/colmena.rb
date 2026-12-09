@@ -9,6 +9,14 @@ module Colmena
 
   class BootError < StandardError; end
 
+  # A non-negative Integer from request text (a param, a header), or nil. Bounded first: `to_i` on
+  # an unbounded digit string costs seconds on the one reactor (4 MB took ~2.6 s), and Rack also
+  # merges a GET's urlencoded body into params.
+  def self.integer_param(value, digits: 18)
+    value = value.to_s
+    value.to_i if value.match?(/\A\d{1,#{digits}}\z/)
+  end
+
   def self.root = @root ||= Pathname(__dir__).parent
 
   def self.env(env = ENV) = env.fetch("RACK_ENV", "development")

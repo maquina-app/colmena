@@ -78,7 +78,7 @@ class NotificationSetting < ActiveRecord::Base
     params = params.to_h
     self.email_enabled = params["email_enabled"] == "1" if params.key?("email_enabled")
     self.notify_failures = params["notify_failures"] == "1" if params.key?("notify_failures")
-    self.reminder_minutes = params["reminder_minutes"].presence&.then { it.to_s.match?(/\A\d+\z/) ? it.to_i : -1 }
+    self.reminder_minutes = params["reminder_minutes"].presence&.then { Colmena.integer_param(it, digits: 9) || -1 }
     CHANNELS.each do |channel|
       url = params["#{channel}_webhook_url"].to_s.strip
       if params["remove_#{channel}"] == "1" then self["#{channel}_webhook_url"] = nil

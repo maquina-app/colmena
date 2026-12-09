@@ -55,7 +55,7 @@ class Decision < ActiveRecord::Base
   def self.record!(run:, user:, kind:, held_event_id:, reason: nil, answer: nil, broadcaster: Colmena::Broadcaster)
     decision = transaction do
       hold = run.reload.pending_hold
-      raise AlreadyDecided.new(run.decisions.last) unless hold && hold.id == held_event_id.to_s.to_i
+      raise AlreadyDecided.new(run.decisions.last) unless hold && hold.id == Colmena.integer_param(held_event_id)
 
       now = Time.current
       decision = create!(run:, user:, kind: kind.to_s, held_event: hold, tool: hold.data["tool"].to_s.presence || "—",

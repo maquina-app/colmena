@@ -126,7 +126,8 @@ class Run < ActiveRecord::Base
     runs = runs.where(status:) if STATUSES.include?(status)
     runs = runs.where(source:) if SOURCES.include?(source)
     runs = runs.where(package_id: Package.where(name: agent.to_s).select(:id)) if agent.present?
-    runs = runs.where(id: ...before.to_i) if before.to_s.match?(/\A\d+\z/)
+    before = Colmena.integer_param(before)
+    runs = runs.where(id: ...before) if before
     runs
   end
 

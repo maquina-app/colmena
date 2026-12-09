@@ -124,7 +124,7 @@ class App
   def run_events(run, after:)
     locale = I18n.locale
     zone = Time.zone
-    last = after.to_s.match?(/\A\d+\z/) ? after.to_i : 0
+    last = Colmena.integer_param(after) || 0
     frames = lambda do
       I18n.with_locale(locale) do
         Time.use_zone(zone) do
