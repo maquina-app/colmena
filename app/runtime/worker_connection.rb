@@ -379,8 +379,8 @@ module Runtime
       result = message["result"]
       @suspended.delete(run.id)
       finished = run.finish!(status, result:, error:, memory_writes: writes, broadcaster: @broadcaster)
-      @log.info("run.finished", run_id: run.id, status:) if finished
-      log_memory(run, writes) if finished && status == "done" && writes && !writes.empty?
+      @log.info("run.finished", run_id: run.id, status: run.status) if finished
+      log_memory(run, writes) if finished && run.done? && writes && !writes.empty?
       @inboxes[run.id]&.push(:result)
     end
 

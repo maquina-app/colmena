@@ -313,7 +313,7 @@ class Run < ActiveRecord::Base
     now = Time.current
     @memory_dropped = nil
     finished = transaction do
-      next false unless self.class.where(id:, status: IN_WORKER).update_all(status:, finished_at: now, updated_at: now) == 1
+      next false unless (status = finish_row(status, now))
 
       reload
       update!(result:, error_message: error.presence&.to_s&.slice(0, 2000))
@@ -335,6 +335,16 @@ class Run < ActiveRecord::Base
     broadcaster.publish("notifications", {run_failed: id}) if FAILURES.include?(status)
     broadcaster.publish("deliveries", {run_id: id}) if finished == :delivering
     true
+  end
+
+  # Moves the row out of IN_WORKER in one conditional UPDATE; answers the status it got, or nil
+  # when the run had already finished. A done from a run being cancelled (a user, a timeout or
+  # max_cost asked first) lands as cancelled, so its memory writes and output delivery never happen.
+  private def finish_row(status, now)
+    moved = ->(from, to) { self.class.where(id:, status: from).update_all(status: to, finished_at: now, updated_at: now) == 1 }
+    return "cancelled" if status == "done" && moved.call("cancelling", "cancelled")
+
+    status if moved.call(IN_WORKER, status)
   end
 
   # GET /runs/:id/outputs/:name and the API's: the saved file named `name`, with a

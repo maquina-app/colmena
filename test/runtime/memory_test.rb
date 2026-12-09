@@ -227,6 +227,20 @@ class MemoryTest < ColmenaTest
     assert_equal({"ok" => true}, ask(conn, claimed_run(conn), "delete", "alpha"), "a trusted run may")
   end
 
+  test "a done result from a run being cancelled finishes it cancelled, saving nothing" do
+    conn = connection
+    run = claimed_run(conn)
+    ask(conn, run, "put", "draft", "x")
+    assert run.cancel!(by: users(:operator), broadcaster: @broadcaster)
+
+    done(conn, run)
+
+    assert_equal "cancelled", run.reload.status
+    assert_empty AgentMemory.all
+    assert_equal ["memory_discarded"], run.events.where(kind: %w[memory_saved memory_discarded]).map(&:kind)
+    assert_includes @log.string, "event=run.finished run_id=#{run.id} status=cancelled"
+  end
+
   test "an approved remember is staged and saved only when the run finishes done" do
     conn = connection
     held = claimed_run(conn)
