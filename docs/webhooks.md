@@ -152,7 +152,9 @@ With a personal access token (Team → Tokens, it starts with `col_pat_`), any r
 
 `GET` the `path` (with the same header) to download a file. It always comes as an attachment
 (`content-disposition: attachment`, `x-content-type-options: nosniff`), and each download is
-recorded in the audit log with the token's person. An unknown run or file answers 404
+recorded in the audit log with the token's person. Files hold the real values the run hides, so
+only an operator's, maintainer's or owner's token downloads them; a viewer's answers 403
+`{"error": "forbidden"}`. One address gets 60 file downloads a minute. An unknown run or file answers 404
 `{"error": "not_found"}`, and a revoked token 401. Once retention purges a run, `purged` is true and
 its files are gone.
 

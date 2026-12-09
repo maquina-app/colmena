@@ -73,9 +73,30 @@ class RunOutputsRouteTest < RouteTest
     end
   end
 
-  test "a download is an attachment with nosniff, never cached, audited by name; every role may download" do
+  test "a viewer sees names, types and sizes, but no link, preview or download" do
     run = run_with_outputs
-    sign_in_as users(:viewer)
+    viewer = users(:viewer)
+    {"es" => "solo los abre quien puede ejecutar agentes", "en" => "only people who can run agents open them"}.each do |locale, note|
+      viewer.update_column(:locale, locale)
+      sign_in_as viewer if locale == "es"
+      get "/runs/#{run.id}/outputs"
+      assert_includes last_response.body, note
+    end
+    body = last_response.body
+    assert_includes body, "report.html"
+    assert_includes body, "image/png"
+    refute_includes body, "/runs/#{run.id}/outputs/"
+    refute_includes body, "<details"
+    refute_includes body, "Refunds for Laura"
+
+    get "/runs/#{run.id}/outputs/report.html"
+    assert_equal 403, last_response.status
+    assert_nil AuditEvent.find_by(action: "run.output_downloaded")
+  end
+
+  test "a download is an attachment with nosniff, never cached, audited by name; operator and up" do
+    run = run_with_outputs
+    sign_in_as users(:operator)
 
     get "/runs/#{run.id}/outputs/report.html"
     assert_equal 200, last_response.status
@@ -85,9 +106,10 @@ class RunOutputsRouteTest < RouteTest
     assert_equal "nosniff", last_response.headers["x-content-type-options"]
     assert_equal "no-store", last_response.headers["cache-control"]
     event = AuditEvent.find_by(action: "run.output_downloaded")
-    assert_equal [users(:viewer), run, {"name" => "report.html"}], [event.actor, event.subject, event.data]
-    I18n.with_locale(:en) { assert_equal "Victor Viewer downloaded report.html from run_#{run.id}", event.sentence }
-    I18n.with_locale(:es) { assert_equal "Victor Viewer descargó report.html de run_#{run.id}", event.sentence }
+    assert_equal [users(:operator), run, {"name" => "report.html"}], [event.actor, event.subject, event.data]
+    name = users(:operator).name
+    I18n.with_locale(:en) { assert_equal "#{name} downloaded report.html from run_#{run.id}", event.sentence }
+    I18n.with_locale(:es) { assert_equal "#{name} descargó report.html de run_#{run.id}", event.sentence }
 
     get "/runs/#{run.id}/outputs/chart.png"
     assert_equal "\x89PNG\xFF".b, last_response.body.b
@@ -109,7 +131,7 @@ class RunOutputsRouteTest < RouteTest
     assert_equal "/session/new", URI(last_response.location).path
   end
 
-  test "GET /api/runs/:id lists the outputs for an owner's and a viewer's token; a file comes as an attachment" do
+  test "GET /api/runs/:id lists the outputs for an owner's and a viewer's token; a file comes as an attachment to an operator's" do
     run = run_with_outputs
     owner = ApiToken.issue(user: users(:owner), name: "owner-script")
     viewer = ApiToken.issue(user: users(:viewer), name: "viewer-script")
@@ -124,11 +146,16 @@ class RunOutputsRouteTest < RouteTest
     end
 
     get "/api/runs/#{run.id}/outputs/report.html", {}, bearer(viewer.token)
+    assert_equal [403, {"error" => "forbidden"}], [last_response.status, json]
+    assert_nil AuditEvent.find_by(action: "run.output_downloaded")
+
+    operator = ApiToken.issue(user: users(:operator), name: "operator-script")
+    get "/api/runs/#{run.id}/outputs/report.html", {}, bearer(operator.token)
     assert_equal [200, HTML, "nosniff"], [last_response.status, last_response.body, last_response.headers["x-content-type-options"]]
     assert_equal %(attachment; filename="report.html"), last_response.headers["content-disposition"]
-    assert_equal users(:viewer), AuditEvent.where(action: "run.output_downloaded").last.actor
+    assert_equal users(:operator), AuditEvent.where(action: "run.output_downloaded").last.actor
 
-    get "/api/runs/#{run.id}/outputs/missing.txt", {}, bearer(viewer.token)
+    get "/api/runs/#{run.id}/outputs/missing.txt", {}, bearer(operator.token)
     assert_equal [404, {"error" => "not_found"}], [last_response.status, json]
     get "/api/runs/0", {}, bearer(viewer.token)
     assert_equal [404, {"error" => "not_found"}], [last_response.status, json]

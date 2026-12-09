@@ -164,7 +164,7 @@ The agent's **Overview** shows a version waiting to activate, and each row on **
 - **Steps**: model calls, tools used, holds and decisions.
 - **Conversation**: the messages, with personal data shown as placeholders (`<EMAIL_1>`).
 - **Input and result**.
-- **Files**: the files the run saved (reports, exports), with their type and size. Everyone on the team can download them; a download always saves the file rather than opening it in Colmena, and each one is recorded in the audit log. Text files (plain text, JSON, XML, CSV and the like) also show a preview of their first 64 KB. A run keeps its files whatever its ending, until the retention period deletes them with the rest of its content. Agents save files only when their package declares `capabilities.outputs`.
+- **Files**: the files the run saved (reports, exports), with their type and size. Operators, maintainers and the owner can download them and see their previews, since they hold the real values the run hides; viewers see only names, types and sizes. A download always saves the file rather than opening it in Colmena, and each one is recorded in the audit log. Text files (plain text, JSON, XML, CSV and the like) also show a preview of their first 64 KB. A run keeps its files whatever its ending, until the retention period deletes them with the rest of its content. Agents save files only when their package declares `capabilities.outputs`.
 
 The side panel shows the version, duration, model and provider, tokens, cost, permissions, sandbox and decisions.
 

@@ -36,7 +36,7 @@ end
 
 # GET /api/runs/:id: a run's status, result and saved files (any role's token).
 # GET /api/runs/:id/outputs/:name: one file, as the run page sends it (attachment, nosniff),
-# audited with the token's user. Unknown runs and names answer 404 {"error":"not_found"}.
+# audited with the token's user; an operator's token or above, else 403. Unknown runs and names answer 404 {"error":"not_found"}.
 App.hash_branch(:api, "runs") do |r|
   api_error(403, "forbidden") unless Policy.can?(api_user, :read)
 
@@ -50,6 +50,7 @@ App.hash_branch(:api, "runs") do |r|
     end
 
     r.get("outputs", String) do |name|
+      api_error(403, "forbidden") unless Policy.can?(api_user, :download_outputs)
       output = run.download_output!(name, by: api_user) or api_error(404, "not_found")
       send_output(output)
     end

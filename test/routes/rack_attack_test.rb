@@ -168,6 +168,19 @@ class RackAttackTest < RouteTest
     assert_equal 404, last_response.status, "another slug has its own budget"
   end
 
+  test "one address gets 60 downloads a minute, in the app and the API" do
+    30.times { |i| get "/runs/#{i + 1}/outputs/report.html" }
+    30.times { |i| get "/api/runs/#{i + 1}/outputs/report.html" }
+    refute_equal 429, last_response.status
+
+    get "/api/runs/1/outputs/report.html"
+    assert_equal 429, last_response.status
+    get "/runs/1/outputs"
+    refute_equal 429, last_response.status, "the Outputs tab itself isn't a download"
+    get "/api/runs/1"
+    refute_equal 429, last_response.status, "polling a run's status isn't a download"
+  end
+
   test "one address gets 120 webhook posts a minute across slugs" do
     120.times { |i| post "/hooks/s#{i}", "{}" }
     refute_equal 429, last_response.status

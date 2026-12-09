@@ -103,6 +103,14 @@ Rack::Attack.throttle("hooks/ip", limit: 120, period: 60) do |request|
   request.ip if request.path.match?(HOOK_PATH)
 end
 
+# Saved run files, in the app and the API: each download decrypts up to 2 MiB and writes an audit
+# event. 60 a minute per IP. Polling GET /api/runs/:id counts only against requests/ip.
+DOWNLOAD_PATH = %r{\A/(api/)?runs/\d+/outputs/[^/]+\z}
+
+Rack::Attack.throttle("downloads/ip", limit: 60, period: 60) do |request|
+  request.ip if request.get? && request.path.match?(DOWNLOAD_PATH)
+end
+
 Rack::Attack.throttled_response_retry_after_header = true
 
 # A browser that hits a limit (ten invitation links an hour from one office's address) gets a page

@@ -1,6 +1,8 @@
 <%# The Outputs tab: the files the run saved (Colmena.output), by name, never decrypted for the
     list. Each downloads as an attachment; a text file also shows an escaped preview, the only
-    place this page decrypts. Locals: run, outputs (RunOutput.listed), previews ({id => text or nil}). %>
+    place this page decrypts. A viewer gets names, types and sizes only (Policy :download_outputs).
+    Locals: run, outputs (RunOutput.listed), previews ({id => text or nil}). %>
+<% downloadable = can?(:download_outputs) %>
 <%== render("runs/_head", locals: {run:, current: "outputs", after: run.events.maximum(:id)}) %>
 <div data-agents-part="split" data-runs-part="split">
   <section aria-label="<%= t("runs.tabs.outputs") %>">
@@ -21,7 +23,11 @@
           <% path = run_output_path(run, output) %>
           <% cells = capture_erb do %>
             <td data-row-list-part="title">
-              <a href="<%= path %>" download data-turbo="false" data-mono="true"><%= output.name %></a>
+              <% if downloadable %>
+                <a href="<%= path %>" download data-turbo="false" data-mono="true"><%= output.name %></a>
+              <% else %>
+                <span data-mono="true"><%= output.name %></span>
+              <% end %>
               <% if output.text? %>
                 <% preview = previews[output.id] %>
                 <% if preview %>
@@ -38,7 +44,9 @@
             <td data-agents-part="nowrap"><span data-mono="true"><%= output.content_type %></span></td>
             <td data-agents-part="num"><%= output_size(output.byte_size) %></td>
             <td data-row-list-part="end">
-              <%== render("components/button", locals: {label: t("runs.outputs.download"), variant: "ghost", size: "sm", href: path, download: true, aria_label: t("runs.outputs.download_file", name: output.name)}) %>
+              <% if downloadable %>
+                <%== render("components/button", locals: {label: t("runs.outputs.download"), variant: "ghost", size: "sm", href: path, download: true, aria_label: t("runs.outputs.download_file", name: output.name)}) %>
+              <% end %>
             </td>
           <% end %>
           <%== render("components/row_list/row", locals: {body: cells}) %>
@@ -48,6 +56,9 @@
       <div data-runs-part="outputs">
         <%== render("components/row_list", locals: {columns:, body: rows}) %>
       </div>
+      <% unless downloadable %>
+        <p data-runs-part="muted"><%= t("runs.outputs.viewer_note") %></p>
+      <% end %>
       <% end %>
     <% end %>
   </section>

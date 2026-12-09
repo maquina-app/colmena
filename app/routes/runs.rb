@@ -29,11 +29,12 @@ App.hash_branch("runs") do |r|
     r.get("input") { view "runs/input", locals: {run:} }
     r.get("outputs") do
       outputs = run.listed_outputs.to_a
-      view "runs/outputs", locals: {run:, outputs:, previews: RunOutput.previews(outputs)}
+      view "runs/outputs", locals: {run:, outputs:, previews: can?(:download_outputs) ? RunOutput.previews(outputs) : {}}
     end
 
-    # GET /runs/:id/outputs/:name: the file, always as an attachment (every role reads it).
+    # GET /runs/:id/outputs/:name: the file, always as an attachment (operator and up).
     r.get("outputs", String) do |name|
+      authorize! :download_outputs
       output = run.download_output!(name, by: current_user)
       send_output(output) if output
     end
