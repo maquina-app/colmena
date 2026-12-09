@@ -35,7 +35,7 @@ class McpServer < ActiveRecord::Base
 
   normalizes :name, :url, :command, with: -> { it.strip.presence }
 
-  validates :name, presence: true, uniqueness: true, format: {with: Secret::NAME_FORMAT, allow_blank: true}
+  validates :name, presence: true, uniqueness: true, format: {with: Secret::NAME_FORMAT, allow_blank: true, message: :name_format}
   validates :transport, inclusion: {in: TRANSPORTS}
   validates :auth_kind, inclusion: {in: AUTH_KINDS}
   validates :url, length: {maximum: 2048}
@@ -163,12 +163,12 @@ class McpServer < ActiveRecord::Base
 
   def url_is_public_https
     uri = URI.parse(url)
-    return errors.add(:url, :invalid) unless uri.is_a?(URI::HTTPS) && uri.host.present? && uri.userinfo.nil?
+    return errors.add(:url, :public_https) unless uri.is_a?(URI::HTTPS) && uri.host.present? && uri.userinfo.nil?
 
     problem = Colmena::PublicAddress.check(url, resolver: @resolver || Addrinfo)
     errors.add(:url, problem, host: uri.host) if problem
   rescue URI::InvalidURIError
-    errors.add(:url, :invalid)
+    errors.add(:url, :public_https)
   end
 
   def token_fits_a_header = errors.add(:token, :invalid)

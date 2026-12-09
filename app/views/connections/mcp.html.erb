@@ -65,9 +65,9 @@
 
 <% if manage %>
 <% body = capture_erb do %>
-  <form id="mcp-form" method="post" action="/mcp_servers" data-team-part="dialog-form">
+  <form id="mcp-form" method="post" action="/mcp_servers" data-team-part="dialog-form" data-controller="mcp-form" data-action="change->mcp-form#sync">
     <%== csrf_tag("/mcp_servers") %>
-    <%== render("connections/_field", locals: {id: "mcp-name", name: "name", label: t("connections.fields.name"), mono: true, required: true, value: added&.name, pattern: "[a-z0-9][a-z0-9-]*", maxlength: 63, placeholder: "github", error: error.(added, :name)}) %>
+    <%== render("connections/_field", locals: {id: "mcp-name", name: "name", label: t("connections.fields.name"), mono: true, required: true, value: added&.name, pattern: "[a-z0-9][a-z0-9-]*", maxlength: 63, placeholder: "github", hint: t("connections.name_hint"), error: error.(added, :name)}) %>
     <%== render("connections/_select", locals: {id: "mcp-transport", name: "transport", label: t("connections.fields.transport"), options: McpServer::TRANSPORTS.map { [it, t("connections.mcp.transports.#{it}")] }, selected: added&.transport, error: error.(added, :transport)}) %>
     <%== render("connections/_field", locals: {id: "mcp-url", name: "url", label: t("connections.fields.url"), type: "url", mono: true, value: added&.url, placeholder: "https://mcp.example.com/mcp", hint: t("connections.mcp.url_hint"), error: error.(added, :url)}) %>
     <%== render("connections/_field", locals: {id: "mcp-command", name: "command", label: t("connections.fields.command"), mono: true, value: added&.command, maxlength: McpServer::MAX_COMMAND, hint: t("connections.mcp.command_hint"), error: error.(added, :command)}) %>

@@ -38,6 +38,8 @@ en:
       hidden_characters: "Remove the invisible or control characters."
       retype_for_new_address: "Type the key again to send it to a new address."
       private_address: "This address points inside your network; Colmena only connects to public servers."
+      name_format: "Use lowercase letters, numbers and dashes, with no spaces; start with a letter or a number."
+      public_https: "Use a public https:// address, like https://mcp.example.com/mcp."
       empty_package: "The file is empty."
       not_a_package: "This isn't a .nexo package: make one with nexo-pack pack."
       package_too_large: "The package is over %{count} MB."

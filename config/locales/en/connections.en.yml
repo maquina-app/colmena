@@ -3,6 +3,7 @@ en:
     title: "Connections"
     lede: "Model providers, MCP servers and secrets. Values are encrypted on this server and never shown again after you save them."
     never: "Never"
+    name_hint: "Lowercase letters, numbers and dashes."
     edit: "Edit"
     delete: "Delete"
     delete_confirm:
@@ -74,7 +75,7 @@ en:
     mcp:
       add: "Add MCP server"
       save: "Save server"
-      url_hint: "For http and sse."
+      url_hint: "For http and sse: an https:// address on the internet, not on your network."
       command_hint: "Only for stdio."
       command_edit_hint: "Changing the command asks the owner to allow it again."
       token_hint: "Only for token access."
@@ -85,11 +86,11 @@ en:
       empty_title: "No MCP servers yet"
       empty_body: "Add the MCP servers your agents can use once they're bound."
       transports:
-        http: "http"
-        sse: "sse"
+        http: "http (remote)"
+        sse: "sse (remote, older transport)"
         stdio: "stdio (local command)"
       access:
-        none: "No access"
+        none: "No credentials"
         bearer: "Token"
         oauth: "OAuth"
         stdio: "Local command (stdio)"

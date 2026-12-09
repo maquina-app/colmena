@@ -31,6 +31,7 @@ class SecretTest < ColmenaTest
 
   test "name must match the pattern and be unique in its scope" do
     assert_equal ["Is already in use."], I18n.with_locale(:en) { Secret.store(name: "slack-bot", value: "x" * 20, by: users(:owner)).errors[:name] }
+    assert_equal ["Usa minúsculas, números y guiones, sin espacios; empieza con una letra o un número."], Secret.store(name: "Slack Bot", value: "x" * 20, by: users(:owner)).errors[:name]
     refute Secret.store(name: "Slack Bot", value: "x" * 20, by: users(:owner)).persisted?
     refute Secret.store(name: "-x", value: "x" * 20, by: users(:owner)).persisted?
     refute Secret.store(name: "ok", value: "x" * 4097, by: users(:owner)).persisted?

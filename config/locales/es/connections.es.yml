@@ -3,6 +3,7 @@ es:
     title: "Conexiones"
     lede: "Proveedores de modelos, servidores MCP y secretos. Los valores se cifran en este servidor y nunca se vuelven a mostrar después de guardarlos."
     never: "Nunca"
+    name_hint: "Minúsculas, números y guiones."
     edit: "Editar"
     delete: "Eliminar"
     delete_confirm:
@@ -74,7 +75,7 @@ es:
     mcp:
       add: "Agregar servidor MCP"
       save: "Guardar servidor"
-      url_hint: "Para http y sse."
+      url_hint: "Para http y sse: una dirección https:// en internet, no en tu red."
       command_hint: "Solo para stdio."
       command_edit_hint: "Si cambias el comando, la persona propietaria tiene que volver a permitirlo."
       token_hint: "Solo para token."
@@ -85,11 +86,11 @@ es:
       empty_title: "Aún no hay servidores MCP"
       empty_body: "Agrega los servidores MCP que tus agentes podrán usar cuando los vincules."
       transports:
-        http: "http"
-        sse: "sse"
+        http: "http (remoto)"
+        sse: "sse (remoto, transporte anterior)"
         stdio: "stdio (comando local)"
       access:
-        none: "Sin acceso"
+        none: "Sin credenciales"
         bearer: "Token"
         oauth: "OAuth"
         stdio: "Comando local (stdio)"
