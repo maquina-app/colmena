@@ -165,6 +165,33 @@ class LayoutTest < RouteTest
     assert_equal seen, viewer.reload.runs_seen_at, "nothing unseen, nothing written"
   end
 
+  test "opening a failed run, or a filtered list that shows it, takes just that run off the count" do
+    viewer = users(:viewer)
+    viewer.update_column(:runs_seen_at, 1.hour.ago)
+    opened, listed, other = %w[failed failed interrupted].map do |status|
+      Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner)).tap { it.update_columns(status:, finished_at: Time.current) }
+    end
+    count = ->(n) { "#{n} #{(n == 1) ? "run" : "runs"} failed since your last visit" }
+
+    sign_in_as viewer
+    get "/runs/#{opened.id}", {}, {"HTTP_X_SEC_PURPOSE" => "prefetch"}
+    assert_includes last_response.body, count[3], "Turbo's hover prefetch isn't a visit"
+
+    get "/runs/#{opened.id}"
+    assert_includes last_response.body, count[2], "the run's own page already shows one fewer"
+
+    get "/runs?status=failed"
+    assert_includes last_response.body, count[1], "a filtered list marks the failures it shows"
+    assert_equal [opened.id, listed.id].sort, viewer.seen_failures.pluck(:run_id).sort
+
+    get "/runs?before=#{other.id}"
+    assert_includes last_response.body, count[1], "a later page marks only what it shows, and the interrupted run is newer"
+
+    get "/runs"
+    refute_includes last_response.body, "since your last visit"
+    assert_empty viewer.seen_failures, "the whole list clears them all"
+  end
+
   test "past 99 unseen failures Ejecuciones says 99+" do
     viewer = users(:viewer)
     viewer.update_column(:runs_seen_at, 1.hour.ago)

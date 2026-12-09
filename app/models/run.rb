@@ -70,10 +70,14 @@ class Run < ActiveRecord::Base
   validates :cancel_reason, inclusion: {in: CANCEL_REASONS}, allow_nil: true
 
   scope :newest_first, -> { order(id: :desc) }
+  scope :failures, -> { where(status: FAILURES) }
   # Failed and interrupted runs in the lede's window (SUMMARY_DAYS), newest first: home lists them.
   scope :recent_failures, ->(now: Time.current) { where(status: FAILURES, created_at: (now - SUMMARY_DAYS.days)..).newest_first }
   # The Inbox queue: held runs, newest hold first.
   scope :waiting, -> { where(status: "suspended").order(held_at: :desc, id: :desc) }
+
+  # Failed or interrupted: what the top bar counts and a notification announces.
+  def failure? = FAILURES.include?(status)
 
   # POST /agents/:name/runs, #retry! and triggers: queues a run of `version` (the only place a run
   # becomes queued) and wakes the dispatcher and the runs list. trusted_input is the only record

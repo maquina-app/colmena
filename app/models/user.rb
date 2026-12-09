@@ -34,6 +34,7 @@ class User < ActiveRecord::Base
 
   has_many :sessions, dependent: :delete_all
   has_many :recovery_codes, dependent: :delete_all
+  has_many :seen_failures, dependent: :delete_all
   has_many :api_tokens
   has_many :accepted_invitations, class_name: "Invitation", foreign_key: :accepted_user_id
   has_one :password_reset, dependent: :delete
@@ -122,15 +123,38 @@ class User < ActiveRecord::Base
   # The top bar shows at most this many unseen failures ("99+" past it).
   UNSEEN_FAILURES_SHOWN = 99
 
-  # The runs that failed or were interrupted since this person last opened Ejecuciones (or since
-  # they joined): the top bar's count after it, counted up to UNSEEN_FAILURES_SHOWN + 1.
-  def unseen_failures_count
-    Run.where(status: Run::FAILURES).where("finished_at > ?", runs_seen_at || created_at).limit(UNSEEN_FAILURES_SHOWN + 1).count
+  # A failure older than this stops counting on its own, even if nobody opens Ejecuciones.
+  FAILURES_WINDOW = 14.days
+
+  # The runs that failed or were interrupted in the last FAILURES_WINDOW, since this person last
+  # opened Ejecuciones (or joined), that they haven't opened since: the top bar's count after it,
+  # counted up to UNSEEN_FAILURES_SHOWN + 1.
+  def unseen_failures_count = unseen_failures.limit(UNSEEN_FAILURES_SHOWN + 1).count
+
+  # GET /runs, the whole list: what the count counts from, and the runs seen one by one before it
+  # are forgotten. Written only when there was something unseen, so the list's refreshes don't
+  # each write.
+  def saw_runs!
+    return forget_old_failures unless unseen_failures.exists?
+
+    transaction do
+      update_column(:runs_seen_at, Time.current)
+      seen_failures.delete_all
+    end
   end
 
-  # GET /runs: what the top bar's failure count counts from. Written only when there was something
-  # unseen, so the list's refreshes don't each write.
-  def saw_runs! = (update_column(:runs_seen_at, Time.current) if unseen_failures_count.positive?)
+  # A failed run's page, or a filtered list (one agent, one trigger, a later page): the unseen
+  # failures among the runs shown stop counting, and failures past FAILURES_WINDOW are forgotten.
+  def saw_failures!(runs)
+    ids = unseen_failures.where(id: runs.map(&:id)).pluck(:id)
+    return if ids.empty?
+
+    now = Time.current
+    transaction do
+      SeenFailure.insert_all(ids.map { {user_id: id, run_id: it, created_at: now} }, unique_by: %i[user_id run_id])
+      forget_old_failures
+    end
+  end
 
   # The owner's role never changes, and nobody becomes owner.
   def role_assignable?(new_role) = !owner? && !deactivated? && INVITABLE_ROLES.include?(new_role.to_s)
@@ -332,4 +356,11 @@ class User < ActiveRecord::Base
 
   # 15 minutes for the first lock in a row, doubling each time after, at most 24 hours.
   def second_factor_lock_for(nth) = [SECOND_FACTOR_LOCK * 2**(nth - 1), SECOND_FACTOR_MAX_LOCK].min
+
+  def forget_old_failures = seen_failures.where(run_id: Run.where(finished_at: ..FAILURES_WINDOW.ago).select(:id)).delete_all
+
+  def unseen_failures
+    since = [runs_seen_at || created_at, FAILURES_WINDOW.ago].max
+    Run.failures.where("finished_at > ?", since).where.not(id: seen_failures.select(:run_id))
+  end
 end
