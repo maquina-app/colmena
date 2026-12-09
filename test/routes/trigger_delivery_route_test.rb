@@ -38,8 +38,8 @@ class TriggerDeliveryRouteTest < RouteTest
     assert_includes last_response.body, secret.masked
     assert_includes last_response.body, "93.184.216.34/colmena/…"
     refute_includes last_response.body, "team=1", "the URL itself is never shown again"
-    assert_includes last_response.body, %(form="trigger-delivery-secret-form")
-    assert_equal 1, last_response.body.scan(%(id="trigger-delivery-secret-form")).size
+    assert_includes last_response.body, %(commandfor="replace-delivery-secret")
+    assert_equal 1, last_response.body.scan(%(id="replace-delivery-secret")).size
 
     patch "/triggers/#{daily.id}", form(delivery_url: ""), SAME_ORIGIN
     assert_equal [URL, secret.id], [daily.reload.delivery_url, daily.delivery_secret_id], "a blank field keeps the stored URL and secret"
@@ -64,6 +64,9 @@ class TriggerDeliveryRouteTest < RouteTest
     daily.update_from(form(delivery_url: URL), by: users(:owner))
     old = daily.delivery_secret.value
     sign_in_as users(:owner)
+    get "/triggers/#{daily.id}/edit"
+    assert_includes last_response.body, %(command="show-modal" commandfor="replace-delivery-secret"), "asks first"
+    assert_includes last_response.body, "El receptor dejará de aceptar los envíos"
 
     post "/triggers/#{daily.id}/delivery_secret", {}, SAME_ORIGIN
     assert last_response.redirect?
@@ -117,8 +120,8 @@ class TriggerDeliveryRouteTest < RouteTest
     run.record_event!("output_delivery", {"attempt" => 3, "status" => "500"})
     run.record_event!("output_delivery", {"attempt" => 1, "status" => "private_address"})
     owner = users(:owner)
-    {"es" => ["Enviar archivos a", "Los últimos 3 envíos fallaron", "Reemplazar secreto", "Envío", "No pudo enviar el resultado y los archivos (intento 3)", "La dirección apunta a una red privada"],
-     "en" => ["Send outputs to", "The last 3 deliveries failed", "Replace secret", "Delivery", "Couldn&#39;t send the result and files (attempt 3)", "The address points inside a private network"]}.each do |locale, words|
+    {"es" => ["Enviar resultados a", "Los últimos 3 envíos fallaron", "el receptor respondió 500.", "Envío", "No pudo enviar el resultado y los archivos (intento 3)", "La dirección apunta a una red privada"],
+     "en" => ["Send outputs to", "The last 3 outputs weren&#39;t delivered", "the receiver answered 500.", "Delivery", "Couldn&#39;t send the result and files (attempt 3)", "The address points inside a private network"]}.each do |locale, words|
       owner.update_column(:locale, locale)
       sign_in_as owner if locale == "es"
       get "/triggers/#{daily.id}/edit"
@@ -131,6 +134,9 @@ class TriggerDeliveryRouteTest < RouteTest
       get "/runs/#{run.id}"
       words.last(2).each { assert_includes last_response.body, it, locale }
     end
+    get "/triggers"
+    assert_includes last_response.body, "Outputs failing", "the list says so too"
+    assert_includes last_response.body, %(href="/triggers/#{daily.id}/edit#trigger-delivery")
     get "/triggers/new"
     assert_includes last_response.body, "Send outputs to"
   end

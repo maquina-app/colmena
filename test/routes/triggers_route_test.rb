@@ -44,13 +44,29 @@ class TriggersRouteTest < RouteTest
     assert trigger.next_fire_at
   end
 
+  test "editing says the kind is fixed, a paused schedule's preview says it won't run, and the input shows an example" do
+    triggers(:daily_refunds).pause!(by: users(:owner))
+    sign_in_as users(:maintainer)
+    get "/triggers/#{triggers(:daily_refunds).id}/edit"
+    body = last_response.body
+    refute_includes body, "trigger-form#choose", "no switch that looks live"
+    assert_includes body, "no se puede cambiar"
+    assert_includes body, "&amp;paused=1"
+    get "/triggers/preview?cron=0+9+*+*+*&tz=America/Mexico_City&paused=1"
+    assert_includes last_response.body, "En pausa: no se ejecuta hasta que lo reanudes."
+    refute_includes last_response.body, "Siguientes"
+  end
+
   test "a bad name or cron re-renders with 422" do
     users(:maintainer).update_column(:locale, "en")
     sign_in_as users(:maintainer)
     post "/triggers", schedule_params(name: "Bad Name", cron: "@daily"), SAME_ORIGIN
     assert_equal 422, last_response.status
     assert_includes last_response.body, "Isn&#39;t valid."
-    assert_includes last_response.body, "Write five fields: minute, hour, day, month and day of the week."
+    assert_includes last_response.body, "That isn&#39;t a valid schedule. It takes five fields: minute (0–59), hour (0–23), day (1–31), month (1–12) and day of the week (0–6, 0 is Sunday)."
+    assert_includes last_response.body, %(id="trigger-name" name="name" value="Bad Name" autofocus), "the first error takes the focus"
+    assert_equal 1, last_response.body.scan("autofocus").size
+    assert_includes last_response.body, %(src="/triggers/preview?cron=&amp;tz=), "the preview doesn't repeat the error"
 
     post "/triggers", schedule_params(input: "[1]"), SAME_ORIGIN
     assert_equal 422, last_response.status
@@ -215,9 +231,9 @@ class TriggersRouteTest < RouteTest
 
     get "/triggers/preview", {"cron" => "@daily", "tz" => "America/Mexico_City"}
     assert_equal 200, last_response.status
-    assert_includes last_response.body, "Write five fields"
+    assert_includes last_response.body, "It takes five fields"
 
     get "/triggers/preview", {"cron" => "", "tz" => "America/Mexico_City"}
-    refute_includes last_response.body, "Write five fields", "a fresh form shows no error"
+    refute_includes last_response.body, "It takes five fields", "a fresh form shows no error"
   end
 end

@@ -4,6 +4,8 @@ es:
     lede: "Horarios y webhooks que inician ejecuciones. Cada uno pertenece a un agente y siempre usa su versión activa. Horas en %{zone}."
     new: "Nuevo disparador"
     run_now: "Ejecutar ahora"
+    replay: "Repetir la última entrega"
+    trusted: "entrada confiable"
     empty_title: "Todavía no hay disparadores"
     empty_body: "Crea uno para iniciar un agente en un horario o cuando otro servicio llame a una URL."
     columns:
@@ -18,7 +20,10 @@ es:
     status:
       on_state: "Activo"
       paused: "En pausa"
-      failing: "3 fallas seguidas"
+      delivery_failing: "Sus envíos fallan"
+      failing:
+        one: "1 falla"
+        other: "%{count} fallas seguidas"
     when:
       webhook: "Webhook, %{signature}"
     signatures:
@@ -53,6 +58,7 @@ es:
     preview:
       next: "Siguientes: %{times}."
       both_zones: "%{there} (%{here} tu hora)"
+      paused: "En pausa: no se ejecuta hasta que lo reanudes."
     calling:
       title: "Cómo llamarlo"
       lede:
@@ -81,8 +87,24 @@ es:
       body_text: "Un objeto JSON de hasta 1 MB que coincida con la entrada del agente."
       wait_text: "Opcional, de 1 a 30 segundos: responde 200 con el resultado de la ejecución si termina a tiempo; si no, 202 con su estado."
       answers: "Respuestas"
-      answers_text: "202 con el ID de la ejecución; 200 para una entrega repetida; 401 por firma inválida o timestamp viejo; 400 con invalid_body si el cuerpo no es un objeto JSON, o invalid_delivery_id si falta el ID de entrega o es inválido; 413 si pasa de 1 MB; 422 si el cuerpo no coincide con la entrada; 409 si el agente no tiene versión activa."
+      answers_list:
+        s202: "202: con el ID de la ejecución"
+        s200: "200: una entrega repetida"
+        s401: "401: firma inválida o timestamp viejo"
+        s400: "400: invalid_body si el cuerpo no es un objeto JSON; invalid_delivery_id si falta el ID de entrega o es inválido"
+        s413: "413: pasa de 1 MB"
+        s422: "422: el cuerpo no coincide con la entrada"
+        s409: "409: el agente no tiene versión activa"
       example: "Ejemplo con curl"
+    runs:
+      title: "Ejecuciones recientes"
+      none: "Todavía no ha iniciado ninguna ejecución."
+      all: "Ver todas sus ejecuciones"
+      failed: "Ver las que fallaron"
+      columns:
+        started: "Inició"
+        status: "Estado"
+        run: "Ejecución"
     deliveries:
       title: "Entregas recientes"
       none: "Aún no llega ninguna entrega."
@@ -109,7 +131,7 @@ es:
       delivery_secret_replaced: "Secreto de envío reemplazado."
       token_replaced: "Token bearer reemplazado."
       no_active_version: "El agente no tiene una versión activa: no se inició nada."
-      no_delivery: "Aún no llega ninguna entrega que repetir"
+      no_delivery: "Aún no llega ninguna entrega que repetir."
     fields:
       name: "Nombre"
       package_id: "Agente"
@@ -118,7 +140,7 @@ es:
       input: "Entrada"
       overlap: "Si sigue en curso"
       trusted_input: "Confianza"
-      delivery_url: "Enviar archivos a"
+      delivery_url: "Enviar resultados a"
     form:
       lede: "Inicia un agente en un horario o cuando otro servicio llame a una URL."
       name: "Nombre"
@@ -127,6 +149,7 @@ es:
       agent_inactive: "%{name} (sin versión activa)"
       agent_none: "Ningún agente tiene una versión activa todavía: activa una en Agentes primero."
       starts: "Se activa"
+      kind_fixed: "no se puede cambiar"
       kinds:
         schedule: "Con un horario"
         webhook: "Con un webhook"
@@ -168,12 +191,18 @@ es:
       delete_title: "¿Eliminar %{name}?"
       delete_body: "Se borran el disparador, sus entregas y sus secretos. Las ejecuciones que inició se conservan."
       delivery:
-        title: "Enviar archivos a"
+        title: "Enviar resultados a"
         url: "URL"
         hint: "Colmena envía por POST el resultado y los archivos de cada ejecución que termina bien, firmados con el secreto de envío de este disparador."
         stored: "Envía a"
         remove: "Quitar"
         secret: "Secreto de envío"
         replace_secret: "Reemplazar secreto"
+        replace_title: "¿Reemplazar el secreto de envío?"
+        replace_body: "El receptor dejará de aceptar los envíos de este disparador hasta que le pongas el secreto nuevo, que verás una sola vez."
+        replace_confirm: "Reemplazar secreto"
+        replace_keep: "Conservar el actual"
         secret_once: "Copia el secreto de envío ahora: no se volverá a mostrar"
-        failing: "Los últimos 3 envíos fallaron"
+        failing: "Los últimos %{count} envíos fallaron"
+        last_failure: "El último, %{time}: %{reason}."
+        answered: "el receptor respondió %{status}"

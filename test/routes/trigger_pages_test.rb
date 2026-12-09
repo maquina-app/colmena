@@ -30,17 +30,68 @@ class TriggerPagesTest < RouteTest
   end
 
   test "the list shows the human schedule, the hook path and status" do
-    triggers(:monday_digest).update_column(:consecutive_failures, 3)
+    triggers(:monday_digest).update_column(:consecutive_failures, 4)
     triggers(:daily_refunds).pause!(by: users(:owner))
     sign_in_as users(:viewer)
     get "/triggers"
     body = last_response.body
     assert_includes body, "Every day at 09:00"
     assert_includes body, "/hooks/lin-7f3a9c01d2"
-    assert_includes body, "3 failures in a row"
+    refute_includes body, "trusted input"
+    triggers(:linear_issues).update_column(:trusted_input, true)
+    get "/triggers"
+    body = last_response.body
+    assert_includes body, "Webhook, Linear signature · trusted input", "an escalation is loud"
+    assert_includes body, "4 failures in a row", "the real count"
+    assert_includes body, %(href="/runs?trigger=monday-digest&amp;status=failed"), "a failing status leads to its failed runs"
     assert_includes body, "Paused"
     assert_includes body, "Times are Europe/Madrid"
     assert_includes body, %(href="/triggers")
+  end
+
+  test "a schedule's page lists its recent runs and links to all of them on Runs, filtered" do
+    daily = triggers(:daily_refunds)
+    run = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: nil, source: "schedule", trigger: daily)
+    other = Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner))
+    sign_in_as users(:maintainer)
+    get "/triggers/#{daily.id}/edit"
+    assert_includes last_response.body, "Ejecuciones recientes"
+    assert_includes last_response.body, run.label
+    assert_includes last_response.body, %(href="/runs?trigger=daily-refunds">Ver todas sus ejecuciones)
+
+    users(:maintainer).update_column(:runs_seen_at, 1.hour.ago)
+    seen = users(:maintainer).reload.runs_seen_at
+    get "/runs?trigger=daily-refunds"
+    assert_equal seen, users(:maintainer).reload.runs_seen_at, "one trigger's runs don't clear the top bar's count"
+    assert_includes last_response.body, "Solo del disparador daily-refunds"
+    assert_includes last_response.body, %(<a href="/runs">Ver todas</a>)
+    assert_includes last_response.body, %(<input type="hidden" name="trigger" value="daily-refunds">)
+    assert_includes last_response.body, %(href="/runs/#{run.id}")
+    refute_includes last_response.body, %(href="/runs/#{other.id}")
+
+    get "/runs?trigger=%3Cb%3E"
+    refute_includes last_response.body, "Solo del disparador", "not a trigger name: ignored"
+  end
+
+  test "Run now says replay on a webhook and waits for a delivery; a zone unlike yours is named" do
+    sign_in_as users(:operator)
+    get "/triggers"
+    body = last_response.body
+    refute_includes body, "/triggers/#{triggers(:linear_issues).id}/runs", "nothing to replay yet"
+    assert_includes body, "/triggers/#{triggers(:daily_refunds).id}/runs"
+
+    run = Run.start!(version: package_versions(:triage_140), payload: {"issue" => "LIN-1"}, started_by: nil, source: "webhook", trigger: triggers(:linear_issues))
+    triggers(:linear_issues).deliveries.create!(delivery_id: "d-1", status: "accepted", run:, received_at: Time.current)
+    assert_equal Set[triggers(:linear_issues).id], Delivery.replayable_trigger_ids(Trigger.all)
+    run.update_column(:content_purged_at, Time.current)
+    assert_empty Delivery.replayable_trigger_ids(Trigger.all), "a purged input can't be replayed"
+    run.update_column(:content_purged_at, nil)
+    triggers(:daily_refunds).update_column(:time_zone, "Asia/Tokyo")
+    get "/triggers"
+    body = last_response.body
+    assert_includes body, "/triggers/#{triggers(:linear_issues).id}/runs"
+    assert_includes body, "Repetir la última entrega"
+    assert_includes body, "Todos los días a las 09:00 (Asia/Tokyo)"
   end
 
   test "an empty list" do
@@ -138,7 +189,9 @@ class TriggerPagesTest < RouteTest
     get "/triggers/#{colmena.id}/edit"
     body = last_response.body
     assert_includes body, "Cómo llamarlo"
-    %w[X-Colmena-Signature X-Colmena-Timestamp X-Colmena-Delivery ?wait=N].each { assert_includes body, "<dt>#{it}</dt>" }
+    %w[X-Colmena-Signature X-Colmena-Timestamp X-Colmena-Delivery ?wait=N].each { assert_includes body, %(<dt data-mono="true">#{it}</dt>) }
+    assert_includes body, "<dt>Respuestas</dt>", "a word, not code"
+    assert_includes body, "<li>413: pasa de 1 MB</li>"
     assert_includes body, "v1= y el HMAC-SHA256 en hexadecimal de «&lt;timestamp&gt;.&lt;cuerpo&gt;»"
     assert_includes body, "curl -X POST &#39;http://example.org/hooks/#{colmena.slug}&#39;"
     assert_includes body, "openssl dgst -sha256 -hmac"
@@ -152,7 +205,7 @@ class TriggerPagesTest < RouteTest
     assert_includes last_response.body, "body=&#39;{&quot;issue_id&quot;:&quot;…&quot;}&#39;"
 
     get "/triggers/#{triggers(:linear_issues).id}/edit"
-    assert_includes last_response.body, "<dt>Linear-Signature</dt>"
+    assert_includes last_response.body, %(<dt data-mono="true">Linear-Signature</dt>)
     refute_includes last_response.body, "curl"
 
     owner.update_column(:locale, "en")

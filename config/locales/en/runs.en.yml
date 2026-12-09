@@ -78,6 +78,8 @@ en:
         any_status: "Any status"
         any_agent: "All agents"
         any_source: "Any source"
+        trigger_only: "Only from the trigger %{name}"
+        all_triggers: "Show all"
         apply: "Filter"
       sources:
         schedule: "Schedules"

@@ -1,4 +1,5 @@
-<%# Locals: triggers (at most Trigger::PER_PAGE, by name), last_deliveries (newest Delivery by trigger id). %>
+<%# Locals: triggers (at most Trigger::PER_PAGE, by name), last_deliveries (newest Delivery by trigger id),
+    replayable (ids of webhooks Run now can replay). %>
 <div data-page-part="head">
   <div>
     <h1><%= t("triggers.title") %></h1>
@@ -13,11 +14,12 @@
 </div>
 
 <% if triggers.any? %>
+  <div data-triggers-part="list">
   <% rows = capture_erb do %>
     <% triggers.each do |trigger| %>
       <% variant, label = trigger_status(trigger) %>
       <% cells = capture_erb do %>
-        <td>
+        <td data-row-list-part="lead">
           <% if can?(:manage_triggers) %>
             <a href="/triggers/<%= trigger.id %>/edit" data-row-list-part="title"><%= trigger.name %></a>
           <% else %>
@@ -25,16 +27,16 @@
           <% end %>
           <span data-row-list-part="sub"><%= trigger.package.name %></span>
         </td>
-        <td>
+        <td data-label="<%= t("triggers.columns.when") %>">
           <% if trigger.schedule? %>
-            <span><%= cron_words(trigger.cron) %></span>
+            <span><%= cron_words(trigger.cron) %><% if trigger.time_zone != Time.zone.tzinfo.name %> (<%= trigger.time_zone %>)<% end %></span>
             <span data-row-list-part="sub" data-mono="true"><%= trigger.cron %></span>
           <% else %>
-            <span><%= trigger_verifier_words(trigger) %></span>
+            <span><%= trigger_verifier_words(trigger) %><% if trigger.trusted_input %> · <%= t("triggers.trusted") %><% end %></span>
             <span data-row-list-part="sub" data-mono="true"><%= trigger_hook_path(trigger) %></span>
           <% end %>
         </td>
-        <td data-muted="true" data-agents-part="nowrap">
+        <td data-muted="true" data-agents-part="nowrap" data-label="<%= t("triggers.columns.next") %>">
           <% delivery = last_deliveries[trigger.id] %>
           <% if trigger.paused? %>
             —
@@ -46,21 +48,25 @@
             —
           <% end %>
         </td>
-        <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
-        <td data-row-list-part="end" data-agents-part="nowrap">
-          <% if can?(:run) %>
-            <form method="post" action="/triggers/<%= trigger.id %>/runs" data-agents-part="inline">
-              <%== csrf_tag("/triggers/#{trigger.id}/runs") %>
-              <%== render("components/button", locals: {label: t("triggers.run_now"), variant: "ghost", size: "sm", type: "submit"}) %>
-            </form>
+        <td data-agents-part="nowrap">
+          <% if trigger.failing? %>
+            <a href="<%= trigger_runs_path(trigger, status: "failed") %>" data-triggers-part="status-link"><%== render("components/status", locals: {variant:, label:}) %></a>
+          <% elsif trigger.outputs_failing? && can?(:manage_triggers) %>
+            <a href="/triggers/<%= trigger.id %>/edit#trigger-delivery" data-triggers-part="status-link"><%== render("components/status", locals: {variant:, label:}) %></a>
+          <% else %>
+            <%== render("components/status", locals: {variant:, label:}) %>
           <% end %>
+        </td>
+        <td data-row-list-part="end" data-agents-part="nowrap">
+          <%== render("triggers/_run_now", locals: {trigger:, variant: "ghost", replayable: replayable.include?(trigger.id)}) %>
         </td>
       <% end %>
       <%== render("components/row_list/row", locals: {body: cells}) %>
     <% end %>
   <% end %>
   <% columns = %w[name when next status].map { {label: t("triggers.columns.#{it}")} } + [{label: t("triggers.columns.actions"), end: true}] %>
-  <%== render("components/row_list", locals: {columns:, body: rows}) %>
+  <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
+  </div>
 <% else %>
   <%== render("components/empty", locals: {title: t("triggers.empty_title"), body: t("triggers.empty_body")}) %>
 <% end %>

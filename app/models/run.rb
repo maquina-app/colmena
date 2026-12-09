@@ -120,8 +120,9 @@ class Run < ActiveRecord::Base
   end
 
   # GET /runs filters: status, agent (package name), source; keyset paging before an id.
-  def self.filtered(status: nil, agent: nil, source: nil, before: nil)
+  def self.filtered(status: nil, agent: nil, source: nil, trigger: nil, before: nil)
     runs = all
+    runs = runs.where(trigger_id: Trigger.where(name: trigger.to_s).select(:id)) if trigger.present?
     runs = runs.where(status:) if STATUSES.include?(status)
     runs = runs.where(source:) if SOURCES.include?(source)
     runs = runs.where(package_id: Package.where(name: agent.to_s).select(:id)) if agent.present?

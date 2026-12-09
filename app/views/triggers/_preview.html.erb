@@ -1,5 +1,6 @@
-<%# The cron-preview frame (GET /triggers/preview). Locals: trigger (unsaved: cron and time_zone only).
-    Empty while no cron is written, so a fresh form shows no error. %>
+<%# The cron-preview frame (GET /triggers/preview). Locals: trigger (unsaved: cron and time_zone only),
+    paused (optional: a paused trigger's times say it won't fire). Empty while no cron is written,
+    so a fresh form shows no error and takes no room. %>
 <turbo-frame id="cron-preview">
   <% if trigger.cron.present? %>
     <p data-triggers-part="notice">
@@ -7,8 +8,12 @@
       <% if Trigger.valid_cron?(trigger.cron) %>
         <span>
           <span><%= cron_words(trigger.cron) %>.</span>
-          <% times = trigger.upcoming(3) %>
-          <span data-runs-part="muted"><%= t("triggers.preview.next", times: times.map { preview_time(it, trigger.time_zone) }.join("; ")) %></span>
+          <% if locals[:paused] %>
+            <span data-runs-part="muted"><%= t("triggers.preview.paused") %></span>
+          <% else %>
+            <% times = trigger.upcoming(3) %>
+            <span data-runs-part="muted"><%= t("triggers.preview.next", times: times.map { preview_time(it, trigger.time_zone) }.join("; ")) %></span>
+          <% end %>
         </span>
       <% else %>
         <span data-field-part="error"><%= t("errors.messages.invalid_cron") %></span>

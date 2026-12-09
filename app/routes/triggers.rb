@@ -10,7 +10,7 @@ App.hash_branch("triggers") do |r|
   # GET /triggers.
   r.get(true) do
     triggers = Trigger.includes(:package).order(:name).limit(Trigger::PER_PAGE).to_a
-    view "triggers/index", locals: {triggers:, last_deliveries: Delivery.latest_for(triggers)}
+    view "triggers/index", locals: {triggers:, last_deliveries: Delivery.latest_for(triggers), replayable: Delivery.replayable_trigger_ids(triggers)}
   end
 
   # POST /triggers.
@@ -32,12 +32,12 @@ App.hash_branch("triggers") do |r|
       package: Package.runnable.order(:name).first))
   end
 
-  # GET /triggers/preview?cron=&tz=: the cron-preview turbo frame, 200 even for a bad cron.
+  # GET /triggers/preview?cron=&tz=&paused=1: the cron-preview turbo frame, 200 even for a bad cron.
   r.get("preview") do
     authorize! :manage_triggers
     preview = Trigger.new(cron: r.params["cron"].to_s, time_zone: r.params["tz"].to_s)
     preview.time_zone = current_user.time_zone unless User::TIME_ZONES.include?(preview.time_zone)
-    render "triggers/_preview", locals: {trigger: preview}
+    render "triggers/_preview", locals: {trigger: preview, paused: r.params["paused"] == "1"}
   end
 
   r.on Integer do |id|

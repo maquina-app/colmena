@@ -38,7 +38,7 @@ class ScheduleTest < ColmenaTest
       trigger = daily
       trigger.cron = "@daily"
       refute trigger.valid?
-      assert_equal ["Write five fields: minute, hour, day, month and day of the week."], trigger.errors[:cron]
+      assert_equal ["That isn't a valid schedule. It takes five fields: minute (0–59), hour (0–23), day (1–31), month (1–12) and day of the week (0–6, 0 is Sunday)."], trigger.errors[:cron]
     end
   end
 

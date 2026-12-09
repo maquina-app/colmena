@@ -82,8 +82,20 @@ module TriggersHelper
   # [variant, label] for components/status.
   def trigger_status(trigger)
     variant, key = trigger.status
-    [variant, t("triggers.status.#{key}")]
+    [variant, t("triggers.status.#{key}", count: trigger.consecutive_failures)]
   end
+
+  # "El último, 9 dic 18:22: respondió 502." for "Send outputs to" while its deliveries fail; nil
+  # with no failed delivery on record.
+  def trigger_delivery_failure(trigger)
+    delivery = trigger.last_failed_delivery or return
+    status = delivery.last_status.to_s[0, 40]
+    reason = status.match?(/\A\d{3}\z/) ? t("triggers.form.delivery.answered", status:) : delivery_reason(status)
+    t("triggers.form.delivery.last_failure", time: format_time(delivery.updated_at), reason:)
+  end
+
+  # /runs showing only this trigger's runs (failed ones, when it is failing).
+  def trigger_runs_path(trigger, status: nil) = "/runs?#{Rack::Utils.build_query({trigger: trigger.name, status:}.compact)}"
 
   # [variant (nil: a muted word), label] for a delivery in the panel.
   def delivery_status(delivery) = [delivery.variant, t("triggers.deliveries.statuses.#{delivery.status}")]

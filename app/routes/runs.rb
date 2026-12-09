@@ -7,11 +7,12 @@ require_relative "../../lib/colmena/event_stream"
 App.hash_branch("runs") do |r|
   authorize! :read
 
-  # GET /runs?status=&agent=&source=&before=<id>: newest first, Run::PER_PAGE a page.
+  # GET /runs?status=&agent=&source=&trigger=<name>&before=<id>: newest first, Run::PER_PAGE a page.
   # GET /runs also clears the top bar's failure count: the person has seen the list. Not on Turbo's
-  # hover prefetch (X-Sec-Purpose), which would clear it before anyone looked.
+  # hover prefetch (X-Sec-Purpose), which would clear it before anyone looked, nor on one trigger's
+  # runs, which show only that trigger's failures.
   r.get(true) do
-    current_user.saw_runs! unless r.env["HTTP_X_SEC_PURPOSE"] == "prefetch"
+    current_user.saw_runs! unless r.env["HTTP_X_SEC_PURPOSE"] == "prefetch" || r.params["trigger"].present?
     runs_index(r.params)
   end
 
@@ -84,7 +85,8 @@ class App
   private
 
   def runs_index(params)
-    filters = {status: params["status"].to_s.presence, agent: params["agent"].to_s.presence, source: params["source"].to_s.presence}
+    filters = {status: params["status"].to_s.presence, agent: params["agent"].to_s.presence, source: params["source"].to_s.presence,
+               trigger: params["trigger"].to_s.then { (it.size <= Trigger::MAX_NAME && it.match?(Trigger::NAME_FORMAT)) ? it : nil }}
     scope = Run.filtered(**filters)
     runs = scope.filtered(before: params["before"]).newest_first.limit(Run::PER_PAGE)
       .includes(:package_version, :started_by, :package, :trigger).to_a

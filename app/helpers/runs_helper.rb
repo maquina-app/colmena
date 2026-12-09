@@ -354,8 +354,13 @@ module RunsHelper
   # (attempt 2)" over why: the HTTP status or a reason word (private_address, too_large…).
   def delivery_words(data)
     status = data["status"].to_s[0, 40]
-    reason = I18n.exists?("runs.events.delivery_reasons.#{status}") ? t("runs.events.delivery_reasons.#{status}") : status
+    reason = delivery_reason(status)
     [t(delivered?(data) ? "runs.events.output_delivered" : "runs.events.output_delivery_failed", attempt: data["attempt"].to_i), reason]
+  end
+
+  # A failed output delivery's reason word in words (private_address, too_large…), else as is.
+  def delivery_reason(status)
+    I18n.exists?("runs.events.delivery_reasons.#{status}") ? t("runs.events.delivery_reasons.#{status}") : status
   end
 
   def limit_text(data)

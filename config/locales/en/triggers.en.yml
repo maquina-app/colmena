@@ -4,6 +4,8 @@ en:
     lede: "Schedules and webhooks that start runs. Each belongs to one agent and always uses its active version. Times are %{zone}."
     new: "New trigger"
     run_now: "Run now"
+    replay: "Replay the last delivery"
+    trusted: "trusted input"
     empty_title: "No triggers yet"
     empty_body: "Create one to start an agent on a schedule, or when another service calls a URL."
     columns:
@@ -18,7 +20,10 @@ en:
     status:
       on_state: "On"
       paused: "Paused"
-      failing: "3 failures in a row"
+      delivery_failing: "Outputs failing"
+      failing:
+        one: "1 failure"
+        other: "%{count} failures in a row"
     when:
       webhook: "Webhook, %{signature}"
     signatures:
@@ -53,6 +58,7 @@ en:
     preview:
       next: "Next: %{times}."
       both_zones: "%{there} (%{here} your time)"
+      paused: "Paused: it won't run until you resume it."
     calling:
       title: "How to call it"
       lede:
@@ -81,8 +87,24 @@ en:
       body_text: "A JSON object up to 1 MB that matches the agent's input."
       wait_text: "Optional, 1 to 30 seconds: answers 200 with the run's result if it finishes in time, else 202 with its status."
       answers: "Answers"
-      answers_text: "202 with the run ID; 200 for a repeated delivery; 401 for a bad signature or an old timestamp; 400 with invalid_body when the body isn't a JSON object, or invalid_delivery_id when the delivery ID is missing or invalid; 413 over 1 MB; 422 when the body doesn't match the input; 409 when the agent has no active version."
+      answers_list:
+        s202: "202: with the run ID"
+        s200: "200: a repeated delivery"
+        s401: "401: a bad signature or an old timestamp"
+        s400: "400: invalid_body when the body isn't a JSON object; invalid_delivery_id when the delivery ID is missing or invalid"
+        s413: "413: over 1 MB"
+        s422: "422: the body doesn't match the input"
+        s409: "409: the agent has no active version"
       example: "Example with curl"
+    runs:
+      title: "Recent runs"
+      none: "It hasn't started a run yet."
+      all: "See all its runs"
+      failed: "See the failed ones"
+      columns:
+        started: "Started"
+        status: "Status"
+        run: "Run"
     deliveries:
       title: "Recent deliveries"
       none: "No deliveries yet."
@@ -109,7 +131,7 @@ en:
       delivery_secret_replaced: "Delivery secret replaced."
       token_replaced: "Bearer token replaced."
       no_active_version: "The agent has no active version: nothing was started."
-      no_delivery: "No delivery has arrived yet to replay"
+      no_delivery: "No delivery has arrived yet to replay."
     fields:
       name: "Name"
       package_id: "Agent"
@@ -127,6 +149,7 @@ en:
       agent_inactive: "%{name} (no active version)"
       agent_none: "No agent has an active version yet: activate one under Agents first."
       starts: "Starts"
+      kind_fixed: "can't be changed"
       kinds:
         schedule: "On a schedule"
         webhook: "From a webhook"
@@ -175,5 +198,11 @@ en:
         remove: "Remove"
         secret: "Delivery secret"
         replace_secret: "Replace secret"
+        replace_title: "Replace the delivery secret?"
+        replace_body: "The receiver will refuse this trigger's deliveries until you give it the new secret, which you'll see only once."
+        replace_confirm: "Replace secret"
+        replace_keep: "Keep the current one"
         secret_once: "Copy the delivery secret now: it won't be shown again"
-        failing: "The last 3 deliveries failed"
+        failing: "The last %{count} outputs weren't delivered"
+        last_failure: "The last one, %{time}: %{reason}."
+        answered: "the receiver answered %{status}"

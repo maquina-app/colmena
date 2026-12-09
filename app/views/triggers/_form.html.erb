@@ -1,10 +1,12 @@
 <%# The new/edit form, id "trigger-form" (its submit button sits in the page's foot). Locals: trigger
     (errors after a 422), packages. A new trigger picks its kind with the switch (trigger-form
     controller); on edit the kind and verifier are fixed and only that section is rendered. Both kinds
-    end with "Send outputs to": its Replace secret button posts the sibling
-    trigger-delivery-secret-form (edit page) through form=. %>
+    end with "Send outputs to": its Replace secret button opens the edit page's
+    replace-delivery-secret dialog. %>
 <% errors = trigger.errors %>
 <% editing = trigger.persisted? %>
+<%# After a 422 the first field with an error takes the focus. %>
+<% first_error = %i[name package cron time_zone input secret_value delivery_url].find { errors[it].any? } %>
 <% action = editing ? "/triggers/#{trigger.id}" : "/triggers" %>
 <form id="trigger-form" method="post" action="<%= action %>" data-triggers-part="form" data-controller="trigger-form" data-trigger-form-pasted-value="<%= Trigger::PASTED.to_json %>">
   <%== csrf_tag(action, editing ? "PATCH" : "POST") %>
@@ -15,7 +17,7 @@
   <div data-agents-part="grid">
     <% error = errors[:name].first %>
     <% control = capture_erb do %>
-      <input data-component="input" id="trigger-name" name="name" value="<%= trigger.name %>" required maxlength="60" pattern="[a-z0-9\-]+" autocomplete="off" spellcheck="false" aria-describedby="trigger-name-hint<% if error %> trigger-name-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
+      <input data-component="input" id="trigger-name" name="name" value="<%= trigger.name %>"<% if first_error == :name %> autofocus<% end %> required maxlength="60" pattern="[a-z0-9\-]+" autocomplete="off" spellcheck="false" aria-describedby="trigger-name-hint<% if error %> trigger-name-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
     <% end %>
     <%== render("components/field", locals: {label: t("triggers.form.name"), id: "trigger-name", body: control, hint: t("triggers.form.name_hint"), error:}) %>
 
@@ -24,7 +26,7 @@
     <% hint = t("triggers.form.agent_none") if packages.none?(&:runnable?) %>
     <% described = [("trigger-package-hint" if hint), ("trigger-package-error" if error)].compact.join(" ") %>
     <% control = capture_erb do %>
-      <select data-component="select" id="trigger-package" name="package_id"<% if described.present? %> aria-describedby="<%= described %>"<% end %><% if error %> aria-invalid="true"<% end %>>
+      <select data-component="select" id="trigger-package" name="package_id"<% if first_error == :package %> autofocus<% end %><% if described.present? %> aria-describedby="<%= described %>"<% end %><% if error %> aria-invalid="true"<% end %>>
         <% packages.each do |package| %>
           <% runnable = package.runnable? %>
           <option value="<%= package.id %>"<% if package.id == trigger.package_id %> selected<% end %><% if !runnable && package.id != trigger.package_id %> disabled<% end %>><%= runnable ? package.name : t("triggers.form.agent_inactive", name: package.name) %></option>
@@ -37,26 +39,31 @@
   <div data-component="field">
     <span data-team-part="field-label" id="trigger-kind-label"><%= t("triggers.form.starts") %></span>
     <input type="hidden" name="kind" value="<%= trigger.kind %>" data-trigger-form-target="kind">
-    <div data-triggers-part="switch" role="group" aria-labelledby="trigger-kind-label">
-      <% Trigger::KINDS.each do |kind| %>
-        <button type="button" value="<%= kind %>" aria-pressed="<%= trigger.kind == kind %>" data-trigger-form-target="choice" data-action="trigger-form#choose"<% if editing %> disabled<% end %>><%= t("triggers.form.kinds.#{kind}") %></button>
-      <% end %>
-    </div>
+    <% if editing %>
+      <%# The kind is fixed once made: said in words, not a switch that looks live. %>
+      <p><%= t("triggers.form.kinds.#{trigger.kind}") %> <span data-runs-part="muted">· <%= t("triggers.form.kind_fixed") %></span></p>
+    <% else %>
+      <div data-triggers-part="switch" role="group" aria-labelledby="trigger-kind-label">
+        <% Trigger::KINDS.each do |kind| %>
+          <button type="button" value="<%= kind %>" aria-pressed="<%= trigger.kind == kind %>" data-trigger-form-target="choice" data-action="trigger-form#choose"><%= t("triggers.form.kinds.#{kind}") %></button>
+        <% end %>
+      </div>
+    <% end %>
   </div>
 
   <% if !editing || trigger.schedule? %>
     <% hidden = !trigger.schedule? %>
-    <fieldset data-kind="schedule" data-triggers-part="section" data-controller="cron-preview" data-cron-preview-url-value="/triggers/preview"<% if hidden %> hidden disabled<% end %>>
+    <fieldset data-kind="schedule" data-triggers-part="section" data-controller="cron-preview" data-cron-preview-url-value="/triggers/preview" data-cron-preview-paused-value="<%= trigger.paused? %>"<% if hidden %> hidden disabled<% end %>>
       <div data-agents-part="grid">
         <% error = errors[:cron].first %>
         <% control = capture_erb do %>
-          <input data-component="input" data-mono="true" id="trigger-cron" name="cron" value="<%= trigger.cron %>" maxlength="100" autocomplete="off" spellcheck="false" data-cron-preview-target="cron" data-action="input->cron-preview#queue" aria-describedby="trigger-cron-hint<% if error %> trigger-cron-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
+          <input data-component="input" data-mono="true" id="trigger-cron" name="cron" value="<%= trigger.cron %>"<% if first_error == :cron %> autofocus<% end %> maxlength="100" autocomplete="off" spellcheck="false" data-cron-preview-target="cron" data-action="input->cron-preview#queue" aria-describedby="trigger-cron-hint<% if error %> trigger-cron-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
         <% end %>
         <%== render("components/field", locals: {label: t("triggers.form.cron"), id: "trigger-cron", body: control, hint: t("triggers.form.cron_hint"), error:}) %>
 
         <% error = errors[:time_zone].first %>
         <% control = capture_erb do %>
-          <select data-component="select" id="trigger-zone" name="time_zone" data-cron-preview-target="zone" data-action="change->cron-preview#queue"<% if error %> aria-invalid="true" aria-describedby="trigger-zone-error"<% end %>>
+          <select data-component="select" id="trigger-zone" name="time_zone"<% if first_error == :time_zone %> autofocus<% end %> data-cron-preview-target="zone" data-action="change->cron-preview#queue"<% if error %> aria-invalid="true" aria-describedby="trigger-zone-error"<% end %>>
             <% User::TIME_ZONES.each do |zone| %>
               <option value="<%= zone %>"<% if zone == trigger.time_zone %> selected<% end %>><%= zone %></option>
             <% end %>
@@ -65,12 +72,14 @@
         <%== render("components/field", locals: {label: t("triggers.form.time_zone"), id: "trigger-zone", body: control, error:}) %>
       </div>
 
-      <% preview = "/triggers/preview?#{Rack::Utils.build_query("cron" => trigger.cron.to_s, "tz" => trigger.time_zone.to_s)}" %>
-      <turbo-frame id="cron-preview" src="<%= preview %>" loading="lazy" aria-live="polite" data-cron-preview-target="frame"></turbo-frame>
+      <%# A cron with an error already says so under its field: the preview waits for the next edit. %>
+      <% query = {"cron" => (errors[:cron].any? ? "" : trigger.cron.to_s), "tz" => trigger.time_zone.to_s, "paused" => (trigger.paused? ? "1" : nil)}.compact %>
+      <turbo-frame id="cron-preview" src="/triggers/preview?<%= Rack::Utils.build_query(query) %>" loading="lazy" aria-live="polite" data-cron-preview-target="frame"></turbo-frame>
 
       <% error = errors[:input].first %>
       <% control = capture_erb do %>
-        <textarea data-component="textarea" data-mono="true" id="trigger-input" name="input" rows="4" spellcheck="false" aria-describedby="trigger-input-hint<% if error %> trigger-input-error<% end %>"<% if error %> aria-invalid="true"<% end %>><%= trigger.input_text %></textarea>
+        <% sample = trigger.package&.active_version&.sample_input %>
+        <textarea data-component="textarea" data-mono="true" id="trigger-input" name="input" rows="4" spellcheck="false"<% if sample.present? %> placeholder="<%= JSON.generate(sample) %>"<% end %><% if first_error == :input %> autofocus<% end %> aria-describedby="trigger-input-hint<% if error %> trigger-input-error<% end %>"<% if error %> aria-invalid="true"<% end %>><%= trigger.input_text %></textarea>
       <% end %>
       <%== render("components/field", locals: {label: t("triggers.form.input"), id: "trigger-input", body: control, hint: t("triggers.form.input_hint"), error:}) %>
 
@@ -140,7 +149,7 @@
         <% error = errors[:secret_value].first %>
         <div data-trigger-form-target="pasted"<% unless pasted %> hidden<% end %>>
           <% control = capture_erb do %>
-            <input data-component="input" id="trigger-secret" name="secret" type="password" maxlength="4096" autocomplete="off" required aria-describedby="trigger-secret-hint<% if error %> trigger-secret-error<% end %>"<% unless pasted %> disabled<% end %><% if error %> aria-invalid="true"<% end %>>
+            <input data-component="input" id="trigger-secret" name="secret" type="password" maxlength="4096" autocomplete="off"<% if first_error == :secret_value %> autofocus<% end %> required aria-describedby="trigger-secret-hint<% if error %> trigger-secret-error<% end %>"<% unless pasted %> disabled<% end %><% if error %> aria-invalid="true"<% end %>>
           <% end %>
           <%== render("components/field", locals: {label: t("triggers.form.secret"), id: "trigger-secret", body: control, hint: t("triggers.form.secret_pasted_hint"), error:}) %>
         </div>
@@ -164,7 +173,7 @@
     </fieldset>
   <% end %>
 
-  <fieldset data-triggers-part="delivery">
+  <fieldset data-triggers-part="delivery" id="trigger-delivery">
     <legend data-team-part="field-label"><%= t("triggers.form.delivery.title") %></legend>
     <% stored = editing && trigger.delivery_secret %>
     <% if stored %>
@@ -179,16 +188,21 @@
       <div data-triggers-part="saved-secret">
         <span><%= t("triggers.form.delivery.secret") %></span>
         <span data-mono="true"><%= trigger.delivery_secret.masked %></span>
-        <button type="submit" form="trigger-delivery-secret-form" data-component="button" data-variant="link"><%= t("triggers.form.delivery.replace_secret") %></button>
+        <button type="button" data-component="button" data-variant="link" command="show-modal" commandfor="replace-delivery-secret"><%= t("triggers.form.delivery.replace_secret") %></button>
       </div>
     <% end %>
     <% error = errors[:delivery_url].first %>
     <% control = capture_erb do %>
-      <input data-component="input" data-mono="true" id="trigger-delivery-url" name="delivery_url" type="url" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://…" value="<%= error ? trigger.delivery_url : "" %>" aria-describedby="trigger-delivery-url-hint<% if error %> trigger-delivery-url-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
+      <input data-component="input" data-mono="true" id="trigger-delivery-url" name="delivery_url"<% if first_error == :delivery_url %> autofocus<% end %> type="url" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://…" value="<%= error ? trigger.delivery_url : "" %>" aria-describedby="trigger-delivery-url-hint<% if error %> trigger-delivery-url-error<% end %>"<% if error %> aria-invalid="true"<% end %>>
     <% end %>
     <%== render("components/field", locals: {label: t("triggers.form.delivery.url"), id: "trigger-delivery-url", body: control, hint: t("triggers.form.delivery.hint"), error:}) %>
-    <% if editing && trigger.delivery_failing? %>
-      <p><%== render("components/status", locals: {variant: "failed", label: t("triggers.form.delivery.failing")}) %></p>
+    <% if editing && trigger.outputs_failing? %>
+      <p data-triggers-part="delivery-failing">
+        <%== render("components/status", locals: {variant: "failed", label: t("triggers.form.delivery.failing", count: trigger.consecutive_delivery_failures)}) %>
+        <% if (failure = trigger_delivery_failure(trigger)) %>
+          <span data-runs-part="muted"><%= failure %></span>
+        <% end %>
+      </p>
     <% end %>
   </fieldset>
 </form>
