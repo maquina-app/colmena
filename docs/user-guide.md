@@ -235,6 +235,8 @@ A trigger is On, Paused, or "3 failures in a row" after three failed or interrup
 
 ## Usage and cost
 
-Each model call records its tokens and cost. The **Runs** page starts with the last 7 days: runs, failures and model cost in USD. Each run shows its tokens (in and out) and cost, and so does each row in the list. Cost comes from the price list of the library Colmena uses to call models (ruby_llm); a model it has no price for, such as a local Ollama model, records tokens but no cost and shows "No price"; when only some calls had a price, the cost shows the priced part with a plus ("$0.007+").
+Each model call records its tokens and cost. The **Runs** page starts with the last 7 days: runs, failures and model cost in USD. Each run shows its tokens (in and out) and cost, and so does each row in the list. Cost comes from the price list of the library Colmena uses to call models (ruby_llm); a model it has no price for, such as any model on Ollama, records tokens but no cost and shows "No price"; when only some calls had a price, the cost shows the priced part with a plus ("$0.007+").
+
+To set what your team pays, the owner opens **Prices** on a provider in Connections and enters the model, exactly as it's bound to the agent, with its input, output and cached input prices in USD per million tokens. A price left blank keeps ruby_llm's. Saving or removing a price restarts the agents on that provider, like changing its key, and applies to calls from then on: costs already recorded don't change.
 
 A package's `limits.max_cost_usd` cancels a run that passes it ("Cancelled: it passed the … USD cost limit"). Tokens and costs are kept after run retention deletes the content. The LLM review's calls are recorded against the package version, not a run.

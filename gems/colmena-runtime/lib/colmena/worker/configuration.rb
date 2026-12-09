@@ -11,6 +11,8 @@ module Colmena
       SLUGS = {"openai_compatible" => "openai"}.freeze
       # The key an OpenAI-compatible server without auth gets: RubyLLM's openai requires one.
       NO_KEY = "none"
+      # The prices a provider binding may carry, as ruby_llm's Configuration#price names them.
+      PRICES = %w[input output cache_read].freeze
 
       module_function
 
@@ -52,10 +54,24 @@ module Colmena
 
         config.public_send(key, binding["api_key"]) if binding["api_key"] && config.respond_to?(key)
         config.public_send(base, binding["base_url"]) if binding["base_url"] && config.respond_to?(base)
+        price(config, slug, binding)
         return unless name == "openai_compatible"
 
         config.openai_protocol = :chat_completions
         config.openai_api_key ||= NO_KEY
+      end
+
+      # The team's own USD-per-million prices for the bound model ({input, cache_read, output},
+      # decimal strings), set through ruby_llm 2.2.3's Configuration#price: a price left out keeps
+      # the registry's, and a model the registry doesn't list (an Ollama tag) gets priced at all.
+      def price(config, slug, binding)
+        model = binding["model"].to_s
+        sent = binding["price"].is_a?(Hash) ? binding["price"] : {}
+        prices = PRICES.filter_map do |key|
+          amount = Float(sent[key], exception: false)
+          [key.to_sym, amount] if amount&.finite? && amount >= 0
+        end.to_h
+        config.price(model, provider: slug, **prices) unless model.empty? || prices.empty?
       end
 
       def slug(name) = SLUGS.fetch(name.to_s, name.to_s)

@@ -23,6 +23,7 @@ class ProviderConfig < ActiveRecord::Base
 
   belongs_to :secret, optional: true
   belongs_to :created_by, class_name: "User"
+  has_many :model_prices, -> { order(:model) }, dependent: :delete_all
 
   # The key typed into the form; stored only in the Secret.
   attr_accessor :api_key
@@ -119,6 +120,32 @@ class ProviderConfig < ActiveRecord::Base
       AuditEvent.record!(actor: by, action: "provider.removed", subject: self, data: {label:})
     end
     reconfigure_workers!
+  end
+
+  # POST /providers/:id/prices: model and its prices (ModelPrice#prices=), saved over the model's
+  # row if it has one (provider.price_saved), then the workers on this provider restart so their
+  # runs bill at it. Answers the price, unsaved with errors when invalid.
+  def save_price(attributes, by:)
+    attributes = attributes.to_h.stringify_keys
+    price = model_prices.find_or_initialize_by(model: attributes["model"].to_s.strip)
+    price.prices = attributes.slice(*ModelPrice::KINDS)
+    return price unless price.valid?
+
+    transaction do
+      price.save!
+      AuditEvent.record!(actor: by, action: "provider.price_saved", subject: self, data: {model: price.model, prices: price.to_worker})
+    end
+    reconfigure_workers!
+    price
+  rescue ActiveRecord::RecordNotUnique # the same model saved by someone else meanwhile
+    price.errors.add(:model, :taken)
+    price
+  end
+
+  # A provider binding for the worker on model: the address, key, model and the team's price for it.
+  def worker_binding(model)
+    price = model_prices.find_by(model:)&.to_worker
+    {"provider" => provider, "api_key" => secret&.value, "base_url" => effective_base_url, "model" => model, "price" => price}.compact
   end
 
   # Whether the provider answers the test request with 2xx for key; adds the error otherwise.

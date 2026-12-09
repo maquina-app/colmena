@@ -3,4 +3,5 @@ ignore:
   - "vendor/**/*"
   - "storage/**/*" # a dev instance installs package runtimes (whole bundles) here
   - "db/schema.rb"
+  - "agents/**/*" # local, gitignored package checkouts with their own style
   - "gems/nexo_pack/test/fixtures/bad_package/**/*"

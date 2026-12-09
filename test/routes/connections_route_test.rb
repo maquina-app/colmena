@@ -100,9 +100,40 @@ class ConnectionsRouteTest < RouteTest
     refute_includes last_response.body, "sk-submitted-key-zzzz"
   end
 
+  test "owner sets a model's price, sees it in both locales, gets 422 for a bad one and removes it" do
+    config = provider_configs(:openai)
+    sign_in_as users(:owner)
+
+    post "/providers/#{config.id}/prices", {"model" => "deepseek-v4.1-flash", "input" => "0.3", "cache_read" => "0.006", "output" => "1.2"}, SAME_ORIGIN
+    assert last_response.redirect?
+    follow_redirect!
+    assert_includes last_response.body, "Precio de deepseek-v4.1-flash guardado"
+    assert_includes last_response.body, "$0.30 de entrada · $1.20 de salida · $0.006 en caché"
+    users(:owner).update_column(:locale, "en")
+    get "/connections"
+    assert_includes last_response.body, "$0.30 in · $1.20 out · $0.006 cached"
+    assert_includes last_response.body, "Prices for OpenAI"
+
+    post "/providers/#{config.id}/prices", {"model" => "gpt-5-mini", "input" => "abc"}, SAME_ORIGIN
+    assert_equal 422, last_response.status
+    assert_includes last_response.body, %(id="provider-#{config.id}-prices" aria-labelledby="provider-#{config.id}-prices-title" open)
+    assert_includes last_response.body, %(id="provider-#{config.id}-price-input-error")
+    assert_includes last_response.body, %(value="abc")
+    refute_includes last_response.body, %(id="provider-dialog" aria-labelledby="provider-dialog-title" open), "a price's errors aren't the add form's"
+
+    price = config.model_prices.sole
+    delete "/providers/#{config.id}/prices/#{price.id}", {}, SAME_ORIGIN
+    assert last_response.redirect?
+    assert_equal 0, ModelPrice.count
+    delete "/providers/#{config.id}/prices/#{price.id}", {}, SAME_ORIGIN
+    assert_equal 404, last_response.status
+  end
+
   test "maintainer gets 403 on providers and sees them read-only" do
     sign_in_as users(:maintainer)
     post "/providers", {"provider" => "ollama"}, SAME_ORIGIN
+    assert_equal 403, last_response.status
+    post "/providers/#{provider_configs(:openai).id}/prices", {"model" => "m", "input" => "1"}, SAME_ORIGIN
     assert_equal 403, last_response.status
 
     get "/connections"

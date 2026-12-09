@@ -136,6 +136,8 @@ es:
           added: "%{actor} agregó el proveedor %{subject}"
           updated: "%{actor} cambió el proveedor %{subject}"
           removed: "%{actor} eliminó el proveedor %{subject}"
+          price_saved: "%{actor} fijó el precio de %{model} en %{subject}"
+          price_removed: "%{actor} quitó el precio de %{model} en %{subject}"
         mcp_server:
           added: "%{actor} agregó el servidor MCP %{subject}"
           updated: "%{actor} cambió el servidor MCP %{subject}"

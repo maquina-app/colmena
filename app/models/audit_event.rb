@@ -28,6 +28,8 @@ class AuditEvent < ActiveRecord::Base
     provider.added
     provider.updated
     provider.removed
+    provider.price_saved
+    provider.price_removed
     mcp_server.added
     mcp_server.updated
     mcp_server.removed
@@ -98,7 +100,7 @@ class AuditEvent < ActiveRecord::Base
   def sentence
     values = data.to_h.stringify_keys
     I18n.t("team.audit.actions.#{sentence_key}", actor: actor&.display_name || I18n.t("team.former_member"),
-      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), tool: values["tool"], key: values["key"], file: values["name"], **roles(values))
+      subject: subject_label, count: values["count"], minutes: values.fetch("minutes", 15), tool: values["tool"], key: values["key"], file: values["name"], model: values["model"], **roles(values))
   end
 
   # The muted second line: codes left, the settings that changed, the version replaced, a

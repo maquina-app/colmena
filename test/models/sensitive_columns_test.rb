@@ -33,6 +33,8 @@ class SensitiveColumnsTest < ColmenaTest
     "runs.output_tokens" => "a token count",
     "usage_records.input_tokens" => "a token count",
     "usage_records.output_tokens" => "a token count",
+    "model_prices.input_micros" => "a price per million tokens",
+    "model_prices.output_micros" => "a price per million tokens",
     "notification_settings.email_enabled" => "a flag",
     "agent_memories.key" => "identifier package code chooses, [a-z0-9_.-]{1,64}; plaintext for the unique index",
     "standing_approvals.key" => "Nexo's approval key for a tool, mcp:<tool>:*, not a credential",

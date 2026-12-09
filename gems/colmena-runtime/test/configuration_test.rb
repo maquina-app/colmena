@@ -27,6 +27,22 @@ class ConfigurationTest < Minitest::Test
     assert_equal({"Authorization" => "Bearer ollama-cloud-key"}, RubyLLM::Providers::Ollama.new(config).headers)
   end
 
+  def test_the_teams_price_prices_the_bound_model_and_skips_what_is_not_a_price
+    config = RubyLLM::Configuration.new
+    price = {"input" => "0.3", "output" => "nope", "cache_read" => -1, "cache_write" => "9"}
+    Configuration.provider(config, {"provider" => "ollama", "model" => "deepseek-v4.1-flash", "price" => price})
+    assert_equal({["ollama", "deepseek-v4.1-flash"] => {input: 0.3}}, config.prices)
+
+    compatible = RubyLLM::Configuration.new
+    Configuration.provider(compatible, {"provider" => "openai_compatible", "base_url" => "http://10.0.0.5:8000/v1", "model" => "llama",
+                                        "price" => {"input" => "0.3", "output" => "1.2", "cache_read" => "0.006"}})
+    assert_equal({["openai", "llama"] => {input: 0.3, output: 1.2, cache_read: 0.006}}, compatible.prices)
+
+    unpriced = RubyLLM::Configuration.new
+    Configuration.provider(unpriced, {"provider" => "ollama", "model" => "qwen3:4b"})
+    assert_empty unpriced.prices
+  end
+
   def test_memory_and_outputs_are_on_only_when_configure_says_true
     settings = Colmena::Worker::Configuration.settings(ColmenaRuntimeTest::CONFIGURE.merge("memory" => true, "outputs" => true))
     assert_equal [true, true], [settings.memory, settings.outputs]

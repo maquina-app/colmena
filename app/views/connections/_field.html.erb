@@ -1,11 +1,11 @@
 <%# One labelled input. Locals: id, name, label, type (default text), value, hint, error, mono,
-    placeholder, required, maxlength, pattern, disabled (not submitted, so the saved value stays). A password input always renders value="". %>
+    placeholder, required, maxlength, pattern, inputmode, autofocus (focused when its dialog opens), disabled (not submitted, so the saved value stays). A password input always renders value="". %>
 <%
   type = locals.fetch(:type, "text")
   value = (type == "password") ? "" : locals[:value].to_s
   described = [(locals[:hint] ? "#{id}-hint" : nil), (locals[:error] ? "#{id}-error" : nil)].compact.join(" ")
 %>
 <% control = capture_erb do %>
-  <input data-component="input" id="<%= id %>" name="<%= name %>" type="<%= type %>" value="<%= value %>" autocomplete="off" spellcheck="false"<% if locals[:mono] %> data-mono="true"<% end %><% if locals[:placeholder] %> placeholder="<%= locals[:placeholder] %>"<% end %><% if locals[:required] %> required<% end %><% if locals[:disabled] %> disabled<% end %><% if locals[:maxlength] %> maxlength="<%= locals[:maxlength] %>"<% end %><% if locals[:pattern] %> pattern="<%= locals[:pattern] %>"<% end %><% unless described.empty? %> aria-describedby="<%= described %>"<% end %><% if locals[:error] %> aria-invalid="true"<% end %>>
+  <input data-component="input" id="<%= id %>" name="<%= name %>" type="<%= type %>" value="<%= value %>" autocomplete="off" spellcheck="false"<% if locals[:mono] %> data-mono="true"<% end %><% if locals[:placeholder] %> placeholder="<%= locals[:placeholder] %>"<% end %><% if locals[:required] %> required<% end %><% if locals[:disabled] %> disabled<% end %><% if locals[:maxlength] %> maxlength="<%= locals[:maxlength] %>"<% end %><% if locals[:pattern] %> pattern="<%= locals[:pattern] %>"<% end %><% if locals[:inputmode] %> inputmode="<%= locals[:inputmode] %>"<% end %><% if locals[:autofocus] %> autofocus<% end %><% unless described.empty? %> aria-describedby="<%= described %>"<% end %><% if locals[:error] %> aria-invalid="true"<% end %>>
 <% end %>
 <%== render("components/field", locals: {label:, id:, body: control, hint: locals[:hint], error: locals[:error]}) %>

@@ -25,7 +25,7 @@ class App
 
   def connections_providers_page(failed: nil, open: nil, status: 200)
     response.status = status
-    providers = ProviderConfig.includes(:created_by, secret: :saved_by).order(:created_at).limit(ProviderConfig::PER_PAGE)
+    providers = ProviderConfig.includes(:created_by, :model_prices, secret: :saved_by).order(:created_at).limit(ProviderConfig::PER_PAGE)
     view "connections/providers", locals: {providers:, failed:, open:}
   end
 

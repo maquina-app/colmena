@@ -228,7 +228,7 @@ class PackageVersion < ActiveRecord::Base
 
     provider = saved[%w[provider model]]
     config = provider.target
-    [{"providers" => [{"provider" => config.provider, "api_key" => config.secret&.value, "base_url" => config.effective_base_url, "model" => provider.model}],
+    [{"providers" => [config.worker_binding(provider.model)],
       "mcp" => servers,
       "secrets" => secrets.to_h { [it, saved[["secret", it]].target.value] },
       "hosts" => declared_surface.hosts, "limits" => limits, "entry" => manifest.to_h["entry"], "memory" => memory?,
