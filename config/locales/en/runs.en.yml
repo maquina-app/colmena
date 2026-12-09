@@ -4,7 +4,7 @@ en:
       no_price: "No price"
     title: "Runs"
     someone: "someone"
-    deleted_trigger: "a deleted trigger"
+    deleted_trigger: "(deleted)"
     run_agent: "Run an agent"
     at_stake:
       waiting:
@@ -115,6 +115,12 @@ en:
       retry: "Retry"
       no_steps: "No steps yet."
       reason: "Reason:"
+      check_connections: "Check connections"
+      hints:
+        unauthorized: "The service rejected the key. Check the connection or secret in Connections; retrying won't be enough."
+        forbidden: "The service doesn't allow that action with this key. Check its permissions in Connections."
+        rate_limited: "The service asked to wait before more calls. Retry in a few minutes."
+        timeout: "The service took too long to answer. Retrying usually works."
       interrupted_reason: "The agent's process stopped before it finished: the server restarted or the process crashed."
       no_steps_finished: "The run finished without recording any steps."
       earlier_steps: "Showing the last %{count} steps."

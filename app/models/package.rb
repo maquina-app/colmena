@@ -81,10 +81,12 @@ class Package < ActiveRecord::Base
 
   def latest_version = versions.newest_first.first
 
-  # [status variant, label key] for the agents list.
-  def status
+  # [status variant, label key] for the agents list. An active version whose worker can't be
+  # configured (its id in `stuck`, from the supervisors) reads "can't start", as Doctor says.
+  def status(stuck = [])
     latest = latest_version
-    if active_version then %w[done active]
+    if active_version && stuck.include?(active_version_id) then %w[failed cant_start]
+    elsif active_version then %w[done active]
     elsif latest.nil? || latest.checking? || latest.uploaded? then %w[running checking]
     elsif latest.needs_review? then %w[running needs_review]
     elsif latest.rejected? then %w[failed rejected]

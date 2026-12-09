@@ -8,6 +8,10 @@ en:
     decision:
       wants: "wants to do this"
       use: "Use %{tool}"
+      send_to: "Send a message to %{to}"
+      send: "Send a message"
+      move_to: "Move %{figure} to %{recipient}"
+      move: "Move %{figure}"
       question: "The agent has a question"
       remember: "Save “%{key}” to memory"
       forget: "Delete “%{key}” from memory"
@@ -18,6 +22,8 @@ en:
       show_call: "%{tool} (show full call)"
       args_omitted: "The arguments were too large to show"
       read_only: "Read only: Operators and Maintainers decide."
+      outside_webhook: "This input came from outside, through the webhook %{trigger}. Review before approving."
+      outside: "This input isn't trusted. Review before approving."
     why:
       write: "It writes outside Colmena, so a person checks it first."
       pay: "It moves money. Payments always need a person."
@@ -44,7 +50,7 @@ en:
       separator: "."
     bar:
       approve: "Approve"
-      approve_always: "Always approve"
+      approve_always: "Approve always"
       decline: "Decline"
       back: "Back"
       reason_label: "Reason"
@@ -53,10 +59,11 @@ en:
         one: "Sending in %{count} second. Until then you can undo it."
         other: "Sending in %{count} seconds. Until then you can undo it."
       undo: "Undo"
+      not_sent: "Nothing was sent."
       send_answer: "Send answer"
       approval_note: "Nothing runs until you approve."
       pay_note: "Payments can't be approved always."
-      mcp_note: "Always approve applies to %{tool} on this agent."
+      mcp_note: "Approve always applies to %{tool} on this agent."
       question_note: "The run continues as soon as you answer."
     empty:
       title: "Nothing is waiting for you"
@@ -81,7 +88,7 @@ en:
       day: "%b %-d"
   runs:
     show:
-      approve: "Approve"
+      decide: "Decide in the Inbox"
       open_inbox: "Open in the Inbox"
     decisions:
       approve: "%{name} approved at %{time}"

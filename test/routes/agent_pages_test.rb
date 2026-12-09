@@ -13,6 +13,24 @@ class AgentPagesTest < RouteTest
     "/agents/support-triage/connections" => {"es" => "Guardar conexiones", "en" => "Save connections"}
   }.freeze
 
+  test "an active version whose worker can't start says so on the agent, the list and home, in es and en" do
+    package = packages(:support_triage)
+    stuck = {"colmena.stuck_versions" => [package.active_version_id]}
+    owner = users(:owner)
+    {"es" => ["No puede arrancar", "Revisar sus conexiones"], "en" => ["Can&#39;t start", "Check its connections"]}.each do |locale, (word, fix)|
+      owner.update_column(:locale, locale)
+      sign_in_as owner if locale == "es"
+      get "/agents/#{package.name}", {}, stuck
+      assert_includes last_response.body, %(data-variant="failed">#{word}</span>), locale
+      assert_includes last_response.body, %(href="/agents/#{package.name}/connections?version=#{package.active_version.version}">#{fix}</a>), locale
+      refute_includes last_response.body, "run-now-dialog", "no run to queue until it can start"
+      get "/agents", {}, stuck
+      assert_includes last_response.body, %(data-variant="failed">#{word}</span>), locale
+      get "/agents/#{package.name}"
+      refute_includes last_response.body, word, "no stuck version: no warning"
+    end
+  end
+
   test "findings render severity styles" do
     sign_in_as users(:viewer)
     get "/agents/support-triage/findings"
@@ -209,8 +227,8 @@ class AgentPagesTest < RouteTest
       get "/agents/support-triage"
       body = last_response.body
       assert_includes body, text[:trusted]
-      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td class="text-attention" data-label="[^"]+">#{text[:asks]}</td>\s*<td class="text-attention" data-label="[^"]+">#{text[:asks]}</td>}, body
-      assert_match %r{linear.get_issue</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>\s*<td class="text-attention" data-label="[^"]+">#{text[:asks]}</td>}, body
+      assert_match %r{reply_to_ticket</td>\s*<td>[^<]+</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
+      assert_match %r{linear.get_issue</td>\s*<td>MCP</td>\s*<td class="text-muted-foreground" data-label="[^"]+">#{text[:runs]}</td>\s*<td class="font-medium" data-label="[^"]+">#{text[:asks]}</td>}, body
       get "/runs/#{run.id}"
       assert_includes last_response.body, "<dd>#{text[:approve]}</dd>"
 

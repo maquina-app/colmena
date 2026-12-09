@@ -26,6 +26,12 @@
       </p>
       <h2 data-decision-part="headline"><%= hold_title(hold) %></h2>
     </div>
+    <% unless run.trusted_input %>
+      <p data-decision-part="outside" role="note">
+        <%== icon_for("globe") %>
+        <span><%= (run.source == "webhook") ? t("inbox.decision.outside_webhook", trigger: run_trigger_name(run)) : t("inbox.decision.outside") %></span>
+      </p>
+    <% end %>
     <% if decide %>
       <%== render("components/decision/effect", locals: {effect:, form_id:, error: answer_error}) %>
     <% end %>
@@ -63,7 +69,7 @@
   <% if decide %>
     <% action = "/runs/#{run.id}/decisions" %>
     <% token = csrf_tag(action) %>
-    <div data-decision-part="bar" data-controller="<%= question ? "decline" : "decline undo" %>"<% unless question %> data-undo-delay-value="<%= InboxHelper::UNDO_SECONDS * 1000 %>" data-action="keydown.esc@document->undo#cancel"<% end %>>
+    <div data-decision-part="bar" data-controller="<%= question ? "decline" : "decline undo" %>"<% unless question %> data-undo-delay-value="<%= InboxHelper::UNDO_SECONDS * 1000 %>" data-undo-one-value="<%= t("inbox.bar.pending.one", count: "%{count}") %>" data-undo-other-value="<%= t("inbox.bar.pending.other", count: "%{count}") %>" data-undo-not-sent-value="<%= t("inbox.bar.not_sent") %>" data-action="keydown.esc@document->undo#cancel turbo:before-visit@document->undo#flush pagehide@window->undo#flush"<% end %>>
       <% if question %>
         <div data-decision-part="choices">
           <form id="<%= form_id %>" method="post" action="<%= action %>" data-decision-part="form">
@@ -94,7 +100,7 @@
           <span data-decision-part="note"><%= hold_note(hold) %></span>
         </div>
         <div data-decision-part="choices" data-undo-target="pending" hidden>
-          <span id="<%= form_id %>-pending"><%= t("inbox.bar.pending", count: InboxHelper::UNDO_SECONDS) %></span>
+          <span id="<%= form_id %>-pending" data-undo-target="count"><%= t("inbox.bar.pending", count: InboxHelper::UNDO_SECONDS) %></span>
           <button type="button" data-component="button" data-variant="outline" data-size="lg" data-undo-target="undo" data-action="undo#cancel" aria-describedby="<%= form_id %>-pending"><%= t("inbox.bar.undo") %> <kbd data-component="kbd">Esc</kbd></button>
         </div>
         <div data-decision-part="choices" data-decline-target="reason"<% unless declining %> hidden<% end %>>
@@ -111,6 +117,9 @@
             <p data-field-part="error" id="<%= form_id %>-reason-error"><%= reason_error %></p>
           <% end %>
         </div>
+      <% end %>
+      <% unless question %>
+        <p class="sr-only" role="status" data-undo-target="status"></p>
       <% end %>
       <% if kind_error %>
         <p data-field-part="error"><%= kind_error %></p>

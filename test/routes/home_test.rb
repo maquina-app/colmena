@@ -32,7 +32,7 @@ class HomeTest < RouteTest
       get "/"
       body = last_response.body
       assert_includes body, title, locale
-      assert_includes body, "Linear API returned 401 Unauthorized", locale
+      assert_includes body, {"es" => "El servicio rechazó la llave.", "en" => "The service rejected the key."}.fetch(locale), "a known error reads in plain words"
       assert_includes body, action, locale
     end
   end

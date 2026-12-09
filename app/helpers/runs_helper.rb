@@ -157,6 +157,23 @@ module RunsHelper
     end
   end
 
+  # A failed run's error read in plain words, by what it says: [kind, sentence], or nil for an error
+  # it doesn't recognize. A rejected or forbidden key won't pass on a retry, so the run page sends
+  # the person to Conexiones first (#run_needs_connection?).
+  FAILURE_HINTS = {"unauthorized" => /\b401\b|unauthori[sz]ed|invalid[ _-]api[ _-]key/i, "forbidden" => /\b403\b|forbidden/i,
+                   "rate_limited" => /\b429\b|rate[ _-]?limit/i, "timeout" => /timed?[ _-]?out\b|timeout/i}.freeze
+
+  def run_failure_hint(run)
+    return unless run.failed? && run.error_message.present?
+
+    kind, = FAILURE_HINTS.find { |_, pattern| run.error_message.match?(pattern) }
+    t("runs.show.hints.#{kind}") if kind
+  end
+
+  def run_needs_connection?(run)
+    run.failed? && run.error_message.to_s.match?(Regexp.union(FAILURE_HINTS.values_at("unauthorized", "forbidden")))
+  end
+
   # [state, text, sub] for an event's trace step.
   def run_event_line(event)
     data = event.data
@@ -183,7 +200,7 @@ module RunsHelper
 
   def run_starter(run) = run.started_by&.display_name || t("runs.someone")
 
-  # The trigger's name, or "un disparador eliminado" once it is gone (runs.trigger_id nullified).
+  # The trigger's name, or "(eliminado)" once it is gone (runs.trigger_id nullified).
   def run_trigger_name(run) = run.trigger&.name || t("runs.deleted_trigger")
 
   def event_state(kind, data)

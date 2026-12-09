@@ -8,6 +8,10 @@ es:
     decision:
       wants: "quiere hacer esto"
       use: "Usar %{tool}"
+      send_to: "Enviar un mensaje a %{to}"
+      send: "Enviar un mensaje"
+      move_to: "Mover %{figure} a %{recipient}"
+      move: "Mover %{figure}"
       question: "El agente tiene una pregunta"
       remember: "Guardar “%{key}” en la memoria"
       forget: "Borrar “%{key}” de la memoria"
@@ -18,6 +22,8 @@ es:
       show_call: "%{tool} (ver llamada completa)"
       args_omitted: "Los argumentos eran demasiado grandes para mostrarlos"
       read_only: "Solo lectura: decide Operación o Mantenimiento."
+      outside_webhook: "Esta entrada vino de afuera, por el webhook %{trigger}. Revisa antes de aprobar."
+      outside: "Esta entrada no es de confianza. Revisa antes de aprobar."
     why:
       write: "Escribe fuera de Colmena, así que una persona lo revisa antes."
       pay: "Mueve dinero. Los pagos siempre piden a una persona."
@@ -53,6 +59,7 @@ es:
         one: "Se envía en %{count} segundo. Hasta entonces puedes deshacerlo."
         other: "Se envía en %{count} segundos. Hasta entonces puedes deshacerlo."
       undo: "Deshacer"
+      not_sent: "Nada se envió."
       send_answer: "Enviar respuesta"
       approval_note: "Nada se ejecuta hasta que apruebes."
       pay_note: "Los pagos no se pueden aprobar siempre."
@@ -81,7 +88,7 @@ es:
       day: "%-d %b"
   runs:
     show:
-      approve: "Aprobar"
+      decide: "Decidir en la Bandeja"
       open_inbox: "Abrir en la Bandeja"
     decisions:
       approve: "%{name} aprobó a las %{time}"

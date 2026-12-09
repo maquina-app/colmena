@@ -17,6 +17,13 @@ es:
     no_agents: "Aún no hay agentes en la colmena"
     no_agents_body: "Sube un paquete .nexo para agregar el primero."
   components:
+    trace:
+      states:
+        ok: "Listo"
+        wait: "Espera a una persona"
+        fail: "Falló"
+        run: "En curso"
+        todo: "Pendiente"
     dialog:
       close: "Cerrar"
   layout:

@@ -31,6 +31,9 @@ class InboxPageTest < RouteTest
       assert_includes body, %(data-controller="decline undo")
       assert_equal 2, body.scan(%(data-action="submit->undo#hold turbo:submit-end->undo#settle")).size, "approve and approve always"
       assert_includes body, pending
+      assert_includes body, %(data-undo-target="count"), "the pending line counts down"
+      assert_includes body, "turbo:before-visit@document->undo#flush pagehide@window->undo#flush", "leaving mid-window sends, never drops"
+      assert_includes body, %(<p class="sr-only" role="status" data-undo-target="status"></p>)
     end
   end
 
@@ -43,6 +46,8 @@ class InboxPageTest < RouteTest
     assert_includes last_response.body, "Aprobar siempre"
     assert_includes last_response.body, "Aprobar siempre aplica a linear.create_comment en este agente."
     assert_includes last_response.body, "linear.create_comment (ver llamada completa)"
+    assert_includes last_response.body, %(<h2 data-decision-part="headline">Usar linear.create_comment</h2>), "no recipient or amount: the tool names it"
+    assert_includes last_response.body, %(<span data-mono="true">Fixed in 3.2.1</span>), "a one-key object reads as its text"
   end
 
   test "a message effect and the question's answer field" do
@@ -79,7 +84,7 @@ class InboxPageTest < RouteTest
       assert_includes body, "<p>Prefiere español.</p>"
       assert_includes body, "<p>Escribir a laura@example.com</p>", "the real value, for the person deciding"
       refute_includes body, "Aprobar siempre"
-      refute_includes body, "Always approve"
+      refute_includes body, "Approve always"
     end
   end
 
@@ -124,14 +129,22 @@ class InboxPageTest < RouteTest
 
     get "/inbox/#{manual.id}"
     assert_includes last_response.body, "A mano, Mario Maintainer"
+    refute_includes last_response.body, %(data-decision-part="outside"), "a teammate's own input needs no warning"
 
     get "/inbox/#{webhook.id}"
     assert_includes last_response.body, "Webhook linear-issues, entrada no confiable"
+    assert_includes last_response.body, "Esta entrada vino de afuera, por el webhook linear-issues. Revisa antes de aprobar."
+    assert_includes last_response.body, %(<span data-decision-part="recipient">a Cafetería La Parroquia</span>)
     refute_includes last_response.body, "alguien"
 
     operator.update_column(:locale, "en")
     get "/inbox/#{webhook.id}"
     assert_includes last_response.body, "Webhook linear-issues, untrusted input"
+    assert_includes last_response.body, "This input came from outside, through the webhook linear-issues. Review before approving."
+
+    webhook.update_columns(source: "manual")
+    get "/inbox/#{webhook.id}"
+    assert_includes last_response.body, "This input isn&#39;t trusted. Review before approving."
   end
 
   test "empty state" do
@@ -148,7 +161,8 @@ class InboxPageTest < RouteTest
     runs(:held_reply)
     runs(:held_refund)
     operator = users(:operator)
-    {"es" => ["Esperan tu decisión", "Usar reply_to_ticket", "Por qué espera"], "en" => ["Waiting for you", "Use reply_to_ticket", "Why it&#39;s waiting"]}.each do |locale, texts|
+    {"es" => ["Esperan tu decisión", "Enviar un mensaje a Laura Gómez", "Mover 1,250.00 MXN a Cafetería La Parroquia", "stripe.refunds.create (ver llamada completa)", "Por qué espera"],
+     "en" => ["Waiting for you", "Send a message to Laura Gómez", "Move 1,250.00 MXN to Cafetería La Parroquia", "stripe.refunds.create (show full call)", "Why it&#39;s waiting"]}.each do |locale, texts|
       operator.update_column(:locale, locale)
       sign_in_as operator
       get "/inbox"
@@ -193,7 +207,9 @@ class InboxPageTest < RouteTest
     assert_includes body, "Read only: Operators and Maintainers decide."
     assert_includes body, "It moves money. Payments always need a person."
     refute_includes body, "pi_3QxR8f81"
-    refute_includes body, "1,250.00"
+    refute_includes body, "1,250.00", "the amount stays out of a viewer's headline and queue too"
+    refute_includes body, "Cafetería"
+    assert_includes body, "Use stripe.refunds.create"
     refute_includes body, "/decisions"
   end
 

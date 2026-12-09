@@ -35,7 +35,7 @@
         <% cells = capture_erb do %>
           <td data-row-list-part="lead">
             <span data-row-list-part="title"><%= run.package.name %></span>
-            <% if (reason = run_failure_reason(run)) %>
+            <% if (reason = run_failure_hint(run) || run_failure_reason(run)) %>
               <span data-row-list-part="sub" data-home-part="reason"><%= reason.truncate(140) %></span>
             <% end %>
           </td>
@@ -61,15 +61,15 @@
       <% runs.each do |run| %>
         <% variant, label = run_status(run) %>
         <% cells = capture_erb do %>
-          <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
-          <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
           <td data-row-list-part="lead"><span data-row-list-part="title"><%= run.package.name %></span> <span data-muted="true" data-runs-part="small"><%= run.package_version.version %></span></td>
+          <td data-agents-part="nowrap"><%== render("components/status", locals: {variant:, label:}) %></td>
+          <td data-agents-part="nowrap"><a href="<%= run_path(run) %>" data-mono="true"><%= run.label %></a></td>
           <td data-row-list-part="end" data-muted="true" data-agents-part="nowrap"><time datetime="<%= run.created_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(run.created_at) %></time></td>
         <% end %>
         <%== render("components/row_list/row", locals: {body: cells}) %>
       <% end %>
     <% end %>
-    <% columns = %w[id status agent].map { {label: t("runs.index.columns.#{it}")} } + [{label: t("runs.index.columns.when"), end: true}] %>
+    <% columns = %w[agent status id].map { {label: t("runs.index.columns.#{it}")} } + [{label: t("runs.index.columns.when"), end: true}] %>
     <%== render("components/row_list", locals: {columns:, body: rows, stack: true}) %>
   <% else %>
     <p data-muted="true"><%= t("home.no_runs") %></p>
@@ -84,7 +84,7 @@
   <% if packages.any? %>
     <% rows = capture_erb do %>
       <% packages.each do |package| %>
-        <% variant, key = package.status %>
+        <% variant, key = package.status(stuck_version_ids) %>
         <% cells = capture_erb do %>
           <td><a href="<%= agent_path(package) %>" data-row-list-part="title"><%= package.name %></a></td>
           <td data-mono="true" data-agents-part="nowrap"><%= (package.active_version || package.latest_version)&.version %></td>

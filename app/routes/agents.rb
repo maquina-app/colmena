@@ -172,6 +172,10 @@ class App
   end
 
   # The version ?version= names, else the package's default; nil (404) for an unknown number.
+  # The versions whose worker can't start (Doctor's "can't start"), once per request. A Rack env
+  # seam lets a test name them, as the supervisors run only in the server.
+  def stuck_version_ids = @stuck_version_ids ||= env.fetch("colmena.stuck_versions") { Runtime::Supervisors.default.unconfigured_ids }
+
   def agent_version(package)
     number = request.params["version"]
     number ? package.versions.includes(:uploaded_by).find_by(version: number.to_s) : package.default_version

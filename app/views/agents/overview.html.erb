@@ -34,7 +34,7 @@
               <% gates.zip(%w[trusted untrusted]).each do |gate, column| %>
                 <% label = t("agents.overview.columns.#{column}") %>
                 <% if gate == "asks" %>
-                  <td class="text-attention" data-label="<%= label %>"><%= gate_word(gate) %></td>
+                  <td class="font-medium" data-label="<%= label %>"><%= gate_word(gate) %></td>
                 <% elsif gate == "never" %>
                   <td data-label="<%= label %>"><%= gate_word(gate) %></td>
                 <% else %>

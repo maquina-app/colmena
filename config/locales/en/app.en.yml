@@ -17,6 +17,13 @@ en:
     no_agents: "No agents in the hive yet"
     no_agents_body: "Upload a .nexo package to add the first one."
   components:
+    trace:
+      states:
+        ok: "Done"
+        wait: "Waiting for a person"
+        fail: "Failed"
+        run: "Running"
+        todo: "To do"
     dialog:
       close: "Close"
   layout:

@@ -1,25 +1,26 @@
-<%# Decide (suspended), cancel (queued, running, suspended) or retry (failed, interrupted,
+<%# Decide in the Inbox (suspended), cancel (queued, running, suspended) or retry (failed, interrupted,
     cancelled), by role; by id run-actions (replaced by SSE frames). The cancel dialog it opens
     lives outside, in runs/_cancel, so a frame never closes it mid-confirmation. Locals: run. %>
 <% hold = run.pending_hold %>
 <div id="run-actions" data-page-part="actions">
-  <% if hold && can?(:decide) && !question?(hold) %>
-    <form method="post" action="/runs/<%= run.id %>/decisions" data-agents-part="inline">
-      <%== csrf_tag("/runs/#{run.id}/decisions") %>
-      <input type="hidden" name="kind" value="approve">
-      <input type="hidden" name="held_event_id" value="<%= hold.id %>">
-      <%== render("components/button", locals: {label: t("runs.show.approve"), variant: "primary", type: "submit"}) %>
-    </form>
-  <% end %>
-  <% if hold %>
+  <%# A held call is decided only in the Inbox, where the decider sees the effect, the outside-input
+      note and the undo window: the run page links there instead of approving blind. %>
+  <% if hold && can?(:decide) %>
+    <%== render("components/button", locals: {label: t("runs.show.decide"), variant: "primary", href: "/inbox/#{run.id}"}) %>
+  <% elsif hold %>
     <%== render("components/button", locals: {label: t("runs.show.open_inbox"), variant: "ghost", href: "/inbox/#{run.id}"}) %>
   <% end %>
   <% if can?(:run) && run.cancellable? %>
     <button type="button" data-component="button" data-variant="outline" command="show-modal" commandfor="cancel-dialog"><%= t("runs.show.cancel") %></button>
   <% elsif can?(:run) && run.retryable? && !run.purged? %>
+    <%# A rejected key fails again on a retry: fix the connection first, then retry. %>
+    <% connection = run_needs_connection?(run) %>
+    <% if connection && can?(:manage_connections) %>
+      <%== render("components/button", locals: {label: t("runs.show.check_connections"), variant: "primary", href: "/connections/mcp"}) %>
+    <% end %>
     <form method="post" action="/runs/<%= run.id %>/retries" data-agents-part="inline">
       <%== csrf_tag("/runs/#{run.id}/retries") %>
-      <%== render("components/button", locals: {label: t("runs.show.retry"), variant: "primary", type: "submit"}) %>
+      <%== render("components/button", locals: {label: t("runs.show.retry"), variant: connection ? "outline" : "primary", type: "submit"}) %>
     </form>
   <% end %>
 </div>

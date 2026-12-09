@@ -7,7 +7,7 @@
     <span data-decision-part="label"><%= t("inbox.effect.moves") %></span>
     <span data-decision-part="amount"><%= values["figure"] %></span>
     <% if values["recipient"] %>
-      <span data-decision-part="muted"><%= t("inbox.effect.to", recipient: values["recipient"]) %></span>
+      <span data-decision-part="recipient"><%= t("inbox.effect.to", recipient: values["recipient"]) %></span>
     <% end %>
   </div>
 <% when :message %>

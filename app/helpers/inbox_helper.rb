@@ -26,14 +26,16 @@ module InboxHelper
 
   def question?(hold) = hold_data(hold)["awaiting"] == "input"
 
-  # "Usar reply_to_ticket", or the question itself. A question carries real values, so only someone
-  # who decides reads it; everyone else sees that a question waits.
+  # What the call does, in plain words: "Enviar un mensaje a Laura Gómez", "Mover 1,250.00 MXN a
+  # Cafetería La Parroquia", else "Usar reply_to_ticket"; or the question itself. Recipients, amounts
+  # and questions carry real values, so only someone who decides reads them; everyone else sees the
+  # tool, or that a question waits.
   def hold_title(hold)
     data = hold_data(hold)
     return t("inbox.decision.#{data["tool"]}", key: data["args"]["key"]) if memory_hold?(hold)
-    return t("inbox.decision.use", tool: data["tool"].to_s) unless question?(hold)
+    return (can?(:decide) && data["message"].to_s.presence) || t("inbox.decision.question") if question?(hold)
 
-    (can?(:decide) && data["message"].to_s.presence) || t("inbox.decision.question")
+    (can?(:decide) && effect_title(hold_effect(hold))) || t("inbox.decision.use", tool: data["tool"].to_s)
   end
 
   def hold_why(hold)
@@ -84,6 +86,14 @@ module InboxHelper
 
   private
 
+  def effect_title(effect)
+    values = effect.values
+    case effect.kind
+    when :message then values["to"] ? t("inbox.decision.send_to", to: values["to"]) : t("inbox.decision.send")
+    when :amount then values["recipient"] ? t("inbox.decision.move_to", figure: values["figure"], recipient: values["recipient"]) : t("inbox.decision.move", figure: values["figure"])
+    end
+  end
+
   # A held remember or forget with the key it changes (a hold without a String key reads as any
   # other tool).
   def memory_hold?(hold)
@@ -110,7 +120,10 @@ module InboxHelper
 
   def text_arg(args, *keys) = keys.map { args[it] }.find { it.is_a?(String) && !it.empty? }
 
+  # A String as it is; a one-key object holding a String ({"text" => "Fixed in 3.2.1"}) as that
+  # String; anything else as JSON. Cut at ARG_TEXT.
   def arg_text(value)
+    value = value.values.first if value.is_a?(Hash) && value.size == 1 && value.values.first.is_a?(String)
     text = value.is_a?(String) ? value : JSON.generate(value)
     (text.size > ARG_TEXT) ? "#{text[0, ARG_TEXT]}…" : text
   end

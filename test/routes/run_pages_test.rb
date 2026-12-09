@@ -55,6 +55,9 @@ class RunPagesTest < RouteTest
       assert_equal 200, last_response.status
       assert_includes last_response.body, label, locale
       assert_includes last_response.body, "x END", locale
+      assert_includes last_response.body, {"es" => "reintentar no basta", "en" => "retrying won't be enough"}.fetch(locale).gsub("'", "&#39;"), locale
+      assert_match %r{href="/connections/mcp" data-component="button" data-variant="primary"}, last_response.body, "a rejected key: fix the connection first"
+      assert_match %r{data-variant="outline">(Reintentar|Retry)</button>}, last_response.body
     end
   end
 
@@ -250,17 +253,17 @@ class RunPagesTest < RouteTest
     assert_equal "data: refresh\n\ndata: refresh\n\n", out.string
   end
 
-  test "a held run offers approve and the facts list decisions, in es and en" do
+  test "a held run sends the decider to the Inbox and the facts list decisions, in es and en" do
     run = runs(:held_reply)
     operator = users(:operator)
     sign_in_as operator
     get "/runs/#{run.id}"
-    assert_includes last_response.body, %(action="/runs/#{run.id}/decisions")
-    assert_includes last_response.body, "Abrir en la Bandeja"
-    assert_includes last_response.body, %(href="/inbox/#{run.id}")
+    refute_includes last_response.body, %(action="/runs/#{run.id}/decisions"), "no blind approve outside the Inbox"
+    assert_match %r{<a href="/inbox/#{run.id}" data-component="button" data-variant="primary"[^>]*>Decidir en la Bandeja</a>}, last_response.body
 
     get "/runs/#{runs(:question_digest).id}"
     refute_includes last_response.body, %(value="approve")
+    assert_includes last_response.body, "Decidir en la Bandeja"
     assert_includes last_response.body, "Hizo una pregunta"
 
     channel = Colmena::Broadcaster.subscribe("worker:#{run.package_version_id}")

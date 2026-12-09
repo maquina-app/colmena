@@ -39,7 +39,7 @@
           <% if trigger.paused? %>
             —
           <% elsif trigger.schedule? && trigger.next_fire_at %>
-            <time datetime="<%= trigger.next_fire_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(trigger.next_fire_at) %></time>
+            <%= t("triggers.index.next_fire") %> <time datetime="<%= trigger.next_fire_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(trigger.next_fire_at) %></time>
           <% elsif trigger.webhook? && delivery %>
             <%= t("triggers.index.last_delivery") %> <time datetime="<%= delivery.received_at.utc.iso8601 %>" data-controller="relative-time"><%= format_time(delivery.received_at) %></time>
           <% else %>

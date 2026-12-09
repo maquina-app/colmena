@@ -9,11 +9,12 @@ en:
     columns:
       name: "Name"
       when: "When"
-      next: "Next or last"
+      next: "Activity"
       status: "Status"
       actions: "Actions"
     index:
       last_delivery: "Last delivery"
+      next_fire: "Next"
     status:
       on_state: "On"
       paused: "Paused"

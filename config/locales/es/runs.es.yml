@@ -4,7 +4,7 @@ es:
       no_price: "Sin precio"
     title: "Ejecuciones"
     someone: "alguien"
-    deleted_trigger: "un disparador eliminado"
+    deleted_trigger: "(eliminado)"
     run_agent: "Ejecutar un agente"
     at_stake:
       waiting:
@@ -115,6 +115,12 @@ es:
       retry: "Reintentar"
       no_steps: "Todavía no hay pasos."
       reason: "Motivo:"
+      check_connections: "Revisar conexiones"
+      hints:
+        unauthorized: "El servicio rechazó la llave. Revisa la conexión o el secreto en Conexiones; reintentar no basta."
+        forbidden: "El servicio no permite esa acción con esta llave. Revisa sus permisos en Conexiones."
+        rate_limited: "El servicio pidió esperar antes de más llamadas. Reintenta en unos minutos."
+        timeout: "El servicio tardó demasiado en responder. Reintentar suele bastar."
       interrupted_reason: "El proceso del agente se detuvo antes de terminar: el servidor se reinició o el proceso falló."
       no_steps_finished: "La ejecución terminó sin registrar pasos."
       earlier_steps: "Se muestran los últimos %{count} pasos."
