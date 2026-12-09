@@ -47,6 +47,13 @@ class Delivery < ActiveRecord::Base
       stale.where.not(id: kept.select(:id)).delete_all
   end
 
+  # Frees a bearer body digest for the unique index, on accepted rows received before `before`
+  # only: a row inside the window keeps it, so a concurrent repeat raises RecordNotUnique and is
+  # answered as a duplicate.
+  def self.release_digest(signature_digest, before:)
+    accepted.where(signature_digest:, received_at: ...before).update_all(signature_digest: nil)
+  end
+
   # Each trigger's newest delivery, by trigger id (one indexed query for the list).
   # The ids of `triggers` whose newest accepted delivery has a run with its input still there: what
   # Run now can replay (Trigger#last_delivered_run, for a whole list in two queries).

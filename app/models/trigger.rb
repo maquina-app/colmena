@@ -408,7 +408,7 @@ class Trigger < ActiveRecord::Base
 
     delivery = transaction do
       # The same body accepted before the window: free the digest for the unique index.
-      deliveries.accepted.where(signature_digest:).update_all(signature_digest: nil) if bearer? && signature_digest
+      deliveries.release_digest(signature_digest, before: now - REPEAT_WINDOW) if bearer? && signature_digest
       deliveries.create!(status: "accepted", delivery_id:, signature_digest:, received_at: now).tap do |accepted|
         accepted.update!(run: Run.start!(version: active, payload:, started_by: nil, source: "webhook", trigger: self, trusted_input:, broadcaster:))
       end
