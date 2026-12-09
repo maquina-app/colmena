@@ -87,6 +87,25 @@ class DispatcherTest < ColmenaTest
     assert_equal false, Runtime::WorkerConnection.execute_message(untrusted.id, payload: {}, trusted: false)["trusted"]
   end
 
+  test "the values at declared personal data fields go with the execute; the run keeps its input" do
+    version = package_versions(:triage_150)
+    version.update!(manifest: version.manifest.merge("inputs" => {"schema" => "schemas/input.json"}))
+    FileUtils.mkdir_p(version.runtime_path.join("app/schemas"))
+    File.write(version.runtime_path.join("app/schemas/input.json"),
+      JSON.generate({"type" => "object", "properties" => {"customer" => {"type" => "object", "properties" => {"name" => {"type" => "string", "x-colmena-pii" => "NAME"}}}}}))
+    payload = {"customer" => {"name" => "Lucía Fernández"}}
+    run = Run.start!(version:, payload:, started_by: users(:operator), broadcaster: @broadcaster)
+    plain = Run.start!(version: @version, payload: {"customer" => {"name" => "Lucía Fernández"}}, started_by: users(:operator), broadcaster: @broadcaster)
+    connection = Recorder.new([], true)
+    dispatcher(version.id => connection, @version.id => connection).tick.each { dispatcher({}).execute(it) }
+
+    assert_equal({run.id => [["Lucía Fernández", "NAME"]], plain.id => []}, connection.calls.to_h { |id, options| [id, options[:pii]] })
+    assert_equal payload, run.reload.payload
+    message = Runtime::WorkerConnection.execute_message(run.id, payload:, pii: [["Lucía Fernández", "NAME"]])
+    assert_equal [["Lucía Fernández", "NAME"]], message["pii"]
+    refute Runtime::WorkerConnection.execute_message(run.id, payload:, pii: []).key?("pii")
+  end
+
   # A connection double that records what Dispatcher#execute hands WorkerConnection#execute.
   Recorder = Struct.new(:calls, :free) do
     def free? = free

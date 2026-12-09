@@ -87,4 +87,52 @@ class RedactorTest < Minitest::Test
     assert_equal image, redactor.redact(image)
     assert_equal "data:x;base64, write to <EMAIL_1>", redactor.redact("data:x;base64, write to #{EMAIL}")
   end
+
+  def test_seeded_values_are_replaced_case_insensitively_longest_first_before_patterns
+    redactor = Colmena::Redactor.new
+    redactor.seed("Ana Pérez", "NAME")
+    redactor.seed("Ana Pérez García", "NAME")
+    redactor.seed("Calle Luna 5, ana@example.com", "ADDRESS")
+
+    text = redactor.redact("ANA PÉREZ GARCÍA lives at calle luna 5, ana@example.com; ana pérez agrees. bea@example.com")
+
+    assert_equal "<NAME_1> lives at <ADDRESS_1>; <NAME_2> agrees. <EMAIL_1>", text
+    assert_equal({"to" => "Ana Pérez García", "at" => "Calle Luna 5, ana@example.com"}, redactor.restore({"to" => "<NAME_1>", "at" => "<ADDRESS_1>"}))
+    assert_equal "Ana Pérez", redactor.restore("<NAME_2>")
+  end
+
+  def test_seed_takes_known_kinds_and_strings_of_three_characters_or_more
+    redactor = Colmena::Redactor.new
+    redactor.seed("Bo", "NAME")
+    redactor.seed("Mateo", "SECRET")
+    redactor.seed(12_345, "ID")
+    redactor.seed("A-1234", "ID")
+    redactor.seed("ana@example.com", "EMAIL")
+    redactor.seed("Pedro, see the note", "TEXT")
+
+    assert_equal "Bo and Mateo: <ID_1>, <EMAIL_1>, 12345, <TEXT_1>",
+      redactor.redact("Bo and Mateo: a-1234, ANA@example.com, 12345, pedro, see the note")
+  end
+
+  def test_seeding_leaves_placeholders_and_verbatim_keys_alone
+    redactor = Colmena::Redactor.new
+    redactor.seed("name", "TEXT")
+    redactor.seed("call_77", "ID")
+
+    assert_equal "<NAME_9> and <TEXT_1>", redactor.redact("<NAME_9> and name")
+    payload = {input: [{type: "function_call", call_id: "call_77", name: "name", arguments: %({"id":"call_77"})}]}
+    redactor.redact_request!(payload)
+    assert_equal ["call_77", "name", %({"id":"<ID_1>"})], payload[:input].first.values_at(:call_id, :name, :arguments)
+  end
+
+  def test_execute_seeds_the_declared_personal_data
+    bodies = stub_model(function_call("lookup_customer", email: "<NAME_1>"), reply("Done for <NAME_1>."))
+    payload = {"customer" => {"name" => "Lucía Fernández", "note" => "Lucía Fernández asked twice"}}
+
+    execute(payload, :run_id => "run_seeded", "pii" => [["Lucía Fernández", "NAME"], ["x", "NAME"], "junk", [1, "ID"]])
+
+    bodies.each { refute_includes it, "Lucía Fernández" }
+    assert_includes bodies.first, "<NAME_1> asked twice"
+    assert_equal "Lucía Fernández", LookupCustomer.received, "the tool gets the real value back"
+  end
 end

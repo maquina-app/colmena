@@ -317,6 +317,37 @@ Webhook triggers default to untrusted input; schedules and Run now from an agent
 - A workflow gets the payload as is. If you build a prompt from it, keep it as data: quote or fence it, and don't let it choose tools or targets.
 - Values an untrusted run saves with `Colmena.memory` are marked untrusted, and a trusted run that reads one becomes untrusted from then on ([Memory between runs](#memory-between-runs)).
 
+### Personal data in the input
+
+Colmena already swaps what looks like an email, phone, card, account number, RFC, CURP, API key or IP address for a placeholder such as `<EMAIL_1>` before text reaches a model, and puts the real value back in the arguments of the tools the model calls. Names, addresses and free text have no pattern. Mark the input fields that hold them in your input schema with `"x-colmena-pii"` and a kind:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "customer": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "x-colmena-pii": "NAME"},
+        "address": {"type": "string", "x-colmena-pii": "ADDRESS"},
+        "tier": {"type": "string"}
+      }
+    },
+    "contacts": {"type": "array", "items": {"type": "object", "properties": {"email": {"type": "string", "x-colmena-pii": "EMAIL"}}}}
+  }
+}
+```
+
+The kinds are `NAME`, `ADDRESS`, `ID` and `TEXT`, plus the pattern kinds `EMAIL`, `PHONE`, `RFC`, `CURP`, `CARD`, `IBAN`, `CLABE`, `API_KEY` and `IP`. Intake notes an unknown kind as `unknown_pii_kind` and the field isn't protected. The agent's Overview and its approval page list the declared fields ("Declared personal data: customer.name, customer.address").
+
+When a run starts, Colmena reads the strings at those fields (in nested objects and array items too; values shorter than 3 characters are skipped) and the worker replaces each one wherever it appears, whatever its case, before anything reaches the model: `<NAME_1>`, `<ADDRESS_1>`. The longest value goes first, so a full name wins over the given name inside it. Your tools still get the real value back in their arguments. The run's input as Colmena stores and shows it keeps the real values.
+
+Know its limits:
+
+- **Input only.** A value that first appears in a tool result, an MCP answer or memory is protected only if a pattern catches it.
+- **Exact values.** "Ana Pérez" in the input doesn't hide "A. Pérez" or "Ana" on its own.
+- **Honest packages only.** The marks are the package's own declaration: they protect against a package forgetting to hide something, not against one that wants the model to see it.
+
 ## Sandboxes
 
 An agent's `sandbox` is its workspace:
@@ -418,6 +449,8 @@ Colmena starts the package's own worker and asks it what the agents declare, the
 ### Compare (S6)
 
 Against the active version, each addition is a finding: `new_capability` (medium, also when a version starts declaring `capabilities.memory` or `capabilities.outputs`), `new_mcp_server` (medium), `new_mcp_tool` (low), `new_host` and `new_secret` (info). They aren't problems: they tell the reviewer what the new version can do that the old one couldn't, and a version that adds anything needs a second person's approval.
+
+Every version also gets `unknown_pii_kind` (info) for each input field whose `x-colmena-pii` isn't one of the kinds Colmena knows: that field isn't redacted ([Personal data in the input](#personal-data-in-the-input)).
 
 ### Review (S7)
 

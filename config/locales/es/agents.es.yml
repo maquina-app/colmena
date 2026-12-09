@@ -170,6 +170,7 @@ es:
       title: "Lo que puede hacer"
       reflected: "Leído del código y comparado con nexo.yml."
       declared: "Según nexo.yml; el código aún no se ha leído."
+      personal_data: "Datos personales declarados: %{fields}"
       nothing: "No declara herramientas ni sitios web."
       runs: "Se ejecuta"
       asks: "Pide a una persona"
@@ -248,6 +249,7 @@ es:
         new_mcp_server: "Nuevo servidor MCP: %{mcp}"
         new_mcp_tool: "Nueva herramienta MCP: %{mcp}.%{tool}"
         new_host: "Nuevo sitio web: %{host}"
+        unknown_pii_kind: "%{name} está marcado como dato personal de un tipo desconocido, %{detail}: no se oculta"
         new_secret: "Nuevo secreto: %{secret}"
       details:
         unsupported_isolation: "Quita isolation: container de nexo.yml para ejecutarlo aquí."

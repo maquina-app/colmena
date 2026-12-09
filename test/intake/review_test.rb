@@ -204,6 +204,25 @@ class ReviewTest < ColmenaTest
     assert_empty Intake::Review.changes(version, active).select { it["data"]["capability"] == "outputs" }
   end
 
+  test "an unknown personal data kind in the input schema is a note on the schema file" do
+    version = package_versions(:triage_150)
+    assert_empty Intake::Review.personal_data(version), "no schema"
+
+    version.manifest = version.manifest.merge("inputs" => {"schema" => "schemas/input.json"})
+    FileUtils.mkdir_p(version.runtime_path.join("app/schemas"))
+    File.write(version.runtime_path.join("app/schemas/input.json"), JSON.generate({"type" => "object", "properties" => {
+      "name" => {"type" => "string", "x-colmena-pii" => "NAME"}, "dob" => {"type" => "string", "x-colmena-pii" => "BIRTHDAY"}
+    }}))
+
+    note = Intake::Review.personal_data(version).sole
+    assert_equal ["s6", "unknown_pii_kind", "info", "schemas/input.json"], note.values_at("stage", "category", "severity", "path")
+    assert_equal({"name" => "dob", "detail" => "BIRTHDAY", "key" => "dob"}, note["data"])
+    finding = Finding.new(note.slice("stage", "category", "severity", "path", "message", "data"))
+    I18n.with_locale(:en) { assert_equal "dob is marked as personal data of an unknown kind, BIRTHDAY: it isn't redacted", finding.headline }
+    I18n.with_locale(:es) { assert_equal "dob está marcado como dato personal de un tipo desconocido, BIRTHDAY: no se oculta", finding.headline }
+    assert_equal "ready", Intake::Review.verdict([finding]), "a note only"
+  end
+
   private
 
   def turn_on!

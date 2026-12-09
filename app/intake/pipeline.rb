@@ -123,7 +123,7 @@ module Intake
     def compare
       step("compare", "run")
       active = @version.package.active_version
-      Review.changes(@version, active).each { record(it) }
+      (Review.changes(@version, active) + Review.personal_data(@version)).each { record(it) }
       step("compare", "ok")
     end
 

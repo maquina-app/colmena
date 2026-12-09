@@ -2,7 +2,7 @@
 
 module Intake
   # The compare step and the verdict. S6: one finding per addition since the active version (a new
-  # [capability, tool] pair is at least medium). The verdict: anything blocking rejects; a
+  # [capability, tool] pair is at least medium), and a note per unknown personal data kind. The verdict: anything blocking rejects; a
   # warning needs review; otherwise ready.
   class Review
     ADDITIONS = {
@@ -34,6 +34,16 @@ module Intake
           {"stage" => "s6", "category" => category, "severity" => severity, "path" => "nexo.yml",
            "message" => "#{category.tr("_", " ")} since #{active.version}: #{CAPABILITY_FLAGS[field] || Array(item).join(" ")}", "data" => data}
         end
+      end
+    end
+
+    # One note per input field marked "x-colmena-pii" with a kind Colmena doesn't know: the field
+    # isn't redacted (PackageVersion::PersonalData). For every version, first or not.
+    def self.personal_data(version)
+      version.personal_data.unknown.map do |field|
+        kind = field.kind[0, 40]
+        {"stage" => "s6", "category" => "unknown_pii_kind", "severity" => "info", "path" => version.input_schema_name,
+         "message" => "#{field.label}: unknown x-colmena-pii kind #{kind}, not redacted", "data" => {"name" => field.label, "detail" => kind, "key" => field.label}}
       end
     end
 
