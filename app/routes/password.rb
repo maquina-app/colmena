@@ -80,11 +80,15 @@ class App
   end
 
   # Runs work in a child task of the request's, on its own database connection, so the response
-  # goes out first. Outside a reactor (Rack::Test) there is no request task: it runs inline.
+  # goes out first. Task#async runs a child greedily until its first blocking call and SQLite never
+  # blocks, so the child yields before any work. Outside a reactor (Rack::Test) it runs inline.
   def after_response(&work)
     return work.call unless Async::Task.current?
 
-    Async::Task.current.async { ActiveRecord::Base.with_connection { work.call } }
+    Async::Task.current.async do |task|
+      task.yield
+      ActiveRecord::Base.with_connection { work.call }
+    end
   end
 
   # With email, the page offers a new link; without it, it says who can make one.

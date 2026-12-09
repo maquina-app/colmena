@@ -222,6 +222,19 @@ class PasswordResetRouteTest < RouteTest
     assert_equal ["victor@example.com"], @outbox.sent.sole.to
   end
 
+  # Async::Task#async runs a child greedily until it first blocks, and SQLite never blocks: without
+  # a yield first, the lookup would still run before the response. No database work in the reactor
+  # (the test database is per fiber), so the work here only records when it ran.
+  test "after_response leaves the work for after the request task carries on" do
+    order = []
+    Sync do
+      App.new(Rack::MockRequest.env_for("/")).send(:after_response) { order << :work }
+      order << :responded
+    end
+
+    assert_equal %i[responded work], order
+  end
+
   # The per-email throttle (config/rack_attack.rb) reads only the form body, so the route must too.
   test "an address in the query string sends nothing" do
     Setting.current.update_column(:public_url, PUBLIC_URL)
