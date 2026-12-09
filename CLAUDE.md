@@ -20,6 +20,7 @@ A bare command (binstubs included) falls back to the system Ruby and fails with 
 | `bin/gem-exec <dir> <cmd…>` / `bin/gem-test <4.0\|4.1> <dir>` | A sibling gem's bundle / suite (need mise). `bin/gem-suite <dir>` is the mise-free runner `bin/ci` uses. |
 | `mise exec -- bin/standardrb --fix` | Autofix. StandardRB only; never add a `.rubocop.yml`. |
 
+- This zsh aliases `g`, `gb` and `ab`, so a shell function with one of those names fails to define (name helpers `abt`, `a1`); `grep -l` is ugrep with color, so pipe file lists from `command grep --color=never -l`.
 - `RUBYOPT=-W0` is exported here, so `Kernel#warn` prints nothing, and `standardrb --fix` rewrites `$stderr.puts` to `warn`: print operator output with `$stderr.write("…\n")`.
 - After `bin/ci`, `git checkout Gemfile.lock gems/colmena-review/Gemfile.lock gems/colmena-runtime/Gemfile.lock`: a `bundle` started inside the app's bundle inherits `BUNDLE_LOCKFILE` and rewrites the lock (GitHub CI then fails `empty CHECKSUMS entry … frozen mode`), and the gem suites add a `bundler (4.1.1)` line.
 - A sibling gem under `gems/` needs `BUNDLE_GEMFILE="$PWD/Gemfile"` (or `cd` there), or `bundle exec` resolves the app's bundle. Outside the repo, `mise exec --` picks the global Ruby: use `mise exec ruby@4.0.10 -- …`.
@@ -68,7 +69,7 @@ They are skills, not agent types: as a `subagent_type` they fail with "Agent typ
 ## Code and data gotchas
 
 - Archspec's `naming.forbidden` rejects any model method matching `/\A(get|set)_/`, generated association writers included (`belongs_to :set_by` fails "must not define #set_by="). Rename the association and keep the column via `foreign_key: :set_by_id` (see `Secret#saved_by`).
-- Standalone ActiveSupport loads no core_ext wholesale and never fires `on_load(:i18n)`: `with_options` is undefined in models, and validation messages come only from `config/locales/{es,en}/errors.*.yml` (a new validation type needs both).
+- Standalone ActiveSupport loads no core_ext wholesale and never fires `on_load(:i18n)`: `with_options` and `presence_in` are undefined in models, and validation messages come only from `config/locales/{es,en}/errors.*.yml` (a new validation type needs both).
 - Deterministic `encrypts` columns keep writing under the *oldest* key while `COLMENA_PREVIOUS_KEY` is set unless declared `deterministic: {fixed: false}`, so `bin/colmena rotate-key` would silently skip them. `users.email_address` is one: raw SQL on it matches nothing, so go through `User.find_by(email_address:)` or target `role`/`id`.
 - **SQLite migrations:** `add_foreign_key` (or any rebuild of an existing table) inside the transaction ignores `PRAGMA foreign_keys = OFF`, and the rebuild's `DROP TABLE` fires every `ON DELETE` pointing at it (migration 38 nullified `runs.trigger_id`). Add `disable_ddl_transaction!` and prove it on a scratch copy of a populated database: CI loads `db/schema.rb` and never runs migrations.
 - Fragua builds specs in parallel from the same `main`, so two PRs can pick the same migration version. Before merging a Fragua PR, compare its `db/migrate` versions with `main`'s and renumber the later one.
@@ -89,6 +90,7 @@ Minitest + Rack::Test, offline. No mocks of our own objects, no `Object#stub`, n
 - Roda's `status_303` answers 303 only when `SERVER_PROTOCOL` is HTTP/1.1, which Rack::Test omits: assert `redirect?` or pass the protocol.
 - Rack::Test parses the path with `URI`, so `post "/x?wait=%zz"` raises before the app: pass `"QUERY_STRING" => "wait=%zz"` in the env hash instead.
 - Rack::Test can't catch a field joined by `form="<id>"` to a duplicate id (the browser binds the first; an Inbox answer arrived empty): assert the id is unique.
+- A new column whose name matches `password`, `token` and the like fails `test/models/sensitive_columns_test.rb` until it is encrypted or listed in its `EXEMPT` with a reason.
 - Encrypted fixtures work only because `test_helper.rb` prepends `ActiveRecord::Encryption::EncryptedFixtures`, and `Rack::MethodOverride` must sit before `Rack::Attack` in `config.ru` so throttles see the real verb.
 
 ## Browser checks
