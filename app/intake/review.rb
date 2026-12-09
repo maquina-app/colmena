@@ -22,6 +22,8 @@ module Intake
 
     # The yes/no capabilities a diff reports as [true], by name.
     CAPABILITY_FLAGS = {added_memory: "memory", added_outputs: "outputs"}.freeze
+    # Fields an unknown_pii_kind note names before it only counts them.
+    UNKNOWN_PII_SHOWN = 20
 
     # The S6 findings for version against active (none for a first version).
     def self.changes(version, active)
@@ -37,13 +39,24 @@ module Intake
       end
     end
 
-    # One note per input field marked "x-colmena-pii" with a kind Colmena doesn't know: the field
-    # isn't redacted (PackageVersion::PersonalData). For every version, first or not.
+    # One note for the input fields marked "x-colmena-pii" with a kind Colmena doesn't know: they
+    # aren't redacted (PackageVersion::PersonalData). Several name the first UNKNOWN_PII_SHOWN
+    # fields and the total, so a schema can't flood the review. For every version, first or not.
     def self.personal_data(version)
-      version.personal_data.unknown.map do |field|
-        kind = field.kind[0, 40]
-        {"stage" => "s6", "category" => "unknown_pii_kind", "severity" => "info", "path" => version.input_schema_name,
-         "message" => "#{field.label}: unknown x-colmena-pii kind #{kind}, not redacted", "data" => {"name" => field.label, "detail" => kind, "key" => field.label}}
+      unknown = version.personal_data.unknown
+      return [] if unknown.empty?
+
+      note = {"stage" => "s6", "category" => "unknown_pii_kind", "severity" => "info", "path" => version.input_schema_name}
+      kinds = unknown.map { it.kind[0, 40] }.uniq
+      if unknown.one?
+        field = unknown.first
+        [note.merge("message" => "#{field.label}: unknown x-colmena-pii kind #{kinds.first}, not redacted",
+          "data" => {"name" => field.label, "detail" => kinds.first, "key" => field.label})]
+      else
+        names = unknown.first(UNKNOWN_PII_SHOWN).map(&:label)
+        names << "…" if unknown.size > UNKNOWN_PII_SHOWN
+        [note.merge("message" => "#{unknown.size} input fields with unknown x-colmena-pii kinds, not redacted",
+          "data" => {"reason" => "many", "total" => unknown.size, "name" => names.join(", "), "detail" => kinds.first(UNKNOWN_PII_SHOWN).join(", ")})]
       end
     end
 

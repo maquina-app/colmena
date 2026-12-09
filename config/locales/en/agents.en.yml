@@ -250,8 +250,10 @@ en:
         new_mcp_tool: "New MCP tool: %{mcp}.%{tool}"
         new_host: "New web host: %{host}"
         unknown_pii_kind: "%{name} is marked as personal data of an unknown kind, %{detail}: it isn't redacted"
+        unknown_pii_kind_many: "%{total} fields are marked as personal data of unknown kinds (%{detail}): they aren't redacted"
         new_secret: "New secret: %{secret}"
       details:
+        unknown_pii_kind_many: "Fields: %{name}"
         unsupported_isolation: "Remove isolation: container from nexo.yml to run it here."
         unsupported_sandbox: "Here shell commands run as confined processes. Use sandbox :local or :virtual."
         review_unavailable: "The verdict comes from the other checks alone. Check the review's provider in Team, Instance."

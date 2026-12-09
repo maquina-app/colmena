@@ -250,8 +250,10 @@ es:
         new_mcp_tool: "Nueva herramienta MCP: %{mcp}.%{tool}"
         new_host: "Nuevo sitio web: %{host}"
         unknown_pii_kind: "%{name} está marcado como dato personal de un tipo desconocido, %{detail}: no se oculta"
+        unknown_pii_kind_many: "%{total} campos están marcados como datos personales de tipos desconocidos (%{detail}): no se ocultan"
         new_secret: "Nuevo secreto: %{secret}"
       details:
+        unknown_pii_kind_many: "Campos: %{name}"
         unsupported_isolation: "Quita isolation: container de nexo.yml para ejecutarlo aquí."
         unsupported_sandbox: "Aquí los comandos de shell corren como procesos aislados. Usa sandbox :local o :virtual."
         review_unavailable: "El veredicto sale solo de las demás revisiones. Revisa el proveedor de la revisión en Equipo, Instancia."

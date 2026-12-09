@@ -223,6 +223,27 @@ class ReviewTest < ColmenaTest
     assert_equal "ready", Intake::Review.verdict([finding]), "a note only"
   end
 
+  test "many unknown personal data kinds are one note naming the first 20 fields and the total" do
+    version = package_versions(:triage_150)
+    version.manifest = version.manifest.merge("inputs" => {"schema" => "schemas/input.json"})
+    FileUtils.mkdir_p(version.runtime_path.join("app/schemas"))
+    properties = (1..25).to_h { ["f#{it}", {"type" => "string", "x-colmena-pii" => (it.odd? ? "BIRTHDAY" : "PET")}] }
+    File.write(version.runtime_path.join("app/schemas/input.json"), JSON.generate({"type" => "object", "properties" => properties}))
+
+    note = Intake::Review.personal_data(version).sole
+    assert_equal ["s6", "unknown_pii_kind", "info", "schemas/input.json"], note.values_at("stage", "category", "severity", "path")
+    assert_equal({"reason" => "many", "total" => 25, "name" => "#{(1..20).map { "f#{it}" }.join(", ")}, …", "detail" => "BIRTHDAY, PET"}, note["data"])
+    finding = Finding.new(note.slice("stage", "category", "severity", "path", "message", "data"))
+    I18n.with_locale(:en) do
+      assert_equal "25 fields are marked as personal data of unknown kinds (BIRTHDAY, PET): they aren't redacted", finding.headline
+      assert_equal "Fields: #{note["data"]["name"]}", finding.detail
+    end
+    I18n.with_locale(:es) do
+      assert_equal "25 campos están marcados como datos personales de tipos desconocidos (BIRTHDAY, PET): no se ocultan", finding.headline
+      assert_equal "Campos: #{note["data"]["name"]}", finding.detail
+    end
+  end
+
   private
 
   def turn_on!
