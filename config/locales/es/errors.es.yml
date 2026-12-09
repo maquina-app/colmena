@@ -30,7 +30,7 @@ es:
       wrong_password: "No es tu contraseña actual."
       setup_token_mismatch: "El token no coincide con el del log del servidor."
       already_on_team: "Esa persona ya está en el equipo."
-      already_invited: "Ya hay una invitación pendiente para ese correo."
+      already_invited: "Ya hay una invitación pendiente para ese correo: revócala en la lista para crear otra."
       present: "Déjalo vacío."
       provider_refused: "El proveedor rechazó esta llave."
       provider_status: "El proveedor respondió %{status}."

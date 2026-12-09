@@ -49,13 +49,13 @@ en:
       reset_password_for: "Reset the password of %{name}"
       reset_secret_title: "Copy this reset link now. It's shown once and works for 60 minutes."
       reset_secret_label: "Password reset link"
-      secret_title: "Copy this link now. It won't be shown again."
+      secret_title: "Copy this link and send it to %{email}: Colmena doesn't send email. It won't be shown again."
       secret_label: "Invitation link"
       invite_dialog:
         email: "Email"
         role: "Role"
-        note: "The link works for 72 hours. They'll set up two-step sign-in when they accept."
-        submit: "Send invitation"
+        note: "Colmena doesn't send email: this creates a link you send them. It's shown once and works for 72 hours; if you lose it, revoke the invitation and create another. They'll set up two-step sign-in when they accept."
+        submit: "Create link"
     tokens:
       create: "Create token"
       columns:

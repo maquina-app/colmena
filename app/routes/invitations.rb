@@ -48,6 +48,7 @@ App.hash_branch(:public, "invitations") do |r|
       next team_people_page(invitation:, status: 422) unless invitation.persisted?
 
       flash["invitation_link"] = "#{secret_base_url}/invitations/#{invitation.token}"
+      flash["invitation_email"] = invitation.email_address
       flash["notice"] = t("team.notices.invitation_created", email: invitation.email_address)
       r.redirect "/team"
     end

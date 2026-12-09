@@ -30,7 +30,7 @@ en:
       wrong_password: "Isn't your current password."
       setup_token_mismatch: "The token doesn't match the one in the server log."
       already_on_team: "That person is already on the team."
-      already_invited: "There's already a pending invitation for that email."
+      already_invited: "There's already a pending invitation for that email: revoke it in the list to create another."
       present: "Leave it empty."
       provider_refused: "The provider refused this key."
       provider_status: "The provider answered %{status}."

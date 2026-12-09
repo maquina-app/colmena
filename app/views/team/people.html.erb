@@ -1,12 +1,12 @@
 <%# Locals: users (active), invitations (pending), invitation (the invite form's record; errors after a 422),
-    link (the new invitation's URL, shown once, or nil), reset_link (a new password reset URL, shown once, or nil). %>
+    link (the new invitation's URL, shown once, or nil), link_email (who it is for), reset_link (a new password reset URL, shown once, or nil). %>
 <% invite_button = capture_erb do %>
   <button type="button" data-component="button" data-variant="primary" command="show-modal" commandfor="invite-dialog"><%= t("team.people.invite") %></button>
 <% end %>
 <%== render("team/_head", locals: {current: "people", action: invite_button}) %>
 
 <% if link %>
-  <%== render("components/secret", locals: {title: t("team.people.secret_title"), value: link, label: t("team.people.secret_label")}) %>
+  <%== render("components/secret", locals: {title: t("team.people.secret_title", email: link_email), value: link, label: t("team.people.secret_label")}) %>
 <% end %>
 <% if reset_link %>
   <%== render("components/secret", locals: {title: t("team.people.reset_secret_title"), value: reset_link, label: t("team.people.reset_secret_label")}) %>

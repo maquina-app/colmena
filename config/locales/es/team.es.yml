@@ -49,13 +49,13 @@ es:
       reset_password_for: "Restablecer la contraseña de %{name}"
       reset_secret_title: "Copia este enlace ahora. Solo se muestra una vez y sirve durante 60 minutos."
       reset_secret_label: "Enlace para restablecer la contraseña"
-      secret_title: "Copia este enlace ahora. No se volverá a mostrar."
+      secret_title: "Copia este enlace y mándaselo a %{email}: Colmena no envía correos. No se volverá a mostrar."
       secret_label: "Enlace de invitación"
       invite_dialog:
         email: "Correo"
         role: "Rol"
-        note: "El enlace sirve por 72 horas. Al aceptar, configurará el inicio de sesión en dos pasos."
-        submit: "Enviar invitación"
+        note: "Colmena no envía correos: crea un enlace que tú le mandas. Se muestra una sola vez y sirve por 72 horas; si lo pierdes, revoca la invitación y crea otra. Al aceptar, configurará el inicio de sesión en dos pasos."
+        submit: "Crear enlace"
     tokens:
       create: "Crear token"
       columns:

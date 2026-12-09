@@ -43,8 +43,9 @@ class App
   def team_people_page(invitation: Invitation.new(role: "operator"), status: 200)
     response.status = status
     link = flash["invitation_link"]
+    link_email = flash["invitation_email"]
     reset_link = flash["password_reset_link"]
-    view "team/people", locals: {users: User.active.order(:created_at), invitations: Invitation.pending.order(:created_at), invitation:, link:, reset_link:},
+    view "team/people", locals: {users: User.active.order(:created_at), invitations: Invitation.pending.order(:created_at), invitation:, link:, link_email:, reset_link:},
       layout_opts: {locals: {no_cache: link.present? || reset_link.present?}}
   end
 

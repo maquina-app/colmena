@@ -32,13 +32,14 @@ class TeamRouteTest < RouteTest
     link = last_response.body[%r{http://example\.org/invitations/col_inv_\w+}]
     assert Invitation.find_usable(link.split("/").last)
     assert_includes last_response.body, "Invitación creada para nora@example.com."
+    assert_includes last_response.body, "Copia este enlace y mándaselo a nora@example.com: Colmena no envía correos."
     assert_includes last_response.body, %(<meta name="turbo-cache-control" content="no-cache">)
 
     get "/team"
     refute_includes last_response.body, link
     post "/invitations", {"email_address" => "nora@example.com", "role" => "viewer"}, SAME_ORIGIN
     assert_equal 422, last_response.status
-    assert_includes last_response.body, "Ya hay una invitación pendiente para ese correo."
+    assert_includes last_response.body, "Ya hay una invitación pendiente para ese correo: revócala en la lista para crear otra."
   end
 
   test "a maintainer sees their tokens but can't revoke another's" do
