@@ -179,3 +179,7 @@ On macOS (development), mxc uses Seatbelt. Seatbelt sandboxes don't nest, so ins
 ### Backups
 
 Every night at 03:00 in the owner's time zone, Colmena writes one archive, `colmena-<UTC yyyymmddThhmmssZ>.tar.gz`, to `COLMENA_BACKUPS` and keeps the last 7. Each archive holds a consistent online copy of the database (`colmena.sqlite3`), the uploaded packages (`storage/packages/`) and `BACKUP.txt` (version, schema version, time, sizes). Installed runtimes, sockets and tmp are left out: they are rebuilt. `.env`, `COLMENA_KEY` and `COLMENA_SESSION_SECRET` are never in an archive, so a stolen backup stays unreadable, and a backup is useless without the key: keep a copy of `COLMENA_KEY` in a password manager. Doctor shows the last copy and fails when it is older than 26 hours (look for `backup.failed` in the logs). Taking one by hand, restoring, and the optional Litestream stream are in the [deploy guide](docs/deploy-guide.md#backups).
+
+## License
+
+Colmena is released under the [MIT License](LICENSE.txt).
