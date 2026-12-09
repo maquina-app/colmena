@@ -36,7 +36,7 @@ en:
       replace: "Replace"
       remove: "Remove"
       failures: "Also tell the team when a run fails"
-      failures_hint: "With a link to the run, never its error or data. When a trigger fails %{count} times in a row, it is announced once, for the trigger."
+      failures_hint: "With a link to the run, never its error or data. Once per agent: that agent isn't announced again until one of its runs finishes cleanly."
       reminder: "Remind again if nobody decides within"
       reminders:
         minutes_30: "30 minutes"

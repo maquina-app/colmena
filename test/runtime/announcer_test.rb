@@ -71,6 +71,21 @@ class AnnouncerTest < ColmenaTest
     assert_equal [run.id, run.id], announced
   end
 
+  test "an agent that keeps failing is announced once until a run of it finishes done" do
+    announced = []
+    announcer = Runtime::Announcer.new(failure_notifier: ->(run) { announced << run.id }, failures_on: -> { true })
+    finish = ->(status, at) { Run.start!(version: package_versions(:triage_140), payload: {}, started_by: users(:owner)).tap { it.update_columns(status:, finished_at: at) } }
+
+    first = finish.call("failed", 5.minutes.ago)
+    second = finish.call("interrupted", 4.minutes.ago)
+    assert announcer.run_failed(first.id)
+    refute announcer.run_failed(second.id), "same streak"
+    finish.call("done", 3.minutes.ago)
+    again = finish.call("failed", 2.minutes.ago)
+    assert announcer.run_failed(again.id), "a done run ends the streak"
+    assert_equal [first.id, again.id], announced
+  end
+
   test "a trigger whose deliveries keep failing is announced" do
     announced = []
     broadcaster = Colmena::Broadcaster.new

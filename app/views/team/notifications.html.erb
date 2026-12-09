@@ -57,7 +57,7 @@
       <input type="checkbox" name="notify_failures" value="1" aria-describedby="notify-failures-hint"<% if setting.notify_failures? %> checked<% end %>>
       <span><%= t("notifications.page.failures") %></span>
     </label>
-    <p data-field-part="hint" id="notify-failures-hint"><%= t("notifications.page.failures_hint", count: Trigger::FAILING_AT) %></p>
+    <p data-field-part="hint" id="notify-failures-hint"><%= t("notifications.page.failures_hint") %></p>
   </div>
 
   <% error = errors[:reminder_minutes].first %>

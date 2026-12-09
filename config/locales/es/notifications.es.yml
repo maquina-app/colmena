@@ -36,7 +36,7 @@ es:
       replace: "Reemplazar"
       remove: "Quitar"
       failures: "Avisar también cuando una ejecución falla"
-      failures_hint: "Con un enlace a la ejecución, sin su error ni sus datos. Si un disparador falla %{count} veces seguidas, se avisa una vez por el disparador."
+      failures_hint: "Con un enlace a la ejecución, sin su error ni sus datos. Una vez por agente: no vuelve a avisar de ese agente hasta que una ejecución suya termine bien."
       reminder: "Recordar si nadie decide en"
       reminders:
         minutes_30: "30 minutos"

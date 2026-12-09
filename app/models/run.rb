@@ -162,6 +162,14 @@ class Run < ActiveRecord::Base
   # "run_42".
   def label = "run_#{id}"
 
+  # Whether this failed run starts its agent's failing streak: no other run of the agent failed
+  # since its last done run. Avisos sends a failure once a streak, not once a run.
+  def first_failure?
+    since = Run.where(package_id:, status: "done").where(finished_at: ..finished_at).maximum(:finished_at)
+    earlier = Run.where(package_id:, status: %w[failed interrupted]).where.not(id:).where(finished_at: ..finished_at)
+    !(since ? earlier.where("finished_at > ?", since) : earlier).exists?
+  end
+
   def finished? = FINISHED.include?(status)
 
   def cancellable? = CANCELLABLE.include?(status)

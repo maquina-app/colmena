@@ -116,10 +116,14 @@ class LayoutTest < RouteTest
     get "/runs"
     refute_includes last_response.body, "espera tu aprobación"
 
-    package_versions(:triage_150).decline!(by: users(:owner))
+    newer = package_versions(:triage_150).dup.tap { it.update!(version: "1.6.0", digest: "f" * 64, created_at: 1.minute.from_now, uploaded_by: users(:maintainer)) }
     sign_in_as users(:owner)
     get "/runs"
-    refute_includes last_response.body, "espera tu aprobación", "a declined version waits for nobody"
+    assert_includes last_response.body, "1 versión espera tu aprobación", "1.6.0 replaces 1.5.0: one ask, not two"
+
+    newer.decline!(by: users(:owner))
+    get "/runs"
+    refute_includes last_response.body, "espera tu aprobación", "a declined version waits for nobody, and 1.5.0 was replaced"
   end
 
   test "Ejecuciones counts the runs that failed since the person last opened it, in chile, and opening it clears it" do

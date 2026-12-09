@@ -73,14 +73,16 @@ module Runtime
       true
     end
 
-    # Announces a run that failed or was interrupted, when Avisos asks for failures. A run whose
-    # trigger reached Trigger::FAILING_AT failures in a row is left to that announcement, so a
-    # broken schedule says so once, not every run. True when announced.
+    # Announces a run that failed or was interrupted, when Avisos asks for failures: the first of
+    # its agent's failing streak only (Run#first_failure?), so an agent that keeps failing says so
+    # once until a run of it finishes done. A run whose trigger reached Trigger::FAILING_AT
+    # failures in a row is left to that announcement. True when announced.
     def run_failed(run_id)
       return false unless @failures_on.call
 
       run = Run.where(status: %w[failed interrupted]).includes(:package, :trigger).find_by(id: run_id) or return false
       return false if run.trigger && run.trigger.consecutive_failures >= Trigger::FAILING_AT
+      return false unless run.first_failure?
 
       @failure_notifier.call(run)
       true

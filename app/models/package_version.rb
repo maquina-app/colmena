@@ -445,8 +445,11 @@ class PackageVersion < ActiveRecord::Base
   def activatable? = blocker.nil?
 
   # How many versions `user` could approve now (#approvable_by?): the Agentes count in the top bar.
+  # Only an agent's newest upload asks: one a later upload replaced stops counting, so the count
+  # can't stay lit by a version nobody will approve.
   def self.approvable_count(user)
-    where(activated_at: nil, declined_at: nil, status: %w[ready needs_review]).where.not(package_id: nil)
+    newest = where.not(package_id: nil).newest_first.pluck(:package_id, :id).reverse.to_h.values
+    where(id: newest, activated_at: nil, declined_at: nil, status: %w[ready needs_review])
       .where.missing(:acknowledgement).includes(:package).to_a.count { |version| version.approvable_by?(user) }
   end
 
