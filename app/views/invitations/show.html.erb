@@ -24,7 +24,7 @@
 
   <% error = errors[:password].first %>
   <% control = capture_erb do %>
-    <input data-component="input" id="invitation-password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="<%= error ? "invitation-password-hint invitation-password-error" : "invitation-password-hint" %>"<% if error %> aria-invalid="true"<% end %>>
+    <input data-component="input" id="invitation-password" name="password" type="password" required maxlength="72" autocomplete="new-password" aria-describedby="<%= error ? "invitation-password-hint invitation-password-error" : "invitation-password-hint" %>"<% if error %> aria-invalid="true"<% end %>>
   <% end %>
   <%== render("components/field", locals: {label: t("invitations.show.password"), id: "invitation-password", body: control, hint: t("invitations.show.password_hint"), error:}) %>
 
