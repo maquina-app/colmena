@@ -38,7 +38,7 @@ Colmena runs without Rails by decision.
 - **Auth:** bcrypt passwords, database sessions, TOTP and recovery codes; API tokens (`col_pat_…`) for `nexo-pack push`
 - **JavaScript:** Turbo 8 and Stimulus, vendored ES modules pinned in `config/importmap.rb` and served with fingerprinted, immutable URLs. No Node, no bundler. Live updates are Turbo Streams over server-sent events
 - **CSS:** Tailwind CSS 4 via the standalone CLI (`tailwindcss-ruby`). Components are ERB partials in `app/views/components/`
-- **Background work:** in the same process. The runs table is the queue; a dispatcher, a cron scheduler, worker supervisors, the intake runner and the backup scheduler run as tasks on the reactor. No Solid Queue, no Redis
+- **Background work:** in the same process. The runs table is the queue; a dispatcher, a cron scheduler, worker supervisors, the intake runner and the backup scheduler run as tasks on the reactor.
 - **Agents:** package code, `nexo_ai` and `ruby_llm` run only in worker processes, each in an [mxc](https://crmne.github.io/mxc/) OS sandbox (see Isolation)
 - **Tests:** Minitest and Rack::Test, offline, against an in-memory SQLite database
 - **Lint:** StandardRB for Ruby, `herb lint` for templates, Archspec for architecture rules
