@@ -24,7 +24,9 @@ module Colmena
       ["API_KEY", /(?<![\w-])(?:sk-(?:proj-|ant-)?#{TOKEN}{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|(?=#{TOKEN}*[A-Z])(?=#{TOKEN}*[a-z])(?=#{TOKEN}*\d)#{TOKEN}{32,})(?![\w-])/],
       ["IBAN", /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}(?![A-Za-z0-9])/, :iban?],
       ["CLABE", /(?<!\d)\d{18}(?!\d)/, :clabe?],
-      ["CARD", /(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/, :luhn?],
+      # Only the groupings cards are written in: a solid run, groups of 4 (4-4-4-1..3, 4-4-4-4,
+      # 4-4-4-4-3), Amex 4-6-5 and Diners 4-6-4. Runs of short numbers ("10 20 30 …") are no card.
+      ["CARD", /(?<!\d)(?:\d{13,19}|\d{4}[ -]\d{6}[ -]\d{4,5}|\d{4}(?:[ -]\d{4}){2}(?:[ -]\d{4}(?:[ -]\d{3})?|[ -]\d{1,3}))(?!\d)/, :luhn?],
       ["CURP", /(?<![A-Za-z0-9])[A-Z][AEIOUX][A-Z]{2}\d{6}[HM][A-Z]{5}[A-Z0-9]\d(?![A-Za-z0-9])/],
       ["RFC", /(?<![A-Za-z0-9])[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}(?![A-Za-z0-9])/],
       ["IP", /(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\d|\.\d)/],
