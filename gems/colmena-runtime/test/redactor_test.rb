@@ -79,7 +79,8 @@ class RedactorTest < Minitest::Test
       "#{CARD} #{CARD}" => "<CARD_1> <CARD_1>", "#{CARD} #{CARD} 12/26" => "<CARD_1> <CARD_1> <CARD_DETAIL_1>",
       "#{CARD} 555 123 4567" => "<CARD_1> <PHONE_1>", "cvv 123-4111-1111-1111-1111" => "cvv 123-<CARD_1>",
       "#{CARD} exp. date 12/26 cvv 123" => "<CARD_1> exp. date <CARD_DETAIL_1> cvv <CARD_DETAIL_2>",
-      "#{CARD} valid thru 12/2026" => "<CARD_1> valid thru <CARD_DETAIL_1>"
+      "#{CARD} valid thru 12/2026" => "<CARD_1> valid thru <CARD_DETAIL_1>",
+      "#{CARD} 2001:db8::1" => "<CARD_1> <IP_1>", "#{CARD}, 2001::1" => "<CARD_1>, <IP_1>", "#{CARD} cvv 123: ok" => "<CARD_1> cvv <CARD_DETAIL_1>: ok"
     }.each { |plain, redacted| assert_equal redacted, Colmena::Redactor.new.redact(plain), plain }
   end
 

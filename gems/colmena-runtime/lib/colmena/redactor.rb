@@ -37,8 +37,9 @@ module Colmena
     SEPARATOR = /[ -]/
     WHOLE = PATTERNS.filter_map { |_, pattern, check| [pattern, /\A(?:#{pattern.source})\z/] if check }.to_h.freeze
     # An expiry or CVV right after a card (`4111… 12/26`, `, exp 12/26 cvv 123`): only the `detail`
-    # group becomes <CARD_DETAIL_n>, the separators and labels stay.
-    CARD_DETAIL = %r{\G\s*[,;]?\s*(?:(?i:exp(?:iry|ires|iration)?\.?(?:\s+date)?|valid\s+thru|vencimiento|vence|vto|cvv2?|cvc|csc|cid)[:.]?\s*)?(?<detail>(?:0[1-9]|1[0-2])\s?[/-]\s?(?:20\d{2}|\d{2})|\d{3,4})(?![\w/-]|[.:]\d)}
+    # group becomes <CARD_DETAIL_n>, the separators and labels stay. Digits that go on as a decimal or
+    # an IPv6 address (`2001:db8::1`) are not a detail: the IP pattern takes the whole address.
+    CARD_DETAIL = %r{\G\s*[,;]?\s*(?:(?i:exp(?:iry|ires|iration)?\.?(?:\s+date)?|valid\s+thru|vencimiento|vence|vto|cvv2?|cvc|csc|cid)[:.]?\s*)?(?<detail>(?:0[1-9]|1[0-2])\s?[/-]\s?(?:20\d{2}|\d{2})|\d{3,4})(?![\w/-]|\.\d|:[\h:])}
     # Digits after a card that start another card or a phone number are that, not a detail.
     NOT_DETAIL = PATTERNS.filter_map { |kind, pattern, check| [/\G(?:#{pattern.source})/, pattern, check] if %w[CARD PHONE].include?(kind) }.freeze
     # A digit doubled for Luhn, minus 9 when that's above 9: called for every shorter card candidate.
