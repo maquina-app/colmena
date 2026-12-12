@@ -338,7 +338,7 @@ Colmena already swaps what looks like an email, phone, card, account number, RFC
 }
 ```
 
-The kinds are `NAME`, `ADDRESS`, `ID` and `TEXT`, plus the pattern kinds `EMAIL`, `PHONE`, `RFC`, `CURP`, `CARD`, `IBAN`, `CLABE`, `API_KEY` and `IP`. Intake notes an unknown kind as `unknown_pii_kind` and the field isn't protected. The agent's Overview and its approval page list the declared fields ("Declared personal data: customer.name, customer.address").
+The kinds are `NAME`, `ADDRESS`, `ID` and `TEXT`, plus the pattern kinds `EMAIL`, `PHONE`, `RFC`, `CURP`, `CARD`, `CARD_DETAIL` (a card's expiry or CVV), `IBAN`, `CLABE`, `API_KEY` and `IP`. Intake notes an unknown kind as `unknown_pii_kind` and the field isn't protected. The agent's Overview and its approval page list the declared fields ("Declared personal data: customer.name, customer.address").
 
 When a run starts, Colmena reads the strings at those fields (in nested objects and array items too; values shorter than 3 characters are skipped) and the worker replaces each one wherever it appears as a whole word, whatever its case, before anything reaches the model: `<NAME_1>`, `<ADDRESS_1>`. "Ana" is replaced in "ANA said" but not inside "banana". The longest value goes first, so a full name wins over the given name inside it. Your tools get back exactly the text that was replaced, in the case it was written. The run's input as Colmena stores and shows it keeps the real values.
 
