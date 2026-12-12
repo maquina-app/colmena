@@ -9,7 +9,7 @@ module Colmena
   # Values the host seeds (#seed: the input fields a package declares as personal data) go first,
   # then the patterns.
   class Redactor
-    KINDS = %w[EMAIL PHONE RFC CURP CARD IBAN CLABE API_KEY IP].freeze
+    KINDS = %w[EMAIL PHONE RFC CURP CARD IBAN CLABE API_KEY IP CARD_DETAIL].freeze
     # Kinds only a seeded value has: no pattern finds a name or an address.
     SEEDED_KINDS = %w[NAME ADDRESS ID TEXT].freeze
     # What "x-colmena-pii" may say in an input schema (the host's PackageVersion::PersonalData::KINDS).
@@ -24,13 +24,28 @@ module Colmena
       ["API_KEY", /(?<![\w-])(?:sk-(?:proj-|ant-)?#{TOKEN}{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|(?=#{TOKEN}*[A-Z])(?=#{TOKEN}*[a-z])(?=#{TOKEN}*\d)#{TOKEN}{32,})(?![\w-])/],
       ["IBAN", /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}(?![A-Za-z0-9])/, :iban?],
       ["CLABE", /(?<!\d)\d{18}(?!\d)/, :clabe?],
-      ["CARD", /(?<![\d-])\d(?:[ -]?\d){12,18}(?!\d)/, :luhn?],
+      # Only the groupings cards are written in: a solid run, groups of 4 (4-4-4-1..3, 4-4-4-4,
+      # 4-4-4-4-3), Amex 4-6-5 and Diners 4-6-4. Runs of short numbers ("10 20 30 …") are no card.
+      ["CARD", /(?<!\d)(?:\d{13,19}|\d{4}[ -]\d{6}[ -]\d{4,5}|\d{4}(?:[ -]\d{4}){2}(?:[ -]\d{4}(?:[ -]\d{3})?|[ -]\d{1,3}))(?!\d)/, :luhn?],
       ["CURP", /(?<![A-Za-z0-9])[A-Z][AEIOUX][A-Z]{2}\d{6}[HM][A-Z]{5}[A-Z0-9]\d(?![A-Za-z0-9])/],
       ["RFC", /(?<![A-Za-z0-9])[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}(?![A-Za-z0-9])/],
       ["IP", /(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\d|\.\d)/],
       ["IP", /(?<![\w:])(?=[0-9A-Fa-f:]*:[0-9A-Fa-f:]*:)(?=[0-9A-Fa-f:]*[0-9A-Fa-f])[0-9A-Fa-f:]{3,39}(?![\w:])/, :ipv6?],
       ["PHONE", /(?<![\w+])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,3}\)[\s.-]?|\d{2,3}[\s.-]?)\d{3,4}[\s.-]?\d{4}(?!\w)/, :phone?]
     ].freeze
+    # A checked match that fails its check is retried shorter, ending just before one of these inside
+    # it (checked patterns match ASCII only), and each shorter candidate must match its pattern whole:
+    # a card plus its expiry fails Luhn, the card alone passes.
+    SEPARATOR = /[ -]/
+    WHOLE = PATTERNS.filter_map { |_, pattern, check| [pattern, /\A(?:#{pattern.source})\z/] if check }.to_h.freeze
+    # An expiry or CVV right after a card (`4111… 12/26`, `, exp 12/26 cvv 123`): only the `detail`
+    # group becomes <CARD_DETAIL_n>, the separators and labels stay. Digits that go on as a decimal or
+    # an IPv6 address (`2001:db8::1`) are not a detail: the IP pattern takes the whole address.
+    CARD_DETAIL = %r{\G\s*[,;]?\s*(?:(?i:exp(?:iry|ires|iration)?\.?(?:\s+date)?|valid\s+thru|vencimiento|vence|vto|cvv2?|cvc|csc|cid)[:.]?\s*)?(?<detail>(?:0[1-9]|1[0-2])\s?[/-]\s?(?:20\d{2}|\d{2})|\d{3,4})(?![\w/-]|\.\d|:[\h:])}
+    # Digits after a card that start another card or a phone number are that, not a detail.
+    NOT_DETAIL = PATTERNS.filter_map { |kind, pattern, check| [/\G(?:#{pattern.source})/, pattern, check] if %w[CARD PHONE].include?(kind) }.freeze
+    # A digit doubled for Luhn, minus 9 when that's above 9: called for every shorter card candidate.
+    LUHN_DOUBLED = [0, 2, 4, 6, 8, 1, 3, 5, 7, 9].freeze
     # Request fields that hold identifiers the provider must get back unchanged.
     VERBATIM_KEYS = %w[id call_id tool_call_id type role model name].freeze
     # A whole string that is a base64 data URL (an image or file part) is passed unchanged; text
@@ -66,9 +81,7 @@ module Colmena
       return text if text.match?(DATA_URL)
 
       text = redact_seeded(text)
-      PATTERNS.reduce(text) do |current, (kind, pattern, check)|
-        current.gsub(pattern) { |match| (check.nil? || self.class.public_send(check, match)) ? placeholder(kind, match) : match }
-      end
+      PATTERNS.reduce(text) { |current, (kind, pattern, check)| redact_pattern(current, kind, pattern, check) }
     end
 
     # Every String inside Hashes and Arrays, keys left alone.
@@ -97,14 +110,14 @@ module Colmena
 
     class << self
       def luhn?(text)
-        digits = text.delete("^0-9").chars.map(&:to_i)
+        digits = text.delete("^0-9")
         return false unless digits.size.between?(13, 19)
 
-        sum = digits.reverse.each_with_index.sum do |digit, index|
-          doubled = digit * 2
-          next digit if index.even?
-
-          (doubled > 9) ? doubled - 9 : doubled
+        sum = 0
+        index = digits.size
+        while (index -= 1) >= 0
+          digit = digits.getbyte(index) - 48
+          sum += (digits.size - index).even? ? LUHN_DOUBLED[digit] : digit
         end
         (sum % 10).zero?
       end
@@ -160,6 +173,60 @@ module Colmena
           Regexp.new("(?<kept>(?-i:#{PLACEHOLDER.source}))|(?<![[:alnum:]])(?:#{values.join("|")})(?![[:alnum:]])", Regexp::IGNORECASE)
         end
       end
+    end
+
+    # One pass over byte offsets (linear on non-ASCII text), so a placeholder just written is never
+    # matched again. A match that fails its check is retried shorter from the same start (#valid_end);
+    # failing that, the search resumes one character later, so a value inside it is still found
+    # (`cvv 123 4111 1111 1111 1111`).
+    def redact_pattern(text, kind, pattern, check)
+      return text.gsub(pattern) { placeholder(kind, it) } unless check
+
+      output = +""
+      pos = 0
+      while (start = text.byteindex(pattern, pos))
+        found = $~[0]
+        if (length = valid_end(found, pattern, check))
+          output << text.byteslice(pos, start - pos) << placeholder(kind, found.byteslice(0, length))
+          pos = start + length
+          pos = redact_card_details(text, pos, output) if kind == "CARD"
+        else
+          step = text.byteslice(start, 4).chr.bytesize
+          output << text.byteslice(pos, start + step - pos)
+          pos = start + step
+        end
+      end
+      output << text.byteslice(pos..)
+    end
+
+    # The byte length of the longest prefix of `found` that passes its check and its pattern whole, or
+    # nil. A prefix too short for the pattern ends the search: every shorter one is too short as well.
+    def valid_end(found, pattern, check)
+      length = found.bytesize
+      candidate = found
+      until self.class.public_send(check, candidate)
+        length = found.byterindex(SEPARATOR, length - 1)
+        return unless length&.positive?
+
+        candidate = found.byteslice(0, length)
+        return unless candidate.match?(WHOLE[pattern])
+      end
+      length
+    end
+
+    # Up to two details (expiry and CVV, either order) at `pos`; returns the position after them.
+    def redact_card_details(text, pos, output)
+      2.times do
+        break unless text.byteindex(CARD_DETAIL, pos)
+
+        detail = $~
+        from, to = detail.byteoffset(:detail)
+        break if NOT_DETAIL.any? { |at, pattern, check| text.byteindex(at, from) && valid_end($~[0], pattern, check) }
+
+        output << text.byteslice(pos, from - pos) << placeholder("CARD_DETAIL", detail[:detail])
+        pos = to
+      end
+      pos
     end
 
     def placeholder(kind, value)

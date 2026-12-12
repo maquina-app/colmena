@@ -65,9 +65,46 @@ class RedactorTest < Minitest::Test
 
   def test_checksums_keep_lookalikes
     redactor = Colmena::Redactor.new
-    ["4111 1111 1111 1112", "032180000118359718", "DE89 3704 0044 0532 0130 01", "2026-12-06 10:30:00", "v1.2.3", "Foo::Bar"].each do
+    ["4111 1111 1111 1112", "032180000118359718", "DE89 3704 0044 0532 0130 01", "2026-12-06 10:30:00", "v1.2.3", "Foo::Bar",
+      "4111 1111 1111 1112 12/26", "41111111111111111234", "DE89 3704 0044 0532 0130 01 ABC",
+      "Scores: 10 20 30 40 50 60 70 80 91 12 13 14 15 16 17"].each do
       assert_equal it, redactor.redact(it)
     end
+  end
+
+  def test_a_card_or_iban_followed_or_preceded_by_more_text
+    {
+      CARD => "<CARD_1>", "#{CARD} 12/26" => "<CARD_1> <CARD_DETAIL_1>", "4111111111111111 123" => "<CARD_1> <CARD_DETAIL_1>",
+      "DE89 3704 0044 0532 0130 00" => "<IBAN_1>", "DE89 3704 0044 0532 0130 00 ABC" => "<IBAN_1> ABC",
+      "DE89 3704 0044 0532 0130 00 12" => "<IBAN_1> 12", "cvv 123 #{CARD}" => "cvv 123 <CARD_1>",
+      "#{CARD} #{CARD}" => "<CARD_1> <CARD_1>", "#{CARD} #{CARD} 12/26" => "<CARD_1> <CARD_1> <CARD_DETAIL_1>",
+      "#{CARD} 555 123 4567" => "<CARD_1> <PHONE_1>", "cvv 123-4111-1111-1111-1111" => "cvv 123-<CARD_1>",
+      "#{CARD} exp. date 12/26 cvv 123" => "<CARD_1> exp. date <CARD_DETAIL_1> cvv <CARD_DETAIL_2>",
+      "#{CARD} valid thru 12/2026" => "<CARD_1> valid thru <CARD_DETAIL_1>",
+      "amex 3782 822463 10005" => "amex <CARD_1>", "diners 3056 930902 5904" => "diners <CARD_1>",
+      "#{CARD} 2001:db8::1" => "<CARD_1> <IP_1>", "#{CARD}, 2001::1" => "<CARD_1>, <IP_1>", "#{CARD} cvv 123: ok" => "<CARD_1> cvv <CARD_DETAIL_1>: ok"
+    }.each { |plain, redacted| assert_equal redacted, Colmena::Redactor.new.redact(plain), plain }
+  end
+
+  def test_expiry_and_cvv_after_a_card_restore_exactly
+    redactor = Colmena::Redactor.new
+    text = "#{CARD}, exp 12/26 cvv 123; again #{CARD} and ñ"
+
+    assert_equal "<CARD_1>, exp <CARD_DETAIL_1> cvv <CARD_DETAIL_2>; again <CARD_1> and ñ", redactor.redact(text)
+    assert_equal text, redactor.restore(redactor.redact(text))
+    assert_equal "12/26", redactor.restore("<CARD_DETAIL_1>")
+  end
+
+  # Card-shaped groups that fail Luhn at every start, so each is retried shorter: the cost must still grow
+  # linearly (a ratio, so a loaded machine doesn't fail it).
+  def test_a_failed_match_retries_in_linear_time
+    small, large = ["1111 " * 2_000, "1111 " * 20_000].map do |text|
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      assert_equal text, Colmena::Redactor.new.redact(text)
+      Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+    end
+
+    assert_operator large, :<, small * 30, "10 KB took #{small.round(3)} s, 100 KB #{large.round(3)} s"
   end
 
   def test_request_ids_stay_verbatim

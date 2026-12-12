@@ -10,7 +10,7 @@ class PackageVersion < ActiveRecord::Base
   class PersonalData
     KEYWORD = "x-colmena-pii"
     # Colmena::Redactor::PII_KINDS (gems/colmena-runtime), which the app's bundle doesn't load.
-    KINDS = %w[NAME ADDRESS ID TEXT EMAIL PHONE RFC CURP CARD IBAN CLABE API_KEY IP].freeze
+    KINDS = %w[NAME ADDRESS ID TEXT EMAIL PHONE RFC CURP CARD IBAN CLABE API_KEY IP CARD_DETAIL].freeze
     # Colmena::Redactor::MIN_SEED: a shorter value isn't sent.
     MIN_LENGTH = 3
     # Deeper schemas are not walked (a package's schema file is at most MAX_SCHEMA_BYTES anyway).
