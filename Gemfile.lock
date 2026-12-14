@@ -22,7 +22,7 @@ GEM
       uri (>= 0.13.1)
     addressable (2.10.0)
       public_suffix (>= 2.0.2, < 8.0)
-    archspec (1.3.0)
+    archspec (1.3.1)
       herb (>= 0.11.2, < 0.12)
       prism (~> 2.0)
       rubydex (~> 0.4.0)
@@ -156,13 +156,13 @@ GEM
     mini_mime (1.1.5)
     mini_portile2 (2.8.9)
     minitest (5.27.0)
-    mxc (0.4.1)
+    mxc (0.5.0)
       rb_sys (~> 0.9.130)
-    mxc (0.4.1-aarch64-linux)
-    mxc (0.4.1-aarch64-linux-musl)
-    mxc (0.4.1-arm64-darwin)
-    mxc (0.4.1-x86_64-linux)
-    mxc (0.4.1-x86_64-linux-musl)
+    mxc (0.5.0-aarch64-linux)
+    mxc (0.5.0-aarch64-linux-musl)
+    mxc (0.5.0-arm64-darwin)
+    mxc (0.5.0-x86_64-linux)
+    mxc (0.5.0-x86_64-linux-musl)
     net-imap (0.6.8)
       date
       net-protocol
@@ -184,14 +184,14 @@ GEM
     parser (3.3.14.0)
       ast (~> 2.4.1)
       racc
-    prism (2.1.0)
-    prism (2.1.0-aarch64-linux-gnu)
-    prism (2.1.0-aarch64-linux-musl)
-    prism (2.1.0-arm-linux-gnu)
-    prism (2.1.0-arm-linux-musl)
-    prism (2.1.0-arm64-darwin)
-    prism (2.1.0-x86_64-linux-gnu)
-    prism (2.1.0-x86_64-linux-musl)
+    prism (2.3.0)
+    prism (2.3.0-aarch64-linux-gnu)
+    prism (2.3.0-aarch64-linux-musl)
+    prism (2.3.0-arm-linux-gnu)
+    prism (2.3.0-arm-linux-musl)
+    prism (2.3.0-arm64-darwin)
+    prism (2.3.0-x86_64-linux-gnu)
+    prism (2.3.0-x86_64-linux-musl)
     protocol-hpack (1.5.1)
     protocol-http (0.72.1)
     protocol-http1 (0.41.1)
@@ -287,12 +287,12 @@ GEM
       lint_roller (~> 1.1)
       rubocop-performance (~> 1.26.0)
     string-format (0.2.0)
-    tailwindcss-ruby (4.3.4)
-    tailwindcss-ruby (4.3.4-aarch64-linux-gnu)
-    tailwindcss-ruby (4.3.4-aarch64-linux-musl)
-    tailwindcss-ruby (4.3.4-arm64-darwin)
-    tailwindcss-ruby (4.3.4-x86_64-linux-gnu)
-    tailwindcss-ruby (4.3.4-x86_64-linux-musl)
+    tailwindcss-ruby (4.3.5)
+    tailwindcss-ruby (4.3.5-aarch64-linux-gnu)
+    tailwindcss-ruby (4.3.5-aarch64-linux-musl)
+    tailwindcss-ruby (4.3.5-arm64-darwin)
+    tailwindcss-ruby (4.3.5-x86_64-linux-gnu)
+    tailwindcss-ruby (4.3.5-x86_64-linux-musl)
     thor (1.5.0)
     tilt (2.10.0)
     timeout (0.6.1)
@@ -342,7 +342,7 @@ DEPENDENCIES
   rqrcode (~> 3.1)
   sqlite3 (>= 2.1)
   standard (>= 1.35.1)
-  tailwindcss-ruby (~> 4.1)
+  tailwindcss-ruby (~> 4.3)
   tilt (~> 2.10)
 
 CHECKSUMS
@@ -350,7 +350,7 @@ CHECKSUMS
   activerecord (8.1.4.1) sha256=bd65599ca0b5d210937f835d42c7aff69d271741c75aab022730be6cbce67e87
   activesupport (8.1.4.1) sha256=16ac4f341ca65c85a1fcdb8ac73f68891aae9e3c4a6f9c3a27daed8b00017ed7
   addressable (2.10.0) sha256=5e13b9c001adf01dd65ad6e0d2a91d2bc07885c0ff2b83f48cbcd95e08d9de62
-  archspec (1.3.0) sha256=143a9aca14a43d73f991415fe4ec8016df37d83884326d1d95c7ca0ad7f15630
+  archspec (1.3.1) sha256=1f8f1ea112ee6e7e3e27520e76aa68193d5abd7fcbb61982848882cd5080f71a
   ast (2.4.3) sha256=954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383
   async (2.46.0) sha256=34f984733dbf63a997376346451ec995e858cacc3105e86ccfeaf8877b4f490b
   async-container (0.38.0) sha256=71479d8551870d684e602f463d7b8368909c835a64e38b555e1821512ffffc88
@@ -411,12 +411,12 @@ CHECKSUMS
   mini_mime (1.1.5) sha256=8681b7e2e4215f2a159f9400b5816d85e9d8c6c6b491e96a12797e798f8bccef
   mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
   minitest (5.27.0) sha256=2d3b17f8a36fe7801c1adcffdbc38233b938eb0b4966e97a6739055a45fa77d5
-  mxc (0.4.1) sha256=ef4b40312781adcff98fa162d850fe0e410411dbe701be04f966350c5d8a541a
-  mxc (0.4.1-aarch64-linux) sha256=b9aefd72d9ae4f54de938fcc1f7d442388361dd706eaca15d1d474e58e679a73
-  mxc (0.4.1-aarch64-linux-musl) sha256=40e8c1538a75f3bb584a8ecb74a132f694250a50101c588542cceddb54b787f3
-  mxc (0.4.1-arm64-darwin) sha256=21a3fd80677e5bd6dc784f1317dd7ec3aee3b62dd01b332700f77da6316ccec2
-  mxc (0.4.1-x86_64-linux) sha256=230788e3c9b11786ac4ef4857a859c3e6d56c76ec16cc73eccb6f14a7a14a4ab
-  mxc (0.4.1-x86_64-linux-musl) sha256=ba1f30d065990c76ac2b8495f59c88cd490bbdc8a4d9eb403768f761f43397db
+  mxc (0.5.0) sha256=04b2a2c69c43c5b01ec7f64ebd8b39ab5a477d06af85681f935fad72833fc628
+  mxc (0.5.0-aarch64-linux) sha256=36297be8c163c6dc590826f4b5dc12b20c322f7dc9ac0a4d85cc0795669eef98
+  mxc (0.5.0-aarch64-linux-musl) sha256=35a3eb5c12eb1605ce09ed74e6aafd5a65a67002dbd400741eef90c191f495cd
+  mxc (0.5.0-arm64-darwin) sha256=2eccf3feb2bbf01a0659aac2b4c291b55620acfa088c3fa1245b424045738ca0
+  mxc (0.5.0-x86_64-linux) sha256=214676256bdd7df9aeb72ffbe1b0de08d694421b91e425f8865aa2e12e26ac0a
+  mxc (0.5.0-x86_64-linux-musl) sha256=b7a769a67cdb096e0780fcc3ec79c70ec2660da54cd75502967b525bd6d9fa2c
   net-imap (0.6.8) sha256=eb30bb62227b64a3af6b518b04b2375113d69f68f15de59b0193b07d98acf6d9
   net-pop (0.1.2) sha256=848b4e982013c15b2f0382792268763b748cce91c9e91e36b0f27ed26420dff3
   net-protocol (0.4.0) sha256=f9f90c8c6f64794a45160bf422177a336db12809de3beeeaa26b88fcd2e8c853
@@ -428,14 +428,14 @@ CHECKSUMS
   ostruct (0.6.3) sha256=95a2ed4a4bd1d190784e666b47b2d3f078e4a9efda2fccf18f84ddc6538ed912
   parallel (2.3.0) sha256=f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f
   parser (3.3.14.0) sha256=62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f
-  prism (2.1.0) sha256=1c0a7c6dea0e93183390fb123f007564dbe663198e2f86ad87204151147601f3
-  prism (2.1.0-aarch64-linux-gnu) sha256=808dddc72def68e1a0463689414c97e0ba211938eddbab05387a4844aa2b3ec2
-  prism (2.1.0-aarch64-linux-musl) sha256=dd1a0732620c1e575dabb07a297a62911fabd72f8e20ce850b522a866f877930
-  prism (2.1.0-arm-linux-gnu) sha256=96b2426b9dbab05448c4add735619929042be3cd7e871ff186468121b62bcfa8
-  prism (2.1.0-arm-linux-musl) sha256=00ef918e42a3dc98f11a461bf473586a3424b0f78bee8a4e43b5a65a5f5e2cd0
-  prism (2.1.0-arm64-darwin) sha256=2d0c2e3e011cfd89c041940907d3ff3def379d7b0f2ba158d1d42238e8ad8afc
-  prism (2.1.0-x86_64-linux-gnu) sha256=b2b647afce09551e650b8bb3e2fc91d7d73d392a09534ca307ec0d619c33bfd4
-  prism (2.1.0-x86_64-linux-musl) sha256=249f45981726923e259b927902246219fa25ad10a76f43849c9aee1a3d3ec5b8
+  prism (2.3.0) sha256=1a12f07cfc8627ae13036759d3b02347752badaadd596a2e98b88d12f38d3ad3
+  prism (2.3.0-aarch64-linux-gnu) sha256=ff27b3b05bed81018e58ea5f2ecf581105e1e674364317e917546146d559a4d6
+  prism (2.3.0-aarch64-linux-musl) sha256=db53559b8d4ae4c750155a6a5832ebab2ed8ca39733b7aadf8faeab87688ba70
+  prism (2.3.0-arm-linux-gnu) sha256=d44b027baa19e08054759e30b31aff621e369d38c8f4e17653c782c965f1915f
+  prism (2.3.0-arm-linux-musl) sha256=63dbff22557be6207a279a521569f9a1eeac9b75bf65492405cf63df3df6ce5a
+  prism (2.3.0-arm64-darwin) sha256=eb3e9d3553ab777df9551da6f98490b5235f3823ad42dc8704a58c007bd32c04
+  prism (2.3.0-x86_64-linux-gnu) sha256=c8773b11d91c60c8dd93d5933fe964cea754b0450dfa968456fa559bb8653839
+  prism (2.3.0-x86_64-linux-musl) sha256=e431e11aa598aef88563449db6f58bb60217634be1721f662af8d8a3e4d4261c
   protocol-hpack (1.5.1) sha256=6feca238b8078da1cd295677d6f306c6001af92d75fe0643d33e6956cbc3ad91
   protocol-http (0.72.1) sha256=5b0d718fb5d45ebc2690bf204977bb62d6550773e55c417ee9aa61be032876f3
   protocol-http1 (0.41.1) sha256=c2b210648f9e50f0548518568c819b58ff153e7fab0ad375dad36fac09640f2a
@@ -484,12 +484,12 @@ CHECKSUMS
   standard-custom (1.0.2) sha256=424adc84179a074f1a2a309bb9cf7cd6bfdb2b6541f20c6bf9436c0ba22a652b
   standard-performance (1.9.0) sha256=49483d31be448292951d80e5e67cdcb576c2502103c7b40aec6f1b6e9c88e3f2
   string-format (0.2.0) sha256=bc981c14116b061f12134549f32fa2d61a17b5a35dd6fd36596c21722a789af6
-  tailwindcss-ruby (4.3.4) sha256=9efb1c084c43cb53578b708f66c3f541616d49f094b1c4881691b4f332356b55
-  tailwindcss-ruby (4.3.4-aarch64-linux-gnu) sha256=09c647d5434b4be5c76ee607c1f52817f70f10c44bcfd9241ceeeaf783057d6b
-  tailwindcss-ruby (4.3.4-aarch64-linux-musl) sha256=4495aa1a28613661dbe3a23612e28a3f8cb6ef747c16139e12d7c19ac3f38b71
-  tailwindcss-ruby (4.3.4-arm64-darwin) sha256=8165d282ed3246b96cca271b097cd03412b2359c54169532e9697230c882ea96
-  tailwindcss-ruby (4.3.4-x86_64-linux-gnu) sha256=d6654344039ef34114e100c7abbfbecf213956a18676801e3c92d3d98c00fc56
-  tailwindcss-ruby (4.3.4-x86_64-linux-musl) sha256=fca0843ab85b0c79f608a82210551b65940c991abc8d7a7f7b3276b42530e012
+  tailwindcss-ruby (4.3.5) sha256=e5f6fb317ea5db194671a56aee49ee13316b24a3f9da067ec4decaf9c40518cd
+  tailwindcss-ruby (4.3.5-aarch64-linux-gnu) sha256=aae5e9440d0502ece1ddef1624dfe279e9493acf1f3ce1cc7d87542df3c982e8
+  tailwindcss-ruby (4.3.5-aarch64-linux-musl) sha256=1d6956512d849e710ad94330fcba61078a8e85aab4e6504aa3e211b4d74da0ae
+  tailwindcss-ruby (4.3.5-arm64-darwin) sha256=de0e242baa47e42dd1dc364b94034cedfbbffa1a5832c6519f16ec5890f81e97
+  tailwindcss-ruby (4.3.5-x86_64-linux-gnu) sha256=500cd9659df2b4bdeaee30db317c913295eab23ef0d2d85e80f963814a5b6f5a
+  tailwindcss-ruby (4.3.5-x86_64-linux-musl) sha256=6d74bafed0b716b3a18fe3b6c559040dee96c106f2900d5a30a7bd9d839bcfee
   thor (1.5.0) sha256=e3a9e55fe857e44859ce104a84675ab6e8cd59c650a49106a05f55f136425e73
   tilt (2.10.0) sha256=b8c832e193e7e1c70a05d1c7154702499982d383c510c89d53127be468bba4f7
   timeout (0.6.1) sha256=78f57368a7e7bbadec56971f78a3f5ecbcfb59b7fcbb0a3ed6ddc08a5094accb

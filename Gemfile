@@ -47,7 +47,7 @@ end
 group :development do
   # Development email (no COLMENA_SMTP_URL): written to tmp/letter_opener
   gem "letter_opener", "~> 1.10", require: false
-  gem "tailwindcss-ruby", "~> 4.1", require: false
+  gem "tailwindcss-ruby", "~> 4.3", require: false
   gem "kamal", "~> 2.7", require: false
 end
 
