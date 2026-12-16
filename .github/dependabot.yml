@@ -13,6 +13,11 @@ updates:
       day: monday
       timezone: America/Mexico_City
     open-pull-requests-limit: 5
+    # mxc stays at 0.4.1: 0.5's /etc scan breaks the nested shell sandbox on Ubuntu hosts
+    # (.claude/rules/sandbox.md). Remove this once a fixed release is out.
+    ignore:
+      - dependency-name: mxc
+        versions: [">= 0.5.0"]
     groups:
       gems:
         update-types: [minor, patch]
