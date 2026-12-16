@@ -158,13 +158,13 @@ GEM
     minitest (6.1.0)
       drb (~> 2.0)
       prism (>= 1.5, < 3)
-    mxc (0.4.1)
+    mxc (0.5.0)
       rb_sys (~> 0.9.130)
-    mxc (0.4.1-aarch64-linux)
-    mxc (0.4.1-aarch64-linux-musl)
-    mxc (0.4.1-arm64-darwin)
-    mxc (0.4.1-x86_64-linux)
-    mxc (0.4.1-x86_64-linux-musl)
+    mxc (0.5.0-aarch64-linux)
+    mxc (0.5.0-aarch64-linux-musl)
+    mxc (0.5.0-arm64-darwin)
+    mxc (0.5.0-x86_64-linux)
+    mxc (0.5.0-x86_64-linux-musl)
     net-imap (0.6.9)
       date
       net-protocol
@@ -335,7 +335,7 @@ DEPENDENCIES
   letter_opener (~> 1.10)
   mail (~> 2.8)
   minitest (~> 6.1)
-  mxc (>= 0.4.1)
+  mxc (>= 0.5.0)
   rack-attack (~> 6.7)
   rack-test (~> 2.2)
   rake (~> 13.2)
@@ -413,12 +413,12 @@ CHECKSUMS
   mini_mime (1.1.5) sha256=8681b7e2e4215f2a159f9400b5816d85e9d8c6c6b491e96a12797e798f8bccef
   mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
   minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
-  mxc (0.4.1) sha256=ef4b40312781adcff98fa162d850fe0e410411dbe701be04f966350c5d8a541a
-  mxc (0.4.1-aarch64-linux) sha256=b9aefd72d9ae4f54de938fcc1f7d442388361dd706eaca15d1d474e58e679a73
-  mxc (0.4.1-aarch64-linux-musl) sha256=40e8c1538a75f3bb584a8ecb74a132f694250a50101c588542cceddb54b787f3
-  mxc (0.4.1-arm64-darwin) sha256=21a3fd80677e5bd6dc784f1317dd7ec3aee3b62dd01b332700f77da6316ccec2
-  mxc (0.4.1-x86_64-linux) sha256=230788e3c9b11786ac4ef4857a859c3e6d56c76ec16cc73eccb6f14a7a14a4ab
-  mxc (0.4.1-x86_64-linux-musl) sha256=ba1f30d065990c76ac2b8495f59c88cd490bbdc8a4d9eb403768f761f43397db
+  mxc (0.5.0) sha256=04b2a2c69c43c5b01ec7f64ebd8b39ab5a477d06af85681f935fad72833fc628
+  mxc (0.5.0-aarch64-linux) sha256=36297be8c163c6dc590826f4b5dc12b20c322f7dc9ac0a4d85cc0795669eef98
+  mxc (0.5.0-aarch64-linux-musl) sha256=35a3eb5c12eb1605ce09ed74e6aafd5a65a67002dbd400741eef90c191f495cd
+  mxc (0.5.0-arm64-darwin) sha256=2eccf3feb2bbf01a0659aac2b4c291b55620acfa088c3fa1245b424045738ca0
+  mxc (0.5.0-x86_64-linux) sha256=214676256bdd7df9aeb72ffbe1b0de08d694421b91e425f8865aa2e12e26ac0a
+  mxc (0.5.0-x86_64-linux-musl) sha256=b7a769a67cdb096e0780fcc3ec79c70ec2660da54cd75502967b525bd6d9fa2c
   net-imap (0.6.9) sha256=1972c1ea679fd01b6fe340163ddfb5706ea75f57e3c7f207b94d6c3cf00950bc
   net-pop (0.1.2) sha256=848b4e982013c15b2f0382792268763b748cce91c9e91e36b0f27ed26420dff3
   net-protocol (0.4.0) sha256=f9f90c8c6f64794a45160bf422177a336db12809de3beeeaa26b88fcd2e8c853
