@@ -64,7 +64,7 @@ module Colmena
     # boot_probe: the intake runner, from /doctor: its boot probe's confinement, never the reason.
     # Passing neither leaves the sandbox check out; given both, sandbox: wins.
     # workers: what answers #availability (Workers::Launch::Availability, or nil before the
-    # supervisors probed) #unconfigured (versions whose worker can't be configured)
+    # supervisors probed), #unconfigured (versions whose worker can't be configured)
     # and #uninstalled (versions whose package couldn't be installed again);
     # with_reason: show the availability's reason (bin/colmena only: it can name server paths).
     # backups: the backups directory (Colmena::Backup.directory) to report on; nil leaves it out.
@@ -169,7 +169,8 @@ module Colmena
     end
 
     # Whether package workers can start: fail when they can't (production without the worker user
-    # or the sandbox, or a version whose MCP servers no longer pass or whose package can't be installed), todo for the same-user
+    # or the sandbox, or a version whose MCP servers no longer pass or whose package can't be
+    # installed), todo for the same-user
     # fallback in development and test, or when bin/colmena runs without the server's
     # capabilities, ok when confined as the worker user.
     def workers

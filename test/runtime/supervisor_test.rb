@@ -175,7 +175,7 @@ class SupervisorTest < ColmenaTest
     task = Struct.new(:tasks) { def async = Struct.new(:cancel).new(nil) }.new
     id = package_versions(:triage_140).id
     {unconfigured: [["support-triage 1.4.0"], []], uninstalled: [[], ["support-triage 1.4.0"]]}.each do |problem, named|
-      supervisors = Runtime::Supervisors.new(supervisor: ->(it) { fake.new(it, problem) }, log: Colmena::Log.new(StringIO.new))
+      supervisors = Runtime::Supervisors.new(supervisor: ->(version_id) { fake.new(version_id, problem) }, log: Colmena::Log.new(StringIO.new))
       supervisors.reconcile(task)
 
       assert_equal named, [supervisors.unconfigured, supervisors.uninstalled]

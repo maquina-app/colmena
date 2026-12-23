@@ -12,7 +12,8 @@ require_relative "worker_connection"
 
 module Runtime
   # Keeps one package version's worker alive: installs its runtime when it is missing or built for
-  # another platform (a restored backup, a new Ruby: Intake::Installer#restore), spawns it through Workers::Launch (with its own
+  # another platform (a restored backup, a new Ruby: Intake::Installer#restore), then spawns it
+  # through Workers::Launch (with its own
   # Workers::Egress), waits for `ready`, sends `configure` (secrets are decrypted only while
   # building it, and MCP servers are checked again), then pings every PING seconds. A worker that
   # exits or misses two pings is killed; mxc's own waiter thread reaps it, so the scheduler never
