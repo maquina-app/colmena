@@ -38,6 +38,12 @@ A bare command (binstubs included) falls back to the system Ruby and fails with 
 - A production image sends `upgrade-insecure-requests` and HSTS, so without TLS every post-form redirect goes to `https://` and stalls. Test a local container behind Caddy `tls internal` (`agent-browser --ignore-https-errors`).
 - A production-mode server on this Mac needs `RACK_ENV=production COLMENA_KEY=… COLMENA_SESSION_SECRET=… COLMENA_HOSTS=localhost` (it doesn't read `.env`) and `bin/colmena prepare` with the same env, or `/up` stays "Migrations pending".
 
+## Deploy (ONCE)
+
+- `ghcr.io/maquina-app/colmena` is published by the `image` job in `ci.yml` on every push to `main`, after `ci` and `docker` pass. ONCE installs update themselves from `latest`, so a merge to `main` is a release.
+- ONCE's variables become `COLMENA_*` in `lib/colmena/once.rb` at boot, not in the entrypoint, because `docker exec` never sees what an entrypoint exports. Changing its salt or labels makes every ONCE instance's data unreadable.
+- Nothing reinstalls a missing runtime at boot (only intake calls `Intake::Installer`), so a restore must keep `/storage/runtimes`.
+
 ## Skills: invoke with the Skill tool against changed code
 
 They are skills, not agent types: as a `subagent_type` they fail with "Agent type not found". To run one in a subagent, spawn `general-purpose` and tell it to call the Skill tool first.

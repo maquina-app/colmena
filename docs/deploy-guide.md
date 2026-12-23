@@ -1,6 +1,39 @@
 # Deploy guide
 
-How to run Colmena on a server with Kamal 2: what the host needs, secrets, HTTPS, the first deploy, one-off commands, backups, key rotation and upgrades, plus reaching a development instance through a tunnel. The commands run from a clone of the repository on your machine; `bin/kamal` is Kamal from the app's bundle (prefix it with `mise exec --` if you use mise).
+Two ways to run Colmena on a server: [ONCE](#deploy-with-once), which installs the published image, or Kamal 2, which builds your own and is what the rest of this guide covers: what the host needs, secrets, HTTPS, the first deploy, one-off commands, backups, key rotation and upgrades, plus reaching a development instance through a tunnel. The commands run from a clone of the repository on your machine; `bin/kamal` is Kamal from the app's bundle (prefix it with `mise exec --` if you use mise).
+
+## Deploy with ONCE
+
+[ONCE](https://github.com/basecamp/once) installs, updates and backs up Docker apps on one machine. The image is `ghcr.io/maquina-app/colmena`, for `amd64` and `arm64`. The host needs the same kernel as below (Linux 6.7 or newer with Landlock) and a host name pointing at it, because Colmena works only over HTTPS: don't turn TLS off in ONCE, and don't use a `localhost` name.
+
+    curl https://get.once.com | ONCE_INTERACTIVE=false sh
+    once deploy ghcr.io/maquina-app/colmena --host colmena.example.com
+
+Find the setup token, then continue at `https://colmena.example.com/setup`:
+
+    docker logs $(docker ps -qf name=once-app-colmena) 2>&1 | grep "Colmena setup"
+
+Nothing else is required. Colmena takes its settings from ONCE (`lib/colmena/once.rb`):
+
+| Colmena | From ONCE |
+|---|---|
+| `COLMENA_KEY`, `COLMENA_SESSION_SECRET` | derived from `SECRET_KEY_BASE` |
+| `COLMENA_HOSTS` | the host in `BASE_URL` |
+| `COLMENA_TRUSTED_PROXIES` | the container's own private network, where ONCE's proxy is |
+| `COLMENA_SMTP_URL`, `COLMENA_MAIL_FROM` | the email settings |
+| database, packages, runtimes, nightly archives | `/storage` |
+
+To override one, set it in the app's environment in the ONCE dashboard. `once update --env` replaces every variable set there, not only the one you name.
+
+- **Keep a copy of `SECRET_KEY_BASE`.** Without it the data can't be read. `once keys reset` changes it, and an instance that already has data can no longer read its secrets.
+- **ONCE's backup files contain that key**, next to the data it encrypts, unlike Colmena's nightly archives. Store them as you would the key.
+- **Backups** copy the whole `/storage` volume, Colmena's last 7 nightly archives and the installed runtimes included. Restore on the same architecture: runtimes hold compiled gems.
+- **Updates** restart the server, so runs in progress finish as interrupted, as with Kamal. ONCE updates by itself unless you deploy with `--auto-update=false`.
+- **No process limit.** ONCE can't set the container's `pids-limit`. Workers keep their own limit of 512 processes.
+
+Doctor, as the server runs:
+
+    docker exec $(docker ps -qf name=once-app-colmena) setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=+setuid,+setgid,+kill --ambient-caps=+setuid,+setgid,+kill --securebits=+noroot,+noroot_locked -- bin/colmena doctor
 
 ## What you need
 
