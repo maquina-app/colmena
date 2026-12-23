@@ -45,6 +45,11 @@ RUN BUNDLE_WITHOUT="test" bundle exec rake assets:build && \
 
 FROM base
 
+LABEL org.opencontainers.image.source="https://github.com/maquina-app/colmena" \
+      org.opencontainers.image.title="Colmena" \
+      org.opencontainers.image.description="Your team's agents, at home. Runs on ONCE, Kamal or any Docker host." \
+      org.opencontainers.image.licenses="MIT"
+
 COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --from=build /colmena /colmena
 
@@ -63,6 +68,11 @@ RUN groupadd --system --gid 1000 colmena && \
     chmod 0700 backups
 
 ENV COLMENA_WORKER_USER="colmena-worker"
+
+# ONCE (https://github.com/basecamp/once) calls /hooks around its backups. The entrypoint prepares
+# the volume ONCE mounts at /storage and does nothing elsewhere; lib/colmena/once.rb maps its settings.
+COPY hooks /hooks
+ENTRYPOINT ["/colmena/bin/docker-entrypoint"]
 
 # The container starts as root only to hand the server, as uid 1000 with its groups, exactly
 # CAP_SETUID, CAP_SETGID and CAP_KILL (ambient): Workers::Launch needs the first two for `setpriv`

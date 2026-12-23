@@ -1,0 +1,21 @@
+#!/bin/sh
+# ONCE runs this, as root, before it copies /storage: a consistent copy of the database, taken
+# with SQLite's online backup while the server keeps running. post-restore puts it in place.
+set -eu
+cd /colmena
+umask 027
+export COLMENA_DB="${COLMENA_DB:-/storage/colmena.sqlite3}"
+exec setpriv --reuid=1000 --regid=1000 --init-groups bundle exec ruby -rsqlite3 -e '
+  target = "/storage/once-backup.sqlite3"
+  File.delete("#{target}.part") if File.exist?("#{target}.part")
+  source = SQLite3::Database.new(ENV.fetch("COLMENA_DB"), readonly: true)
+  source.busy_timeout = 5_000
+  copy = SQLite3::Database.new("#{target}.part")
+  backup = SQLite3::Backup.new(copy, "main", source, "main")
+  code = backup.step(-1)
+  backup.finish
+  copy.close
+  source.close
+  abort "sqlite backup answered #{code}" unless code == SQLite3::Constants::ErrorCode::DONE
+  File.rename("#{target}.part", target)
+'
