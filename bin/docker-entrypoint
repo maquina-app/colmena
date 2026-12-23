@@ -1,0 +1,16 @@
+#!/bin/sh
+# Prepares ONCE's volume, then runs the command. Elsewhere (Kamal, no SECRET_KEY_BASE) it only
+# runs the command: those volumes sit on directories the Dockerfile already prepared.
+set -eu
+if [ "$(id -u)" = "0" ] && [ -n "${SECRET_KEY_BASE:-}" ]; then
+  mkdir -p /storage/packages /storage/runtimes /storage/backups
+  # The same owners and modes as the Dockerfile's storage. runtimes keeps the owners inside it:
+  # some of those files belong to colmena-worker.
+  find /storage -xdev -path /storage/runtimes -prune -o ! -user colmena -exec chown -h colmena:colmena {} +
+  chown colmena:colmena-worker /storage/runtimes
+  chmod 0711 /storage
+  chmod 0750 /storage/packages
+  chmod 2750 /storage/runtimes
+  chmod 0700 /storage/backups
+fi
+exec "$@"
