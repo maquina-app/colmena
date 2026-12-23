@@ -1,6 +1,7 @@
 #!/bin/sh
 # ONCE runs this, as root, after it restores /storage and before the app boots: pre-backup's copy
-# becomes the database. Installed runtimes stay as restored: only intake installs them, never a boot.
+# becomes the database. Installed runtimes stay as restored: the
+# server installs again only those built for another platform.
 set -eu
 db="${COLMENA_DB:-/storage/colmena.sqlite3}"
 if [ -f /storage/once-backup.sqlite3 ]; then
