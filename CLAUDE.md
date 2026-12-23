@@ -42,7 +42,7 @@ A bare command (binstubs included) falls back to the system Ruby and fails with 
 
 - `ghcr.io/maquina-app/colmena` is published by the `image` job in `ci.yml` on every push to `main`, after `ci` and `docker` pass. ONCE installs update themselves from `latest`, so a merge to `main` is a release.
 - ONCE's variables become `COLMENA_*` in `lib/colmena/once.rb` at boot, not in the entrypoint, because `docker exec` never sees what an entrypoint exports. Changing its salt or labels makes every ONCE instance's data unreadable.
-- Nothing reinstalls a missing runtime at boot (only intake calls `Intake::Installer`), so a restore must keep `/storage/runtimes`.
+- `Runtime::Supervisor#install` installs a wanted version's runtime again when it is missing or built for another platform (`Intake::Installer.installed?`: the `platform` marker, or the extensions directory for installs older than it). Prove a change to it with a real agent: restore a nightly archive on an empty volume and run it.
 
 ## Skills: invoke with the Skill tool against changed code
 

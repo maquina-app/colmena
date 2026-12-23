@@ -149,4 +149,37 @@ class SupervisorTest < ColmenaTest
     assert_equal({supported: true, backend: "landlock"}, supervisors.shell)
     assert_equal [["support-triage", "1.4.0", nil]], supervisors.isolation.map { [it.name, it.version, it.backend] }
   end
+
+  test "a missing runtime is installed before its worker starts; a failed install is reported and tried again" do
+    log = StringIO.new
+    version = package_versions(:triage_140)
+    installer = Struct.new(:answers) { def restore(_version) = answers.shift.then { it.is_a?(Exception) ? raise(it) : it } }
+      .new([[{"category" => "install_failed"}], Errno::ENOSPC.new, []])
+    supervisor = Runtime::Supervisor.new(version.id, log: Colmena::Log.new(log), installer:)
+
+    Sync do
+      refute supervisor.send(:install, version)
+      assert_equal :uninstalled, supervisor.problem
+      refute supervisor.send(:install, version)
+      assert supervisor.send(:install, version)
+    end
+
+    assert_equal :starting, supervisor.problem
+    assert_includes log.string, "event=worker.install_failed package_version_id=#{version.id} reason=install_failed"
+    assert_includes log.string, "reason=Errno::ENOSPC"
+    assert_includes log.string, "event=worker.installed package_version_id=#{version.id}"
+  end
+
+  test "versions that can't be configured and ones that can't be installed are named apart" do
+    fake = Struct.new(:version_id, :problem) { def run(_task) = nil }
+    task = Struct.new(:tasks) { def async = Struct.new(:cancel).new(nil) }.new
+    id = package_versions(:triage_140).id
+    {unconfigured: [["support-triage 1.4.0"], []], uninstalled: [[], ["support-triage 1.4.0"]]}.each do |problem, named|
+      supervisors = Runtime::Supervisors.new(supervisor: ->(version_id) { fake.new(version_id, problem) }, log: Colmena::Log.new(StringIO.new))
+      supervisors.reconcile(task)
+
+      assert_equal named, [supervisors.unconfigured, supervisors.uninstalled]
+      assert_equal((problem == :unconfigured) ? [id] : [], supervisors.unconfigured_ids)
+    end
+  end
 end

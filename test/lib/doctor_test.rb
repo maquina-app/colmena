@@ -9,7 +9,7 @@ class DoctorTest < ColmenaTest
   ENV_OK = {"COLMENA_KEY" => KEY, "COLMENA_SESSION_SECRET" => "s" * 64}.freeze
   BootProbe = Struct.new(:confinement)
   Confinement = Struct.new(:supported, :backend)
-  WorkersProbe = Struct.new(:availability, :unconfigured)
+  WorkersProbe = Struct.new(:availability, :unconfigured, :uninstalled)
   Seen = Struct.new(:untrusted, :forwarded_at)
   RUNTIME_TEXT = /\ARuby #{Regexp.escape(RUBY_VERSION)}, Falcon \d+\.\d+\.\d+, SQLite 3\.\d+\.\d+ \(WAL\)\z/
 
@@ -127,6 +127,10 @@ class DoctorTest < ColmenaTest
     assert_equal [:fail, "support-triage 1.4.0"], [stale.state, stale.detail]
     assert_equal "One agent version can't start: its connections no longer pass", I18n.with_locale(:en) { stale.text }
 
+    uninstalled = workers_check(availability.call, uninstalled: ["support-triage 1.4.0"])
+    assert_equal [:fail, "support-triage 1.4.0"], [uninstalled.state, uninstalled.detail]
+    assert_match(/\AOne agent version can't start: its gems couldn't be installed/, I18n.with_locale(:en) { uninstalled.text })
+
     broken = workers_check(availability.call(supported: false, reason: "no user colmena-worker"))
     assert_equal :fail, broken.state
     assert_equal "Agents can't run: no worker starts until this is fixed", I18n.with_locale(:en) { broken.text }
@@ -183,7 +187,7 @@ class DoctorTest < ColmenaTest
   end
 
   # The workers double for the isolation and shell rows: what Runtime::Supervisors answers.
-  Isolated = Struct.new(:availability, :unconfigured, :shell, :isolation)
+  Isolated = Struct.new(:availability, :unconfigured, :uninstalled, :shell, :isolation)
   Version = Data.define(:name, :version, :backend)
 
   test "reports isolation modes" do
@@ -271,8 +275,8 @@ class DoctorTest < ColmenaTest
     Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], sandbox: SandboxProbe.new(availability)).checks.reject { it.key == :kernel }.last
   end
 
-  def workers_check(availability, unconfigured: [], server_command: nil)
-    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: WorkersProbe.new(availability, unconfigured), with_reason: true,
+  def workers_check(availability, unconfigured: [], uninstalled: [], server_command: nil)
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: WorkersProbe.new(availability, unconfigured, uninstalled), with_reason: true,
       server_command:).checks.reject { it.key == :kernel }.last
   end
 
@@ -285,7 +289,7 @@ class DoctorTest < ColmenaTest
   end
 
   def isolated(isolation: [], shell: nil, with_reason: false, platform: "x86_64-linux")
-    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: Isolated.new(nil, [], shell, isolation), with_reason:, platform:).checks
+    Colmena::Doctor.new(env: ENV_OK, connection_pool: @pool, views: [], workers: Isolated.new(nil, [], [], shell, isolation), with_reason:, platform:).checks
   end
 
   def shell_row(shell, with_reason: false, platform: "x86_64-linux") = isolated(shell:, with_reason:, platform:).find { it.key == :shell }

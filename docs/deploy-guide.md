@@ -27,7 +27,7 @@ To override one, set it in the app's environment in the ONCE dashboard. `once up
 
 - **Keep a copy of `SECRET_KEY_BASE`.** Without it the data can't be read. `once keys reset` changes it, and an instance that already has data can no longer read its secrets.
 - **ONCE's backup files contain that key**, next to the data it encrypts, unlike Colmena's nightly archives. Store them as you would the key.
-- **Backups** copy the whole `/storage` volume, Colmena's last 7 nightly archives and the installed runtimes included. Restore on the same architecture: runtimes hold compiled gems.
+- **Backups** copy the whole `/storage` volume, Colmena's last 7 nightly archives and the installed agents included. Restored on another architecture, the server installs each agent again when it starts.
 - **Updates** restart the server, so runs in progress finish as interrupted, as with Kamal. ONCE updates by itself unless you deploy with `--auto-update=false`.
 - **No process limit.** ONCE can't set the container's `pids-limit`. Workers keep their own limit of 512 processes.
 
@@ -162,7 +162,7 @@ Take one now with the `bin/colmena backup` command above. It prints the archive'
 1. Stop the app: `bin/kamal app stop`.
 2. On the host, extract the archive into the `colmena_storage` volume: its `colmena.sqlite3` becomes `storage/colmena.sqlite3` (delete any `colmena.sqlite3-wal` and `-shm` left there), and `storage/packages/` replaces the packages directory. Keep the files owned by uid 1000.
 3. Make sure `COLMENA_KEY` is the key the backup was taken with.
-4. Start the app: `bin/kamal app boot`. Each active version's runtime is installed again, and runs that were in flight are finished as interrupted.
+4. Start the app: `bin/kamal app boot`. Runs that were in flight are finished as interrupted. Archives leave out the installed agents, so the server installs each active one again from its stored package, one at a time and without a new approval. That needs a connection to the gem sources; until an agent is installed its runs stay queued, and Doctor names the ones that can't be.
 
 ### Litestream (optional)
 

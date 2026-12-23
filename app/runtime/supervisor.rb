@@ -1,15 +1,19 @@
 # frozen_string_literal: true
 
 require "async"
+require "async/semaphore"
 require "socket"
 require_relative "../../lib/colmena/broadcaster"
 require_relative "../../lib/colmena/log"
+require_relative "../intake/installer"
 require_relative "../workers/launch"
 require_relative "../workers/egress"
 require_relative "worker_connection"
 
 module Runtime
-  # Keeps one package version's worker alive: spawns it through Workers::Launch (with its own
+  # Keeps one package version's worker alive: installs its runtime when it is missing or built for
+  # another platform (a restored backup, a new Ruby: Intake::Installer#restore), then spawns it
+  # through Workers::Launch (with its own
   # Workers::Egress), waits for `ready`, sends `configure` (secrets are decrypted only while
   # building it, and MCP servers are checked again), then pings every PING seconds. A worker that
   # exits or misses two pings is killed; mxc's own waiter thread reaps it, so the scheduler never
@@ -21,13 +25,20 @@ module Runtime
     PING = 15
     BOOT_TIMEOUT = 30
     MAX_BACKOFF = 60
+    # Between failed installs: each may download and compile for minutes.
+    MAX_INSTALL_BACKOFF = 900
     HEALTHY = 300
+    # One install at a time across every supervisor.
+    INSTALLS = Async::Semaphore.new(1)
 
-    # Why the worker isn't serving: nil while ready, :starting, :unavailable or :unconfigured.
+    # Why the worker isn't serving: nil while ready, :starting, :unavailable, :unconfigured or
+    # :uninstalled.
     attr_reader :problem, :version_id
 
-    def initialize(version_id, launch: Workers::Launch, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new, ping: PING)
+    def initialize(version_id, launch: Workers::Launch, broadcaster: Colmena::Broadcaster, log: Colmena::Log.new, ping: PING,
+      installer: Intake::Installer.new)
       @version_id = version_id
+      @installer = installer
       @launch = launch
       @broadcaster = broadcaster
       @log = log
@@ -55,7 +66,7 @@ module Runtime
           @wake.clear
           backoff = 1
         else
-          backoff = [backoff * 2, MAX_BACKOFF].min
+          backoff = [backoff * 2, (@problem == :uninstalled) ? MAX_INSTALL_BACKOFF : MAX_BACKOFF].min
         end
       end
     end
@@ -81,6 +92,8 @@ module Runtime
     # One worker's life, from spawn to death.
     def serve(task)
       version = PackageVersion.find(@version_id)
+      return unless install(version)
+
       Workers::Launch.socket_dir do |socket_dir|
         launch = @launch.new(version.runtime_path, socket_dir:)
         configuration, problem = version.worker_configuration
@@ -106,6 +119,22 @@ module Runtime
     rescue => error
       @log.error("worker.supervisor_failed", package_version_id: @version_id, error_class: error.class.name)
       died!(:supervisor_failed) unless @problem == :unconfigured || @problem == :unavailable
+    end
+
+    # Whether the version's runtime is ready, after installing it when it isn't. Only the finding's
+    # category is logged: Bundler's output can quote anything.
+    def install(version)
+      return true if Intake::Installer.installed?(version.runtime_path)
+
+      started = clock
+      refused = INSTALLS.acquire { @installer.restore(version) }
+      return uninstalled(refused.first["category"]) if refused.any?
+
+      @problem = :starting
+      @log.info("worker.installed", package_version_id: @version_id, duration_ms: ((clock - started) * 1000).round)
+      true
+    rescue => error
+      uninstalled(error.class.name)
     end
 
     def live(task, process, socket, configuration, found, limits)
@@ -191,6 +220,12 @@ module Runtime
     def unconfigured(problem)
       @problem = :unconfigured
       @log.error("worker.unconfigured", package_version_id: @version_id, error_message: problem)
+    end
+
+    def uninstalled(reason)
+      @problem = :uninstalled
+      @log.error("worker.install_failed", package_version_id: @version_id, reason:)
+      false
     end
 
     def unavailable

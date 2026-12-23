@@ -40,12 +40,13 @@ module Runtime
     attr_reader :availability
 
     # "support-triage 1.4.0" for each version whose worker can't be configured (Doctor).
-    def unconfigured
-      PackageVersion.includes(:package).where(id: unconfigured_ids).map { "#{it.package&.name} #{it.version}" }
-    end
+    def unconfigured = names(:unconfigured)
+
+    # The same for each version whose package couldn't be installed again (Supervisor#install).
+    def uninstalled = names(:uninstalled)
 
     # The ids of the versions whose worker can't be configured: their agents read "can't start".
-    def unconfigured_ids = @running.select { |_id, (supervisor, _task)| supervisor.problem == :unconfigured }.keys
+    def unconfigured_ids = ids(:unconfigured)
 
     # Every running worker's shell sandbox, from its latest pong (Doctor): nil before any pinged,
     # unsupported when one says so, else supported on the first backend reported.
@@ -117,6 +118,10 @@ module Runtime
     end
 
     private
+
+    def ids(problem) = @running.select { |_id, (supervisor, _task)| supervisor.problem == problem }.keys
+
+    def names(problem) = PackageVersion.includes(:package).where(id: ids(problem)).map { "#{it.package&.name} #{it.version}" }
 
     # Probed with an empty runtime directory: only the host, the user switch and the policy count.
     def probe

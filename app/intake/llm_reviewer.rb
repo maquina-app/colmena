@@ -85,10 +85,10 @@ module Intake
       end
     end
 
-    # The runtime directory, installed when missing.
+    # The runtime directory, installed when missing or built for another platform.
     def install
       runtime = @runtimes.join("review-#{self.class.digest}")
-      return runtime if runtime.join(INSTALLED).file?
+      return runtime if runtime.join(INSTALLED).file? && Installer.installed?(runtime)
 
       @installer.prepare(runtime)
       REVIEW_FILES.each { FileUtils.cp_r(REVIEW_GEM.join(it), runtime.join("app")) }
