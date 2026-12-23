@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "async"
+require "digest"
 require "fileutils"
 require "rbconfig"
 require_relative "../workers/launch"
@@ -14,6 +15,8 @@ module Intake
   # cell (`nexo-pack unpack`), checks the lockfile's nexo_ai, then runs a frozen `bundle install`
   # into bundle/ as the worker user inside Workers::Sandbox, whose only way out is Workers::Egress
   # to the lockfile's gem sources. Answers the findings to record ([] when installed).
+  # Runtimes aren't in backups and hold gems compiled for one platform, so before starting a
+  # worker Runtime::Supervisor asks #restore, which installs again only what #installed? misses.
   class Installer
     TIMEOUT = 600
     TAIL_LINES = 8
@@ -25,6 +28,10 @@ module Intake
     # its chmod retry (Colmena::FdChmod) so RubyGems can mark executables under Landlock.
     BUNDLE = [RbConfig.ruby, *%w[egress fd_chmod].map { "-r#{Workers::Launch::RUNTIME_GEM}/lib/colmena/#{it}" },
       Gem.bin_path("bundler", "bundle"), "install"].freeze
+    # What a runtime's compiled gems run on. A finished install writes it to MARKER, in the runtime's
+    # own directory, which no sandbox can write; an unfinished one leaves the file empty.
+    PLATFORM = "#{Gem::Platform.local} #{Gem.extension_api_version}".freeze
+    MARKER = "platform"
 
     def initialize(cell: Cell.new, launch: Workers::Launch, timeout: TIMEOUT, ruby_version: RUBY_VERSION, command: BUNDLE)
       @cell = cell
@@ -46,6 +53,27 @@ module Intake
       return [nexo] if nexo
 
       bundle(runtime)
+    end
+
+    # The version's runtime as this server needs it: [] when it is installed for this platform,
+    # else #call's findings, from the stored package only if it is still the one intake checked.
+    def restore(version)
+      return [] if self.class.installed?(version.runtime_path)
+      return [finding("package_missing", ".", "The stored package is missing")] unless version.path.file?
+      return [finding("package_changed", ".", "The stored package isn't the one intake checked")] unless Digest::SHA256.file(version.path).hexdigest == version.digest
+
+      call(version)
+    end
+
+    # Whether runtime holds a finished install for this platform. One from before MARKER existed is
+    # judged by where RubyGems keeps compiled extensions: bundle/ruby/<abi>/extensions/<platform>.
+    def self.installed?(runtime)
+      marker = runtime.join(MARKER)
+      return marker.read == PLATFORM if marker.file?
+
+      gems = runtime.join("bundle/ruby", Gem.ruby_api_version)
+      extensions = gems.join("extensions")
+      runtime.join("app").directory? && gems.directory? && (!extensions.directory? || extensions.join(Gem::Platform.local.to_s).directory?)
     end
 
     # runtime.ruby isn't satisfied by this host's Ruby: Colmena runs one Ruby (README).
@@ -90,9 +118,12 @@ module Intake
     end
 
     # A fresh <digest>/{app,bundle,tmp}. bundle and tmp are shared with the worker user
-    # (Workers::Launch.share), like the socket directory.
+    # (Workers::Launch.share), like the socket directory. MARKER is emptied first, so an install
+    # stopped at any point never passes for a finished one.
     def prepare(runtime)
-      FileUtils.rm_rf(runtime)
+      FileUtils.mkdir_p(runtime)
+      runtime.join(MARKER).write("")
+      FileUtils.rm_rf(runtime.children.reject { it.basename.to_s == MARKER })
       FileUtils.mkdir_p(runtime.join("app"))
       %w[bundle tmp].each { Workers::Launch.share(FileUtils.mkdir_p(runtime.join(it)).first) }
       runtime
@@ -111,7 +142,11 @@ module Intake
           broker&.cancel
         end
         return [unavailable] unless result
-        return [] if result.success?
+
+        if result.success?
+          runtime.join(MARKER).write(PLATFORM)
+          return []
+        end
 
         why = result.timed_out? ? "ran for more than #{@timeout} seconds" : "exited with #{result.exit_code.inspect}"
         output = self.class.tail(result.stderr.to_s.strip.empty? ? result.stdout : result.stderr, runtime)

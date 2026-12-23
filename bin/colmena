@@ -169,8 +169,8 @@ workers = Dir.mktmpdir("colmena-probe") do |dir|
   launch = Workers::Launch.new(dir)
   availability = launch.availability
   shell = availability.supported? ? shell_probe(launch) : nil
-  Struct.new(:availability, :unconfigured, :shell, :isolation)
-    .new(availability, [], shell, active_versions(availability.supported? ? availability.backend : nil))
+  Struct.new(:availability, :unconfigured, :uninstalled, :shell, :isolation)
+    .new(availability, [], [], shell, active_versions(availability.supported? ? availability.backend : nil))
 end
 
 # This doctor as the server runs (Dockerfile's CMD): its user, with CAP_SETUID, CAP_SETGID and CAP_KILL.

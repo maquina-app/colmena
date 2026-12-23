@@ -43,6 +43,9 @@ es:
         unconfigured:
           one: "Una versión de agente no puede arrancar: sus conexiones ya no pasan la revisión"
           other: "%{count} versiones de agente no pueden arrancar: sus conexiones ya no pasan la revisión"
+        uninstalled:
+          one: "Una versión de agente no puede arrancar: no se pudieron instalar sus gemas. Colmena sigue intentando; busca worker.install_failed en los logs"
+          other: "%{count} versiones de agente no pueden arrancar: no se pudieron instalar sus gemas. Colmena sigue intentando; busca worker.install_failed en los logs"
         same_user: "Los agentes corren aislados (%{backend}) pero como el usuario del servidor, %{user}: producción necesita COLMENA_WORKER_USER"
         todo: "Los procesos de agentes aún no se revisan: los supervisores no han arrancado"
         missing_caps: "Los procesos de agentes no se revisaron: este comando no tiene las capacidades del servidor (CAP_SETUID, CAP_SETGID, CAP_KILL). Corre doctor con ellas"

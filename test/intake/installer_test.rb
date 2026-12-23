@@ -103,4 +103,71 @@ class InstallerTest < ColmenaTest
 
     assert_equal [%w[s0 sandbox_unavailable high]], findings.map { it.values_at("stage", "category", "severity") }
   end
+
+  test "an install is finished only once its marker names this platform" do
+    in_runtime do |runtime|
+      installer = Intake::Installer.new
+      refute Intake::Installer.installed?(runtime), "nothing there"
+
+      write_gems(runtime, Gem::Platform.local.to_s)
+      installer.prepare(runtime)
+      refute runtime.join("bundle/ruby").exist?, "the previous install is gone"
+      write_gems(runtime, Gem::Platform.local.to_s)
+      refute Intake::Installer.installed?(runtime), "stopped before it finished"
+
+      runtime.join(Intake::Installer::MARKER).write(Intake::Installer::PLATFORM)
+      assert Intake::Installer.installed?(runtime)
+      runtime.join(Intake::Installer::MARKER).write("sparc-solaris 4.0.0")
+      refute Intake::Installer.installed?(runtime), "gems compiled for another platform"
+    end
+  end
+
+  test "a runtime from before the marker is judged by its compiled extensions" do
+    in_runtime do |runtime|
+      write_gems(runtime, "sparc-solaris")
+      refute Intake::Installer.installed?(runtime)
+
+      write_gems(runtime, Gem::Platform.local.to_s)
+      assert Intake::Installer.installed?(runtime), "an upgrade doesn't install every agent again"
+    end
+  end
+
+  test "restore installs a missing runtime, and only from the package intake checked" do
+    version = stored_version("package bytes")
+    cell = Cell.new(format(LOCK, "0.12.0"), [])
+    installer = Intake::Installer.new(cell:, ruby_version: "4.0.10")
+
+    assert_equal %w[unsupported_nexo], installer.restore(version).map { it["category"] }, "it ran #call"
+    assert_equal 1, cell.calls.size
+
+    version.path.write("other bytes")
+    assert_equal %w[package_changed], installer.restore(version).map { it["category"] }
+    version.path.delete
+    assert_equal %w[package_missing], installer.restore(version).map { it["category"] }
+    assert_equal 1, cell.calls.size, "neither was unpacked"
+
+    write_gems(version.runtime_path, Gem::Platform.local.to_s)
+    version.runtime_path.join(Intake::Installer::MARKER).write(Intake::Installer::PLATFORM)
+    assert_empty installer.restore(version), "already installed"
+  ensure
+    FileUtils.rm_rf([version.runtime_path, version.path]) if version
+  end
+
+  private
+
+  def in_runtime
+    Dir.mktmpdir { yield Pathname(it).join("abc123") }
+  end
+
+  def write_gems(runtime, platform)
+    FileUtils.mkdir_p([runtime.join("app"), runtime.join("bundle/ruby", Gem.ruby_api_version, "extensions", platform)])
+  end
+
+  def stored_version(bytes)
+    package_versions(:triage_150).tap do |version|
+      version.digest = Digest::SHA256.hexdigest(bytes)
+      FileUtils.mkdir_p(version.path.dirname)
+      version.path.write(bytes)
+    end
+  end
 end

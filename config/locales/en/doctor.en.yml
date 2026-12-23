@@ -43,6 +43,9 @@ en:
         unconfigured:
           one: "One agent version can't start: its connections no longer pass"
           other: "%{count} agent versions can't start: their connections no longer pass"
+        uninstalled:
+          one: "One agent version can't start: its gems couldn't be installed. Colmena keeps trying; look for worker.install_failed in the logs"
+          other: "%{count} agent versions can't start: their gems couldn't be installed. Colmena keeps trying; look for worker.install_failed in the logs"
         same_user: "Agents run confined (%{backend}) but as the server's user, %{user}: production needs COLMENA_WORKER_USER"
         todo: "Agent workers not checked yet: the supervisors haven't started"
         missing_caps: "Agent workers not checked: this command lacks the server's capabilities (CAP_SETUID, CAP_SETGID, CAP_KILL). Run doctor with them"

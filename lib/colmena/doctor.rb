@@ -22,6 +22,7 @@ module Colmena
         return "same_user" if state == :todo && params[:same_user]
         return "missing_caps" if state == :todo && params[:missing_caps]
         return "unnested" if state == :todo && params[:unnested]
+        return "uninstalled" if state == :fail && params[:uninstalled]
         return "unconfigured" if state == :fail && params[:count]
         return "pending" if state == :todo && params[:name]
         return "ok_litestream" if state == :ok && params[:litestream]
@@ -63,7 +64,8 @@ module Colmena
     # boot_probe: the intake runner, from /doctor: its boot probe's confinement, never the reason.
     # Passing neither leaves the sandbox check out; given both, sandbox: wins.
     # workers: what answers #availability (Workers::Launch::Availability, or nil before the
-    # supervisors probed) and #unconfigured (versions whose worker can't be configured);
+    # supervisors probed) #unconfigured (versions whose worker can't be configured)
+    # and #uninstalled (versions whose package couldn't be installed again);
     # with_reason: show the availability's reason (bin/colmena only: it can name server paths).
     # backups: the backups directory (Colmena::Backup.directory) to report on; nil leaves it out.
     # proxies: what the server saw of its proxies (Colmena::TrustedProxies, /doctor only: the CLI
@@ -167,7 +169,7 @@ module Colmena
     end
 
     # Whether package workers can start: fail when they can't (production without the worker user
-    # or the sandbox, or a version whose MCP servers no longer pass), todo for the same-user
+    # or the sandbox, or a version whose MCP servers no longer pass or whose package can't be installed), todo for the same-user
     # fallback in development and test, or when bin/colmena runs without the server's
     # capabilities, ok when confined as the worker user.
     def workers
@@ -185,6 +187,9 @@ module Colmena
 
       unconfigured = Array(@workers.unconfigured)
       return Check.new(key: :workers, state: :fail, params: {count: unconfigured.size, detail: unconfigured.join(", ")}) if unconfigured.any?
+
+      uninstalled = Array(@workers.uninstalled)
+      return Check.new(key: :workers, state: :fail, params: {uninstalled: true, count: uninstalled.size, detail: uninstalled.join(", ")}) if uninstalled.any?
       return Check.new(key: :workers, state: :todo, params: {same_user: true, user: found.user, backend: found.backend}) if found.same_user
 
       check(:workers, true, user: found.user, backend: found.backend)
