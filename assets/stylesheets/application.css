@@ -567,10 +567,16 @@
   [data-account-part="sign-out"] button:hover { background: var(--muted); }
   [data-layout-part="mobile-nav"] [data-account-part="sign-out"] button { padding: 8px 0; }
   /* "Built and used by Maquina": one muted line, at the foot of the auth column and the account menu. */
-  [data-layout-part="made-by"] { margin-top: 40px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
-  [data-layout-part="made-by"] a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
-  [data-layout-part="made-by"] a:hover { color: var(--foreground); text-decoration-color: currentColor; }
+  /* With it, the same quiet line: on the auth pages a link to Colmena's own page, in the menus the version. */
+  [data-layout-part="made-by"] { margin-top: 40px; }
+  [data-layout-part="about"] { margin-top: 8px; }
+  :is([data-layout-part="made-by"], [data-layout-part="about"], [data-layout-part="version"]) { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+  :is([data-layout-part="made-by"], [data-layout-part="about"], [data-layout-part="version"]) a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+  :is([data-layout-part="made-by"], [data-layout-part="about"], [data-layout-part="version"]) a:hover { color: var(--foreground); text-decoration-color: currentColor; }
   [data-layout-part="account-menu"] [data-layout-part="made-by"] { margin: 4px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--border); }
+  [data-layout-part="account-menu"] [data-layout-part="version"] { padding: 0 10px 6px; }
+  [data-layout-part="mobile-nav"] [data-layout-part="version"] { padding: 12px 0 4px; }
+  #mobile-nav [data-layout-part="version"] a { color: inherit; }
   [data-account-part="link"] { display: block; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--foreground); }
   [data-account-part="link"]:hover,
   [data-account-part="link"]:focus-visible { background: var(--muted); }
@@ -734,6 +740,8 @@
     [data-auth-part="note"] a,
     [data-auth-part="leave"] button,
     [data-layout-part="made-by"] a { display: inline-block; padding-block: 13px; margin-block: -13px; }
+    /* One above the other: the second link's tap area grows downwards only, clear of the first's. */
+    [data-layout-part="about"] a { display: inline-block; padding-block: 4px 24px; margin-block: -4px -24px; }
     [data-component="row_list"][data-stack] [data-team-part="empty-cell"] { display: none; }
   }
 }

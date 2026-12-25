@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build the image from git archive HEAD
-        run: git archive HEAD | docker build -t colmena:check -
+        run: git archive HEAD | docker build --build-arg REVISION="$GITHUB_SHA" -t colmena:check -
 
       - name: Run bin/colmena doctor in the image
         run: |
@@ -60,6 +60,7 @@ jobs:
       # ONCE gives the container only its own variables and one volume at /storage, and calls the hooks.
       - name: Run the image as ONCE does
         run: |
+          docker run --rm colmena:check ruby -r./lib/colmena/version -e 'puts Colmena.version_label' | grep -F "(${GITHUB_SHA::7})"
           docker run -d --name once -v once:/storage -v once:/rails/storage \
             -e SECRET_KEY_BASE="$(openssl rand -hex 64)" -e BASE_URL=https://colmena.example.com colmena:check
           timeout 60 sh -c 'until docker exec once curl -sf localhost/up; do sleep 1; done' || { docker logs once; exit 1; }
@@ -109,6 +110,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          build-args: REVISION=${{ github.sha }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

@@ -1,0 +1,60 @@
+es:
+  whats_new:
+    title: "Novedades"
+    lede: "Lo que cambió en Colmena, de lo más nuevo a lo más viejo. Tienes la versión %{version}."
+    version: "Versión %{version}"
+    items:
+      whats_new:
+        title: "Esta página."
+        body: "Después de una actualización, aquí ves qué cambió. Está en el menú de tu cuenta."
+      version:
+        title: "Mira qué versión tienes."
+        body: "Aparece al final del menú de tu cuenta. Inclúyela cuando pidas ayuda."
+      sign_in_limit:
+        title: "Las contraseñas equivocadas de otros ya no te dejan fuera."
+        body: "Si alguien intenta adivinar tu contraseña, puedes seguir entrando desde un navegador que ya hayas usado."
+      once:
+        title: "Instala Colmena con ONCE."
+        body: "Un solo comando la pone en tu propio servidor, y puede mantenerse al día sola."
+      restore:
+        title: "Tus agentes vuelven después de restaurar un respaldo."
+        body: "Cuando cambias de servidor o restauras un respaldo, Colmena reinstala los agentes que faltan. No tienes que subirlos ni aprobarlos otra vez."
+      failure_reasons:
+        title: "Las ejecuciones que fallan dicen qué pasó."
+        body: "La página de la ejecución muestra el mensaje de error del agente, sin llaves ni datos personales."
+      payments:
+        title: "Los pagos siempre esperan a una persona."
+        body: "Un agente no puede enviar dinero hasta que alguien lo aprueba en la Bandeja."
+      webhook_repeats:
+        title: "Un webhook repetido no inicia dos veces la misma ejecución."
+        body: "Si otro servicio manda el mismo mensaje en menos de 10 minutos, Colmena lo reconoce."
+      webhook_tokens:
+        title: "Los tokens de los webhooks vencen."
+        body: "Los nuevos duran 90 días, y el disparador te avisa cuando uno ya venció."
+      memory:
+        title: "Los agentes pueden recordar."
+        body: "Un agente puede guardar notas de una ejecución a la siguiente. Las ves en su pestaña Memoria, donde Administración y Mantenimiento pueden borrarlas."
+      files:
+        title: "Las ejecuciones pueden darte archivos."
+        body: "Descarga los reportes y exportaciones desde la página de la ejecución, o haz que lleguen a otro servicio."
+      undo:
+        title: "Cinco segundos para arrepentirte."
+        body: "Después de aprobar algo en la Bandeja, puedes deshacerlo antes de que se envíe."
+      decline:
+        title: "Rechaza una versión nueva de un agente."
+        body: "Quien la revisa puede rechazarla y decir por qué, y ve lo que la versión nueva podrá hacer."
+      signals:
+        title: "Ve lo que te necesita desde cualquier página."
+        body: "La barra superior cuenta las versiones de agentes que esperan tu aprobación y las ejecuciones que fallaron desde la última vez que miraste."
+      failure_notices:
+        title: "Recibe un aviso cuando una ejecución falla."
+        body: "Administración puede activarlo en Equipo y ajustes, en Avisos."
+      prices:
+        title: "Define cuánto cuesta cada modelo."
+        body: "Si Colmena no conoce el precio de un modelo, Administración puede agregarlo en Conexiones, y las ejecuciones nuevas muestran su costo."
+      sessions:
+        title: "Mira dónde tienes la sesión abierta."
+        body: "Tu cuenta muestra cada navegador, y puedes cerrar la sesión en cualquiera. Ahí también puedes generar códigos de recuperación nuevos."
+      preferences:
+        title: "Elige tu idioma y zona horaria."
+        body: "Cámbialos cuando quieras en Tu cuenta."

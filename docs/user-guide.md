@@ -60,6 +60,10 @@ Other tabs:
 - **Notifications** (owner): where the team hears that a run waits for a person. See [the Inbox](#the-inbox).
 - **Instance** (owner): the settings above, and the optional LLM review of uploaded packages.
 
+### What's new, and your version
+
+**What's new**, in the account menu (or the menu on a phone), lists what changed in Colmena, newest first, in your language. The version you're on is at the bottom of the same menu, for example `Colmena 0.1.0 (0464aaf)`: the number, then the exact build. Include it when you ask for help.
+
 ## Model providers
 
 **Connections → Model providers**, owner only. "Add provider" asks for a provider type, an optional name, an API key, a base URL and a default model.

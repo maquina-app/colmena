@@ -1,0 +1,21 @@
+<%# GET /whats_new. Locals: releases (Colmena::WhatsNew::Release, newest first). %>
+<div data-layout-part="narrow">
+  <div data-page-part="head">
+    <div>
+      <h1><%= t("whats_new.title") %></h1>
+      <p data-page-part="lede"><%= t("whats_new.lede", version: Colmena.version_label) %></p>
+    </div>
+  </div>
+  <div data-component="prose">
+    <% releases.each do |release| %>
+      <section>
+        <h2><time datetime="<%= release.date.iso8601 %>"><%= I18n.l(release.date, format: :long) %></time><% if release.version %> · <%= t("whats_new.version", version: release.version) %><% end %></h2>
+        <ul>
+          <% release.items.each do |item| %>
+            <li><strong><%= t("whats_new.items.#{item}.title") %></strong> <%= t("whats_new.items.#{item}.body") %></li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  </div>
+</div>
