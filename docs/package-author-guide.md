@@ -45,7 +45,7 @@ Or run it from the clone without installing, in its own bundle, from `gems/nexo_
 | `name` | yes | Lowercase letters, digits and dashes, starting with a letter, 2 to 63 characters. The agent's name in Colmena. |
 | `version` | yes | Semantic version (`1.2.0`, `1.2.0-beta.1`). A version number can't be reused with different contents. |
 | `description` | yes | One sentence. The agents list shows it. |
-| `runtime.ruby` | yes | A Ruby range inside `>= 4.0, < 4.2`, for example `">= 4.0, < 4.2"`. It must include the server's Ruby (4.0.10 in the Docker image). |
+| `runtime.ruby` | yes | A Ruby range inside `>= 4.0, < 4.2`, for example `">= 4.0, < 4.2"`. It must include the server's Ruby (4.1.0 in the Docker image). |
 | `runtime.nexo_ai` | yes | The nexo_ai range, `"~> 0.17"`. |
 | `entry` | yes | The Ruby file Colmena loads, relative to the package (`agent.rb`). |
 | `model.needs` | no | What the model must support: `tools`, `structured_output`, `vision`. Shown when someone binds a model; not enforced. |
@@ -366,7 +366,7 @@ Colmena installs your gems from `Gemfile.lock`, nothing else:
 - `Gemfile.lock` must exist, have a `RUBY VERSION` inside `runtime.ruby`, and lock `nexo_ai` inside `runtime.nexo_ai`. Colmena runs `nexo_ai ~> 0.17`.
 - Leave `colmena-runtime` out of the Gemfile.
 - Install is `bundle install` with `BUNDLE_FROZEN=true`, as the worker's user, in a sandbox that can reach only the gem sources the lockfile names, with a 10-minute limit. The lockfile must already resolve: Bundler can't change it on the server.
-- The server's Ruby is the Docker image's, 4.0.10. Gems with native extensions are compiled during install (the image has a C toolchain), so keep the `ruby` platform in the lockfile's `PLATFORMS`, as the examples do (`arm64-darwin-25` and `ruby`).
+- The server's Ruby is the Docker image's, 4.1.0. Gems with native extensions are compiled during install (the image has a C toolchain), so keep the `ruby` platform in the lockfile's `PLATFORMS`, as the examples do (`arm64-darwin-25` and `ruby`).
 
 ## Intake findings
 

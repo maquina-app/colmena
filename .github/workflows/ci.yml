@@ -12,7 +12,7 @@ permissions:
 jobs:
   ci:
     runs-on: ubuntu-latest
-    # Ruby 4.0 only for now. Add "4.1" once setup-ruby provides it (Technical Guide: CI on 4.0 and 4.1).
+    # The image's Ruby only.
     strategy:
       matrix:
         ruby: [".ruby-version"]
