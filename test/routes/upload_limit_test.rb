@@ -54,6 +54,16 @@ class UploadLimitTest < RouteTest
     assert last_response.redirect?
   end
 
+  test "a body over the form limit is refused before anything reads it" do
+    ["application/x-www-form-urlencoded", "application/json", nil].product([(Colmena::UploadLimit::FORM_BYTES + 1).to_s, "9" * 40]).each do |type, length|
+      env = Rack::MockRequest.env_for("/session", :method => "POST", "CONTENT_TYPE" => type, "CONTENT_LENGTH" => length, :input => UnreadableInput.new)
+      status, = app.call(env)
+
+      assert_equal 413, status, "#{type.inspect} #{length}"
+    end
+    assert_operator Colmena::UploadLimit::FORM_BYTES, :>, Run::MAX_INPUT_BYTES * 3
+  end
+
   test "every multipart subtype is refused outside the upload paths" do
     ["multipart/mixed; boundary=x", "Multipart/Related; boundary=x", " multipart/form-data; boundary=x"].each do |type|
       env = Rack::MockRequest.env_for("/session", :method => "POST", "CONTENT_TYPE" => type, :input => UnreadableInput.new)
