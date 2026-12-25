@@ -11,7 +11,7 @@ gem "colmena-runtime", path: "../colmena-runtime"
 group :test do
   gem "minitest", "~> 5.25"
   # colmena/worker loads Colmena::ShellRunner; in the review runtime mxc comes through -I.
-  gem "mxc", "~> 0.4", ">= 0.4.1"
+  gem "mxc", "~> 0.4.1"
   gem "rake", "~> 13.2"
   gem "webmock", "~> 3.25"
 end
