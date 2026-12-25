@@ -60,6 +60,7 @@ en:
     theme: "Switch theme"
     menu: "Menu"
     made_by: "Built and used by"
+    about: "What is Colmena?"
     auth:
       in_colmena: "on Colmena"
       https_title: "Colmena must be served over HTTPS."
@@ -72,6 +73,9 @@ en:
       triggers: "Triggers"
       connections: "Connections"
   date:
+    formats:
+      long: "%B %-d, %Y"
+    month_names: [~, "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     abbr_day_names: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     abbr_month_names: [~, "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
   time:

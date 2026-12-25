@@ -51,8 +51,10 @@
       <span><%= user.email_address %></span>
     </p>
     <a data-account-part="link" href="/account"<% if current_path?("/account") %> aria-current="page"<% end %>><%= t("team.topbar.account") %></a>
+    <a data-account-part="link" href="/whats_new"<% if current_path?("/whats_new") %> aria-current="page"<% end %>><%= t("whats_new.title") %></a>
     <%== render("layouts/_sign_out") %>
     <%== render("layouts/_made_by") %>
+    <%== render("layouts/_version") %>
   </div>
   <nav id="mobile-nav" data-layout-part="mobile-nav" popover="auto" aria-label="<%= t("layout.nav.label") %>">
     <% navigation_items.each do |item| %>
@@ -63,8 +65,10 @@
       <a href="/doctor"><%= t("layout.doctor") %></a>
     <% end %>
     <a href="/help"><%= t("help.open") %></a>
+    <a href="/whats_new"><%= t("whats_new.title") %></a>
     <a href="/account"><%= t("team.topbar.account") %></a>
     <%== render("layouts/_sign_out") %>
+    <%== render("layouts/_version") %>
   </nav>
   <%== render("layouts/_sign_out_everywhere") %>
 <% end %>

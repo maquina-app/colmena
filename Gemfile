@@ -15,7 +15,8 @@ gem "activesupport", "~> 8.1.0"
 gem "sqlite3", ">= 2.1"
 
 # Intake: confines `nexo-pack intake` in an OS sandbox (loaded only from app/intake and bin/colmena)
-gem "mxc", ">= 0.4.1"
+# 0.4 only: 0.5 breaks the nested shell sandbox on Ubuntu hosts (.claude/rules/sandbox.md).
+gem "mxc", "~> 0.4.1"
 
 # Auth: passwords, TOTP and its QR code
 gem "bcrypt", "~> 3.1"

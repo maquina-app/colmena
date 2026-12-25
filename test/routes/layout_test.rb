@@ -104,6 +104,27 @@ class LayoutTest < RouteTest
     assert_equal 1, last_response.body.scan(%(data-layout-part="made-by")).size, "only in the account menu, not on the page"
   end
 
+  test "the signed-out pages link to Colmena's own page and don't say which version they run" do
+    {"es" => "¿Qué es Colmena?", "en" => "What is Colmena?"}.each do |locale, words|
+      get "/session/new", {}, {"HTTP_ACCEPT_LANGUAGE" => locale}
+
+      assert_includes last_response.body, %(<a href="https://maquina.app/colmena" rel="noopener">#{words}</a>)
+      refute_includes last_response.body, Colmena::VERSION
+      refute_includes last_response.body, "/whats_new"
+    end
+  end
+
+  test "both menus link to What's new and show the version" do
+    sign_in_as users(:viewer)
+    get "/runs"
+    account, phone = last_response.body.split(%(<nav id="mobile-nav")).last(2)
+
+    [account, phone].each do |menu|
+      assert_match %r{href="/whats_new">What&#39;s new</a>}, menu
+      assert_includes menu, %(<p data-layout-part="version"><a href="/whats_new">Colmena #{Colmena.version_label}</a></p>)
+    end
+  end
+
   test "the count stream source is only there when signed in" do
     get "/session/new"
     refute_includes last_response.body, %(src="/inbox/count")

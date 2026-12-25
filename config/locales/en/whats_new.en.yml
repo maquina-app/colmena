@@ -1,0 +1,60 @@
+en:
+  whats_new:
+    title: "What's new"
+    lede: "What changed in Colmena, newest first. You're on version %{version}."
+    version: "Version %{version}"
+    items:
+      whats_new:
+        title: "This page."
+        body: "After an update, look here to see what changed. It's in the account menu."
+      version:
+        title: "See which version you're on."
+        body: "It's at the bottom of the account menu. Include it when you ask for help."
+      sign_in_limit:
+        title: "Other people's wrong passwords no longer keep you out."
+        body: "If someone tries to guess your password, you can still sign in from a browser you've used before."
+      once:
+        title: "Install Colmena with ONCE."
+        body: "One command puts it on your own server, and it can keep itself up to date."
+      restore:
+        title: "Your agents come back after a restore."
+        body: "When you move to a new server or restore a backup, Colmena reinstalls the agents that are missing. You don't need to upload or approve them again."
+      failure_reasons:
+        title: "Failed runs say what went wrong."
+        body: "The run's page shows the agent's own error message, with keys and personal data removed."
+      payments:
+        title: "Payments always wait for a person."
+        body: "An agent can't send money until someone approves it in the Inbox."
+      webhook_repeats:
+        title: "A repeated webhook doesn't start the same run twice."
+        body: "If another service sends the same message again within 10 minutes, Colmena recognizes it."
+      webhook_tokens:
+        title: "Webhook tokens expire."
+        body: "New ones last 90 days, and the trigger tells you when one has expired."
+      memory:
+        title: "Agents can remember."
+        body: "An agent can keep notes from one run to the next. See them in its Memory tab, where owners and maintainers can delete any of them."
+      files:
+        title: "Runs can give you files."
+        body: "Download a run's reports and exports from its page, or have them sent to another service."
+      undo:
+        title: "Five seconds to change your mind."
+        body: "After you approve something in the Inbox, you can undo it before it's sent."
+      decline:
+        title: "Turn down a new version of an agent."
+        body: "Whoever reviews it can decline it and say why, and sees what the new version will be able to do."
+      signals:
+        title: "See what needs you from any page."
+        body: "The top bar counts agent versions waiting for your approval and runs that failed since you last looked."
+      failure_notices:
+        title: "Get told when a run fails."
+        body: "The owner can turn this on under Team and settings, in Notifications."
+      prices:
+        title: "Set what each model costs."
+        body: "If Colmena doesn't know a model's price, the owner can add it in Connections, and new runs show their cost."
+      sessions:
+        title: "See where you're signed in."
+        body: "Your account lists every browser, and you can sign out any of them. You can also create new recovery codes there."
+      preferences:
+        title: "Choose your language and time zone."
+        body: "Change them whenever you like in Your account."

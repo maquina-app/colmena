@@ -69,6 +69,10 @@ RUN groupadd --system --gid 1000 colmena && \
 
 ENV COLMENA_WORKER_USER="colmena-worker"
 
+# The commit this image was built from, shown after the version (lib/colmena/version.rb).
+ARG REVISION=""
+ENV COLMENA_REVISION="${REVISION}"
+
 # ONCE (https://github.com/basecamp/once) calls /hooks around its backups. The entrypoint prepares
 # the volume ONCE mounts at /storage and does nothing elsewhere; lib/colmena/once.rb maps its settings.
 COPY hooks /hooks
