@@ -64,6 +64,15 @@ module AuthHelper
     request.redirect(unfinished_sign_in_path || SIGN_IN_PATH) unless signed_in?
 
     current_session.touch_last_seen!
+    remember_browser!
+  end
+
+  # Once per browser and person: marks it as one that has signed in (Colmena::KnownBrowser). Here
+  # rather than at sign-in, so browsers signed in before the cookie existed get it too.
+  def remember_browser!
+    return if Colmena::KnownBrowser.id(request, current_user.email_address)
+
+    response.set_cookie(Colmena::KnownBrowser.cookie_name, Colmena::KnownBrowser.cookie(current_user.email_address))
   end
 
   # Replaces whatever session the cookie had with a new row for user, with a fresh token.

@@ -4,6 +4,7 @@ require_relative "config/environment"
 require_relative "lib/colmena/request_log"
 require_relative "lib/colmena/security_headers"
 require_relative "lib/colmena/upload_limit"
+require_relative "lib/colmena/request_params"
 require_relative "lib/colmena/form_method"
 require_relative "lib/colmena/trusted_proxies"
 
@@ -29,8 +30,10 @@ use Colmena::TrustedProxies::Watch
 use Colmena::RequestLog
 # Unlinks the tempfiles Rack parses from an accepted upload once the response is sent.
 use Rack::TempfileReaper
-# Refuses oversized package uploads and file uploads anywhere else, before anything reads a body.
+# Refuses oversized bodies, and file uploads outside the package paths, before anything reads one.
 use Colmena::UploadLimit
+# Answers 400 to a query or form that can't be read, before anything below reads a parameter.
+use Colmena::RequestParams
 # Turns a form's _method=DELETE/PATCH into the verb, before Rack::Attack sees the request. Not on
 # the upload paths: their body is parsed only after the route knows who is asking.
 use Colmena::FormMethod

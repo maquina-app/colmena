@@ -9,11 +9,12 @@ module Colmena
   # that is a file of up to 26 MiB spooled to disk, which the route parses after it has
   # authenticated the request; a webhook's body is read only by its route, capped and verbatim.
   class FormMethod < Rack::MethodOverride
-    HOOKS_PREFIX = "/hooks/"
-
-    def call(env)
+    # Whether this request's body is left for its route to read.
+    def self.unread_body?(env)
       path = env["PATH_INFO"].to_s
-      (UploadLimit::UPLOAD_PATHS.include?(path) || path.start_with?(HOOKS_PREFIX)) ? @app.call(env) : super
+      UploadLimit::UPLOAD_PATHS.include?(path) || path.start_with?(UploadLimit::HOOKS_PREFIX)
     end
+
+    def call(env) = self.class.unread_body?(env) ? @app.call(env) : super
   end
 end

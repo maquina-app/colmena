@@ -9,11 +9,17 @@ module Colmena
   # upload path needs a Content-Length within the package limit plus room for the multipart
   # envelope (a chunked body has none and is refused); any other path may not carry a
   # multipart body of any subtype at all (Rack parses form-data, mixed and related into tempfiles;
-  # Roda's disallow_file_uploads can't be scoped per route).
+  # Roda's disallow_file_uploads can't be scoped per route), nor declare more than FORM_BYTES,
+  # except a webhook, whose route records the refusal (Trigger::MAX_BODY). A body of undeclared
+  # length is bounded by its reader: Rack stops a form at 4 MiB, a webhook's route at
+  # Trigger::MAX_BODY, and nothing reads any other.
   class UploadLimit
     UPLOAD_PATHS = %w[/packages /api/packages].freeze
+    HOOKS_PREFIX = "/hooks/"
     ENVELOPE_BYTES = 1024**2
     MAX_BYTES = NexoPack::Limits::PACKED_BYTES + ENVELOPE_BYTES
+    # The largest form is a run's input (Run::MAX_INPUT_BYTES, up to three times that once escaped).
+    FORM_BYTES = 1024**2
     MULTIPART = %r{\A\s*multipart/}i
     REFUSED = [413, {"content-type" => "text/plain", "cache-control" => "no-store", "connection" => "close"}, ["Request body too large\n"]].freeze
 
@@ -22,7 +28,7 @@ module Colmena
     end
 
     def call(env)
-      return refuse if upload?(env) ? too_large?(env) : multipart?(env)
+      return refuse if upload?(env) ? over?(env, MAX_BYTES) : multipart?(env) || form_too_large?(env)
 
       @app.call(env)
     end
@@ -31,10 +37,12 @@ module Colmena
 
     def upload?(env) = env["REQUEST_METHOD"] == "POST" && UPLOAD_PATHS.include?(env["PATH_INFO"])
 
-    def too_large?(env)
-      length = env["CONTENT_LENGTH"].to_s
-      (Colmena.integer_param(length) || Float::INFINITY) > MAX_BYTES
+    def form_too_large?(env)
+      env["CONTENT_LENGTH"] && !env["PATH_INFO"].to_s.start_with?(HOOKS_PREFIX) && over?(env, FORM_BYTES)
     end
+
+    # No length, or one that isn't a number, counts as over.
+    def over?(env, limit) = (Colmena.integer_param(env["CONTENT_LENGTH"]) || Float::INFINITY) > limit
 
     def multipart?(env) = env["CONTENT_TYPE"].to_s.match?(MULTIPART)
 

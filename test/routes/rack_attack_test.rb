@@ -68,10 +68,39 @@ class RackAttackTest < RouteTest
     refute keys.any? { it.include?("maria") }
   end
 
-  test "a malformed sign-in body is not counted and does not break the throttle" do
-    post "/session", "email_address[]=1&email_address[x]=2", {"REMOTE_ADDR" => "203.0.113.5"}
+  test "someone else's attempts don't lock out a browser that signed in before, which has its own limit" do
+    owner = users(:owner)
+    sign_in_as owner
+    get "/" # the page after signing in sets it
+    delete "/session", {}, SAME_ORIGIN
+    known = rack_mock_session.cookie_jar[Colmena::KnownBrowser.cookie_name]
+    clear_cookies
+    Rack::Attack.reset!
+    12.times { |i| sign_in(owner.email_address, ip: (i < 6) ? "203.0.113.#{i}" : "198.51.100.7") }
+    assert_equal 429, last_response.status
 
-    assert_equal 500, last_response.status
+    set_cookie "#{Colmena::KnownBrowser.cookie_name}=#{known}"
+    post "/session", {"email_address" => owner.email_address, "password" => PASSWORD}, SAME_ORIGIN.merge("REMOTE_ADDR" => "198.51.100.7")
+    assert_equal "/session/totp", URI(last_response.location).path, "from the attacker's own address too"
+
+    4.times { sign_in(owner.email_address) }
+    refute_equal 429, last_response.status
+    sign_in(owner.email_address)
+    assert_equal 429, last_response.status, "five for this browser"
+  end
+
+  test "a known browser is known for its own email only, and a made-up cookie for none" do
+    sign_in_as users(:owner)
+    get "/"
+    delete "/session", {}, SAME_ORIGIN
+    Rack::Attack.reset!
+    6.times { |i| sign_in("maria@example.com", ip: "203.0.113.#{i}") }
+    assert_equal 429, last_response.status
+
+    clear_cookies
+    set_cookie "#{Colmena::KnownBrowser.cookie_name}=#{"a" * 22}.#{"0" * 64}"
+    6.times { |i| sign_in(users(:owner).email_address, ip: "203.0.113.#{i}") }
+    assert_equal 429, last_response.status
   end
 
   test "one address gets five codes per minute" do
