@@ -49,6 +49,7 @@ class App < Roda
   plugin :precompile_templates
   plugin :capture_erb, returns: :buffer
   plugin :flash
+  plugin :cookies # only for Colmena::KnownBrowser's; the session has its own
   plugin :hash_branches
   plugin :all_verbs
   plugin :status_303

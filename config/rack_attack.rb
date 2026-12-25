@@ -4,6 +4,7 @@ require "rack/attack"
 require "active_support/cache"
 require "digest"
 require_relative "../lib/colmena/hook_rejections"
+require_relative "../lib/colmena/known_browser"
 
 # One process owns everything, so an in-memory store is enough.
 Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
@@ -17,24 +18,28 @@ end
 # with an email_address field (the Rails 8 authentication convention), or these two rules must
 # follow it. Per IP stops one client spraying many accounts; per email stops many clients
 # guessing one account. The email is hashed so the cache never holds it in the clear.
+# Both can be spent by someone else (anyone may type an email, and an address may be shared), so a
+# browser that has signed in as that email before has its own counter instead (KnownBrowser).
 LOGIN_PATH = "/session"
 
 LOGIN_EMAIL = lambda do |request|
   email = request.POST["email_address"].to_s.strip.downcase
   Digest::SHA256.hexdigest(email) unless email.empty?
-rescue Rack::BadRequest
-  nil # a malformed body: the app rejects it, and logs it scrubbed
 end
 
 def login_attempt?(request) = request.post? && request.path == LOGIN_PATH
 
+KNOWN_BROWSER = ->(request) { Colmena::KnownBrowser.id(request, request.POST["email_address"]) if login_attempt?(request) }
+
 Rack::Attack.throttle("logins/ip", limit: 10, period: 180) do |request|
-  request.ip if login_attempt?(request)
+  request.ip if login_attempt?(request) && !KNOWN_BROWSER.call(request)
 end
 
 Rack::Attack.throttle("logins/email", limit: 5, period: 180) do |request|
-  LOGIN_EMAIL.call(request) if login_attempt?(request)
+  LOGIN_EMAIL.call(request) if login_attempt?(request) && !KNOWN_BROWSER.call(request)
 end
+
+Rack::Attack.throttle("logins/browser", limit: 5, period: 180) { |request| KNOWN_BROWSER.call(request) }
 
 # Second factor: 5 codes per minute per IP, at sign-in and at enrollment.
 TOTP_PATHS = %w[/session/totp /two_factor].freeze
