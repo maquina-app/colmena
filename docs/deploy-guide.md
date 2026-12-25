@@ -198,7 +198,7 @@ What else changes with the key: the digests of sessions, API tokens, invitation 
 
 Pending migrations run before the new server starts. A deploy restarts the server, so runs that were running or waiting in the Inbox finish as **interrupted** (logged as `runs.interrupted status=server_restart`); queued runs wait and start on the new server. Check the Inbox and Runs before you deploy.
 
-The image has one Ruby (4.0.10, from `.ruby-version`). Packages whose `runtime.ruby` doesn't include it are refused at install.
+The image has one Ruby (4.1.0, from `.ruby-version`). Packages whose `runtime.ruby` doesn't include it are refused at install.
 
 To check a `Dockerfile` change before deploying, build exactly what Kamal will see:
 
