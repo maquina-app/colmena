@@ -30,7 +30,7 @@ The full documentation lives at [maquina.app/documentation/colmena](https://maqu
 
 Colmena runs without Rails by decision.
 
-- **Ruby** 4.0.10 (`.ruby-version`); the Gemfile accepts `>= 4.0, < 4.2`
+- **Ruby** 4.1.0 (`.ruby-version`); the Gemfile accepts `>= 4.0, < 4.2`
 - **Server:** Falcon, one process (`count 1`) with one Async reactor
 - **Router:** Roda 3, with `hash_branches` for one file per area in `app/routes/`
 - **Templates:** Herb through Tilt (`.html.erb`), HTML escaping on, Herb's `SecurityValidator` fatal at boot
@@ -46,7 +46,7 @@ Colmena runs without Rails by decision.
 
 ## Development
 
-Every Ruby command goes through [mise](https://mise.jdx.dev): install Ruby 4.0.10 with it (it reads `.ruby-version`) and prefix commands with `mise exec --`. A bare command falls back to the system Ruby and fails with `bundler <version> not found`.
+Every Ruby command goes through [mise](https://mise.jdx.dev): install Ruby 4.1.0 with it (it reads `.ruby-version`) and prefix commands with `mise exec --`. A bare command falls back to the system Ruby and fails with `bundler <version> not found`.
 
     git clone git@github.com:maquina-app/colmena.git
     cd colmena
@@ -166,7 +166,7 @@ Doctor checks the deeper things: Ruby and SQLite settings, the two secrets, the 
 
 The quickest way is [ONCE](https://github.com/basecamp/once): `once deploy ghcr.io/maquina-app/colmena --host colmena.example.com`. GitHub Actions publishes that image (`amd64` and `arm64`) from `main` once CI passes, and `lib/colmena/once.rb` turns ONCE's settings into Colmena's (see the [deploy guide](docs/deploy-guide.md#deploy-with-once)).
 
-Or Kamal 2, configured in `config/deploy.yml`, with secrets read from the environment through `.kamal/secrets`. The image is built from `Dockerfile` (one Ruby, 4.0.10: the installer refuses packages that need another) and starts with `falcon host falcon.rb` on port 80. Before Falcon, every boot runs `bin/colmena prepare`, which creates the database on a new volume and runs any pending migrations. The [deploy guide](docs/deploy-guide.md) has the steps, from secrets and HTTPS to backups, key rotation and upgrades.
+Or Kamal 2, configured in `config/deploy.yml`, with secrets read from the environment through `.kamal/secrets`. The image is built from `Dockerfile` (one Ruby, 4.1.0: the installer refuses packages that need another) and starts with `falcon host falcon.rb` on port 80. Before Falcon, every boot runs `bin/colmena prepare`, which creates the database on a new volume and runs any pending migrations. The [deploy guide](docs/deploy-guide.md) has the steps, from secrets and HTTPS to backups, key rotation and upgrades.
 
 ### Isolation
 

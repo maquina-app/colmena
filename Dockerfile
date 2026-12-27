@@ -3,9 +3,9 @@
 # as colmena-worker (uid 1001, group colmena-worker). The server is also in colmena-worker, so
 # both reach what Workers::Launch.share hands over (socket directory, the runtime's bundle and
 # tmp); the worker is not in colmena, so the server's own files stay out of its reach. One Ruby
-# (4.0.10, as .ruby-version): the Installer refuses packages that need another.
+# (4.1.0, as .ruby-version): the Installer refuses packages that need another.
 
-ARG RUBY_VERSION=4.0.10
+ARG RUBY_VERSION=4.1.0
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 WORKDIR /colmena
@@ -19,25 +19,31 @@ RUN apt-get update -qq && \
 ENV RACK_ENV="production" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
-    BUNDLE_WITHOUT="development:test"
+    BUNDLE_WITHOUT="assets:development:test"
 
 FROM base AS build
 
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y git libssl-dev libyaml-dev pkg-config && \
+    apt-get install --no-install-recommends -y git libclang-dev libssl-dev libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
-# The Tailwind standalone CLI lives in the development group: install it to build the
-# stylesheet, then drop everything outside the production groups.
+# Rust, with libclang above, compiles mxc: its ready-made builds stop at Ruby 4.0. Remove both when
+# a version we can use ships one for 4.1. Debian's own Rust is too old for it.
+COPY --from=docker.io/library/rust:1.100.1-slim-trixie /usr/local/rustup /usr/local/rustup
+COPY --from=docker.io/library/rust:1.100.1-slim-trixie /usr/local/cargo /usr/local/cargo
+ENV RUSTUP_HOME="/usr/local/rustup" CARGO_HOME="/usr/local/cargo" PATH="/usr/local/cargo/bin:$PATH"
+
+# The Tailwind standalone CLI has its own group, assets: install it to build the stylesheet, then
+# drop everything outside the production groups.
 COPY Gemfile Gemfile.lock ./
-RUN BUNDLE_WITHOUT="test" bundle install
+RUN BUNDLE_WITHOUT="development:test" bundle install
 
 COPY . .
 
 # The intake cell spawns `nexo-pack intake` in nexo_pack's own bundle (app/intake/cell.rb), and
 # the LLM review runs in colmena-review's, so install both after `bundle clean`, which would
 # remove gems the app's lockfile doesn't list.
-RUN BUNDLE_WITHOUT="test" bundle exec rake assets:build && \
+RUN BUNDLE_WITHOUT="development:test" bundle exec rake assets:build && \
     bundle clean --force && \
     BUNDLE_GEMFILE=gems/nexo_pack/Gemfile BUNDLE_WITHOUT="test" bundle install && \
     BUNDLE_GEMFILE=gems/colmena-review/Gemfile BUNDLE_WITHOUT="test" bundle install && \
