@@ -4,7 +4,7 @@ Two ways to run Colmena on a server: [ONCE](#deploy-with-once), which installs t
 
 ## Deploy with ONCE
 
-[ONCE](https://github.com/basecamp/once) installs, updates and backs up Docker apps on one machine. The image is `ghcr.io/maquina-app/colmena`, for `amd64` and `arm64`. The host needs the same kernel as below (Linux 6.7 or newer with Landlock) and a host name pointing at it, because Colmena works only over HTTPS: don't turn TLS off in ONCE, and don't use a `localhost` name.
+[ONCE](https://github.com/basecamp/once) installs, updates and backs up Docker apps on one machine. The image is `ghcr.io/maquina-app/colmena`, for `amd64` and `arm64`. The host needs the same kernel as below (Linux 6.7 or newer with Landlock) and a host name pointing at it, because Colmena works only over HTTPS: don't use a `localhost` name, and don't turn TLS off in ONCE unless [a tunnel ends HTTPS](#once-behind-a-cloudflare-tunnel) in front of it.
 
     curl https://get.once.com | ONCE_INTERACTIVE=false sh
     once deploy ghcr.io/maquina-app/colmena --host colmena.example.com
@@ -34,6 +34,21 @@ To override one, set it in the app's environment in the ONCE dashboard. `once up
 Doctor, as the server runs:
 
     docker exec $(docker ps -qf name=once-app-colmena) setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=+setuid,+setgid,+kill --ambient-caps=+setuid,+setgid,+kill --securebits=+noroot,+noroot_locked -- bin/colmena doctor
+
+### ONCE behind a Cloudflare Tunnel
+
+A server at home, or without ports open to the internet, can use a tunnel. Cloudflare then ends HTTPS and the tunnel reaches ONCE's proxy over plain HTTP on the same machine, so ONCE must not ask for a certificate or redirect to HTTPS. This is the one case for turning its TLS off:
+
+    once deploy ghcr.io/maquina-app/colmena --host colmena.example.com --disable-tls
+
+Point the tunnel at ONCE's proxy, not at the container, in `cloudflared`'s `config.yml`:
+
+    ingress:
+      - hostname: colmena.example.com
+        service: http://localhost:80
+      - service: http_status:404
+
+People still use `https://colmena.example.com`: the proxy passes on the scheme Cloudflare reports. Leave TLS on for a host name that points straight at the server. Run a tunnel for one instance only: started on two machines, the same tunnel splits requests between them.
 
 ## What you need
 
@@ -213,32 +228,32 @@ To test webhooks from outside services, or OAuth MCP servers, against `bin/dev` 
     brew install cloudflared
     cloudflared tunnel --url http://localhost:4015   # prints https://<random>.trycloudflare.com
 
-**A named tunnel** keeps one address, which matters once webhook URLs are registered with GitHub, Stripe or Linear. It needs a domain whose DNS is on Cloudflare. With `example.com` there, and `colmena-dev.example.com` as the address:
+**A named tunnel** keeps one address, which matters once webhook URLs are registered with GitHub, Stripe or Linear. It needs a domain whose DNS is on Cloudflare. With `example.com` there, and `colmena-local.example.com` as the address:
 
     cloudflared tunnel login                                         # pick example.com in the browser
-    cloudflared tunnel create colmena-dev                            # prints the tunnel's UUID
-    cloudflared tunnel route dns colmena-dev colmena-dev.example.com # creates the CNAME
+    cloudflared tunnel create colmena-local                              # prints the tunnel's UUID
+    cloudflared tunnel route dns colmena-local colmena-local.example.com # creates the CNAME
 
 Then `~/.cloudflared/config.yml`, with that UUID:
 
-    tunnel: colmena-dev
+    tunnel: colmena-local
     credentials-file: /Users/<you>/.cloudflared/<UUID>.json
 
     ingress:
-      - hostname: colmena-dev.example.com
+      - hostname: colmena-local.example.com
         service: http://localhost:4015
       - service: http_status:404
 
 Run the tunnel, and start Colmena with the tunnel's host name allowed (any other `Host` gets a blank 403, logged as `event=host.refused`):
 
-    cloudflared tunnel run colmena-dev
-    COLMENA_HOSTS=localhost,colmena-dev.example.com mise exec -- bin/dev
+    cloudflared tunnel run colmena-local
+    COLMENA_HOSTS=localhost,colmena-local.example.com mise exec -- bin/dev
 
-Open `https://colmena-dev.example.com` and, in Team and settings → Instance, set the public URL to it: webhook URLs and invitation links use it, and OAuth MCP servers need it to be `https`.
+Open `https://colmena-local.example.com` and, in Team and settings → Instance, set the public URL to it: webhook URLs and invitation links use it, and OAuth MCP servers need it to be `https`.
 
 The tunnel puts a development instance on the internet:
 
 - Finish setup before you start the tunnel: until the first account exists, anyone with the setup token can claim the instance.
 - Development mode reads `.env`, and has no HTTPS-only cookie or HSTS. Keep it to test data.
 - To restrict it, put Cloudflare Access in front of the host name, with a bypass for `/hooks/*` so webhooks, which carry their own signatures, still arrive.
-- Run the tunnel only while you test. Use a different host name from production's.
+- Run the tunnel only while you test. Use a different tunnel and host name from production's: a second machine running the same tunnel takes part of its requests.
